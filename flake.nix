@@ -15,7 +15,7 @@
       ];
       version = nixpkgs.lib.fileContents ./VERSION;
       commit = self.shortRev or self.dirtyShortRev or "none";
-      vendorHash = "sha256-YcV3OAIbedLV/SivDJIxow4qJJxfv7Fgax7TzIjNEmQ=";
+      vendorHash = "sha256-f/+FZs2p79eBzAFgDlcEoc7yj8QkW33q+DeMkSSGqb4=";
       buildDate = self.lastModifiedDate or "unknown";
     in
     {
