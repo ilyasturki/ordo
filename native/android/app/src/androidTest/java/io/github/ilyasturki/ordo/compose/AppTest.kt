@@ -209,6 +209,24 @@ class AppTest : AppFixture() {
     }
 
     @Test
+    fun aNoteTakesADescriptionOnItsPageAndKeepsItBothWays() {
+        openTask("Export a project as Markdown")
+        compose.onAllNodes(hasSetTextAction())[1].performClick()
+        compose.onAllNodes(hasSetTextAction())[1].performTextInput("Said Sam")
+        compose.waitUntil(20_000) { task("Export a project as Markdown")?.description == "Said Sam" }
+        compose.onNodeWithContentDescription("More").performClick()
+        menuItem("Turn into note").performClick()
+        compose.waitUntil(20_000) { task("Export a project as Markdown")?.let { it.note && it.description == "Said Sam" } == true }
+        compose.onNodeWithContentDescription("Add an image").assertExists()
+        compose.onAllNodes(hasSetTextAction())[1].performClick()
+        compose.onAllNodes(hasSetTextAction())[1].performTextInput(", twice")
+        compose.waitUntil(20_000) { task("Export a project as Markdown")?.description == "Said Sam, twice" }
+        closePage(hasContentDescription("Add a task"))
+        scrollTo("Said Sam, twice")
+        compose.onNodeWithText("Said Sam, twice").assertIsDisplayed()
+    }
+
+    @Test
     fun theFilterRefusesANoteItWouldHide() {
         runBlocking { engine.setFilter(PID, Filter(statuses = setOf("completed"))) }
         scrollTo("Research")

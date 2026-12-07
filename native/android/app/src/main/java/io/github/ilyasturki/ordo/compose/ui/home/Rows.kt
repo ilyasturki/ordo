@@ -144,7 +144,7 @@ fun TaskRow(row: Row, child: Boolean, onCycle: () -> Unit, onOpen: () -> Unit, m
         return
     }
     if (t.note) {
-        NoteRow(t.title, t.tagColor, onOpen, modifier)
+        NoteRow(row, onOpen, modifier)
         return
     }
     val colors = MaterialTheme.colorScheme
@@ -243,7 +243,8 @@ private fun SeparatorRow(label: String, tag: String, child: Boolean, onOpen: () 
 
 // The dash sits where a task's status icon does and the text where its title starts.
 @Composable
-private fun NoteRow(text: String, tag: String, onOpen: () -> Unit, modifier: Modifier) {
+private fun NoteRow(row: Row, onOpen: () -> Unit, modifier: Modifier) {
+    val t = row.task
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier
@@ -256,16 +257,25 @@ private fun NoteRow(text: String, tag: String, onOpen: () -> Unit, modifier: Mod
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(width = 10.dp, height = 2.dp).background(color, CircleShape))
         }
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = color,
-            modifier = Modifier
+        Column(
+            Modifier
                 .weight(1f)
                 .padding(top = 14.dp, bottom = 14.dp, end = 4.dp),
-        )
-        if (tag != "") {
-            Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) { TagDot(tag) }
+        ) {
+            Text(t.title, style = MaterialTheme.typography.bodyMedium, color = color)
+            if (row.preview != "") {
+                Text(
+                    row.preview,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = color,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (row.images > 0) MarkChip(row.images.toString(), icon = Icons.Image, modifier = Modifier.padding(top = 6.dp))
+        }
+        if (t.tagColor != "") {
+            Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) { TagDot(t.tagColor) }
         }
     }
 }

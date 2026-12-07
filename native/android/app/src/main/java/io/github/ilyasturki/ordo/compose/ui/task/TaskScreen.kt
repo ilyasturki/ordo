@@ -278,7 +278,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                     }
                 },
                 actions = {
-                    if (!task.line) {
+                    if (!task.separator) {
                         ImageButton(
                             menu == "image",
                             { menu = if (it) "image" else "" },
@@ -365,7 +365,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                 colors = plainFieldColors(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             )
-            if (!task.line) {
+            if (!task.separator) {
                 TextField(
                     details,
                     { details = it },
