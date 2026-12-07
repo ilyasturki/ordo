@@ -81,15 +81,7 @@ func CategoryMarkdown(project domain.Project, i int, opts Options) string {
 const headingSep = " / "
 
 func CategoryHeading(project domain.Project, i int) string {
-	return escapeSlashes(project.Categories[i].Name)
-}
-
-func escapeSlashes(name string) string {
-	return strings.ReplaceAll(name, "/", `\/`)
-}
-
-func unescapeSlashes(s string) string {
-	return strings.TrimSpace(strings.ReplaceAll(s, `\/`, "/"))
+	return domain.EscapeSlashes(project.Categories[i].Name)
 }
 
 func LineMarkdown(task domain.Task) string {
@@ -343,7 +335,7 @@ func headingParent(project domain.Project, heading string) (parentID, name strin
 		if !strings.HasPrefix(heading[i:], headingSep) {
 			continue
 		}
-		parent, child := unescapeSlashes(heading[:i]), unescapeSlashes(heading[i+len(headingSep):])
+		parent, child := domain.UnescapeSlashes(heading[:i]), domain.UnescapeSlashes(heading[i+len(headingSep):])
 		p := slices.IndexFunc(project.Categories, func(c domain.Category) bool {
 			return c.LegacyParentID == "" && domain.NormalizeName(c.Name) == domain.NormalizeName(parent)
 		})
@@ -351,7 +343,7 @@ func headingParent(project domain.Project, heading string) (parentID, name strin
 			return project.Categories[p].ID, child
 		}
 	}
-	return "", unescapeSlashes(heading)
+	return "", domain.UnescapeSlashes(heading)
 }
 
 func dedentDescription(line string, depth int) string {

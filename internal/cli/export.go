@@ -29,7 +29,7 @@ func newExportCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			project, err := store.LoadProject(projectSelector(nil))
+			project, err := store.LoadProject(projectSelector(cmd, nil))
 			if err != nil {
 				return err
 			}

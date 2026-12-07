@@ -156,7 +156,7 @@ func newProjectShowCmd() *cobra.Command {
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: completeProjects,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return viewProject(projectSelector(args), func(project domain.Project) error {
+			return viewProject(projectSelector(cmd, args), func(project domain.Project) error {
 				return writeProjectDetail(cmd.OutOrStdout(), project)
 			})
 		},
@@ -182,8 +182,7 @@ func newProjectAddCmd() *cobra.Command {
 			if mgr, err := stateManagerFromViper(); err == nil {
 				_ = mgr.SetProjectForDir(project.ID)
 			}
-			writeSuccess(cmd.OutOrStdout(), fmt.Sprintf("Created project: %s (%s)", project.Name, project.ID))
-			return nil
+			return writeProjectResult(cmd.OutOrStdout(), project, fmt.Sprintf("Created project: %s (%s)", project.Name, project.ID))
 		},
 	}
 	return cmd
@@ -202,17 +201,17 @@ func newProjectEditCmd() *cobra.Command {
 			if name == "" {
 				return fmt.Errorf("--name is required")
 			}
-			store, project, err := loadStoreAndProject(projectSelector(args))
+			store, project, err := loadStoreAndProject(projectSelector(cmd, args))
 			if err != nil {
 				return err
 			}
 			// RenameProject takes the global lock so the duplicate-name
 			// check + save are atomic across processes.
-			if _, err := store.RenameProject(project.ID, name); err != nil {
+			renamed, err := store.RenameProject(project.ID, name)
+			if err != nil {
 				return err
 			}
-			writeSuccess(cmd.OutOrStdout(), fmt.Sprintf("Renamed project to: %s", name))
-			return nil
+			return writeProjectResult(cmd.OutOrStdout(), renamed, fmt.Sprintf("Renamed project to: %s", name))
 		},
 	}
 
@@ -234,6 +233,11 @@ func newProjectGroupCmd() *cobra.Command {
 				return err
 			}
 			if len(args) == 1 {
+				if getOutputFormat() == FormatJSON {
+					return writeJSON(cmd.OutOrStdout(), struct {
+						Group string `json:"group"`
+					}{project.Group})
+				}
 				if project.Group != "" {
 					fmt.Fprintln(cmd.OutOrStdout(), project.Group)
 				} else if !isQuiet() {
@@ -266,23 +270,18 @@ func newProjectDeleteCmd() *cobra.Command {
 		Use:               "delete [name-or-id]",
 		Aliases:           []string{"pd"},
 		Short:             "Delete a project",
+		Long:              "Delete a project. It asks first, unless --yes; with no terminal to ask on, it refuses.",
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: completeProjects,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			store, project, err := loadStoreAndProject(projectSelector(args))
+			store, project, err := loadStoreAndProject(projectSelector(cmd, args))
 			if err != nil {
 				return err
 			}
 
 			if !force {
-				fmt.Fprintf(cmd.OutOrStdout(), "Delete project %q? [y/N]: ", project.Name)
-				var response string
-				if _, err := fmt.Fscanln(cmd.InOrStdin(), &response); err != nil {
-					return nil
-				}
-				if response != "y" && response != "Y" {
-					fmt.Fprintln(cmd.OutOrStdout(), "Cancelled.")
-					return nil
+				if ok, err := confirm(cmd, fmt.Sprintf("Delete project %q?", project.Name)); !ok || err != nil {
+					return err
 				}
 			}
 
@@ -295,7 +294,7 @@ func newProjectDeleteCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().BoolVarP(&force, "force", "f", false, "skip confirmation prompt")
+	addYesFlag(cmd, &force)
 
 	return cmd
 }
@@ -346,7 +345,7 @@ func newProjectUnlinkCmd() *cobra.Command {
 				return err
 			}
 			if prevID == "" {
-				fmt.Fprintln(cmd.OutOrStdout(), "No project linked to this directory.")
+				writeSuccess(cmd.OutOrStdout(), "No project linked to this directory.")
 				return nil
 			}
 			store, err := storeFromViper()

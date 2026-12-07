@@ -152,6 +152,14 @@ func NormalizeName(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
 }
 
+func EscapeSlashes(name string) string {
+	return strings.ReplaceAll(name, "/", `\/`)
+}
+
+func UnescapeSlashes(s string) string {
+	return strings.TrimSpace(strings.ReplaceAll(s, `\/`, "/"))
+}
+
 // MaxIDLen caps an identifier's length so a hand-written or hostile ID cannot
 // produce a filename the OS rejects.
 const MaxIDLen = 64

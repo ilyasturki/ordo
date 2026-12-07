@@ -152,11 +152,14 @@ func TestListingsShowNesting(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &tasks); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if len(tasks.Tasks) != 3 {
-		t.Fatalf("-C ui should list its tasks at every depth: %+v", tasks.Tasks)
+	if len(tasks.Tasks) != 5 {
+		t.Fatalf("-C ui should list its rows at every depth, notes too: %+v", tasks.Tasks)
 	}
-	if tasks.Tasks[1].Category != "ui" || tasks.Tasks[1].ParentID != tasks.Tasks[0].ID || tasks.Tasks[0].ParentID != "area" {
-		t.Fatalf("nested items = %+v", tasks.Tasks[:2])
+	if note := tasks.Tasks[0]; note.Kind != domain.KindNote || note.Status != "" || note.Priority != "" {
+		t.Fatalf("a note lists with its kind and no status: %+v", note)
+	}
+	if tasks.Tasks[2].Category != "ui" || tasks.Tasks[2].ParentID != tasks.Tasks[1].ID || tasks.Tasks[1].ParentID != "area" {
+		t.Fatalf("nested items = %+v", tasks.Tasks[:3])
 	}
 
 	out, err = runCLI(t, dir, "tasks", "-C", "v0.2.0", "--project", "Nested")

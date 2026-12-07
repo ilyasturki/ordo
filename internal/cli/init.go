@@ -59,6 +59,9 @@ func newInitCmd() *cobra.Command {
 			if mgr, err := stateManagerFromViper(); err == nil {
 				_ = mgr.SetProjectForDir(project.ID)
 			}
+			if getOutputFormat() == FormatJSON {
+				return writeProjectDetail(cmd.OutOrStdout(), project)
+			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Initialized data directory: %s\n", dataDir)
 			label := "Project"
 			if created {

@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -18,7 +19,7 @@ func newCategoriesCmd() *cobra.Command {
 		Aliases: []string{"cs"},
 		Short:   "List categories",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return viewProject(projectSelector(nil), func(project domain.Project) error {
+			return viewProject(projectSelector(cmd, nil), func(project domain.Project) error {
 				return writeCategories(cmd.OutOrStdout(), project)
 			})
 		},
@@ -26,7 +27,7 @@ func newCategoriesCmd() *cobra.Command {
 	return cmd
 }
 
-const categoryIdentifierHelp = "The <category> argument accepts a category name or an ID (full or 4+ char prefix)."
+const categoryIdentifierHelp = `The <category> argument and -C accept a category name or an ID (full or 4+ char prefix). A name is taken whole, "/" included; \/ reads as "/" too, as in the markdown export. Quote a name holding a space or a backslash: -C 'CI\/CD'.`
 
 func newCategoryCmd() *cobra.Command {
 	cmd := &cobra.Command{
@@ -39,6 +40,7 @@ func newCategoryCmd() *cobra.Command {
 	cmd.AddCommand(newCategoryAddCmd())
 	cmd.AddCommand(newCategoryEditCmd())
 	cmd.AddCommand(newCategoryDeleteCmd())
+	cmd.AddCommand(newCategoryMoveCmd())
 
 	return cmd
 }
@@ -52,7 +54,7 @@ func newCategoryShowCmd() *cobra.Command {
 		Args:              exactArgs("category"),
 		ValidArgsFunction: completeCategories,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return viewProject(projectSelector(nil), func(project domain.Project) error {
+			return viewProject(projectSelector(cmd, nil), func(project domain.Project) error {
 				_, idx, err := resolveCategory(project, args[0])
 				if err != nil {
 					return err
@@ -76,7 +78,8 @@ func newCategoryAddCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
 			var created domain.Category
-			err := withProject(projectSelector(nil), func(_ *data.Store, project *domain.Project) error {
+			var after domain.Project
+			err := withProject(projectSelector(cmd, nil), func(_ *data.Store, project *domain.Project) error {
 				if parent != "" {
 					return operations.ErrSubCategories
 				}
@@ -87,14 +90,13 @@ func newCategoryAddCmd() *cobra.Command {
 					}
 					return err
 				}
-				created = cat
+				created, after = cat, operations.Clone(*project)
 				return nil
 			})
 			if err != nil {
 				return err
 			}
-			writeSuccess(cmd.OutOrStdout(), fmt.Sprintf("Created category: %s (%s)", created.Name, created.ID))
-			return nil
+			return writeCategoryResult(cmd.OutOrStdout(), after, created.ID, fmt.Sprintf("Created category: %s (%s)", created.Name, created.ID))
 		},
 	}
 
@@ -120,7 +122,8 @@ func newCategoryEditCmd() *cobra.Command {
 			}
 
 			var renamed domain.Category
-			err := withProject(projectSelector(nil), func(_ *data.Store, project *domain.Project) error {
+			var after domain.Project
+			err := withProject(projectSelector(cmd, nil), func(_ *data.Store, project *domain.Project) error {
 				cat, _, err := resolveCategory(*project, args[0])
 				if err != nil {
 					return err
@@ -129,13 +132,13 @@ func newCategoryEditCmd() *cobra.Command {
 				if errors.Is(err, domain.ErrDuplicateCategoryName) {
 					return fmt.Errorf("category %q already exists", strings.TrimSpace(name))
 				}
+				after = operations.Clone(*project)
 				return err
 			})
 			if err != nil {
 				return err
 			}
-			writeSuccess(cmd.OutOrStdout(), fmt.Sprintf("Renamed category to: %s", renamed.Name))
-			return nil
+			return writeCategoryResult(cmd.OutOrStdout(), after, renamed.ID, fmt.Sprintf("Renamed category to: %s", renamed.Name))
 		},
 	}
 
@@ -167,11 +170,11 @@ func newCategoryDeleteCmd() *cobra.Command {
 		Use:               "delete <category>",
 		Aliases:           []string{"cd"},
 		Short:             "Delete a category",
-		Long:              "Delete a category.\n\n" + categoryIdentifierHelp,
+		Long:              "Delete a category with its rows. One that holds rows asks first, unless --yes; with no terminal to ask on, it refuses.\n\n" + categoryIdentifierHelp,
 		Args:              exactArgs("category"),
 		ValidArgsFunction: completeCategories,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			store, project, err := loadStoreAndProject(projectSelector(nil))
+			store, project, err := loadStoreAndProject(projectSelector(cmd, nil))
 			if err != nil {
 				return err
 			}
@@ -194,14 +197,8 @@ func newCategoryDeleteCmd() *cobra.Command {
 				if len(parts) > 1 {
 					what = strings.Join(parts[:len(parts)-1], ", ") + " and " + what
 				}
-				fmt.Fprintf(cmd.OutOrStdout(), "Category %q has %s. Delete anyway? [y/N]: ", cat.Name, what)
-				var response string
-				if _, err := fmt.Fscanln(cmd.InOrStdin(), &response); err != nil {
-					return nil
-				}
-				if response != "y" && response != "Y" {
-					fmt.Fprintln(cmd.OutOrStdout(), "Cancelled.")
-					return nil
+				if ok, err := confirm(cmd, fmt.Sprintf("Category %q has %s. Delete anyway?", cat.Name, what)); !ok || err != nil {
+					return err
 				}
 			}
 
@@ -216,7 +213,7 @@ func newCategoryDeleteCmd() *cobra.Command {
 					return rerr
 				}
 				if lockedRows, _, _ := categoryLoad(*lockedCat); !force && lockedRows > rows {
-					return fmt.Errorf("category %q gained tasks since the prompt; re-run with -f to confirm", lockedCat.Name)
+					return fmt.Errorf("category %q gained tasks since the prompt; re-run with --yes to confirm", lockedCat.Name)
 				}
 				deletedName = lockedCat.Name
 				return p.RemoveCategory(idx)
@@ -230,7 +227,147 @@ func newCategoryDeleteCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().BoolVarP(&force, "force", "f", false, "skip confirmation prompt")
+	addYesFlag(cmd, &force)
 
 	return cmd
+}
+
+func newCategoryMoveCmd() *cobra.Command {
+	var (
+		before, after string
+		first, last   bool
+		up, down      int
+	)
+
+	cmd := &cobra.Command{
+		Use:     "move <category>",
+		Aliases: []string{"cm"},
+		Short:   "Reorder a category",
+		Long: `Move a category above or below another, first, last, or a few places up or down:
+  ordo category move <category> --before <other>
+  ordo category move <category> --after <other>
+  ordo category move <category> --first
+  ordo category move <category> --last
+  ordo category move <category> --up      (--up=3 for three places; --down alike)
+
+A pinned category stays among the pinned ones at the top, and an unpinned one among the rest.
+
+` + categoryIdentifierHelp,
+		Args:              exactArgs("category"),
+		ValidArgsFunction: completeCategories,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			picked := 0
+			for _, set := range []bool{before != "", after != "", first, last, cmd.Flags().Changed("up"), cmd.Flags().Changed("down")} {
+				if set {
+					picked++
+				}
+			}
+			if picked != 1 {
+				return errors.New("pass one of --before, --after, --first, --last, --up and --down")
+			}
+
+			var moved domain.Category
+			var result domain.Project
+			var stayed bool
+			err := withProject(projectSelector(cmd, nil), func(_ *data.Store, project *domain.Project) error {
+				cat, _, err := resolveCategory(*project, args[0])
+				if err != nil {
+					return err
+				}
+				moved = *cat
+				order := categoryOrder(*project)
+				if err := placeCategory(project, cat.ID, before, after, first, last, down-up); err != nil {
+					return err
+				}
+				stayed = slices.Equal(order, categoryOrder(*project))
+				result = operations.Clone(*project)
+				return nil
+			})
+			if err != nil {
+				return err
+			}
+			at, _ := result.FindCategoryByID(moved.ID)
+			msg := fmt.Sprintf("Moved category %s to place %d of %d", moved.Name, at+1, len(result.Categories))
+			if stayed {
+				msg = fmt.Sprintf("Category %s is already there, at place %d of %d", moved.Name, at+1, len(result.Categories))
+			}
+			return writeCategoryResult(cmd.OutOrStdout(), result, moved.ID, msg)
+		},
+	}
+
+	cmd.Flags().StringVar(&before, "before", "", "move it just above this category")
+	cmd.Flags().StringVar(&after, "after", "", "move it just below this category")
+	cmd.Flags().BoolVar(&first, "first", false, "move it first")
+	cmd.Flags().BoolVar(&last, "last", false, "move it last")
+	cmd.Flags().IntVar(&up, "up", 0, "move it up one place, or --up=N places")
+	cmd.Flags().IntVar(&down, "down", 0, "move it down one place, or --down=N places")
+	cmd.Flags().Lookup("up").NoOptDefVal = "1"
+	cmd.Flags().Lookup("down").NoOptDefVal = "1"
+
+	_ = cmd.RegisterFlagCompletionFunc("before", completeCategories)
+	_ = cmd.RegisterFlagCompletionFunc("after", completeCategories)
+
+	return cmd
+}
+
+func categoryOrder(p domain.Project) []string {
+	ids := make([]string, len(p.Categories))
+	for i, c := range p.Categories {
+		ids[i] = c.ID
+	}
+	return ids
+}
+
+// placeCategory moves id by one of move's flags; steps counts places down, negative up.
+func placeCategory(p *domain.Project, id, before, after string, first, last bool, steps int) error {
+	other := func(selector string) (int, error) {
+		_, i, err := resolveCategory(*p, selector)
+		if err == nil && p.Categories[i].ID == id {
+			return i, errors.New("a category can't move relative to itself")
+		}
+		return i, err
+	}
+	var above string
+	switch {
+	case before != "":
+		i, err := other(before)
+		if err != nil {
+			return err
+		}
+		above = p.Categories[i].ID
+	case after != "":
+		i, err := other(after)
+		if err != nil {
+			return err
+		}
+		for _, c := range p.Categories[i+1:] {
+			if c.ID != id {
+				above = c.ID
+				break
+			}
+		}
+	case first:
+		if p.Categories[0].ID == id {
+			return nil
+		}
+		above = p.Categories[0].ID
+	case last:
+	default:
+		for range max(steps, -steps) {
+			err := operations.ShiftCategories(p, []string{id}, sign(steps))
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	_, err := operations.PlaceCategory(p, id, above)
+	return err
+}
+
+func sign(n int) int {
+	if n < 0 {
+		return -1
+	}
+	return 1
 }

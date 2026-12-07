@@ -140,13 +140,19 @@ On a keyboard the web app takes the TUI's keys: `j`/`k` or the arrows move, `gg`
 
 ## CLI
 
-Most of what the TUI does has a command, for scripts and quick edits. Every command takes `-j` for JSON output.
+Most of what the TUI does has a command, for scripts and quick edits. Every command that reads or changes a project takes `-j` for JSON output, and an add or an edit then prints the row, category or project it made, with its `id`.
 
 ```bash
 ordo task add -C next "Retry uploads on a flaky connection"   # capture
-ordo tasks -s todo -C v1.3.0                   # what's left
+ordo tasks -s todo -C v1.3.0                   # what's left, with the rows it sits under
 ordo task add --parent <id> "Decrypt on apply" # under a task or a note
+ordo task add --kind note "Standup" -C next    # a note; --kind separator adds a separator, its label optional
+ordo task edit <id> --kind note                # a task becomes a note heading its rows, and back with --kind task
 ordo task move <id> v1.3.0                     # plan it
+ordo task move <id> --parent <id>              # nest it; --top lifts it out, --before/--after <id> place it
+ordo category move v1.3.0 --first              # or --last, --before/--after <name>, --up/--down [n]
+ordo task add -C 'CI\/CD' "Cache the runner"   # a category whose name holds a "/"
+ordo task delete <id> -y                       # without --yes, a script gets an error instead of a prompt
 ordo task status <id> in_progress              # start it
 ordo export -f json -o ferry.json              # snapshot
 ordo import ferry.json -n ferry-copy           # load it back as a new project

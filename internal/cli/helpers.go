@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
@@ -21,6 +22,8 @@ func argHint(name string) string {
 	switch name {
 	case "task":
 		return "task title or ID (full or 4+ char prefix)"
+	case "row":
+		return "task or note title, or the ID (full or 4+ char prefix) of a task, a note or a separator"
 	case "category":
 		return "category name or ID (full or 4+ char prefix)"
 	case "project":
@@ -62,7 +65,8 @@ func exactArgs(names ...string) cobra.PositionalArgs {
 
 var ErrNotFound = errors.New("not found")
 
-func projectSelector(args []string) string {
+// A folder linked to no project falls back to the first by name; cmd, when set, warns on stderr.
+func projectSelector(cmd *cobra.Command, args []string) string {
 	if len(args) > 0 {
 		return args[0]
 	}
@@ -74,7 +78,23 @@ func projectSelector(args []string) string {
 			return id
 		}
 	}
-	return ""
+	if cmd == nil {
+		return ""
+	}
+	store, err := storeFromViper()
+	if err != nil {
+		return ""
+	}
+	fallback, err := store.LoadProject("")
+	if err != nil {
+		return ""
+	}
+	where, err := os.Getwd()
+	if err != nil {
+		where = "this folder"
+	}
+	fmt.Fprintf(cmd.ErrOrStderr(), "ordo: %s is not linked to a project, so this uses %q: pass -p <project>, or run `ordo project link <project>` here\n", where, fallback.Name)
+	return fallback.ID
 }
 
 // stateManagerFromViper builds a StateManager scoped to the current working
@@ -140,10 +160,14 @@ type TaskRef struct {
 	TaskIndex     int
 }
 
+// resolveTask also finds a note or a separator, by ID, ID prefix or text.
 func resolveTask(project domain.Project, selector string) (TaskRef, error) {
 	cIdx, tIdx, err := project.FindTask(selector)
 	if err != nil {
-		return TaskRef{}, ErrNotFound
+		var ok bool
+		if cIdx, tIdx, ok = findLine(project, selector); !ok {
+			return TaskRef{}, ErrNotFound
+		}
 	}
 	return TaskRef{
 		Task:          &project.Categories[cIdx].Tasks[tIdx],
@@ -153,8 +177,94 @@ func resolveTask(project domain.Project, selector string) (TaskRef, error) {
 	}, nil
 }
 
+func findLine(project domain.Project, selector string) (catIdx, rowIdx int, ok bool) {
+	selector = strings.TrimSpace(selector)
+	if selector == "" {
+		return -1, -1, false
+	}
+	needle := domain.NormalizeName(selector)
+	lower := strings.ToLower(selector)
+	for ci, c := range project.Categories {
+		for ti, row := range c.Tasks {
+			if row.IsTask() {
+				continue
+			}
+			if row.ID == selector ||
+				(len(selector) >= minIDPrefix && strings.HasPrefix(strings.ToLower(row.ID), lower)) ||
+				(row.Title != "" && domain.NormalizeName(row.Title) == needle) {
+				return ci, ti, true
+			}
+		}
+	}
+	return -1, -1, false
+}
+
+const minIDPrefix = 4
+
+func rowNoun(t domain.Task) string {
+	switch {
+	case t.IsNote():
+		return "note"
+	case t.IsSeparator():
+		return "separator"
+	}
+	return "task"
+}
+
+func rowName(t domain.Task) string {
+	if strings.TrimSpace(t.Title) == "" {
+		return rowNoun(t)
+	}
+	return fmt.Sprintf("%s %q", rowNoun(t), t.Title)
+}
+
+func parseKind(name string) (string, error) {
+	switch name {
+	case "", "task":
+		return "", nil
+	case domain.KindNote, domain.KindSeparator:
+		return name, nil
+	}
+	return "", fmt.Errorf("invalid kind %q: use task, note or separator", name)
+}
+
+var errNotATerminal = errors.New("stdin is not a terminal, so nothing can answer the prompt: pass --yes to delete without asking")
+
+// A stdin file that is no terminal is refused, so a script fails instead of hanging.
+func confirm(cmd *cobra.Command, question string) (bool, error) {
+	in := cmd.InOrStdin()
+	if f, ok := in.(*os.File); ok && !term.IsTerminal(f.Fd()) {
+		return false, errNotATerminal
+	}
+	fmt.Fprintf(cmd.ErrOrStderr(), "%s [y/N]: ", question)
+	var response string
+	_, _ = fmt.Fscanln(in, &response)
+	if response != "y" && response != "Y" {
+		fmt.Fprintln(cmd.ErrOrStderr(), "Cancelled.")
+		return false, nil
+	}
+	return true, nil
+}
+
+func addYesFlag(cmd *cobra.Command, yes *bool) {
+	cmd.Flags().BoolVarP(yes, "yes", "y", false, "delete without asking")
+	cmd.Flags().BoolVarP(yes, "force", "f", false, "same as --yes")
+	_ = cmd.Flags().MarkHidden("force")
+}
+
 // resolveCategory tries an ID, a name, then an ID prefix; a name two categories hold is refused.
+// A name may hold "/", and `\/` reads as "/" too, as the markdown export writes it.
 func resolveCategory(project domain.Project, selector string) (*domain.Category, int, error) {
+	cat, idx, err := resolveCategoryAs(project, selector)
+	if err != nil && strings.Contains(selector, `\/`) {
+		if c, i, e := resolveCategoryAs(project, domain.UnescapeSlashes(selector)); e == nil {
+			return c, i, nil
+		}
+	}
+	return cat, idx, err
+}
+
+func resolveCategoryAs(project domain.Project, selector string) (*domain.Category, int, error) {
 	trimmed := strings.TrimSpace(selector)
 	notFound := fmt.Errorf("category %q not found", selector)
 	if trimmed == "" {
@@ -180,8 +290,7 @@ func resolveCategory(project domain.Project, selector string) (*domain.Category,
 			len(named), trimmed, strings.Join(ids, ", "))
 	}
 
-	const minPrefixLen = 4
-	if len(trimmed) >= minPrefixLen {
+	if len(trimmed) >= minIDPrefix {
 		for i := range cats {
 			if strings.HasPrefix(strings.ToLower(cats[i].ID), strings.ToLower(trimmed)) {
 				return &cats[i], i, nil

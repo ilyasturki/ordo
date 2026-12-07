@@ -13,6 +13,7 @@ import (
 	"github.com/ilyasturki/ordo/internal/app"
 	"github.com/ilyasturki/ordo/internal/attachments"
 	"github.com/ilyasturki/ordo/internal/domain"
+	"github.com/ilyasturki/ordo/internal/operations"
 )
 
 type OutputFormat int
@@ -100,6 +101,7 @@ type CategoryListItem struct {
 	Name      string `json:"name"`
 	Path      string `json:"path"`
 	TaskCount int    `json:"task_count"`
+	NoteCount int    `json:"note_count"`
 }
 
 type CategoriesOutput struct {
@@ -118,6 +120,7 @@ func writeCategories(w io.Writer, project domain.Project) error {
 				Name:      c.Name,
 				Path:      c.Name,
 				TaskCount: c.TaskCount(),
+				NoteCount: noteCount(c),
 			})
 		}
 		return writeJSON(w, output)
@@ -132,21 +135,31 @@ func writeCategories(w io.Writer, project domain.Project) error {
 
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	if isLong() {
-		fmt.Fprintln(tw, "NAME\tID\tSTATUS\tTASKS")
+		fmt.Fprintln(tw, "NAME\tID\tSTATUS\tTASKS\tNOTES")
 	} else {
-		fmt.Fprintln(tw, "NAME\tSTATUS\tTASKS")
+		fmt.Fprintln(tw, "NAME\tSTATUS\tTASKS\tNOTES")
 	}
 	for _, c := range categories {
 		name := c.Name
 		status := formatAggregateStatus(c.AggregateStatus())
-		tasks := c.TaskCount()
+		tasks, notes := c.TaskCount(), noteCount(c)
 		if isLong() {
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\n", name, c.ID, status, tasks)
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\n", name, c.ID, status, tasks, notes)
 		} else {
-			fmt.Fprintf(tw, "%s\t%s\t%d\n", name, status, tasks)
+			fmt.Fprintf(tw, "%s\t%s\t%d\t%d\n", name, status, tasks, notes)
 		}
 	}
 	return tw.Flush()
+}
+
+func noteCount(c domain.Category) int {
+	n := 0
+	for _, t := range c.Tasks {
+		if t.IsNote() {
+			n++
+		}
+	}
+	return n
 }
 
 func formatAggregateStatus(status string) string {
@@ -156,16 +169,18 @@ func formatAggregateStatus(status string) string {
 	return status
 }
 
-// TaskListItem names its category by path, which -C resolves back.
 type TaskListItem struct {
 	ID       string `json:"id"`
 	ParentID string `json:"parent_id,omitempty"`
+	Kind     string `json:"kind,omitempty"`
 	Title    string `json:"title"`
-	Status   string `json:"status"`
+	Status   string `json:"status,omitempty"`
 	Priority string `json:"priority,omitempty"`
 	Category string `json:"category"`
 	TagColor string `json:"tag_color,omitempty"`
 	Depth    int    `json:"-"`
+	// Context marks a row printed only because a filtered row sits under it.
+	Context bool `json:"-"`
 }
 
 func priorityName(priority string) string {
@@ -175,11 +190,29 @@ func priorityName(priority string) string {
 	return priority
 }
 
-func listTitle(t TaskListItem) string {
-	if t.Depth > 0 {
-		return strings.Repeat("  ", t.Depth-1) + "↳ " + t.Title
+func rowPriority(t domain.Task) string {
+	if !t.IsTask() {
+		return ""
 	}
-	return t.Title
+	return priorityName(t.Priority)
+}
+
+func listTitle(t TaskListItem) string {
+	title := t.Title
+	if t.Kind == domain.KindSeparator {
+		title = strings.TrimSpace("── " + title)
+	}
+	if t.Depth > 0 {
+		return strings.Repeat("  ", t.Depth-1) + "↳ " + title
+	}
+	return title
+}
+
+func listStatus(t TaskListItem) string {
+	if t.Kind != "" {
+		return t.Kind
+	}
+	return t.Status
 }
 
 type TasksOutput struct {
@@ -188,7 +221,12 @@ type TasksOutput struct {
 
 func writeTaskList(w io.Writer, tasks []TaskListItem) error {
 	if getOutputFormat() == FormatJSON {
-		output := TasksOutput{Tasks: tasks}
+		output := TasksOutput{Tasks: make([]TaskListItem, 0, len(tasks))}
+		for _, t := range tasks {
+			if !t.Context {
+				output.Tasks = append(output.Tasks, t)
+			}
+		}
 		return writeJSON(w, output)
 	}
 
@@ -203,14 +241,14 @@ func writeTaskList(w io.Writer, tasks []TaskListItem) error {
 	if isLong() {
 		fmt.Fprintln(tw, "ID\tCATEGORY\tSTATUS\tPRIORITY\tTITLE")
 		for _, t := range tasks {
-			priority := priorityName(t.Priority)
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", t.ID, t.Category, t.Status, priority, listTitle(t))
+			priority := t.Priority
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", t.ID, t.Category, listStatus(t), priority, listTitle(t))
 		}
 	} else {
 		fmt.Fprintln(tw, "CATEGORY\tSTATUS\tPRIORITY\tTITLE")
 		for _, t := range tasks {
-			priority := priorityName(t.Priority)
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", t.Category, t.Status, priority, listTitle(t))
+			priority := t.Priority
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", t.Category, listStatus(t), priority, listTitle(t))
 		}
 	}
 	return tw.Flush()
@@ -223,8 +261,9 @@ type TaskDetailOutput struct {
 type TaskDetail struct {
 	ID             string      `json:"id"`
 	ParentID       string      `json:"parent_id,omitempty"`
+	Kind           string      `json:"kind,omitempty"`
 	Title          string      `json:"title"`
-	Status         string      `json:"status"`
+	Status         string      `json:"status,omitempty"`
 	Priority       string      `json:"priority,omitempty"`
 	Category       string      `json:"category"`
 	TagColor       string      `json:"tag_color,omitempty"`
@@ -259,9 +298,10 @@ func writeTaskDetail(w io.Writer, project domain.Project, catIdx, taskIdx int, s
 	detail := TaskDetail{
 		ID:             task.ID,
 		ParentID:       task.ParentID,
+		Kind:           task.Kind,
 		Title:          task.Title,
 		Status:         task.Status,
-		Priority:       priorityName(task.Priority),
+		Priority:       rowPriority(task),
 		Category:       project.Categories[catIdx].Name,
 		TagColor:       task.TagColor,
 		CreatedAt:      task.CreatedAt,
@@ -285,8 +325,12 @@ func writeTaskDetail(w io.Writer, project domain.Project, catIdx, taskIdx int, s
 	if done, total := cat.ChildProgress(taskIdx); total > 0 {
 		fmt.Fprintf(w, "Subtasks: %d of %d done\n", done, total)
 	}
-	fmt.Fprintf(w, "Status:   %s\n", detail.Status)
-	fmt.Fprintf(w, "Priority: %s\n", detail.Priority)
+	if task.IsTask() {
+		fmt.Fprintf(w, "Status:   %s\n", detail.Status)
+		fmt.Fprintf(w, "Priority: %s\n", detail.Priority)
+	} else {
+		fmt.Fprintf(w, "Kind:     %s\n", detail.Kind)
+	}
 	if detail.TagColor != "" {
 		fmt.Fprintf(w, "Tag:      %s\n", detail.TagColor)
 	}
@@ -325,14 +369,16 @@ type ProjectDetail struct {
 	UpdatedAt     string   `json:"updated_at"`
 	CategoryCount int      `json:"category_count"`
 	TaskCount     int      `json:"task_count"`
+	NoteCount     int      `json:"note_count"`
 	Categories    []string `json:"categories"`
 }
 
 func writeProjectDetail(w io.Writer, project domain.Project) error {
-	taskCount := 0
+	taskCount, notes := 0, 0
 	categories := make([]string, 0, len(project.Categories))
 	for _, c := range project.Categories {
 		taskCount += c.TaskCount()
+		notes += noteCount(c)
 		categories = append(categories, c.Name)
 	}
 
@@ -344,6 +390,7 @@ func writeProjectDetail(w io.Writer, project domain.Project) error {
 		UpdatedAt:     project.UpdatedAt,
 		CategoryCount: len(project.Categories),
 		TaskCount:     taskCount,
+		NoteCount:     notes,
 		Categories:    categories,
 	}
 
@@ -358,6 +405,7 @@ func writeProjectDetail(w io.Writer, project domain.Project) error {
 	}
 	fmt.Fprintf(w, "Categories: %d\n", detail.CategoryCount)
 	fmt.Fprintf(w, "Tasks:      %d\n", detail.TaskCount)
+	fmt.Fprintf(w, "Notes:      %d\n", detail.NoteCount)
 	fmt.Fprintf(w, "Created:    %s\n", app.FormatDate(detail.CreatedAt))
 	fmt.Fprintf(w, "Updated:    %s\n", app.FormatDate(detail.UpdatedAt))
 	if len(categories) > 0 {
@@ -377,6 +425,7 @@ type CategoryDetail struct {
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
 	TaskCount int    `json:"task_count"`
+	NoteCount int    `json:"note_count"`
 }
 
 func writeCategoryDetail(w io.Writer, project domain.Project, i int) error {
@@ -388,6 +437,7 @@ func writeCategoryDetail(w io.Writer, project domain.Project, i int) error {
 		CreatedAt: cat.CreatedAt,
 		UpdatedAt: cat.UpdatedAt,
 		TaskCount: cat.TaskCount(),
+		NoteCount: noteCount(cat),
 	}
 
 	if getOutputFormat() == FormatJSON {
@@ -398,6 +448,7 @@ func writeCategoryDetail(w io.Writer, project domain.Project, i int) error {
 	fmt.Fprintf(w, "Name:    %s\n", detail.Name)
 	fmt.Fprintf(w, "ID:      %s\n", detail.ID)
 	fmt.Fprintf(w, "Tasks:   %d\n", detail.TaskCount)
+	fmt.Fprintf(w, "Notes:   %d\n", detail.NoteCount)
 	fmt.Fprintf(w, "Created: %s\n", detail.CreatedAt)
 	if detail.UpdatedAt != "" {
 		fmt.Fprintf(w, "Updated: %s\n", detail.UpdatedAt)
@@ -412,7 +463,49 @@ func writeJSON(w io.Writer, v any) error {
 }
 
 func writeSuccess(w io.Writer, message string) {
-	if !isQuiet() {
+	switch {
+	case isQuiet():
+	case getOutputFormat() == FormatJSON:
+		_ = writeJSON(w, struct {
+			Message string `json:"message"`
+		}{message})
+	default:
 		fmt.Fprintln(w, message)
 	}
+}
+
+func writeRowResult(w io.Writer, project domain.Project, id, msg string) error {
+	if getOutputFormat() != FormatJSON {
+		writeSuccess(w, msg)
+		return nil
+	}
+	ci, ti, err := operations.LocateTask(&project, id)
+	if err != nil {
+		return err
+	}
+	images, err := attachmentStore()
+	if err != nil {
+		return err
+	}
+	return writeTaskDetail(w, project, ci, ti, images)
+}
+
+func writeCategoryResult(w io.Writer, project domain.Project, id, msg string) error {
+	if getOutputFormat() != FormatJSON {
+		writeSuccess(w, msg)
+		return nil
+	}
+	ci, err := project.FindCategoryByID(id)
+	if err != nil {
+		return err
+	}
+	return writeCategoryDetail(w, project, ci)
+}
+
+func writeProjectResult(w io.Writer, project domain.Project, msg string) error {
+	if getOutputFormat() != FormatJSON {
+		writeSuccess(w, msg)
+		return nil
+	}
+	return writeProjectDetail(w, project)
 }

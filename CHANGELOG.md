@@ -11,6 +11,11 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `gs` swaps a task's title and its description: the description's first line becomes the title, and the old title heads the rest of the description
 - In the app, the filter sheet has a Section row: pick one or more separators and the list shows only the rows under them. Every separator still draws, so you see where the hidden sections stand
 - In the app, Settings has a Sync row that says where the sync stands, `Synced 2 min ago` or `3 edits waiting`, and opens the sync sheet even when all is well, with a Sync now button. The time of the last sync survives a restart
+- `ordo task add --kind note` and `--kind separator` add a note or a separator, a separator with or without a label, and `ordo task edit --kind note` turns a task into a note heading the rows under it, `--kind task` back. Notes and separators answer by ID in `task show`, `edit`, `delete` and `move`, and completion offers them
+- `ordo task move` places a row as well as changing its category: `--parent <id>` nests it under a task or a note, which is how a task becomes what a sub-category was, `--top` lifts it to the top level, and `--before`/`--after <id>` put it next to another row
+- `ordo category move` reorders categories, with `--first`, `--last`, `--before`/`--after <name>` or `--up`/`--down [n]`
+- `ordo task`, `category` and `project delete` take `--yes` (`-y`) to delete without asking
+- `ordo categories` has a NOTES column, and the JSON of a category and a project has a `note_count` beside `task_count`
 
 ### Changed
 
@@ -23,6 +28,11 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - ordo.ilyasturki.com counts its visits with Umami, without cookies. The private build that `ordo serve` answers with sends nothing
 - In the web app, a separator whose section the filter leaves empty draws as the separator itself, and one whose rows the filter hides reads like a separator too, with `· 2 hidden` beside its label
 - In the TUI, a separator stays a real separator under a filter, even when the filter hides every row of its section: it adds, deletes, relabels, moves and takes a note or a separator under it as without a filter, with a faint `· 2 hidden` after its label. A new row the filter would hide stays in view, marked `(filtered out)`, until the cursor leaves it, instead of being refused. This replaces 0.15.2's one-line `── Done · 2 hidden` section
+- `ordo tasks` lists notes and separators in their place in the tree, each with its kind, so a task under a note no longer reads as under the task above. Under `-s` or `--priority` it also prints the rows a match sits under; `-j` lists the matches alone
+- Under `-j`, every add and edit prints the task, category or project it made or changed, with its `id`, and every other command that changes something prints `{"message": …}` instead of a line of text
+- A delete with nothing to answer its prompt, as in a script, fails and says to pass `--yes`, where it waited. The prompt goes to stderr, and `-f` stays as another name for `--yes`
+- In a folder linked to no project, a command that falls back to another project says so on stderr, naming it and `ordo project link`
+- `-C` reads `\/` as a `/` in a category name, as the markdown export writes it, so `-C 'CI\/CD'` names the category `CI/CD`
 
 ### Added
 

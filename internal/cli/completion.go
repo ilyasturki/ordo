@@ -84,11 +84,8 @@ func completeTasks(cmd *cobra.Command, args []string, toComplete string) ([]stri
 	}
 	var completions []string
 	for _, cat := range project.Categories {
-		for _, task := range cat.Tasks {
-			if !task.IsTask() {
-				continue
-			}
-			completions = append(completions, task.ID)
+		for _, row := range cat.Tasks {
+			completions = append(completions, row.ID)
 		}
 	}
 	return completions, cobra.ShellCompDirectiveNoFileComp
@@ -127,7 +124,7 @@ func completionProject() (domain.Project, error) {
 	if err != nil {
 		return domain.Project{}, err
 	}
-	return store.LoadProject(projectSelector(nil))
+	return store.LoadProject(projectSelector(nil, nil))
 }
 
 func completeStatuses(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
@@ -145,6 +142,10 @@ func completePriorities(cmd *cobra.Command, args []string, toComplete string) ([
 		names[i] = priorityName(p)
 	}
 	return names, cobra.ShellCompDirectiveNoFileComp
+}
+
+func completeKinds(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	return []string{"task", domain.KindNote, domain.KindSeparator}, cobra.ShellCompDirectiveNoFileComp
 }
 
 func completeExportFormats(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {

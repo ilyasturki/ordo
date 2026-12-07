@@ -76,7 +76,7 @@ func newTaskAttachCmd() *cobra.Command {
 				name = defaultName
 			}
 			var title, path string
-			err = withProject(projectSelector(nil), func(_ *data.Store, project *domain.Project) error {
+			err = withProject(projectSelector(cmd, nil), func(_ *data.Store, project *domain.Project) error {
 				ref, err := resolveTask(*project, args[0])
 				if err != nil {
 					return fmt.Errorf("task %q not found", args[0])
@@ -137,6 +137,11 @@ func newAttachmentsPathCmd() *cobra.Command {
 			store, err := attachmentStore()
 			if err != nil {
 				return err
+			}
+			if getOutputFormat() == FormatJSON {
+				return writeJSON(cmd.OutOrStdout(), struct {
+					Path string `json:"path"`
+				}{store.Dir()})
 			}
 			fmt.Fprintln(cmd.OutOrStdout(), store.Dir())
 			return nil
