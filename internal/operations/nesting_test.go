@@ -161,3 +161,18 @@ func TestSubCategoriesAreRefused(t *testing.T) {
 		t.Fatalf("categories = %+v", p.Categories)
 	}
 }
+
+func TestAnAddQueuedInASubCategoryIsGoneOnceItIsANote(t *testing.T) {
+	p := &domain.Project{Categories: []domain.Category{
+		{ID: "work", Name: "work"},
+		{ID: "meeting", Name: "meeting", LegacyParentID: "work", Tasks: []domain.Task{{ID: "said", Title: "said", Kind: domain.KindNote}}},
+	}}
+	domain.NormalizeNesting(p)
+	_, err := Apply(p, Op{Action: "task.add", New: "late", Cat: "meeting", Title: "late"})
+	if VerdictOf(err) != Gone {
+		t.Fatalf("err = %v, want gone", err)
+	}
+	if got := shape(p); !equal(got, []string{"meeting", ">said"}) {
+		t.Fatalf("shape = %v", got)
+	}
+}
