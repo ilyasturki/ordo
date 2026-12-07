@@ -285,42 +285,36 @@ private fun SeparatorRule(modifier: Modifier, color: Color = MaterialTheme.color
     Box(modifier.height(3.dp).background(color, CircleShape))
 }
 
-// The separator row's shape, quieter: its label and what the filter hides of its section.
+// The separator itself, with what the filter hides of its section beside its label; a tap shows those rows.
 @Composable
 fun SectionLine(line: Section, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
     val label = line.row.task.title
-    val count = when {
-        line.count == 0 -> ""
-        line.revealed -> "hide ${line.count}"
-        else -> "${line.count} hidden"
-    }
+    val count = if (line.revealed) "hide ${line.count}" else "${line.count} hidden"
     Row(
         modifier
             .fillMaxWidth()
-            .then(if (line.count > 0) Modifier.clickable(onClick = onClick) else Modifier)
-            .then(if (label == "" && count == "") Modifier.semantics { contentDescription = "Separator" } else Modifier)
+            .clickable(onClick = onClick)
             .padding(start = 20.dp, end = 16.dp)
             .height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (label != "" || count != "") {
-            SeparatorRule(Modifier.width(20.dp), color)
-            Spacer(Modifier.width(10.dp))
-            Text(
-                buildAnnotatedString {
-                    if (label != "") withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(label) }
-                    if (label != "" && count != "") append(" · ")
-                    append(count)
-                },
-                style = MaterialTheme.typography.titleSmall,
-                color = color,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.width(10.dp))
-        }
-        SeparatorRule(Modifier.weight(1f), color)
+        SeparatorRule(Modifier.width(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            buildAnnotatedString {
+                if (label != "") {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(label) }
+                    append(" · ")
+                }
+                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append(count) }
+            },
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.width(10.dp))
+        SeparatorRule(Modifier.weight(1f))
         if (line.row.task.tagColor != "") TagDot(line.row.task.tagColor, Modifier.padding(start = 12.dp))
     }
 }

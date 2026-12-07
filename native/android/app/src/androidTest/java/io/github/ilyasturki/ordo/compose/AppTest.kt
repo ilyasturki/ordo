@@ -318,12 +318,31 @@ class AppTest : AppFixture() {
     }
 
     @Test
-    fun theFilterRefusesASeparatorItWouldHide() {
+    fun underAFilterASeparatorIsAddedAndDrawnInItsPlace() {
         runBlocking { engine.setFilter(PID, Filter(statuses = setOf("completed"))) }
         scrollTo("Research")
         header("Research").performClick()
         compose.onNodeWithText("Add a separator").performClick()
-        compose.waitUntilAtLeastOneExists(hasText("Clear the filter to add a separator here"), 20_000)
+        compose.onNode(hasSetTextAction()).performTextInput("TEST Later")
+        compose.onNodeWithText("Add").performClick()
+        compose.waitUntil(20_000) { task("TEST Later")?.separator == true }
+        compose.onNodeWithTag("list").performScrollToNode(hasText("TEST Later", substring = true))
+    }
+
+    // The second header tap comes while the first sheet is still leaving, as a quick hand's does.
+    @Test
+    fun twoSeparatorsAddedInARowKeepTheirOrder() {
+        scrollTo("Research")
+        for (label in listOf("TEST One", "TEST Two")) {
+            header("Research").performClick()
+            compose.waitUntilAtLeastOneExists(hasText("Add a separator"), 5_000)
+            compose.onNodeWithText("Add a separator").performClick()
+            compose.onNode(hasSetTextAction()).performTextInput(label)
+            compose.onNodeWithText("Add").performClick()
+            compose.waitUntil(20_000) { task(label) != null }
+        }
+        val research = engine.state.value.project(PID)!!.project.categories.first { it.name == "Research" }
+        assertEquals(listOf("TEST One", "TEST Two"), research.tasks.take(2).map { it.title })
     }
 
     @Test

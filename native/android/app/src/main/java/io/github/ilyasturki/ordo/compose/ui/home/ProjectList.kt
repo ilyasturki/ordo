@@ -99,6 +99,8 @@ fun ProjectList(
     query: String = "",
     jump: String? = null,
     onJumped: () -> Unit = {},
+    added: String? = null,
+    onShown: () -> Unit = {},
 ) {
     val engine = LocalEngine.current
     val appScope = LocalAppScope.current
@@ -209,6 +211,20 @@ fun ProjectList(
         }
         if (at != null) listState.animateScrollToItem(at)
         jumped()
+    }
+
+    val shownAdded by rememberUpdatedState(onShown)
+    LaunchedEffect(added) {
+        val key = "t:${added ?: return@LaunchedEffect}"
+        val at = withTimeoutOrNull(5_000) { snapshotFlow { onScreen.indexOfFirst { it.key == key } }.first { it >= 0 } }
+        if (at != null) {
+            val info = listState.layoutInfo
+            val item = info.visibleItemsInfo.firstOrNull { it.index == at }
+            if (item == null || item.offset < info.viewportStartOffset || item.offset + item.size > info.viewportEndOffset) {
+                listState.animateScrollToItem(at)
+            }
+        }
+        shownAdded()
     }
 
     if (entry.project.categories.isEmpty()) {

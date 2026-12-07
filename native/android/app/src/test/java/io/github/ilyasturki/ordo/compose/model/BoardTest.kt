@@ -101,8 +101,8 @@ class BoardTest {
             shape(Board.lines(empty, Filter.NONE)),
         )
         assertEquals(
-            "a separator the filter hides stays as its line",
-            listOf("# A", "(no tasks)", "# B", "# B1 < B", "(no tasks)", "# C", "[s · 0]"),
+            "a separator whose section the filter leaves empty draws as itself",
+            listOf("# A", "(no tasks)", "# B", "# B1 < B", "(no tasks)", "# C", "s"),
             shape(Board.lines(empty, Filter(statuses = setOf(Status.TODO)))),
         )
     }
@@ -225,14 +225,37 @@ class BoardTest {
     }
 
     @Test
-    fun aLineAddedFirstMustShowUnderTheFilter() {
+    fun aNoteAddedMustShowUnderTheFilter() {
         val p = sections()
         val todo = Filter(statuses = setOf(Status.TODO))
-        assertTrue("t1 shares the first section", Board.addedLineShows(p.categories[0], todo, "note"))
-        assertFalse("s3 already ends the first section", Board.addedLineShows(p.categories[1], todo, "separator"))
-        assertFalse(Board.addedLineShows(p.categories[0], Filter(statuses = setOf(Status.CANCELLED)), "separator"))
-        assertTrue(Board.addedLineShows(p.categories[1], Filter.NONE, "separator"))
-        assertTrue(Board.addedLineShows(p.categories[1], Filter(categories = setOf("c2")), "separator"))
+        assertTrue("t1 shares the first section", Board.noteShows(p.categories[0], todo, ""))
+        assertFalse("s3 already ends the first section", Board.noteShows(p.categories[1], todo, ""))
+        assertTrue("after s3, t4 shares its section", Board.noteShows(p.categories[1], todo, "s3"))
+        assertFalse(Board.noteShows(p.categories[0], Filter(statuses = setOf(Status.CANCELLED)), ""))
+        assertTrue(Board.noteShows(p.categories[1], Filter.NONE, ""))
+        assertTrue(Board.noteShows(p.categories[1], Filter(categories = setOf("c2")), ""))
+    }
+
+    @Test
+    fun aSeparatorAddedUnderTheFilterDrawsInItsPlace() {
+        val b = sections().categories[1]
+        val added = sections().copy(categories = listOf(b.copy(tasks = listOf(task("s5", status = "", kind = "separator")) + b.tasks)))
+        val lines = Board.lines(added, Filter(statuses = setOf(Status.TODO)))
+        assertEquals(listOf("c:c2", "t:s5", "t:s3", "t:t4"), lines.map { it.key })
+        assertTrue("its empty section: the separator itself", lines[1] is Block)
+    }
+
+    @Test
+    fun linesAddedInARowKeepTheirOrder() {
+        val b = sections().categories[1]
+        assertEquals("the first goes first", "", Board.lineAfter(b, ""))
+        val one = b.copy(tasks = listOf(task("a", status = "", kind = "separator")) + b.tasks)
+        assertEquals("the next goes under it", "a", Board.lineAfter(one, "a"))
+        val two = one.copy(tasks = listOf(one.tasks[0], task("b", status = "", kind = "note")) + b.tasks)
+        assertEquals("b", Board.lineAfter(two, "b"))
+        val typed = two.copy(tasks = listOf(task("t0")) + two.tasks)
+        assertEquals("a task above it since: first again", "", Board.lineAfter(typed, "b"))
+        assertEquals("gone: first again", "", Board.lineAfter(b, "a"))
     }
 
     @Test

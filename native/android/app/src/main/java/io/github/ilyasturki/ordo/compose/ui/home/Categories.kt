@@ -90,7 +90,14 @@ private val categorySheetSaver = Saver<CategorySheet?, String>(
 )
 
 @Composable
-fun CategorySheets(entry: Entry, filter: Filter, sheet: CategorySheet, onSheet: (CategorySheet?) -> Unit) {
+fun CategorySheets(
+    entry: Entry,
+    filter: Filter,
+    sheet: CategorySheet,
+    lastLine: String = "",
+    onAdded: (String) -> Unit = {},
+    onSheet: (CategorySheet?) -> Unit,
+) {
     val engine = LocalEngine.current
     val scope = LocalAppScope.current
     val feedback = rememberFeedback()
@@ -112,6 +119,15 @@ fun CategorySheets(entry: Entry, filter: Filter, sheet: CategorySheet, onSheet: 
             null -> false
         }
     }
+    suspend fun addLine(cat: String, quiet: Boolean, op: (after: String) -> JsonObject): Boolean {
+        val after = entry.project.category(cat)?.let { Board.lineAfter(it, lastLine) }.orEmpty()
+        val a = engine.edit(pid, op(after), quiet = quiet)
+        if (a.applied) {
+            onAdded(a.row)
+            scope.launch { engine.setFolded(pid, cat, false) }
+        }
+        return a.applied
+    }
     when (sheet) {
         is CategorySheet.Menu -> {
             val cat = entry.project.category(sheet.cat) ?: return
@@ -128,20 +144,10 @@ fun CategorySheets(entry: Entry, filter: Filter, sheet: CategorySheet, onSheet: 
                         }
                     }
                 }
-                SheetAction(Icons.Separator, "Add a separator") {
-                    leave {
-                        if (!Board.addedLineShows(cat, filter, "separator")) {
-                            onSheet(null)
-                            feedback.reject()
-                            engine.say("Clear the filter to add a separator here")
-                        } else {
-                            onSheet(CategorySheet.NewSeparator(cat.id))
-                        }
-                    }
-                }
+                SheetAction(Icons.Separator, "Add a separator") { leave { onSheet(CategorySheet.NewSeparator(cat.id)) } }
                 SheetAction(Icons.Note, "Add a note") {
                     leave {
-                        if (!Board.addedLineShows(cat, filter, "note")) {
+                        if (!Board.noteShows(cat, filter, Board.lineAfter(cat, lastLine))) {
                             onSheet(null)
                             feedback.reject()
                             engine.say("Clear the filter to add a note here")
@@ -167,14 +173,10 @@ fun CategorySheets(entry: Entry, filter: Filter, sheet: CategorySheet, onSheet: 
             }
         })
         is CategorySheet.NewSeparator -> NameSheet("", "Separator label", "Add", blankAllowed = true, onDismiss = dismiss, onDone = { label, quiet ->
-            engine.edit(pid, Ops.separator(sheet.cat, "", label), quiet = quiet).applied.also {
-                if (it) scope.launch { engine.setFolded(pid, sheet.cat, false) }
-            }
+            addLine(sheet.cat, quiet) { Ops.separator(sheet.cat, it, label) }
         })
         is CategorySheet.NewNote -> NameSheet("", "Note", "Add", onDismiss = dismiss, onDone = { text, quiet ->
-            engine.edit(pid, Ops.note(sheet.cat, "", text), quiet = quiet).applied.also {
-                if (it) scope.launch { engine.setFolded(pid, sheet.cat, false) }
-            }
+            addLine(sheet.cat, quiet) { Ops.note(sheet.cat, it, text) }
         })
         is CategorySheet.Delete -> {
             val cat = entry.project.category(sheet.cat) ?: return
@@ -236,8 +238,9 @@ fun CategoriesScreen(pid: String, back: () -> Unit) {
         }
     }
 
+    var lastLine by rememberSaveable { mutableStateOf("") }
     sheet?.let { s ->
-        CategorySheets(entry, filter, s) { sheet = it }
+        CategorySheets(entry, filter, s, lastLine, onAdded = { lastLine = it }) { sheet = it }
     }
 }
 

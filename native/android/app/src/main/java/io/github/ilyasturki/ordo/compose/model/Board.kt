@@ -37,7 +37,7 @@ sealed interface Movable : Line {
 // A top-level row with the subtasks the filter shows: the unit a drag moves.
 data class Block(override val cat: String, override val row: Row, val children: List<Row>) : Movable
 
-// A separator the filter hides, drawn in its place; count is the rows of its run, which a peek of its ID reveals.
+// A separator whose rows the filter hides, drawn as a separator; count is the rows of its run, which a peek of its ID reveals.
 data class Section(override val cat: String, override val row: Row, val count: Int, val revealed: Boolean) : Movable
 
 data class Hidden(override val cat: String, val count: Int, val peeking: Boolean) : Line {
@@ -118,7 +118,12 @@ object Board {
                 val t = cat.tasks[i]
                 if (sections && t.separator && !shown[i]) {
                     val end = sectionEnd(cat.tasks, shown, i)
-                    val revealed = peek == t.id && end > i + 1
+                    if (end == i + 1) {
+                        out += Block(cat.id, row(t, cat, filter, held, hidden = false), emptyList())
+                        i = end
+                        continue
+                    }
+                    val revealed = peek == t.id
                     out += Section(cat.id, row(t, cat, filter, held, hidden = true), end - i - 1, revealed)
                     if (revealed) blocks(i + 1, end, true)
                     i = end
@@ -227,9 +232,18 @@ object Board {
         return shown
     }
 
-    // Whether a separator or a note the category's menu adds, first in cat, would show under the filter.
-    fun addedLineShows(cat: Category, filter: Filter, kind: String): Boolean =
-        shownRows(cat.copy(tasks = listOf(Task(id = "+", status = "", kind = kind)) + cat.tasks), filter)[0]
+    // Where a separator or a note the category's menu adds goes: after the line it added last while only lines stand above that one, so lines added in a row keep their order; first otherwise.
+    fun lineAfter(cat: Category, last: String): String {
+        val at = cat.tasks.indexOfFirst { it.id == last }
+        return if (at >= 0 && (0..at).all { cat.tasks[it].line }) last else ""
+    }
+
+    // Whether a note added after `after`, first in cat without one, would show under the filter.
+    fun noteShows(cat: Category, filter: Filter, after: String): Boolean {
+        val at = cat.tasks.indexOfFirst { it.id == after } + 1
+        val tasks = cat.tasks.toMutableList().apply { add(at, Task(id = "+", status = "", kind = "note")) }
+        return shownRows(cat.copy(tasks = tasks), filter)[at]
+    }
 
     // internal/operations HiddenSectionEnd, which J and K step over as one block.
     private fun sectionEnd(tasks: List<Task>, shown: BooleanArray, sep: Int): Int {

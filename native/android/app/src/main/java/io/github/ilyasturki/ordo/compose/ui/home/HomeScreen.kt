@@ -146,6 +146,9 @@ fun HomeScreen(open: (NavKey) -> Unit) {
     val focus = remember { mutableStateMapOf<String, String?>() }
     val jumps = LocalJump.current
     val landing = remember { mutableStateMapOf<String, String>() }
+    // The row a sheet just added, brought into sight once the list has it.
+    val added = remember { mutableStateMapOf<String, String>() }
+    var lastLine by rememberSaveable { mutableStateOf("") }
     val scrolled = remember { mutableStateMapOf<String, Boolean>() }
 
     val pager = rememberPagerState(initialPage = projects.indexOfFirst { it.id == state.prefs.current }.coerceAtLeast(0)) { projects.size }
@@ -169,22 +172,21 @@ fun HomeScreen(open: (NavKey) -> Unit) {
         }
     }
 
-    // Each kind in the focused category, refused as the header's sheet refuses a row the filter would hide.
+    // Each kind in the focused category, a note refused as the header's sheet refuses one the filter would hide.
     fun sheetFor(e: Entry, kind: AddKind): HomeSheet? {
         val cat = targetOf(e)
-        fun line(kind: String, open: (String) -> CategorySheet): HomeSheet? {
-            if (cat == null) return null
-            if (!Board.addedLineShows(cat, filterOf(e), kind)) {
-                feedback.reject()
-                engine.say("Clear the filter to add a $kind here")
-                return null
-            }
-            return HomeSheet.OfCategory(e.id, open(cat.id))
-        }
         return when (kind) {
             AddKind.TASK -> cat?.let { HomeSheet.Add(e.id, it.id) }
-            AddKind.NOTE -> line("note") { CategorySheet.NewNote(it) }
-            AddKind.SEPARATOR -> line("separator") { CategorySheet.NewSeparator(it) }
+            AddKind.NOTE -> when {
+                cat == null -> null
+                !Board.noteShows(cat, filterOf(e), Board.lineAfter(cat, lastLine)) -> {
+                    feedback.reject()
+                    engine.say("Clear the filter to add a note here")
+                    null
+                }
+                else -> HomeSheet.OfCategory(e.id, CategorySheet.NewNote(cat.id))
+            }
+            AddKind.SEPARATOR -> cat?.let { HomeSheet.OfCategory(e.id, CategorySheet.NewSeparator(it.id)) }
             AddKind.CATEGORY -> HomeSheet.OfCategory(e.id, CategorySheet.New(""))
             AddKind.PROJECT -> HomeSheet.NewProject
         }
@@ -337,6 +339,8 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                     onScrolled = { scrolled[entry.id] = it },
                     jump = landing[entry.id],
                     onJumped = { landing.remove(entry.id) },
+                    added = added[entry.id],
+                    onShown = { added.remove(entry.id) },
                     query = query,
                 )
             }
@@ -391,7 +395,10 @@ fun HomeScreen(open: (NavKey) -> Unit) {
             }
         }
         is HomeSheet.OfCategory -> entry(s.pid)?.let { e ->
-            CategorySheets(e, filterOf(e), s.sheet) { next -> sheet = next?.let { HomeSheet.OfCategory(e.id, it) } }
+            CategorySheets(e, filterOf(e), s.sheet, lastLine, onAdded = { id ->
+                lastLine = id
+                added[e.id] = id
+            }) { next -> sheet = next?.let { HomeSheet.OfCategory(e.id, it) } }
         }
         HomeSheet.NewProject -> NameSheet("", "New project", "Add", onDismiss = { sheet = null }, onDone = { name, _ ->
             val pid = engine.createProject(name)

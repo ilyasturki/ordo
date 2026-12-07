@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -18,8 +19,10 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -233,6 +236,22 @@ class SheetTest : AppFixture() {
         compose.waitUntilAtLeastOneExists(field, 20_000)
         compose.onNodeWithText("Add").performClick()
         compose.waitUntil(20_000) { engine.state.value.project(PID)!!.project.categories.first { it.name == "Feature" }.tasks.first().separator }
+    }
+
+    @Test
+    fun aSeparatorAddedAboveTheScreenScrollsIntoSight() {
+        val feature = engine.state.value.project(PID)!!.project.categories.first { it.name == "Feature" }
+        runBlocking { repeat(30) { engine.edit(PID, Ops.add(feature.id, "TEST row $it")) } }
+        val last = engine.state.value.project(PID)!!.project.categories.first { it.name == "Feature" }.tasks.last { !it.line }.title
+        compose.waitUntilAtLeastOneExists(hasTestTag("list"), 20_000)
+        compose.onNodeWithTag("list").performScrollToNode(hasText(last))
+        hold()
+        compose.onNodeWithText("Separator").performClick()
+        compose.waitUntilAtLeastOneExists(field, 20_000)
+        compose.onNode(field).performTextInput("TEST Up here")
+        compose.onNodeWithText("Add").performClick()
+        compose.waitUntil(20_000) { engine.state.value.project(PID)!!.project.categories.first { it.name == "Feature" }.tasks.first().title == "TEST Up here" }
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("TEST Up here").assertIsDisplayed() }.isSuccess }
     }
 
     @Test

@@ -370,20 +370,28 @@ fun KeyboardSheet(onLeave: suspend () -> Boolean, onGone: () -> Unit, content: @
             Modifier
                 .fillMaxSize()
                 .drawBehind { drawRect(scrim, alpha = presence) }
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        val menu = menus.open
-                        if (waitForUpOrCancellation() != null && !menu && menus.closedAt < down.uptimeMillis) leave(::drop)
-                    }
-                }
-                .semantics {
-                    contentDescription = "Close sheet"
-                    onClick {
-                        leave(::drop)
-                        true
-                    }
-                },
+                // A closing sheet's scrim lets taps through to the list, which would wait out the sheet's exit otherwise.
+                .then(
+                    if (closing) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .pointerInput(Unit) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown()
+                                    val menu = menus.open
+                                    if (waitForUpOrCancellation() != null && !menu && menus.closedAt < down.uptimeMillis) leave(::drop)
+                                }
+                            }
+                            .semantics {
+                                contentDescription = "Close sheet"
+                                onClick {
+                                    leave(::drop)
+                                    true
+                                }
+                            }
+                    },
+                ),
         )
         Surface(
             Modifier

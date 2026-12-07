@@ -14,6 +14,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Changed
 
 - In the TUI, every category header has one blank line above it and none under it, folded or open, so folded categories no longer stack one per row and an open category's rows start right under its name
+- In the app, separators draw as real separators under a filter: one whose rows the filter hides is drawn like any separator, with only its `2 hidden` count muted beside the label, instead of as a faint line, and one with nothing hidden under it is just the separator
 - ordo.ilyasturki.com counts its visits with Umami, without cookies. The private build that `ordo serve` answers with sends nothing
 - In the web app, a separator whose section the filter leaves empty draws as the separator itself, and one whose rows the filter hides reads like a separator too, with `· 2 hidden` beside its label
 - In the TUI, a separator stays a real separator under a filter, even when the filter hides every row of its section: it adds, deletes, relabels, moves and takes a note or a separator under it as without a filter, with a faint `· 2 hidden` after its label. A new row the filter would hide stays in view, marked `(filtered out)`, until the cursor leaves it, instead of being refused. This replaces 0.15.2's one-line `── Done · 2 hidden` section
@@ -35,6 +36,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- In the app, a separator added under a filter is added and drawn in its place, instead of being refused. Two separators added in a row keep the order you added them in, a tap right after adding one goes through to the list instead of being taken by the closing sheet, and a separator added out of sight scrolls into view
 - In the app, a project you put in a group joins that group's tabs at once, instead of keeping its old place until the app came back from the background
 
 ## [0.15.2] - 2026-11-22
