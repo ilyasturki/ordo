@@ -1,5 +1,11 @@
 package io.github.ilyasturki.ordo.compose.ui.task
 
+import kotlinx.serialization.json.JsonObject
+import io.github.ilyasturki.ordo.compose.ui.home.TaskRow
+import io.github.ilyasturki.ordo.compose.model.Row
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -333,9 +339,10 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
         }
     }
 
-    val parent = if (task.parentId != "") cat.tasks.firstOrNull { it.id == task.parentId } else null
+    val ancestors = generateSequence(cat.tasks.firstOrNull { it.id == task.parentId }) { a -> cat.tasks.firstOrNull { it.id == a.parentId } }
+        .toList().asReversed()
     val at = cat.tasks.indexOf(task)
-    val under = if (task.separator) emptyList() else cat.tasks.subList(at + 1, Board.blockEnd(cat.tasks, at))
+    val under = remember(cat, at) { if (task.separator) emptyList() else Board.under(cat, at) }
     val done = task.finished
 
     val bar = TopAppBarDefaults.pinnedScrollBehavior()
@@ -459,16 +466,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                 .imePadding()
                 .verticalScroll(scroll),
         ) {
-            if (parent != null) {
-                Text(
-                    if (task.note) "Under ${parent.title}" else "Subtask of ${parent.title}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clickable { open(TaskKey(pid, parent.id)) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
+            if (ancestors.isNotEmpty()) Breadcrumb(ancestors) { open(TaskKey(pid, it)) }
             TextField(
                 title,
                 { title = it.copy(text = it.text.replace("\n", " ")) },
@@ -599,19 +597,65 @@ private fun ImageButton(open: Boolean, setOpen: (Boolean) -> Unit, onPick: () ->
 }
 
 @Composable
-private fun Subtasks(pid: String, cat: String, task: Task, under: List<Task>, open: (NavKey) -> Unit) {
+private fun Subtasks(pid: String, cat: String, task: Task, under: List<Row>, open: (NavKey) -> Unit) {
     val engine = LocalEngine.current
     val scope = rememberCoroutineScope()
+    Column(Modifier.padding(top = 8.dp)) {
+        for (r in under) {
+            TaskRow(
+                r,
+                onCycle = { scope.launch { engine.edit(pid, Ops.cycle(r.task.id), quiet = Status.next(r.task.status) != Status.COMPLETED) } },
+                onOpen = { open(TaskKey(pid, r.task.id)) },
+            )
+        }
+        AddUnder(pid, "Add a subtask", { Icon(Icons.Subtask, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }) { Ops.add(cat, it, parent = task.id) }
+        AddUnder(pid, "Add a note", {
+            Box(Modifier.size(width = 10.dp, height = 2.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
+        }) { Ops.noteUnder(cat, task.id, it) }
+    }
+}
+
+// The rows this one sits under, outermost first; a tap opens one.
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Breadcrumb(ancestors: List<Task>, onOpen: (String) -> Unit) {
+    FlowRow(Modifier.padding(horizontal = 4.dp)) {
+        ancestors.forEachIndexed { i, a ->
+            if (i > 0) {
+                Text(
+                    "›",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            }
+            Text(
+                a.title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .clickable { onOpen(a.id) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+// Leaving the field or the page adds what it holds, with its Undo; a refused add gives the text back.
+@Composable
+private fun AddUnder(pid: String, hint: String, icon: @Composable () -> Unit, op: (String) -> JsonObject) {
+    val engine = LocalEngine.current
     val appScope = LocalAppScope.current
     val feedback = rememberFeedback()
     var text by rememberSaveable { mutableStateOf("") }
-    // Leaving the field or the page adds what it holds, with its Undo; a refused add gives the text back.
     fun add(quiet: Boolean) {
         val t = text.replace(space, " ").trim()
         if (t.isEmpty()) return
         text = ""
         appScope.launch(Dispatchers.Main) {
-            if (engine.edit(pid, Ops.add(cat, t, parent = task.id), quiet = quiet).applied) {
+            if (engine.edit(pid, op(t), quiet = quiet).applied) {
                 feedback.commit()
             } else {
                 if (text.isEmpty()) text = t
@@ -620,57 +664,25 @@ private fun Subtasks(pid: String, cat: String, task: Task, under: List<Task>, op
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { add(quiet = false) }
-    Column(Modifier.padding(top = 8.dp)) {
-        val depths = HashMap<String, Int>()
-        for (c in under) {
-            val depth = (depths[c.parentId] ?: -1) + 1
-            depths[c.id] = depth
-            val faded = c.note || c.finished
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { open(TaskKey(pid, c.id)) }
-                    .padding(start = 4.dp + 36.dp * depth, end = 16.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                if (c.note) {
-                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Note, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                } else {
-                    StatusIcon(c.status, { scope.launch { engine.edit(pid, Ops.cycle(c.id), quiet = Status.next(c.status) != Status.COMPLETED) } })
+    Row(Modifier.padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { icon() }
+        val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
+        // A TextField's own 16dp inset would put this text past the subtasks' titles.
+        BasicTextField(
+            text,
+            { text = it.replace("\n", " ") },
+            modifier = Modifier.weight(1f).padding(vertical = 12.dp).onFocusChanged { if (!it.isFocused) add(quiet = false) },
+            textStyle = style,
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            decorationBox = { field ->
+                Box {
+                    if (text.isEmpty()) Text(hint, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    field()
                 }
-                Text(
-                    c.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (faded) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    textDecoration = if (c.finished) TextDecoration.LineThrough else null,
-                    modifier = Modifier.padding(vertical = 12.dp),
-                )
-            }
-        }
-        Row(Modifier.padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(Icons.Subtask, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
-            // A TextField's own 16dp inset would put this text past the subtasks' titles.
-            BasicTextField(
-                text,
-                { text = it.replace("\n", " ") },
-                modifier = Modifier.weight(1f).padding(vertical = 12.dp).onFocusChanged { if (!it.isFocused) add(quiet = false) },
-                textStyle = style,
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                decorationBox = { field ->
-                    Box {
-                        if (text.isEmpty()) Text("Add a subtask", style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        field()
-                    }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { add(quiet = true) }),
-            )
-        }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { add(quiet = true) }),
+        )
     }
 }

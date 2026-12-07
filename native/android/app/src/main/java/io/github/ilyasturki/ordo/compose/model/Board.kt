@@ -1,6 +1,7 @@
 package io.github.ilyasturki.ordo.compose.model
 
 // childDone and childTotal count the tasks under the row at every depth, notes left out; parent says rows sit under it, tasks or notes.
+// rails[a] says the line of the row's ancestor at depth a runs on past it; open, that its own line starts at its icon.
 data class Row(
     val task: Task,
     val depth: Int = 0,
@@ -11,6 +12,8 @@ data class Row(
     val preview: String = "",
     val muted: Boolean = false,
     val folded: Boolean = false,
+    val rails: List<Boolean> = emptyList(),
+    val open: Boolean = false,
 )
 
 sealed interface Line {
@@ -36,7 +39,7 @@ sealed interface Movable : Line {
     override val key: String get() = "t:${row.task.id}"
 }
 
-// A top-level row with the rows under it that the filter and the folds show, in file order: the unit a drag moves.
+// A row at any depth; lifted, it carries the rows under it that the filter and the folds show, in file order.
 data class Block(override val cat: String, override val row: Row, val children: List<Row>) : Movable
 
 // A separator whose rows the filter hides, drawn as a separator; count is the rows of its run, which a peek of its ID reveals.
@@ -105,20 +108,11 @@ object Board {
                 while (i < to) {
                     val end = blockEnd(tasks, i)
                     if (shown[i] || revealed) {
-                        val children = ArrayList<Row>()
-                        var j = if (tasks[i].id in folds) end else i + 1
-                        while (j < end) {
-                            val next = blockEnd(tasks, j)
-                            if (shown[j] || revealed) {
-                                children += rowAt(j)
-                                j = if (tasks[j].id in folds) next else j + 1
-                            } else {
-                                j = next
-                            }
-                        }
-                        out += Block(cat.id, rowAt(i), children)
+                        out += Block(cat.id, rowAt(i), emptyList())
+                        i = if (tasks[i].id in folds) end else i + 1
+                    } else {
+                        i = end
                     }
-                    i = end
                 }
             }
             var hidden = 0
@@ -146,7 +140,39 @@ object Board {
             if (hidden > 0) out += Hidden(cat.id, hidden, peeking)
             if (out.size == first) out += NoTasks(cat.id)
         }
+        return railed(out)
+    }
+
+    // The thin lines: each open parent's runs from its icon to its last direct child shown.
+    fun railed(lines: List<Line>): List<Line> {
+        val out = lines.toMutableList()
+        val later = ArrayList<Boolean>()
+        for (i in out.indices.reversed()) {
+            val line = out[i]
+            if (line !is Block) {
+                later.clear()
+                continue
+            }
+            val d = line.row.depth
+            val rails = List(d) { later.getOrElse(it + 1) { false } }
+            val open = later.getOrElse(d + 1) { false }
+            if (rails != line.row.rails || open != line.row.open) out[i] = line.copy(row = line.row.copy(rails = rails, open = open))
+            while (later.size > d) later.removeAt(later.lastIndex)
+            while (later.size < d) later += false
+            later += true
+        }
         return out
+    }
+
+    // The lines once a row is lifted: it carries the rows shown under it.
+    fun lift(lines: List<Line>, key: String): List<Line> {
+        val i = lines.indexOfFirst { it.key == key }
+        val line = lines.getOrNull(i) as? Block ?: return lines
+        var end = i + 1
+        while (end < lines.size && (lines[end] as? Block)?.row?.depth?.let { it > line.row.depth } == true) end++
+        if (end == i + 1) return lines
+        val children = lines.subList(i + 1, end).map { (it as Block).row }
+        return lines.subList(0, i) + line.copy(children = children) + lines.subList(end, lines.size)
     }
 
     private fun foldedHeader(cat: Category): Header {
@@ -175,6 +201,7 @@ object Board {
         val q = query.trim()
         if (q == "") return lines
         val out = ArrayList<Line>()
+        val kept = matching(lines, q)
         var header: Header? = null
         var named = false
         for (line in lines) {
@@ -184,26 +211,34 @@ object Board {
                     named = contains(line.category.name, q)
                     if (named) out += line
                 }
-                is Block -> {
-                    val children = if (named) line.children else matching(line.children, q)
-                    if (named || children.isNotEmpty() || matches(line.row.task, q)) {
-                        if (!named) header?.let { out += it }
-                        header = null
-                        out += line.copy(children = children)
-                    }
+                is Block -> if (named || line.key in kept) {
+                    if (!named) header?.let { out += it }
+                    header = null
+                    out += line
                 }
                 is Section, is Hidden -> {}
                 is NoTasks -> if (named) out += line
             }
         }
-        return out
+        return railed(out)
     }
 
-    private fun matching(rows: List<Row>, query: String): List<Row> {
-        val keep = BooleanArray(rows.size) { matches(rows[it].task, query) }
-        val at = rows.withIndex().associate { it.value.task.id to it.index }
-        for (i in rows.indices.reversed()) if (keep[i]) at[rows[i].task.parentId]?.let { keep[it] = true }
-        return rows.filterIndexed { i, _ -> keep[i] }
+    // The rows that match, with every row they sit under.
+    private fun matching(lines: List<Line>, query: String): Set<String> {
+        val kept = HashSet<String>()
+        var under = Int.MAX_VALUE
+        for (line in lines.asReversed()) {
+            if (line !is Block) {
+                under = Int.MAX_VALUE
+                continue
+            }
+            val d = line.row.depth
+            if (d < under && under != Int.MAX_VALUE || matches(line.row.task, query)) {
+                kept += line.key
+                under = minOf(under, d)
+            }
+        }
+        return kept
     }
 
     private fun matches(task: Task, query: String): Boolean =
@@ -255,6 +290,23 @@ object Board {
         var end = sep + 1
         while (end < tasks.size && !shown[end] && !tasks[end].separator) end++
         return end
+    }
+
+    // The rows under tasks[i] as its page lists them, its children at depth 0, with their lines.
+    fun under(cat: Category, i: Int): List<Row> {
+        val tasks = cat.tasks
+        val depths = depths(tasks)
+        val lines = (i + 1 until blockEnd(tasks, i)).map { j ->
+            val end = blockEnd(tasks, j)
+            val below = tasks.subList(j + 1, end).filter { !it.line }
+            Block(cat.id, row(tasks[j], cat, Filter.NONE, emptySet(), hidden = false).copy(
+                depth = depths[j] - depths[i] - 1,
+                childDone = below.count { it.finished },
+                childTotal = below.size,
+                parent = end > j + 1,
+            ), emptyList())
+        }
+        return railed(lines).map { (it as Block).row }
     }
 
     // One past the last row under tasks[i], at every depth (internal/domain BlockEnd).

@@ -497,12 +497,38 @@ class AppTest : AppFixture() {
         val more = compose.onNodeWithContentDescription("More").getUnclippedBoundsInRoot()
         assertEquals("the image button sits in the top bar", more.top.value, image.top.value, 1f)
         val field = compose.onNodeWithText("Add a subtask", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("Check the edge")
-        compose.onAllNodes(hasSetTextAction()).onLast().performImeAction()
+        addUnder("Add a subtask", "Check the edge")
         compose.waitUntil(20_000) { task("Check the edge")?.parentId == task("Tap a row to focus it")?.id }
         compose.waitUntil(20_000) { compose.onAllNodes(hasText("Check the edge") and hasSetTextAction().not(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val title = compose.onNode(hasText("Check the edge") and hasSetTextAction().not(), useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertEquals(field.left.value, title.left.value, 1f)
+    }
+
+    // The empty field the hint sits in.
+    private fun addUnder(hint: String, text: String) {
+        val at = compose.onNodeWithText(hint, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val field = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().indexOfFirst { n ->
+            with(compose.density) { n.boundsInRoot.top.toDp() <= at.top && n.boundsInRoot.bottom.toDp() >= at.bottom }
+        }
+        compose.onAllNodes(hasSetTextAction())[field].performTextInput(text)
+        compose.onAllNodes(hasSetTextAction())[field].performImeAction()
+    }
+
+    @Test
+    fun aTaskPageAddsANoteUnderItAndNamesEveryRowAboveIt() {
+        val drag = task("Drag to reorder")!!
+        openTask("Drag to reorder")
+        compose.onNodeWithText("Web UI for the phone").assertExists()
+        addUnder("Add a note", "TEST a note under")
+        compose.waitUntil(20_000) { task("TEST a note under")?.let { it.parentId == drag.id && it.note } == true }
+        addUnder("Add a subtask", "TEST deep")
+        compose.waitUntil(20_000) { task("TEST deep")?.parentId == drag.id }
+        compose.waitUntilAtLeastOneExists(hasText("TEST deep") and hasSetTextAction().not(), 20_000)
+        compose.onNode(hasText("TEST deep") and hasSetTextAction().not()).performClick()
+        waitAcrossPages(hasText("›"))
+        compose.onNodeWithText("Drag to reorder").assertExists()
+        compose.onNodeWithText("Web UI for the phone").performClick()
+        waitAcrossPages(hasText("Pairing link login"))
     }
 
     @Test

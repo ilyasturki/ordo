@@ -68,16 +68,23 @@ class BoardTest {
         assertEquals(null, Board.target(Project(id = "p", name = "P"), Filter.NONE, null))
     }
 
-    private fun shape(lines: List<Line>): List<String> = lines.map {
-        when (it) {
-            is Header -> "# ${it.category.name}"
-            is Block -> listOf(it.row.task.id + if (it.row.muted) "~" else "")
-                .plus(it.children.map { c -> "  ".repeat(c.depth) + c.task.id + if (c.muted) "~" else "" })
-                .joinToString(",")
-            is Section -> "[${it.row.task.id} · ${it.count}${if (it.revealed) ", revealed" else ""}]"
-            is Hidden -> "(${it.count} hidden${if (it.peeking) ", peeking" else ""})"
-            is NoTasks -> "(no tasks)"
+    // A top-level row with the rows under it, indented by depth, as one entry.
+    private fun shape(lines: List<Line>): List<String> {
+        val out = ArrayList<String>()
+        for (it in lines) {
+            if (it is Block && it.row.depth > 0 && out.isNotEmpty()) {
+                out[out.lastIndex] += ",${"  ".repeat(it.row.depth)}${it.row.task.id}${if (it.row.muted) "~" else ""}"
+                continue
+            }
+            out += when (it) {
+                is Header -> "# ${it.category.name}"
+                is Block -> it.row.task.id + if (it.row.muted) "~" else ""
+                is Section -> "[${it.row.task.id} · ${it.count}${if (it.revealed) ", revealed" else ""}]"
+                is Hidden -> "(${it.count} hidden${if (it.peeking) ", peeking" else ""})"
+                is NoTasks -> "(no tasks)"
+            }
         }
+        return out
     }
 
     @Test
@@ -605,6 +612,43 @@ class BoardTest {
             listOf("# Deep", "r,  n,    x,      y~,      z,    k,  m~", "[sep · 1]", "(2 hidden, peeking)"),
             shape(Board.lines(deep, Filter(priorities = setOf("high")), peek = "c")),
         )
+    }
+
+    @Test
+    fun aRowsLinesRunWhileItsAncestorsHaveRowsBelowIt() {
+        val rows = rows(Board.lines(deep, Filter.NONE))
+        val want = mapOf(
+            "r" to (emptyList<Boolean>() to true),
+            "n" to (listOf(true) to true),
+            "x" to (listOf(true, true) to true),
+            "y" to (listOf(true, true, true) to false),
+            "z" to (listOf(true, true, false) to false),
+            "k" to (listOf(true, false) to false),
+            "m" to (listOf(false) to false),
+            "t" to (emptyList<Boolean>() to false),
+        )
+        for ((id, w) in want) assertEquals(id, w, rows.getValue(id).let { it.rails to it.open })
+        val folded = rows(Board.lines(deep, Filter.NONE, folds = setOf("n")))
+        assertFalse("a folded row draws no line down", folded.getValue("n").open)
+        assertEquals(listOf(false), folded.getValue("m").rails)
+    }
+
+    @Test
+    fun aLiftedRowCarriesTheRowsUnderIt() {
+        val lifted = Board.lift(Board.lines(deep, Filter.NONE), "t:n")
+        assertEquals(listOf("c:c", "t:r", "t:n", "t:m", "t:sep", "t:t"), lifted.map { it.key })
+        assertEquals(listOf("x", "y", "z", "k"), (lifted[2] as Block).children.map { it.task.id })
+        assertEquals("a row with nothing under it lifts alone", Board.lines(deep, Filter.NONE), Board.lift(Board.lines(deep, Filter.NONE), "t:m"))
+    }
+
+    @Test
+    fun aTaskPageListsTheRowsUnderItFromTheirOwnDepth() {
+        val under = Board.under(deep.categories[0], 0)
+        assertEquals(listOf("n" to 0, "x" to 1, "y" to 2, "z" to 2, "k" to 1, "m" to 0), under.map { it.task.id to it.depth })
+        assertEquals(listOf("n", "x"), under.filter { it.parent }.map { it.task.id })
+        assertEquals(listOf(true, true), under.first { it.task.id == "y" }.rails)
+        assertEquals(listOf(true, false), under.first { it.task.id == "z" }.rails)
+        assertEquals(emptyList<Row>(), Board.under(deep.categories[0], 8))
     }
 
     @Test

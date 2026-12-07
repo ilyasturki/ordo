@@ -68,10 +68,11 @@ object Ops {
         op("separator.add", "cat" to cat, "ids" to (if (after == "") emptyList() else listOf(after)), "title" to label)
     fun note(cat: String, after: String, text: String) =
         op("note.add", "cat" to cat, "ids" to (if (after == "") emptyList() else listOf(after)), "title" to text)
+    fun noteUnder(cat: String, parent: String, text: String) = op("note.add", "cat" to cat, "parent" to parent, "title" to text)
     fun delete(id: String) = op("task.delete", "ids" to listOf(id))
     fun move(id: String, cat: String) = op("task.move", "ids" to listOf(id), "cat" to cat)
-    fun place(id: String, cat: String, before: String) =
-        op("task.place", "ids" to listOf(id), "cat" to cat, "before" to before)
+    fun place(id: String, cat: String, before: String, parent: String = "") =
+        op("task.place", "ids" to listOf(id), "cat" to cat, "parent" to parent, "before" to before)
     fun categoryAdd(title: String) = op("category.add", "title" to title)
     fun versionNext(cat: String) = op("version.next", "cat" to cat)
     fun categoryRename(cat: String, title: String) = op("category.rename", "cat" to cat, "title" to title)

@@ -32,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -134,24 +136,25 @@ fun StatusIcon(status: String, onClick: () -> Unit, modifier: Modifier = Modifie
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TaskRow(row: Row, onCycle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier, onFold: (() -> Unit)? = null) {
+fun TaskRow(row: Row, onCycle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier, onFold: (() -> Unit)? = null, from: Int = 0) {
     val t = row.task
     if (t.separator) {
         SeparatorRow(t.title, t.tagColor, onOpen, modifier)
         return
     }
     if (t.note) {
-        NoteRow(row, onOpen, modifier, onFold)
+        NoteRow(row, onOpen, modifier.rails(row, from), onFold)
         return
     }
     val colors = MaterialTheme.colorScheme
     val done = t.finished
     Row(
         modifier
+            .rails(row, from)
             .fillMaxWidth()
             .alpha(if (row.muted) 0.5f else 1f)
             .clickable(onClick = onOpen)
-            .padding(start = 4.dp + INDENT * row.depth, end = 12.dp)
+            .padding(start = 4.dp + LEVEL * row.depth, end = 12.dp)
             .defaultMinSize(minHeight = 48.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -181,14 +184,13 @@ fun TaskRow(row: Row, onCycle: () -> Unit, onOpen: () -> Unit, modifier: Modifie
                 )
             }
             val pri = t.priority.takeIf { it != "" }
-            if (pri != null || row.childTotal > 0 || row.images > 0) {
+            if (pri != null || row.images > 0) {
                 FlowRow(
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (pri != null) PriorityChip(pri, done)
-                    if (row.childTotal > 0) MarkChip("${row.childDone}/${row.childTotal}", icon = Icons.Subtask)
                     if (row.images > 0) MarkChip(row.images.toString(), icon = Icons.Image)
                 }
             }
@@ -196,11 +198,42 @@ fun TaskRow(row: Row, onCycle: () -> Unit, onOpen: () -> Unit, modifier: Modifie
         if (t.tagColor != "") {
             Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) { TagDot(t.tagColor, Modifier.alpha(if (done) 0.5f else 1f)) }
         }
-        if (onFold != null && row.parent) FoldButton(row.folded, "subtasks of ${t.title}", onFold)
+        RowFold(row, "subtasks of ${t.title}", onFold)
     }
 }
 
-private val INDENT = 36.dp
+// A level's step: an open parent's line runs down its icon's middle, so its children's icons start there.
+val LEVEL = 24.dp
+
+// A folded parent counts the tasks it hides, beside its chevron; an open one shows its line instead.
+@Composable
+private fun RowFold(row: Row, name: String, onFold: (() -> Unit)?) {
+    if (row.folded && row.childTotal > 0) {
+        Box(Modifier.height(48.dp).padding(start = 8.dp), contentAlignment = Alignment.Center) {
+            MarkChip("${row.childDone}/${row.childTotal}")
+        }
+    }
+    if (onFold != null && row.parent) FoldButton(row.folded, name, onFold)
+}
+
+// The lines of the rows it sits under, from level `from` down: each ancestor's runs on past it until that one's last child, where it stops at the icon's middle.
+@Composable
+private fun Modifier.rails(row: Row, from: Int): Modifier {
+    if (row.depth <= from && !row.open) return this
+    val color = MaterialTheme.colorScheme.outlineVariant
+    return drawBehind {
+        val width = 1.dp.toPx()
+        val x = { level: Int -> (4.dp + LEVEL * level + 24.dp).toPx() }
+        val line = { level: Int, top: Float, bottom: Float -> drawLine(color, Offset(x(level), top), Offset(x(level), bottom), width) }
+        for (level in from until row.depth) {
+            when {
+                row.rails.getOrElse(level) { false } -> line(level, 0f, size.height)
+                level == row.depth - 1 -> line(level, 0f, 24.dp.toPx())
+            }
+        }
+        if (row.open) line(row.depth, 38.dp.toPx(), size.height)
+    }
+}
 
 @Composable
 fun TagDot(color: String, modifier: Modifier = Modifier) {
@@ -245,23 +278,30 @@ private fun SeparatorRow(label: String, tag: String, onOpen: () -> Unit, modifie
 private fun NoteRow(row: Row, onOpen: () -> Unit, modifier: Modifier, onFold: (() -> Unit)?) {
     val t = row.task
     val color = MaterialTheme.colorScheme.onSurfaceVariant
+    // A note holding rows reads as their heading.
+    val heading = row.parent
+    val ink = if (heading) MaterialTheme.colorScheme.onSurface else color
     Row(
         modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
-            .padding(start = 4.dp + INDENT * row.depth, end = 12.dp)
+            .padding(start = 4.dp + LEVEL * row.depth, end = 12.dp)
             .defaultMinSize(minHeight = 48.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(width = 10.dp, height = 2.dp).background(color, CircleShape))
+            Box(Modifier.size(width = 10.dp, height = 2.dp).background(ink, CircleShape))
         }
         Column(
             Modifier
                 .weight(1f)
                 .padding(top = 14.dp, bottom = 14.dp, end = 4.dp),
         ) {
-            Text(t.title, style = MaterialTheme.typography.bodyMedium, color = color)
+            Text(
+                t.title,
+                style = if (heading) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                color = ink,
+            )
             if (row.preview != "") {
                 Text(
                     row.preview,
@@ -276,7 +316,7 @@ private fun NoteRow(row: Row, onOpen: () -> Unit, modifier: Modifier, onFold: ((
         if (t.tagColor != "") {
             Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) { TagDot(t.tagColor) }
         }
-        if (onFold != null && row.parent) FoldButton(row.folded, "rows under ${t.title}", onFold)
+        RowFold(row, "rows under ${t.title}", onFold)
     }
 }
 

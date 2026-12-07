@@ -56,12 +56,14 @@ class ListTest : AppFixture() {
         runBlocking { engine.edit(PID, Ops.add(feature.id, "Hold a row", parent = under.id), quiet = true) }
         scrollTo("Hold a row")
         fun left(title: String) = compose.onNodeWithText(title, useUnmergedTree = true).getBoundsInRoot().left
-        assertEquals(36f, (left("Drag to reorder") - left("Web UI for the phone")).value, 0.5f)
-        assertEquals(36f, (left("Hold a row") - left("Drag to reorder")).value, 0.5f)
+        assertEquals(24f, (left("Drag to reorder") - left("Web UI for the phone")).value, 0.5f)
+        assertEquals(24f, (left("Hold a row") - left("Drag to reorder")).value, 0.5f)
         compose.onNodeWithContentDescription("Fold subtasks of Drag to reorder").assertExists()
+        assertTrue("an open parent shows no count", gone("1/4"))
         compose.onNodeWithContentDescription("Fold subtasks of Web UI for the phone").performClick()
         compose.waitUntil(20_000) { gone("Drag to reorder") && gone("Hold a row") }
         compose.onNodeWithText("Web UI for the phone").assertExists()
+        compose.onNodeWithText("1/4", useUnmergedTree = true).assertExists()
     }
 
     @Test

@@ -88,43 +88,51 @@ class DropLandsAsShownTest {
             val project = Project.parse(raw)
             for (v in views) {
                 val lines = Board.lines(project, v.filter, v.peek, folds = v.folds)
-                for (block in lines.filterIsInstance<Movable>()) {
-                    for ((t, over) in lines.withIndex()) {
+                for (line in lines.filterIsInstance<Movable>()) {
+                    val lifted = Board.lift(lines, line.key)
+                    val block = lifted.first { it.key == line.key } as Movable
+                    val under = shape(lines).toSet() - shape(lifted).toSet()
+                    val depth = (block as? Block)?.row?.depth ?: 0
+                    for ((t, over) in lifted.withIndex()) {
                         if (over.key == block.key || !swappable(over, t)) continue
-                        val what = "$file ${v.name}: ${block.row.task.title} onto ${over.key}"
-                        val order = moved(lines, block.key, over.key)!!
-                        val drop = dropPlace(order, block, lines)
-                        val op = drop?.op
-                        if (shape(order) == shape(lines)) {
-                            if (op != null) failures += "$what: sends $op for an order it didn't change"
-                            continue
+                        val order = moved(lifted, block.key, over.key)!!
+                        for (d in depths(order, block)) {
+                            val what = "$file ${v.name}: ${block.row.task.title} onto ${over.key} at depth $d"
+                            val drop = dropPlace(order, block, lifted, d)
+                            val op = drop?.op
+                            if (shape(order) == shape(lifted) && d == depth) {
+                                if (op != null) failures += "$what: sends $op for an order it didn't change"
+                                continue
+                            }
+                            if (drop == null || op == null) {
+                                failures += "$what: sends nothing"
+                                continue
+                            }
+                            drops++
+                            core.open(raw)
+                            val answer = core.perform(PID, op)
+                            if (!answer.applied) {
+                                failures += "$what: $op answered ${answer.status}"
+                                continue
+                            }
+                            val folds = v.folds - drop.unfold
+                            val held = if (v.filter.active && block is Block) project.lineage(block.row.task.id) else emptySet()
+                            val editedProject = Project.parse(core.project(PID))
+                            val edited = Board.lines(editedProject, v.filter, v.peek, held, folds)
+                            val laid = Board.lines(project.placed(drop), v.filter, v.peek, held, folds)
+                            if (names(laid) != names(edited)) failures += "$what: the release lays out ${names(laid)}, the edit leaves ${names(edited)}"
+                            val landedAt = edited.firstOrNull { it.key == block.key } as? Block
+                            if (landedAt != null && landedAt.row.depth != d) failures += "$what: lands at depth ${landedAt.row.depth}"
+                            // A peek reveals the rows its line counts: a separator the drop turns plain, or into a line, takes rows out of its reach or into it.
+                            val peeked = shape(lines).toSet() - shape(Board.lines(project, v.filter, folds = v.folds)).toSet() - block.key - under
+                            val revealed = shape(edited).toSet() - shape(Board.lines(editedProject, v.filter, null, held, folds)).toSet()
+                            val after = shape(edited).filter { (it !in revealed || it in shape(order)) && it !in under }
+                            val shown = shape(order) - (peeked - after.toSet())
+                            val landed = if (drop.unfold != "") after.filter { it in shown } else after
+                            val above = { s: List<String> -> s.getOrNull(s.indexOf(block.key) - 1) }
+                            val title = { s: List<String> -> s.map { k -> lines.first { it.key == k }.let { names(listOf(it)).single() } } }
+                            if (landed != shown || above(landed) != above(shown)) failures += "$what: shown ${title(shown)}, landed ${names(edited.filter { it is Header || it is Movable })}"
                         }
-                        if (drop == null || op == null) {
-                            failures += "$what: sends nothing"
-                            continue
-                        }
-                        drops++
-                        core.open(raw)
-                        val answer = core.perform(PID, op)
-                        if (!answer.applied) {
-                            failures += "$what: $op answered ${answer.status}"
-                            continue
-                        }
-                        val folds = if (drop.unfold) v.folds - drop.cat else v.folds
-                        val held = if (v.filter.active && block is Block) setOf(block.row.task.id) else emptySet()
-                        val editedProject = Project.parse(core.project(PID))
-                        val edited = Board.lines(editedProject, v.filter, v.peek, held, folds)
-                        val laid = Board.lines(project.placed(drop), v.filter, v.peek, held, folds)
-                        if (names(laid) != names(edited)) failures += "$what: the release lays out ${names(laid)}, the edit leaves ${names(edited)}"
-                        // A peek reveals the rows its line counts: a separator the drop turns plain, or into a line, takes rows out of its reach or into it.
-                        val peeked = shape(lines).toSet() - shape(Board.lines(project, v.filter, folds = v.folds)).toSet() - block.key
-                        val revealed = shape(edited).toSet() - shape(Board.lines(editedProject, v.filter, null, held, folds)).toSet()
-                        val after = shape(edited).filter { it !in revealed || it in shape(order) }
-                        val shown = shape(order) - (peeked - after.toSet())
-                        val landed = if (drop.unfold) after.filter { it in shown } else after
-                        val above = { s: List<String> -> s.getOrNull(s.indexOf(block.key) - 1) }
-                        val title = { s: List<String> -> s.map { k -> lines.first { it.key == k }.let { names(listOf(it)).single() } } }
-                        if (landed != shown || above(after) != above(shown)) failures += "$what: shown ${title(shown)}, landed ${names(edited.filter { it is Header || it is Movable })}"
                     }
                 }
             }

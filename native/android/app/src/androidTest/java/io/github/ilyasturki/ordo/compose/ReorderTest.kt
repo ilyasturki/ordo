@@ -37,6 +37,9 @@ private const val WEB = "Web UI for the phone"
 private const val EXPORT = "Export a project as Markdown"
 private const val LATER = "Later"
 private const val RECURRING = "Recurring tasks"
+private const val SHARED = "Shared action layer"
+private const val PAIRING = "Pairing link login"
+private const val DRAG = "Drag to reorder"
 private const val CURSOR = "Cursor jumps after a sync reload"
 private const val WRAPPED = "Wrapped titles overflow the tag column"
 private const val CRASH = "Crash on an empty clipboard"
@@ -189,12 +192,32 @@ class ReorderTest : AppFixture(listOf("Ordo", "Spare")) {
     }
 
     @Test
-    fun aSubtaskLiftsItsParentsBlock() {
+    fun aSubtaskMovesAloneAndALevelLeftTakesItOutOfItsParent() {
         featureTop()
-        val me = block(WEB)
-        drag(WEB, block(EXPORT).endInclusive - me.endInclusive, by = "Pairing link login")
-        waitFor(listOf(EXPORT, WEB, LATER, RECURRING)) { rows("Feature") }
-        assertEquals(listOf("Shared action layer", "Pairing link login", "Drag to reorder"), subtasks(WEB))
+        drag(PAIRING, span(row(DRAG))!!.endInclusive - span(row(PAIRING))!!.endInclusive, dx = -px(24f))
+        waitFor(listOf(WEB, PAIRING, EXPORT, LATER, RECURRING)) { rows("Feature") }
+        assertEquals(listOf(SHARED, DRAG), subtasks(WEB))
+    }
+
+    @Test
+    fun aLevelRightPutsARowUnderTheRowAboveAtAnyDepth() {
+        featureTop()
+        drag(EXPORT, 0f, dx = px(24f))
+        waitFor(listOf(SHARED, PAIRING, DRAG, EXPORT)) { subtasks(WEB) }
+        drag(EXPORT, 0f, dx = px(24f))
+        waitFor(listOf(EXPORT)) { subtasks(DRAG) }
+        assertEquals(listOf(WEB, LATER, RECURRING), rows("Feature"))
+    }
+
+    @Test
+    fun aRowDroppedIntoAFoldedRowLandsLastUnderItAndUnfoldsIt() {
+        runBlocking { engine.setFolded(PID, task(WEB)!!.id, true) }
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Unfold subtasks of $WEB"), 20_000)
+        featureTop()
+        val export = span(row(EXPORT))!!
+        drag(RECURRING, export.start - span(row(RECURRING))!!.start, dx = px(24f))
+        waitFor(listOf(SHARED, PAIRING, DRAG, RECURRING)) { subtasks(WEB) }
+        waitFor(emptySet<String>()) { engine.state.value.views[PID]!!.folds }
     }
 
     @Test
