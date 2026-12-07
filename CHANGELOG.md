@@ -4,8 +4,11 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-07
+
 ### Added
 
+- A note takes a description and images, as a task does: in the TUI with the same keys, the `¶` mark and the description row, on a note's page in the app and the web, and in a markdown export or import. `c` and the app's ⋮ keep the description when a task becomes a note and back, and the rows under it stay under it. A server from before 0.16 refuses a note's description
 - Renaming a category to a taken name that ends in a number, as in `Sprint 3`, also offers the next free number up and down, in the TUI, the phone and the web
 - A cut pasted in another project moves the rows out of the project they were cut from, with their subtasks, descriptions and tags; `u` puts them back there
 - `gs` swaps a task's title and its description: the description's first line becomes the title, and the old title heads the rest of the description
@@ -16,9 +19,15 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo category move` reorders categories, with `--first`, `--last`, `--before`/`--after <name>` or `--up`/`--down [n]`
 - `ordo task`, `category` and `project delete` take `--yes` (`-y`) to delete without asking
 - `ordo categories` has a NOTES column, and the JSON of a category and a project has a `note_count` beside `task_count`
+- In the web app, the filter sheet has a Section row: pick separators to see only the rows under them. Every separator still shows, the others with the count of rows they hide
+- In the TUI, the filter has a Section row: pick separators to see only the rows under them
+- In the TUI, a category can have a filter of its own, by status, priority or tag, that leaves the other categories whole: the filter's `Only in <category>` row, or `gf` on any row of it, opens it, and the category's header reads `[filtered]`. It is kept in the project's view file as `filter.per_category`
+- In the TUI, `J` and `K` move a task or a visual selection into a folded category instead of refusing: the category opens, and the opposite `J`/`K` right after takes the rows back out and folds it again, while any other key keeps it open. One `u` takes back the move and the unfold together
 
 ### Changed
 
+- A project saved with a row nested deeper than one level, or with a note that holds rows or sits under one, is stamped schema 5: an ordo before this version refuses to open it and says to upgrade, so update every device before editing such a project on one of them. A project without that keeps opening in older versions. The app and the web app must be updated together with `ordo serve`: the sync protocol is now 2, and an older one is told to update
+- `-` adds a note and `_` a separator, in the TUI and on the web's keyboard, the other way round from before; `o` still adds a note
 - In the TUI, every category header has one blank line above it and none under it, folded or open, so folded categories no longer stack one per row and an open category's rows start right under its name
 - In the app, separators draw as real separators under a filter: one whose rows the filter hides is drawn like any separator, with only its `2 hidden` count muted beside the label, instead of as a faint line, and one with nothing hidden under it is just the separator
 - A task or a note now holds tasks and notes, as deep as you like, where a task held one level of subtasks. `>` nests a row one level under the one above it and `<` takes it back out one level, in the TUI, the app and the web. A parent task keeps its own status and counts the tasks under it at every depth. Deleting or cutting a row takes everything under it. The markdown export indents each level and the import reads it back
@@ -28,7 +37,6 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - Sub-categories are gone: a category holds rows, not categories. A file that has some opens with each one as a note in its parent category, after the category's own rows, with the sub-category's rows under it, so a meeting's sub-category becomes a note holding that meeting's notes and to-dos. A separator inside a sub-category becomes a note holding its section when it has a label, and goes when it has none. A fold on the sub-category stays on its note, and a filter on it is dropped. `gA`, `ordo category add --parent`, the app's "Add sub-category" and the second level of the categories screens are gone with them, and category names are now unique in the whole project
 - In the web app, rows show their tree at any depth: each level steps in, and a thin line runs from an open row down to its last row, as on the phone. A folded row counts the done tasks under it, and a note holding rows reads as a heading, its fold button saying "rows under". Dragging a row lifts the rows under it with it, and dragging it sideways nests it under the row above or takes it back out. A task's page lists every row under it, adds a subtask or a note at any level, and shows the rows it sits under as links at its top
 - Under a status or priority filter a note always shows, with the notes under it; the tasks under it are filtered like any task, and a row that shows keeps the rows it sits under on screen. A tag filter or the search still hides a note
-- A project saved with a row nested deeper than one level, or with a note that holds rows or sits under one, is stamped schema 5: an ordo before this version refuses to open it and says to upgrade, so update every device before editing such a project on one of them. A project without that keeps opening in older versions. The app and the web app must be updated together with `ordo serve`: the sync protocol is now 2, and an older one is told to update
 - ordo.ilyasturki.com counts its visits with Umami, without cookies. The private build that `ordo serve` answers with sends nothing
 - In the web app, a separator whose section the filter leaves empty draws as the separator itself, and one whose rows the filter hides reads like a separator too, with `· 2 hidden` beside its label
 - In the TUI, a separator stays a real separator under a filter, even when the filter hides every row of its section: it adds, deletes, relabels, moves and takes a note or a separator under it as without a filter, with a faint `· 2 hidden` after its label. A new row the filter would hide stays in view, marked `(filtered out)`, until the cursor leaves it, instead of being refused. This replaces 0.15.2's one-line `── Done · 2 hidden` section
@@ -38,13 +46,6 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In a folder linked to no project, a command that falls back to another project says so on stderr, naming it and `ordo project link`
 - `-C` reads `\/` as a `/` in a category name, as the markdown export writes it, so `-C 'CI\/CD'` names the category `CI/CD`
 
-### Added
-
-- In the web app, the filter sheet has a Section row: pick separators to see only the rows under them. Every separator still shows, the others with the count of rows they hide
-- In the TUI, the filter has a Section row: pick separators to see only the rows under them
-- In the TUI, a category can have a filter of its own, by status, priority or tag, that leaves the other categories whole: the filter's `Only in <category>` row, or `gf` on any row of it, opens it, and the category's header reads `[filtered]`. It is kept in the project's view file as `filter.per_category`
-- In the TUI, `J` and `K` move a task or a visual selection into a folded category instead of refusing: the category opens, and the opposite `J`/`K` right after takes the rows back out and folds it again, while any other key keeps it open. One `u` takes back the move and the unfold together
-
 ### Fixed
 
 - In the app, the description you are typing keeps its text, its cursor and the cursor's line on screen across a rotation, a resize into split screen, a switch to another app and back, the app being closed in the background, and the keyboard going down and up. In a long description the line you type on stays above the keyboard, without the empty band that sat between them, and a description changed on another device while you scroll keeps the line you were reading in place
@@ -52,8 +53,6 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the app, a project you put in a group joins that group's tabs at once, instead of keeping its old place until the app came back from the background
 - In the web app, a project put in a group joins the other projects of that group in the side list and the tabs, instead of keeping its place and showing the group's name a second time until a reload
 - In the web app, a second separator added in a row under a filter is no longer refused with "Clear the filter to add a separator here"
-- A note takes a description and images, as a task does: in the TUI with the same keys, the `¶` mark and the description row, on a note's page in the app and the web, and in a markdown export or import. `c` and the app's ⋮ keep the description when a task becomes a note and back, and the rows under it stay under it. A server from before 0.16 refuses a note's description
-- `-` adds a note and `_` a separator, in the TUI and on the web's keyboard, the other way round from before; `o` still adds a note
 - In the TUI, a second separator added in a row under a filter is no longer refused with "Clear the filter to add a separator here"
 
 ## [0.15.2] - 2026-11-22
@@ -716,7 +715,8 @@ phasionary is now ordo. The binary, the Go module, the `ORDO_*` variables and th
 
 First tagged release: a TUI and CLI over one JSON file per project, with categories, priorities, statuses, time estimates, a project picker, markdown import and export, and a Nix flake.
 
-[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.15.2...HEAD
+[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/ilyasturki/ordo/compare/v0.15.2...v0.16.0
 [0.15.2]: https://github.com/ilyasturki/ordo/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/ilyasturki/ordo/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/ilyasturki/ordo/compare/v0.14.3...v0.15.0
