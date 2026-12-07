@@ -13,6 +13,7 @@ keys enter
 frame typing inside
 keys enter
 saved filled
+frame chain ended
 keys j g A
 type Retro
 keys esc
@@ -58,6 +59,31 @@ saved undone
   [x] Foxtrot
 # Done
   [x] Golf
+-- frame chain ended --
+  ■ Board
+
+  ▼ Inbox [/]
+    [ ] Alpha
+    [/] ▲ Beta
+     -  Standup
+     ├─ [ ] ask Sam
+>    └─ [ ] ship it
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+     -  A note
+    [ ] Delta
+     └─ [x] Delta child
+
+  ▼ Later [/]
+    [ ] Echo
+    [x] Foxtrot
+
+  ▼ Done [x]
+    [x] Golf
+
+
+
+? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
 -- saved esc stops --
 # Inbox
   [ ] Alpha
@@ -66,8 +92,8 @@ saved undone
     [ ] ask Sam
     [ ] ship it
   ---
-  [x] Gamma
   - Retro
+  [x] Gamma
   - A note
   [ ] Delta
     [x] Delta child

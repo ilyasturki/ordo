@@ -154,6 +154,14 @@ func (m *model) startAddingHeading() {
 	}
 }
 
+func (m *model) rowAbove() string {
+	pos, ok := m.selectedPosition()
+	if !ok || pos.TaskIndex <= 0 {
+		return ""
+	}
+	return m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex-1].ID
+}
+
 func (m *model) startAddingInside(parentID string) {
 	ci, pi, err := operations.LocateTask(&m.project, parentID)
 	if err != nil {
@@ -269,9 +277,14 @@ func (m *model) handleEditKey(msg tea.KeyPressMsg) tea.Cmd {
 	switch msg.String() {
 	case "enter":
 		fills, typed := m.ui.Edit.fills, strings.TrimSpace(m.ui.Edit.input.Value()) != ""
+		above := m.rowAbove()
 		m.finishEditing()
-		if fills != "" && typed && !m.ui.Modes.IsEdit() {
+		switch {
+		case fills == "" || m.ui.Modes.IsEdit():
+		case typed:
 			m.startAddingInside(fills)
+		case above != "":
+			m.selectRowOf(above)
 		}
 		return nil
 	case "esc":
