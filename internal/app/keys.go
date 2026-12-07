@@ -133,7 +133,7 @@ var normalBindings = []keyBinding{
 	{keys: []string{"d"}, desc: "delete", section: sectionTasks,
 		action: void((*model).deleteSelected)},
 
-	{keys: []string{"J"}, display: "J / K", desc: "move item down / up", section: sectionOrganise,
+	{keys: []string{"J"}, display: "J / K", desc: "move item down / up, opening a fold", section: sectionOrganise,
 		action: func(m *model) tea.Cmd { m.moveSelectedRow(+1); return nil }},
 	{keys: []string{"K"}, section: sectionOrganise,
 		action: func(m *model) tea.Cmd { m.moveSelectedRow(-1); return nil }},

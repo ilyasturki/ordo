@@ -755,6 +755,16 @@ func (f *FoldState) Toggle(id string) {
 	f.folded[id] = true
 }
 
+func (f *FoldState) Set(ids []string, folded bool) {
+	for _, id := range ids {
+		if folded {
+			f.folded[id] = true
+		} else {
+			delete(f.folded, id)
+		}
+	}
+}
+
 func (f *FoldState) FoldAll(categoryIDs []string) {
 	for _, id := range categoryIDs {
 		f.folded[id] = true

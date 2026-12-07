@@ -223,7 +223,12 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		m.ui.Screen.StatusMsg = ""
 		span, shown := m.shownCursorSpan()
+		unfolded := m.ui.Unfolded
 		next, cmd := m.handleKeyMsg(msg)
+		if nm, ok := next.(model); ok && unfolded != nil && nm.ui.Unfolded == unfolded {
+			nm.ui.Unfolded = nil
+			next = nm
+		}
 		if shown {
 			next = followCursorSpan(next, span)
 		}

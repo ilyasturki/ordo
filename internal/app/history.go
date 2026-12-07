@@ -17,6 +17,8 @@ type historyEntry struct {
 	rebased   int // outside changes carried onto project, counted from the session's first
 	// What the step from this entry to the state after it took out of another project's file.
 	away *awayMove
+	// opened and closed are the folds the step opened or closed, which undo turns back.
+	opened, closed []string
 }
 
 type outsideChange struct{ mine, merged domain.Project }
@@ -197,10 +199,12 @@ func (m *model) undo() {
 	current := m.snapshotEntry()
 	current.away = entry.away
 	m.ui.History.undo = m.ui.History.undo[:n]
+	current.opened, current.closed = entry.opened, entry.closed
 	m.ui.History.redo = append(m.ui.History.redo, current)
 	m.ui.History.pendingRedo = nil
 	m.ui.History.carry(&entry)
 	m.ui.History.trim()
+	m.turnFolds(entry.closed, entry.opened)
 	m.applyHistoryEntry(entry)
 	// storeTaskUpdate may have set "Save failed: …"; keep that user-visible
 	// instead of overwriting it with the optimistic "Undid change" message.
@@ -225,10 +229,12 @@ func (m *model) redo() {
 	current := m.snapshotEntry()
 	current.away = entry.away
 	m.ui.History.redo = m.ui.History.redo[:n]
+	current.opened, current.closed = entry.opened, entry.closed
 	m.ui.History.undo = append(m.ui.History.undo, current)
 	m.ui.History.pendingRedo = nil
 	m.ui.History.carry(&entry)
 	m.ui.History.trim()
+	m.turnFolds(entry.opened, entry.closed)
 	m.applyHistoryEntry(entry)
 	if m.ui.Screen.StatusMsg == "" {
 		m.ui.Screen.StatusMsg = "Redid change"
@@ -246,4 +252,14 @@ func (m *model) applyHistoryEntry(e historyEntry) {
 	}
 	m.ensureVisible()
 	m.storeTaskUpdate()
+}
+
+func (m *model) turnFolds(open, close []string) {
+	m.ui.Unfolded = nil
+	if len(open) == 0 && len(close) == 0 {
+		return
+	}
+	m.ui.Fold.Set(open, false)
+	m.ui.Fold.Set(close, true)
+	m.saveFoldState()
 }

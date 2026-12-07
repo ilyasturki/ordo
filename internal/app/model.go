@@ -122,13 +122,15 @@ type UIState struct {
 	Options       OptionsState
 	Filter        FilterState
 	Fold          FoldState
-	ExternalEdit  ExternalEditState
-	URLPicker     components.URLPickerState
-	YankPicker    components.YankPickerState
-	Help          HelpState
-	Info          InfoState
-	Changelog     InfoState
-	Clipboard     ClipboardState
+	// Unfolded is the fold the last J/K opened to move in; the opposite J/K right after closes it again.
+	Unfolded     *autoUnfold
+	ExternalEdit ExternalEditState
+	URLPicker    components.URLPickerState
+	YankPicker   components.YankPickerState
+	Help         HelpState
+	Info         InfoState
+	Changelog    InfoState
+	Clipboard    ClipboardState
 	// Writes of Clipboard.Text not yet answered: until they land, p trusts the copy unread.
 	ClipboardWrites int
 	LastWrite       clipboardWrite

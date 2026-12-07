@@ -22,6 +22,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the web app, the filter sheet has a Section row: pick separators to see only the rows under them. Every separator still shows, the others with the count of rows they hide
 - In the TUI, the filter has a Section row: pick separators to see only the rows under them
 - In the TUI, a category can have a filter of its own, by status, priority or tag, that leaves the other categories whole: the filter's `Only in <category>` row, or `gf` on any row of it, opens it, and the category's header reads `[filtered]`. It is kept in the project's view file as `filter.per_category`
+- In the TUI, `J` and `K` move a task or a visual selection into a folded category instead of refusing: the category opens, and the opposite `J`/`K` right after takes the rows back out and folds it again, while any other key keeps it open. One `u` takes back the move and the unfold together
 
 ### Fixed
 

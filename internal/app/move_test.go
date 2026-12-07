@@ -92,18 +92,6 @@ func TestMoveSelectedRow_EdgesReportStatus(t *testing.T) {
 	assert.Equal(t, 0, m.ui.History.UndoDepth(), "refused moves record no history")
 }
 
-func TestMoveSelectedRow_RefusesFoldedDestination(t *testing.T) {
-	m := newTestModel(t, sampleProject())
-	m.ui.Fold.Toggle("c2")
-	m.rebuildPositions()
-	require.True(t, m.selectTaskIdx(0, 2)) // t3, last task of Cat A
-
-	m.moveSelectedRow(1)
-
-	assert.Contains(t, m.ui.Screen.StatusMsg, "folded")
-	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories[0]))
-}
-
 func TestMoveSelectedRow_RefusesWhenFilterHidesDestination(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Filter = NewFilterState()
