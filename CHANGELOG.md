@@ -38,7 +38,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the app, a project you put in a group joins that group's tabs at once, instead of keeping its old place until the app came back from the background
 - In the web app, a project put in a group joins the other projects of that group in the side list and the tabs, instead of keeping its place and showing the group's name a second time until a reload
 - In the web app, a second separator added in a row under a filter is no longer refused with "Clear the filter to add a separator here"
-- A note takes a description and images, as a task does: in the TUI with the same keys, the `¶` mark and the description row, on a note's page in the app and the web, and in a markdown export or import. `c` and the app's ⋮ keep the description when a task becomes a note and back, so only a task with subtasks, or a subtask, stays a task. A server from before 0.16 refuses a note's description
+- A note takes a description and images, as a task does: in the TUI with the same keys, the `¶` mark and the description row, on a note's page in the app and the web, and in a markdown export or import. `c` and the app's ⋮ keep the description when a task becomes a note and back, and the rows under it stay under it. A server from before 0.16 refuses a note's description
 - `-` adds a note and `_` a separator, in the TUI and on the web's keyboard, the other way round from before; `o` still adds a note
 - In the TUI, a second separator added in a row under a filter is no longer refused with "Clear the filter to add a separator here"
 
