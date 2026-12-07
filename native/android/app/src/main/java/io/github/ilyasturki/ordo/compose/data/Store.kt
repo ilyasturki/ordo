@@ -85,6 +85,11 @@ class Store(
     // No fsync: prefs() starts from the defaults when a crash leaves the file torn.
     fun savePrefs(p: Prefs) = write(File(dir, "prefs.json"), durable = false) { json.encodeToString(Prefs.serializer(), p) }
 
+    // When a round last got through, in epoch milliseconds; 0 for never.
+    fun lastSync(): Long = read("synced")?.trim()?.toLongOrNull() ?: 0
+
+    fun saveLastSync(at: Long) = write(File(dir, "synced"), durable = false) { at.toString() }
+
     fun views(): Views = read("views.json")?.let { runCatching { json.decodeFromString(Views.serializer(), it) }.getOrNull() } ?: Views()
 
     fun saveViews(v: Views) = write(File(dir, "views.json")) { json.encodeToString(Views.serializer(), v) }
@@ -116,6 +121,7 @@ class Store(
             File(dir, "queue.json").delete()
             File(dir, "prefs.json").delete()
             File(dir, "views.json").delete()
+            File(dir, "synced").delete()
         }
         images.wipe()
     }

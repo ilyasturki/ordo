@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -77,6 +78,7 @@ import io.github.ilyasturki.ordo.compose.ui.LocalEngine
 import io.github.ilyasturki.ordo.compose.ui.marks
 import io.github.ilyasturki.ordo.compose.ui.rememberFeedback
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val space = Regex("\\s+")
@@ -472,21 +474,51 @@ private fun PriorityMark(priority: String) {
     Icon(Icons.priority(priority), null, Modifier.size(18.dp), tint = tint)
 }
 
+// What keeps edits from reaching the server, as a headline and its explanation; null when nothing does.
+fun troubleWords(trouble: Trouble?): Pair<String, String> = when (trouble) {
+    is Trouble.Failing -> if (trouble.offline) {
+        "Can't reach your server" to "The phone can't get to ordo serve right now: no signal, or the server is down. It keeps trying, in the background too."
+    } else {
+        "Your server isn't answering" to "ordo serve answered with an error: ${trouble.message}. The phone keeps trying, in the background too."
+    }
+    is Trouble.Refused -> "Your server refused the sync" to "ordo serve said: ${trouble.message}"
+    is Trouble.Outdated -> "Update needed" to "This app and your server speak different versions of the sync: ${trouble.message}"
+    Trouble.Expired -> "Sign in again" to "Your server no longer knows this phone: pair it again to keep syncing."
+    null -> "Synced" to "Everything on this phone has reached your server."
+}
+
+// The sync state in a few words: the trouble first, then what waits, then when the last round got through.
+fun syncSummary(state: SyncState, now: Long): String = when {
+    state.trouble != null -> troubleWords(state.trouble).first
+    state.waiting -> "${state.waitingWords} waiting"
+    state.lastSync == 0L -> "Not synced yet"
+    else -> "Synced ${ago(state.lastSync, now)}"
+}
+
+// The wall clock, read again each minute so an "ago" on screen keeps up.
+@Composable
+fun rememberNow(): Long {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000 - now % 60_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    return now
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SyncSheet(state: SyncState, onRetry: () -> Unit, onSignIn: () -> Unit, onDismiss: () -> Unit) {
     val trouble = state.trouble
-    val (headline, body) = when (trouble) {
-        is Trouble.Failing -> if (trouble.offline) {
-            "Can't reach your server" to "The phone can't get to ordo serve right now: no signal, or the server is down. It keeps trying, in the background too."
-        } else {
-            "Your server isn't answering" to "ordo serve answered with an error: ${trouble.message}. The phone keeps trying, in the background too."
-        }
-        is Trouble.Refused -> "Your server refused the sync" to "ordo serve said: ${trouble.message}"
-        is Trouble.Outdated -> "Update needed" to "This app and your server speak different versions of the sync: ${trouble.message}"
-        Trouble.Expired -> "Sign in again" to "Your server no longer knows this phone: pair it again to keep syncing."
-        null -> "Synced" to "Everything on this phone has reached your server."
+    val (headline, body) = when {
+        trouble != null -> troubleWords(trouble)
+        state.waiting -> "Syncing" to "Edits made here reach your server within seconds."
+        state.lastSync == 0L -> "Not synced yet" to "This phone hasn't reached your server yet. It keeps trying, in the background too."
+        else -> troubleWords(null)
     }
+    val now = rememberNow()
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -502,7 +534,7 @@ fun SyncSheet(state: SyncState, onRetry: () -> Unit, onSignIn: () -> Unit, onDis
             }
             Text(waiting, style = MaterialTheme.typography.bodyMedium)
             Text(
-                "Last synced: ${if (state.lastSync == 0L) "not since the app started" else ago(state.lastSync)}\nServer: ${state.session?.server.orEmpty()}",
+                "Last synced: ${if (state.lastSync == 0L) "never" else ago(state.lastSync, now)}\nServer: ${state.session?.server.orEmpty()}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -510,15 +542,15 @@ fun SyncSheet(state: SyncState, onRetry: () -> Unit, onSignIn: () -> Unit, onDis
                 if (trouble == Trouble.Expired) {
                     FilledTonalButton(onClick = onSignIn) { Text("Sign in again") }
                 } else {
-                    FilledTonalButton(onClick = onRetry) { Text("Retry") }
+                    FilledTonalButton(onClick = onRetry) { Text(if (trouble == null) "Sync now" else "Retry") }
                 }
             }
         }
     }
 }
 
-fun ago(at: Long): String {
-    val s = (System.currentTimeMillis() - at) / 1000
+fun ago(at: Long, now: Long = System.currentTimeMillis()): String {
+    val s = (now - at).coerceAtLeast(0) / 1000
     return when {
         s < 60 -> "just now"
         s < 3600 -> "${s / 60} min ago"

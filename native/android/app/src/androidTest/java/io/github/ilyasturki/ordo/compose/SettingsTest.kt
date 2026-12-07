@@ -27,8 +27,17 @@ class SettingsTest : AppFixture() {
     fun everyRowIsATargetAndTheServerSitsUnderDevices() {
         openSettings()
         compose.onNodeWithText("Server").assertDoesNotExist()
-        compose.onNodeWithText("Sync").assertDoesNotExist()
         compose.onNodeWithText("Signed in to http://127.0.0.1:9").assertExists()
+    }
+
+    @Test
+    fun theSyncRowSaysWhereTheSyncStandsAndOpensItsSheet() {
+        openSettings()
+        compose.onNodeWithText("Not synced yet").assertExists()
+        compose.onNodeWithText("Sync").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Sync now"), 20_000)
+        compose.onNodeWithText("No edit is waiting.").assertExists()
+        compose.onNodeWithText("Last synced: never", substring = true).assertExists()
     }
 
     @Test

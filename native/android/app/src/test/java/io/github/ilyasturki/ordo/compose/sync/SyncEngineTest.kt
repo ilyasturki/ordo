@@ -615,6 +615,20 @@ class SyncEngineTest {
     }
 
     @Test
+    fun theLastSyncSurvivesARestartAndGoesWithTheSignOut() = test {
+        val e = paired(engine(clock = { 1_000_000L }))
+        assertEquals(1_000_000L, e.state.value.lastSync)
+        val restarted = engine()
+        restarted.boot()
+        assertEquals(1_000_000L, restarted.state.value.lastSync)
+        e.signOut()
+        assertEquals(0L, e.state.value.lastSync)
+        val after = engine()
+        after.boot()
+        assertEquals(0L, after.state.value.lastSync)
+    }
+
+    @Test
     fun aBrokenLinkSaysWhatToPaste() = test {
         val e = engine()
         e.boot()

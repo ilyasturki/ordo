@@ -9,6 +9,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - Renaming a category to a taken name that ends in a number, as in `Sprint 3`, also offers the next free number up and down, in the TUI, the phone and the web
 - A cut pasted in another project moves the rows out of the project they were cut from, with their subtasks, descriptions and tags; `u` puts them back there
 - `gs` swaps a task's title and its description: the description's first line becomes the title, and the old title heads the rest of the description
+- In the app, Settings has a Sync row that says where the sync stands, `Synced 2 min ago` or `3 edits waiting`, and opens the sync sheet even when all is well, with a Sync now button. The time of the last sync survives a restart
 
 ### Changed
 

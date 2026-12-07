@@ -179,6 +179,7 @@ class SyncEngine(
         queue = store.queue()
         seq = queue.lastOrNull()?.seq ?: 0
         val prefs = store.prefs()
+        val lastSync = store.lastSync()
         images.sweep()
         unsent = images.waiting()
         val views = withOldFilters(store.views(), prefs)
@@ -197,6 +198,7 @@ class SyncEngine(
             pending = queue.size,
             uploads = unsent.size,
             viewsWaiting = viewEdits.size,
+            lastSync = if (session == null) 0 else lastSync,
             trouble = if (session?.expired == true) Trouble.Expired else null,
         )
         if (shown != null) publish { booted(this, listOf(shown), false) }
@@ -371,7 +373,9 @@ class SyncEngine(
             backoff = 0
             failures = 0
             failingSince = 0
-            publish { copy(lastSync = clock(), trouble = null, error = "") }
+            val now = clock()
+            publish { copy(lastSync = now, trouble = null, error = "") }
+            store.saveLastSync(now)
             schedule(if (waiting) delays.sync else if (foreground) delays.poll else -1)
             return Round.OK
         } catch (e: CancellationException) {
@@ -706,7 +710,7 @@ class SyncEngine(
         unsent = emptyList()
         order = emptyList()
         viewEdits = emptyMap()
-        publish { copy(projects = emptyList(), pending = 0, uploads = 0, prefs = Prefs(), views = emptyMap(), viewsWaiting = 0) }
+        publish { copy(projects = emptyList(), pending = 0, uploads = 0, prefs = Prefs(), views = emptyMap(), viewsWaiting = 0, lastSync = 0) }
     }
 
     suspend fun setCurrent(pid: String) = withContext(lane) {
