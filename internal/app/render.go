@@ -448,8 +448,8 @@ func (m model) renderSeparatorLine(sep domain.Task, hidden, indent int, selected
 	}
 	layout := layoutSeparator(prefix, label, ui.TagSegmentText(sep.TagColor), sepContentWidth(avail))
 	ownLabel, count := layout.label, ""
-	if len(layout.label) > len(title) {
-		ownLabel, count = layout.label[:len(title)], layout.label[len(title):]
+	if strings.HasPrefix(layout.label, title) {
+		ownLabel, count = title, layout.label[len(title):]
 	}
 
 	if selected {

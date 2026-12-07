@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
@@ -128,6 +129,19 @@ func TestTaggedLinesDrawTheDot(t *testing.T) {
 
 	require.True(t, m.selectRow("n1"))
 	assert.Contains(t, ansi.Strip(strings.Join(m.infoLines(), "\n")), "Tag:      "+ui.TagGlyph+" Green")
+}
+
+func TestTaggedSeparatorCutShortKeepsItsEllipsisWhole(t *testing.T) {
+	p := lineTagProject()
+	p.Categories[0].Tasks[1].TagColor = domain.TagGreen
+	p.Categories[0].Tasks[1].Title = "a long separator label"
+	m := newTestModel(t, p)
+	for width := 8; width <= 40; width++ {
+		for _, selected := range []bool{false, true} {
+			sep := ansi.Strip(m.renderSeparatorLine(p.Categories[0].Tasks[1], 0, 0, selected, true, false, false, false, width, "", ui.HeaderStyle))
+			assert.True(t, utf8.ValidString(sep), "width %d: %q", width, sep)
+		}
+	}
 }
 
 func TestTaggedNoteLayoutMatchesRender(t *testing.T) {
