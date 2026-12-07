@@ -1,0 +1,34 @@
+gs swaps a task's title and its description: the description's first line
+becomes the title and the old title heads the rest. One undo takes it back,
+and a task with no description stays as it is.
+-- seed.json --
+{
+  "id": "swap",
+  "name": "Swap",
+  "categories": [
+    {
+      "id": "inbox",
+      "name": "Inbox",
+      "tasks": [
+        {"id": "alpha", "title": "Alpha", "status": "todo", "description": "First line\nSecond line"},
+        {"id": "beta", "title": "Beta", "status": "todo"}
+      ]
+    }
+  ]
+}
+-- script --
+keys g s
+status "Swapped the title and the description"
+saved swapped
+keys u
+saved undone
+keys j g s
+status "No description to swap with the title"
+-- saved swapped --
+# Inbox
+  [ ] First line ¶ Alpha / Second line
+  [ ] Beta
+-- saved undone --
+# Inbox
+  [ ] Alpha ¶ First line / Second line
+  [ ] Beta

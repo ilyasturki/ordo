@@ -339,6 +339,9 @@ func (r *scriptRun) saved() string {
 					b.WriteString(" !" + task.Priority)
 				}
 			}
+			if task.Description != "" {
+				b.WriteString(" ¶ " + strings.ReplaceAll(task.Description, "\n", " / "))
+			}
 			b.WriteString("\n")
 		}
 	}

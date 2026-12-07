@@ -1,0 +1,48 @@
+Renaming a category to a taken name ending in a number offers the next free
+number up and down, stepping over taken ones.
+-- seed.json --
+{
+  "id": "sprints",
+  "name": "Sprints",
+  "categories": [
+    {"id": "s3", "name": "Sprint 3", "tasks": [{"id": "a", "title": "Alpha", "status": "todo"}]},
+    {"id": "s4", "name": "Sprint 4", "tasks": [{"id": "b", "title": "Beta", "status": "todo"}]},
+    {"id": "s2", "name": "Sprint 2", "tasks": [{"id": "c", "title": "Gamma", "status": "todo"}]},
+    {"id": "fix", "name": "Fix", "tasks": [{"id": "d", "title": "Delta", "status": "todo"}]}
+  ]
+}
+-- script --
+keys } } } enter ctrl+u
+type "Sprint 3"
+keys enter
+frame chooser
+keys d
+saved down
+-- frame chooser --
+  ■ Sprints
+
+  ▼ Sprint 3 [ ]
+
+  [ ] Alpha
+
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  “Sprint 3” is taken                                                     │
+  │                                                                          │
+  │    Name this one “Sprint 3 (2)”                                          │
+  │    Up to “Sprint 5”                                                      │
+  │    Down to “Sprint 1”                                                    │
+  │    Rename the other to “Sprint 3 (2)”                                    │
+> │    Merge into “Sprint 3”                                                 │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  [ ] Delta
+-- saved down --
+# Sprint 3
+  [ ] Alpha
+# Sprint 4
+  [ ] Beta
+# Sprint 2
+  [ ] Gamma
+# Sprint 1
+  [ ] Delta

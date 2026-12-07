@@ -1,0 +1,28 @@
+- adds a note below the focused row and _ a separator; o still adds a note.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys -
+type "Dash note"
+keys enter
+keys _
+keys o
+type "O note"
+keys enter
+saved added
+-- saved added --
+# Inbox
+  [ ] Alpha
+  - Dash note
+  ---
+  - O note
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
