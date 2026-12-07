@@ -122,7 +122,8 @@ fun ProjectList(
     var dragOrder by remember { mutableStateOf<List<Line>?>(null) }
     // A drop's order stays on screen until its edit lands, and the next lift builds on it.
     var landing by remember { mutableStateOf<List<Line>?>(null) }
-    val shown = dragOrder ?: landing ?: lines
+    // The lines follow the rows a drag moves, so a parent's line ends at the last row still under it.
+    val shown = dragOrder?.let(Board::railed) ?: landing ?: lines
     // A filter arriving from another device ends them too.
     LaunchedEffect(filter) { if (ui != ListUi()) onUi(ListUi()) }
     // A lifted row's release also reaches the row as a tap: that one neither opens it nor steps its status.
