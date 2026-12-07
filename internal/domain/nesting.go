@@ -189,7 +189,6 @@ func DescendantCount(tasks []Task, i int) int {
 	return BlockEnd(tasks, i) - i - 1
 }
 
-// NestTarget is the sibling right above the run of sibling blocks tasks[lo:hi], which a nest puts them under.
 func NestTarget(tasks []Task, lo, hi int) (int, error) {
 	if lo <= 0 || hi > len(tasks) || lo >= hi {
 		return -1, ErrNothingToNest
@@ -519,7 +518,6 @@ func (c *Category) RemoveTaskBlock(i int) {
 	c.UpdatedAt = NowTimestamp()
 }
 
-// ReleaseChildren hands c.Tasks[i]'s children to its own parent, so the row can go alone.
 func (c *Category) ReleaseChildren(i int) {
 	now := NowTimestamp()
 	id, parent := c.Tasks[i].ID, c.Tasks[i].ParentID

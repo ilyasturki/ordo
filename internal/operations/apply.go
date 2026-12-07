@@ -597,7 +597,6 @@ func placeRows(p *domain.Project, op Op) (Outcome, error) {
 	return Outcome{Msg: "Moved", Row: rows[0].ID}, nil
 }
 
-// holds reports whether row is one of ids or sits under one, in any category.
 func holds(p *domain.Project, ids []string, row string) bool {
 	for _, id := range ids {
 		ci, ti, err := LocateTask(p, id)

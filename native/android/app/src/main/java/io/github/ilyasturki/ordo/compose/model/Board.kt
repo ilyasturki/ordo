@@ -213,7 +213,6 @@ object Board {
     private fun contains(text: String, query: String): Boolean =
         text.contains(query, ignoreCase = query.none(Char::isUpperCase))
 
-    // What the filter shows of the category, held rows included (internal/app/sync.go filterRows).
     fun shownRows(cat: Category, filter: Filter, held: Set<String> = emptySet()): BooleanArray {
         val tasks = cat.tasks
         var section = ""

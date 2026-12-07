@@ -334,7 +334,6 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 	return project, nil
 }
 
-// headingParent reads the heading of an old export's sub-category: its parent's ID and its own name.
 func headingParent(project domain.Project, heading string) (parentID, name string) {
 	for i := 0; i < len(heading); i++ {
 		if strings.HasPrefix(heading[i:], `\/`) {
