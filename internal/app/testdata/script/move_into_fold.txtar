@@ -1,0 +1,108 @@
+J on a category's last row opens the folded category below and moves the row
+in; K right after takes it back and folds it again, while another key between
+leaves the category open. One u takes back the move and the unfold.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys j j j j j j j j j j z a k
+keys J
+saved foxtrot in done
+keys K
+saved foxtrot back
+frame refolded
+keys J k j K
+frame kept open
+keys J u
+status "Undid change"
+saved undone
+-- saved foxtrot in done --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+# Done
+  [x] Foxtrot
+  [x] Golf
+-- saved foxtrot back --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- frame refolded --
+  ■ Board
+
+  ▼ Inbox [/]
+  [ ] Alpha
+  [/] ▲ Beta
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Gamma
+   -  A note
+  [ ] Delta 1/1
+    [x] Delta child
+
+  ▼ Later [/]
+  [ ] Echo
+> [x] Foxtrot
+
+  ▶ Done [x]
+
+
+
+
+
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filter  ·  / search
+-- frame kept open --
+  ■ Board
+
+  ▼ Inbox [/]
+  [ ] Alpha
+  [/] ▲ Beta
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Gamma
+   -  A note
+  [ ] Delta 1/1
+    [x] Delta child
+
+  ▼ Later [/]
+  [ ] Echo
+> [x] Foxtrot
+
+  ▼ Done [x]
+  [x] Golf
+
+
+
+
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filter  ·  / search
+-- saved undone --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf

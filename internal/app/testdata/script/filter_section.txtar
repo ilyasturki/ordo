@@ -1,0 +1,50 @@
+The filter's Section row keeps only the rows under the picked separators.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys f j j j enter
+frame sections
+keys space q
+frame only that section
+-- frame sections --
+  ■ Board
+
+  ▼ Inbox [/]
+> [ ] Alpha
+  [/] ▲ Beta
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Gamma
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Filter · Section                                                        │
+  │                                                                          │
+  │  > [ ] unnamed · Inbox                                                   │
+  │                                                                          │
+  │  space toggle  ·  esc back  ·  f close                                   │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  [x] Golf
+-- frame only that section --
+  ■ Board [filtered]
+
+> ▼ Inbox [/]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Gamma
+   -  A note
+  [ ] Delta 1/1
+    [x] Delta child
+  (2 hidden by the filter)
+
+  ▼ Later [/]
+  (2 hidden by the filter)
+
+  ▼ Done [x]
+  (1 hidden by the filter)
+
+
+
+
+
+
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filtered  ·  F off

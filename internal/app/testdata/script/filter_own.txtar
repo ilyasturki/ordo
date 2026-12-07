@@ -1,0 +1,31 @@
+gf sets a filter for the cursor's category alone: Inbox keeps only its todo
+tasks and its header reads [filtered], while Later and Done stay whole.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys j j g f enter space esc esc esc
+frame inbox alone
+-- frame inbox alone --
+  ■ Board [filtered]
+
+  ▼ Inbox [/] [filtered]
+  [ ] Alpha
+> ━━ 2 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   -  A note
+  [ ] Delta 1/1
+  (3 hidden by the filter)
+
+  ▼ Later [/]
+  [ ] Echo
+  [x] Foxtrot
+
+  ▼ Done [x]
+  [x] Golf
+
+
+
+
+
+
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filtered  ·  F off
