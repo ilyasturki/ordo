@@ -58,24 +58,34 @@ const board = project([
 	cat('fix', 'Fix', [task('e', { priority: 'high' })])
 ]);
 
+/** A top-level row and the rows drawn under it read as one entry, "a,  a1,  a2". */
 function shape(ls: Line[]): string[] {
-	return ls.map((l) => {
+	const out: string[] = [];
+	for (const l of ls) {
 		switch (l.kind) {
 			case 'header':
-				return `# ${l.category.name}`;
-			case 'block':
-				return [l.row.task.id + (l.row.muted ? '~' : ''), ...l.children.map((c) => '  ' + c.task.id + (c.muted ? '~' : ''))].join(',');
+				out.push(`# ${l.category.name}`);
+				break;
+			case 'row': {
+				const id = l.row.task.id + (l.row.muted ? '~' : '');
+				if (l.row.depth > 0) out[out.length - 1] += ',  ' + id;
+				else out.push(id);
+				break;
+			}
 			case 'hidden':
-				return `(${l.count} hidden${l.peeking ? ', peeking' : ''})`;
+				out.push(`(${l.count} hidden${l.peeking ? ', peeking' : ''})`);
+				break;
 			case 'section':
-				return `[${l.row.task.title} · ${l.count}${l.revealed ? ', revealed' : ''}]`;
+				out.push(`[${l.row.task.title} · ${l.count}${l.revealed ? ', revealed' : ''}]`);
+				break;
 			case 'empty':
-				return '(no tasks)';
+				out.push('(no tasks)');
 		}
-	});
+	}
+	return out;
 }
 
-const blocks = (ls: Line[]) => ls.flatMap((l) => (l.kind === 'block' ? [l] : []));
+const rows = (ls: Line[]) => ls.flatMap((l) => (l.kind === 'row' ? [l.row] : []));
 
 describe('board', () => {
 	it('targets the focus unless the filter hides it', () => {
@@ -195,15 +205,23 @@ describe('board', () => {
 	});
 
 	it('draws every row under a top-level row, each at its depth', () => {
-		const [n, s] = blocks(lines(deep, noFilter));
-		expect([n.row, ...n.children].map((r) => [r.task.id, r.depth])).toEqual([['n', 0], ['t1', 1], ['t2', 2], ['t3', 3], ['m', 1], ['k', 2]]);
-		expect(n.row, 'a note counts the tasks under it, at every depth').toMatchObject({ under: 5, childDone: 2, childTotal: 4 });
-		expect(n.children[0]).toMatchObject({ under: 2, childDone: 0, childTotal: 2 });
-		expect(n.children[2]).toMatchObject({ under: 0, childTotal: 0 });
-		expect(s.row).toMatchObject({ depth: 0, under: 0 });
+		const all = rows(lines(deep, noFilter));
+		expect(all.map((r) => [r.task.id, r.depth])).toEqual([['n', 0], ['t1', 1], ['t2', 2], ['t3', 3], ['m', 1], ['k', 2], ['s', 0], ['sep', 0], ['z', 0]]);
+		expect(all[0], 'a note counts the tasks under it, at every depth').toMatchObject({ under: 5, childDone: 2, childTotal: 4 });
+		expect(all[1]).toMatchObject({ under: 2, childDone: 0, childTotal: 2 });
+		expect(all[3]).toMatchObject({ under: 0, childTotal: 0 });
+		expect(all[6]).toMatchObject({ depth: 0, under: 0 });
 		expect(stops(lines(deep, noFilter))).toEqual(['c:deep', 't:n', 't:t1', 't:t2', 't:t3', 't:m', 't:k', 't:s', 't:sep', 't:z']);
 		expect(rowAt(lines(deep, noFilter), 't:t3')).toMatchObject({ depth: 3 });
 		expect(rowAt(lines(deep, noFilter), 'c:deep')).toBeUndefined();
+	});
+
+	it('runs each open row’s line down to its last child drawn', () => {
+		const guides = (ls: Line[]) => rows(ls).map((r) => `${r.task.id}${r.open ? '+' : ''} ${r.guides.map((g) => ({ through: '|', end: 'L', '': ' ' })[g]).join('')}`.trimEnd());
+		expect(guides(lines(deep, noFilter))).toEqual(['n+', 't1+ |', 't2+ |L', 't3 | L', 'm+ L', 'k  L', 's', 'sep', 'z']);
+		expect(guides(lines(deep, noFilter, { folds: new Set(['t1']) })).slice(0, 4), 'a folded row is closed').toEqual(['n+', 't1 |', 'm+ L', 'k  L']);
+		expect(guides(lines(deep, f({ statuses: ['completed'] }))).slice(0, 4), 'the last child is the last one shown').toEqual(['n+', 't1 |', 'm+ L', 'k  L']);
+		expect(guides(search(lines(deep, noFilter), 't2')), 'and the last one searched').toEqual(['n+', 't1+ L', 't2  L']);
 	});
 
 	it('judges the tasks under a note and keeps it and its notes, with every row a shown one sits under', () => {
@@ -220,9 +238,9 @@ describe('board', () => {
 	});
 
 	it('reads medium and untagged as the empty buckets, and a diamond as its dot', () => {
-		const ids = blocks(lines(board, f({ priorities: [''], tags: [''] }))).flatMap((b) => [b.row, ...b.children]).map((r) => r.task.id);
+		const ids = rows(lines(board, f({ priorities: [''], tags: [''] }))).map((r) => r.task.id);
 		expect(ids).toEqual(['a', 'a1', 'sep', 'b', 'd']);
-		expect(blocks(lines(board, f({ tags: ['green'] }))).map((b) => b.row.task.id)).toEqual(['sep', 'c']);
+		expect(rows(lines(board, f({ tags: ['green'] }))).map((r) => r.task.id)).toEqual(['sep', 'c']);
 	});
 
 	it('mutes a peek and a held row', () => {
@@ -238,10 +256,10 @@ describe('board', () => {
 		expect(folded[0]).toMatchObject({ folded: true, status: 'in_progress', done: 2, total: 5 });
 		const ui = lines(board, noFilter, { folds: new Set(['ui']) }).find((l) => l.kind === 'header' && l.cat === 'ui') as Header;
 		expect(ui).toMatchObject({ folded: true, status: 'completed', done: 1, total: 1 });
-		const a = blocks(lines(board, noFilter, { folds: new Set(['a']) }))[0];
-		expect(a.children).toEqual([]);
-		expect(a.row).toMatchObject({ folded: true, childDone: 1, childTotal: 2 });
-		expect(blocks(lines(board, noFilter, { folds: new Set(['b']) })).find((b) => b.row.task.id === 'b')!.row.folded).toBe(false);
+		const a = rows(lines(board, noFilter, { folds: new Set(['a']) }));
+		expect(a[1].task.id).toBe('sep');
+		expect(a[0]).toMatchObject({ folded: true, open: false, childDone: 1, childTotal: 2 });
+		expect(rowAt(lines(board, noFilter, { folds: new Set(['b']) }), 't:b')!.folded).toBe(false);
 		expect(shape(lines(board, f({ statuses: ['todo'] }), { folds: new Set(['feat', 'fix']) }))).toEqual(['# Feature', '# UI', '(1 hidden)', '# Fix']);
 		expect(shape(lines(board, noFilter, { folds: new Set(['gone']) }))).toEqual(shape(lines(board, noFilter)));
 	});

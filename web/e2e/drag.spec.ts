@@ -1,5 +1,5 @@
 import { expect, shoot, test } from './fixtures';
-import { box, centre, drag, file, filter, hand, header, list, middle, open, pid, row, section, titles, withDrag } from './drag';
+import { box, centre, drag, file, filter, hand, header, list, middle, open, pid, row, section, titles, tree, withDrag } from './drag';
 import { phone } from './ordo';
 
 test('a row dropped above a separator with no filter lands there', async ({ page, app }, info) => {
@@ -75,14 +75,38 @@ test('a row dragged down past a folded header lands first there and unfolds it',
 	await expect(row(page, 'Write the report')).toBeVisible();
 });
 
-test('a subtask lifts its parent, and the row moves with its subtasks', async ({ page, app }, info) => {
+test('a row under a parent lifts alone and keeps its depth, and a parent moves with the rows under it', async ({ page, app }, info) => {
 	await withDrag(page, app());
 	await centre(header(page, 'Home'));
 	const sub = await box(row(page, 'Buy the paint'));
-	await hand(info)(page, { x: sub.x + sub.width / 2, from: middle(sub), to: middle(sub) - (await box(row(page, 'Fix the sink'))).height });
-	await expect.poll(() => titles(page, 'Home')).toEqual(['Paint the door', 'Fix the sink', 'Mow the lawn', 'Clean the gutter']);
-	const home = (await file(page)).categories.find((c) => c.name === 'Home')!.tasks.map((t) => t.title);
-	expect(home.slice(0, 3)).toEqual(['Paint the door', 'Buy the paint', 'Sand the door']);
+	await hand(info)(page, { x: sub.x + sub.width / 2, from: middle(sub), to: middle(sub) - (await box(row(page, 'Paint the door'))).height });
+	await expect
+		.poll(() => tree(page, 'Home'))
+		.toEqual(['Fix the sink', 'Fix the sink > Buy the paint', 'Paint the door', 'Paint the door > Sand the door', 'Mow the lawn', 'Clean the gutter']);
+	await drag(page, info, 'Paint the door', (await box(row(page, 'Mow the lawn'))).height);
+	await expect
+		.poll(() => tree(page, 'Home'))
+		.toEqual(['Fix the sink', 'Fix the sink > Buy the paint', 'Mow the lawn', 'Paint the door', 'Paint the door > Sand the door', 'Clean the gutter']);
+});
+
+test('a row dragged sideways nests under the row above, and back out', async ({ page, app }, info) => {
+	await withDrag(page, app());
+	await centre(header(page, 'Home'));
+	const mow = await box(row(page, 'Mow the lawn'));
+	const held = async () => {
+		await expect(row(page, 'Mow the lawn').locator('xpath=..'), 'the lifted row shows the depth it takes').toHaveCSS('transform', /matrix\(1, 0, 0, 1, 24, /);
+		await shoot(page, 'drag-nest', info.project.name);
+	};
+	await hand(info)(page, { x: mow.x + mow.width / 3, from: middle(mow), to: middle(mow), dx: 30, held });
+	await expect
+		.poll(() => tree(page, 'Home'))
+		.toEqual(['Fix the sink', 'Paint the door', 'Paint the door > Buy the paint', 'Paint the door > Sand the door', 'Paint the door > Mow the lawn', 'Clean the gutter']);
+	await expect(row(page, 'Mow the lawn')).toHaveCSS('padding-left', '24px');
+	const under = await box(row(page, 'Mow the lawn'));
+	await hand(info)(page, { x: under.x + under.width / 2, from: middle(under), to: middle(under), dx: -30 });
+	await expect
+		.poll(() => tree(page, 'Home'))
+		.toEqual(['Fix the sink', 'Paint the door', 'Paint the door > Buy the paint', 'Paint the door > Sand the door', 'Mow the lawn', 'Clean the gutter']);
 });
 
 test('the list scrolls while a row is held at its bottom edge, and the row lands where it shows', async ({ page, app }, info) => {
@@ -130,11 +154,10 @@ test('a category drags among the others', async ({ page, app }, info) => {
 	await shoot(page, 'drag-categories', info.project.name);
 });
 
-test('a note drags with every row under it, and a row under it lifts it', async ({ page, app }, info) => {
+test('a note drags with every row under it', async ({ page, app }, info) => {
 	await withDrag(page, app());
 	await centre(row(page, 'Last'));
-	const under = await box(row(page, 'Sub task'));
-	await hand(info)(page, { x: under.x + under.width / 2, from: middle(under), to: middle(under) - (await box(row(page, 'Last'))).height });
+	await drag(page, info, list(page).locator('[data-key="t:cccccccc-0000-4000-8000-000000000034"]'), -(await box(row(page, 'Last'))).height);
 	await expect.poll(() => titles(page, 'Shapes')).toEqual(['Head', 'Old one', 'Mid', 'A note', 'Gone', 'Tail', 'Kept', 'Sub', 'Last']);
 	const shapes = (await file(page)).categories.find((c) => c.name === 'Shapes')!.tasks.map((t) => t.title);
 	expect(shapes.slice(-4)).toEqual(['Sub', 'Sub task', 'Sub done', 'Last']);

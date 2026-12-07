@@ -14,7 +14,16 @@ export type Row = {
 	/** Shown only by a peek, or held where an edit left it though the filter no longer matches. */
 	muted: boolean;
 	folded: boolean;
+	/** Per ancestor, from the top level down: its line passes this row, ends at it, or is already done. */
+	guides: Guide[];
+	/** The rows under it are drawn right below it. */
+	open: boolean;
 };
+
+export type Guide = 'through' | 'end' | '';
+
+/** Pixels a level steps right, as the phone's 24dp. */
+export const indent = 24;
 
 /** A folded header also tells what the TUI's does of the rows it hides. */
 export type Header = {
@@ -28,13 +37,12 @@ export type Header = {
 	total: number;
 };
 
-/** A top-level row with the rows under it the list draws, in file order. */
-export type Block = { kind: 'block'; key: string; cat: string; row: Row; children: Row[] };
+export type RowLine = { kind: 'row'; key: string; cat: string; row: Row };
 export type Hidden = { kind: 'hidden'; key: string; cat: string; count: number; peeking: boolean };
 /** A separator the filter hides, in its place: the count of its run's rows, which a peek at its ID reveals. */
 export type Section = { kind: 'section'; key: string; cat: string; row: Row; count: number; revealed: boolean };
 export type NoTasks = { kind: 'empty'; key: string; cat: string };
-export type Line = Header | Block | Hidden | Section | NoTasks;
+export type Line = Header | RowLine | Hidden | Section | NoTasks;
 
 export function blockEnd(tasks: Task[], i: number): number {
 	const inside = new Set([tasks[i].id]);
@@ -100,7 +108,9 @@ function row(task: Task, cat: Category, filter: Filter, held: Set<string>, hidde
 		images: refs(task.description).length,
 		preview: preview(task.description),
 		muted: !isLine(task) && (hidden || (held.has(task.id) && !taskVisible(filter, task, cat))),
-		folded: false
+		folded: false,
+		guides: [],
+		open: false
 	};
 }
 
@@ -172,24 +182,43 @@ export function lines(
 					revealed: peek === tasks[i].id
 				});
 			} else if (visible(i) || (sections && isSeparator(tasks[i]))) {
-				const top = draw(i);
-				const children: Row[] = [];
-				for (let j = i + 1; j < end && !top.folded; ) {
-					if (!visible(j)) {
+				for (let j = i; j < end; ) {
+					if (j > i && !visible(j)) {
 						j++;
 						continue;
 					}
-					const child = draw(j);
-					children.push(child);
-					j += child.folded ? child.under + 1 : 1;
+					const r = draw(j);
+					out.push({ kind: 'row', key: 't:' + tasks[j].id, cat: cat.id, row: r });
+					j += r.folded ? r.under + 1 : 1;
 				}
-				out.push({ kind: 'block', key: 't:' + tasks[i].id, cat: cat.id, row: top, children });
 			}
 			i = end;
 		}
 		const hidden = tasks.filter((t, i) => !shown[i] && !isLine(t) && run[i] === undefined).length;
 		if (hidden > 0) out.push({ kind: 'hidden', key: 'h:' + cat.id, cat: cat.id, count: hidden, peeking });
 		if (out.length === first) out.push({ kind: 'empty', key: 'n:' + cat.id, cat: cat.id });
+	}
+	return thread(out);
+}
+
+/** Sets each row's guides and whether it is open from the rows drawn after it, as the list shows them. */
+function thread(out: Line[]): Line[] {
+	let later: boolean[] = [];
+	let next: Row | undefined;
+	for (let i = out.length - 1; i >= 0; i--) {
+		const line = out[i];
+		if (line.kind !== 'row') {
+			later = [];
+			next = undefined;
+			continue;
+		}
+		const r = line.row;
+		const d = r.depth;
+		r.guides = Array.from({ length: d }, (_, k) => (later[k + 1] ? 'through' : k + 1 === d ? 'end' : ''));
+		r.open = !!next && next.depth > d;
+		later.length = d;
+		later[d] = true;
+		next = r;
 	}
 	return out;
 }
@@ -207,33 +236,30 @@ function matches(task: Task, query: string): boolean {
 export function search(all: Line[], query: string): Line[] {
 	const q = query.trim();
 	if (q === '') return all;
-	const out: Line[] = [];
-	let pending: Header | undefined;
+	const keep = new Set<Line>();
 	let named = false;
+	let above: RowLine[] = [];
 	for (const line of all) {
 		if (line.kind === 'header') {
-			pending = line;
 			named = contains(line.category.name, q);
-			if (named) out.push(line);
-		} else if (line.kind === 'block') {
-			const rows = [line.row, ...line.children];
-			const keep = rows.map((r) => named || matches(r.task, q));
-			for (let j = rows.length - 1; j > 0; j--) {
-				if (!keep[j]) continue;
-				let parent = j - 1;
-				while (rows[parent].depth >= rows[j].depth) parent--;
-				keep[parent] = true;
-			}
-			if (keep[0]) {
-				if (!named && pending) out.push(pending);
-				pending = undefined;
-				out.push({ ...line, children: line.children.filter((_, j) => keep[j + 1]) });
-			}
-		} else if (line.kind === 'empty' && named) {
-			out.push(line);
-		}
+			if (named) keep.add(line);
+			above = [];
+		} else if (line.kind === 'row') {
+			while (above.length && above.at(-1)!.row.depth >= line.row.depth) above.pop();
+			if (named || matches(line.row.task, q)) for (const l of [...above, line]) keep.add(l);
+			above.push(line);
+		} else if (line.kind === 'empty' && named) keep.add(line);
 	}
-	return out;
+	const out: Line[] = [];
+	let header: Header | undefined;
+	for (const line of all) {
+		if (line.kind === 'header') header = line;
+		if (!keep.has(line)) continue;
+		if (header && line !== header) out.push(header);
+		header = undefined;
+		out.push(line.kind === 'row' ? { ...line, row: { ...line.row } } : line);
+	}
+	return thread(out);
 }
 
 /** The category the bar names and an add goes to: the focus, unless the filter hides it. */
@@ -245,34 +271,18 @@ export function target(project: Project, filter: Filter, focus: string | undefin
 	);
 }
 
-/** The rows a cursor walks, in the order the list draws them: headers, then each row and the rows under it. */
+/** The rows a cursor walks, in the order the list draws them: headers, then each row. */
 export function stops(shown: Line[]): string[] {
-	const out: string[] = [];
-	for (const line of shown) {
-		if (line.kind === 'block') {
-			out.push(line.key);
-			for (const c of line.children) out.push('t:' + c.task.id);
-		} else if (line.kind !== 'empty') out.push(line.key);
-	}
-	return out;
+	return shown.filter((l) => l.kind !== 'empty').map((l) => l.key);
 }
 
 /** The IDs of the project's rows the list doesn't draw, which a J or K steps over as the TUI's. */
 export function unshown(project: Project, shown: Line[]): string[] {
-	const drawn = new Set<string>();
-	for (const line of shown) {
-		if (line.kind !== 'block') continue;
-		drawn.add(line.row.task.id);
-		for (const c of line.children) drawn.add(c.task.id);
-	}
+	const drawn = new Set(shown.flatMap((l) => (l.kind === 'row' ? [l.row.task.id] : [])));
 	return project.categories.flatMap((c) => c.tasks.filter((t) => !drawn.has(t.id)).map((t) => t.id));
 }
 
 export function rowAt(shown: Line[], key: string): Row | undefined {
-	for (const line of shown) {
-		if (line.kind !== 'block') continue;
-		const found = [line.row, ...line.children].find((r) => 't:' + r.task.id === key);
-		if (found) return found;
-	}
-	return undefined;
+	const line = shown.find((l) => l.key === key);
+	return line?.kind === 'row' ? line.row : undefined;
 }

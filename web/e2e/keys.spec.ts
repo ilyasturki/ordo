@@ -100,9 +100,10 @@ test('J and K move, > and < nest, h and l change the priority, m moves to a cate
 
 	await page.keyboard.press('j');
 	await page.keyboard.press('>');
-	await expect(row(page, 'Shell completions').getByText('0/1')).toBeVisible();
+	await expect(cursor(page)).toHaveCSS('padding-left', '24px');
+	await expect(row(page, 'Shell completions').getByRole('button', { name: 'Fold subtasks of Shell completions' })).toBeVisible();
 	await page.keyboard.press('<');
-	await expect(page.getByText('0/1')).toBeHidden();
+	await expect(cursor(page)).toHaveCSS('padding-left', '0px');
 
 	await page.keyboard.press('l');
 	await expect(cursor(page).getByText('Low')).toBeHidden();

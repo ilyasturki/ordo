@@ -1,11 +1,15 @@
 export type Press = {
 	/** The lifted item's key, as its element's data-line names it. */
 	key: string;
+	/** The items lifted with it, right after it. */
+	with?: number;
 	/** In the order shown, its own among them. */
 	items: HTMLElement[];
 	allowed?: (slot: number) => boolean;
-	/** The keys in the order the release leaves them, and as the lift found them. */
-	drop: (order: string[], lifted: string[]) => void;
+	/** How far sideways the lifted items go for a pointer moved dx at a slot. */
+	shift?: (slot: number, dx: number) => number;
+	/** The keys in the order the release leaves them, as the lift found them, and how far sideways the lifted ones went. */
+	drop: (order: string[], lifted: string[], shift: number) => void;
 	/** Where the scroller's visible top starts, below a sticky bar. */
 	top?: () => number;
 };
@@ -28,15 +32,18 @@ export class Reorder {
 	key: string | undefined = $state();
 	slot = $state(0);
 	dy = $state(0);
+	dx = $state(0);
 	#press: Press | undefined;
 	#pointer = -1;
 	#touch = false;
 	#x0 = 0;
 	#y0 = 0;
 	#y = 0;
+	#x = 0;
 	#low = 0;
 	#high = 0;
 	#keys: string[] = [];
+	#group: string[] = [];
 	#others: string[] = [];
 	#index = new Map<string, number>();
 	#from = 0;
@@ -74,15 +81,25 @@ export class Reorder {
 
 	look(key: string): string[] {
 		if (!this.key) return ['flow-root'];
-		return ['flow-root', key === this.key ? 'relative z-10' : 'motion-safe:transition-transform motion-safe:duration-150'];
+		return ['flow-root', this.lifts(key) ? 'relative z-10' : 'motion-safe:transition-transform motion-safe:duration-150'];
+	}
+
+	lifts(key: string): boolean {
+		return this.key !== undefined && this.#group.includes(key);
 	}
 
 	transform(key: string): string | undefined {
-		return this.key ? `translateY(${this.#offset(key)}px)` : undefined;
+		if (!this.key) return undefined;
+		const x = this.lifts(key) ? this.#shift() : 0;
+		return `translate(${x}px, ${this.#offset(key)}px)`;
+	}
+
+	#shift(): number {
+		return this.#press?.shift?.(this.slot, this.dx) ?? 0;
 	}
 
 	#offset(key: string): number {
-		if (key === this.key) return this.dy;
+		if (this.lifts(key)) return this.dy;
 		const j = this.#index.get(key);
 		if (j === undefined) return 0;
 		return (j >= this.slot ? this.#height : 0) - (j >= this.#from ? this.#height : 0);
@@ -90,7 +107,7 @@ export class Reorder {
 
 	order(): string[] {
 		if (!this.key) return [];
-		return [...this.#others.slice(0, this.slot), this.key, ...this.#others.slice(this.slot)];
+		return [...this.#others.slice(0, this.slot), ...this.#group, ...this.#others.slice(this.slot)];
 	}
 
 	press(e: PointerEvent, press: Press): void {
@@ -98,7 +115,7 @@ export class Reorder {
 		this.#press = press;
 		this.#pointer = e.pointerId;
 		this.#touch = e.pointerType !== 'mouse';
-		this.#x0 = e.clientX;
+		this.#x0 = this.#x = e.clientX;
 		this.#y0 = this.#y = e.clientY;
 		this.#listen(window, 'pointermove', this.#move);
 		this.#listen(window, 'pointerup', this.#up);
@@ -125,10 +142,13 @@ export class Reorder {
 		if (this.#from < 0) return this.#end();
 		// From one item's top to the next: what an item takes, gaps included.
 		const spans = rects.map((r, i) => (i + 1 < rects.length ? rects[i + 1].top - r.top : r.height));
-		this.#height = spans[this.#from];
-		this.#others = this.#keys.filter((_, i) => i !== this.#from);
+		const to = this.#from + 1 + (press.with ?? 0);
+		const lifted = (i: number) => i >= this.#from && i < to;
+		this.#group = this.#keys.slice(this.#from, to);
+		this.#height = spans.slice(this.#from, to).reduce((a, b) => a + b, 0);
+		this.#others = this.#keys.filter((_, i) => !lifted(i));
 		this.#index = new Map(this.#others.map((k, j) => [k, j]));
-		this.#spans = spans.filter((_, i) => i !== this.#from);
+		this.#spans = spans.filter((_, i) => !lifted(i));
 		this.#tops = [0];
 		for (const s of this.#spans) this.#tops.push(this.#tops.at(-1)! + s);
 		this.#scroller = scroller(press.items[0]);
@@ -136,6 +156,7 @@ export class Reorder {
 		this.#low = this.#high = this.#y;
 		this.slot = this.#from;
 		this.dy = this.#y - this.#y0;
+		this.dx = this.#x - this.#x0;
 		this.key = press.key;
 		this.#last = performance.now();
 		this.#frame = requestAnimationFrame(this.#tick);
@@ -147,6 +168,7 @@ export class Reorder {
 
 	#move = (e: PointerEvent) => {
 		if (e.pointerId !== this.#pointer) return;
+		this.#x = e.clientX;
 		this.#y = e.clientY;
 		if (!this.key) {
 			const far = Math.hypot(e.clientX - this.#x0, e.clientY - this.#y0);
@@ -162,6 +184,7 @@ export class Reorder {
 		this.#low = Math.min(this.#low, this.#y);
 		this.#high = Math.max(this.#high, this.#y);
 		this.dy = this.#y - this.#y0 + this.#scrollTop() - this.#scroll0;
+		this.dx = this.#x - this.#x0;
 		const want = this.#tops[this.#from] + this.dy;
 		// A slot is taken once the item's top passes the middle of the line just above it, as the phone's swaps.
 		let best = -1;
@@ -205,13 +228,15 @@ export class Reorder {
 		if (e.pointerId !== this.#pointer) return;
 		const press = this.#press;
 		if (this.key && press) {
+			this.#x = e.clientX;
 			this.#y = e.clientY;
 			this.#follow();
 			const order = this.order();
 			const lifted = this.#keys;
+			const shift = this.#shift();
 			this.#swallowClick();
 			this.#end();
-			if (order.join('\n') !== lifted.join('\n')) press.drop(order, lifted);
+			if (shift !== 0 || order.join('\n') !== lifted.join('\n')) press.drop(order, lifted, shift);
 			return;
 		}
 		this.#end();

@@ -72,10 +72,7 @@
 		const top = Math.max(box.top, bar && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().bottom : 0);
 		const bottom = Math.min(box.bottom, innerHeight);
 		const cats = new Map<string, string>();
-		for (const l of shown) {
-			cats.set(l.key, l.cat);
-			if (l.kind === 'block') for (const c of l.children) cats.set('t:' + c.task.id, l.cat);
-		}
+		for (const l of shown) cats.set(l.key, l.cat);
 		const pixels = new Map<string, number>();
 		for (const el of list.querySelectorAll<HTMLElement>('[data-key]')) {
 			const cat = cats.get(el.dataset.key!);

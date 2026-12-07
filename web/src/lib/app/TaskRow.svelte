@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Row } from '#lib/model/board.ts';
+	import { indent, type Row } from '#lib/model/board.ts';
 	import { finished, isNote, isSeparator, priorityLabel, priorityOf, priorityTone, statusLabel } from '#lib/model/project.ts';
 	import Chip from './Chip.svelte';
 	import IconButton from './IconButton.svelte';
@@ -26,6 +26,8 @@
 	const done = $derived(finished(t));
 	const priority = $derived(priorityOf(t));
 	const tag = $derived(t.tag_color ?? '');
+	const heading = $derived(isNote(t) && row.under > 0);
+	const guide = 'pointer-events-none absolute w-px bg-outline-variant';
 </script>
 
 <div
@@ -35,8 +37,14 @@
 		selected ? 'bg-secondary-container text-on-secondary-container' : 'hover:bg-on-surface/8',
 		row.muted && 'opacity-50'
 	]}
-	style:padding-left={row.depth ? `${row.depth * 2}rem` : undefined}
+	style:padding-left={row.depth ? `${row.depth * indent}px` : undefined}
 >
+	{#each row.guides as g, k (k)}
+		{#if g}<span class={[guide, 'top-0 wide:ml-1', g === 'end' ? 'h-6 wide:h-7' : '-bottom-px']} style:left={`${k * indent + indent - 0.5}px`}></span>{/if}
+	{/each}
+	{#if row.open}
+		<span class={[guide, 'top-[38px] -bottom-px wide:top-[42px] wide:ml-1']} style:left={`${row.depth * indent + indent - 0.5}px`}></span>
+	{/if}
 	{#if isSeparator(t)}
 		<a
 			{href}
@@ -53,8 +61,10 @@
 		</a>
 	{:else if isNote(t)}
 		<a {href} onclick={onOpen} class="flex min-h-12 min-w-0 flex-1 items-start rounded-lg pr-3 outline-primary focus-visible:outline-2">
-			<span class="grid size-12 shrink-0 place-items-center" aria-label="Note"><span class="h-0.5 w-2.5 rounded-full bg-on-surface-variant"></span></span>
-			<span class="text-body-medium min-w-0 flex-1 py-3.5 break-words text-on-surface-variant">
+			<span class="grid size-12 shrink-0 place-items-center wide:mx-1" aria-label="Note">
+				<span class={['h-0.5 w-2.5 rounded-full', heading ? 'bg-on-surface' : 'bg-on-surface-variant']}></span>
+			</span>
+			<span class={['min-w-0 flex-1 py-3.5 break-words', heading ? 'text-title-small text-on-surface' : 'text-body-medium text-on-surface-variant']}>
 				<span class="block whitespace-pre-line">{t.title}</span>
 				{#if row.preview}
 					<span class="text-body-small line-clamp-2 whitespace-pre-line">{row.preview}</span>
@@ -77,10 +87,9 @@
 				{#if row.preview}
 					<span class="text-body-medium line-clamp-2 whitespace-pre-line text-on-surface-variant">{row.preview}</span>
 				{/if}
-				{#if priority || row.childTotal > 0 || row.images > 0}
+				{#if priority || row.images > 0}
 					<span class="mt-1.5 flex flex-wrap gap-1.5">
 						{#if priority}<Chip label={priorityLabel(priority)} icon={priorityIcon(priority)} tone={done ? '' : priorityTone(priority)} />{/if}
-						{#if row.childTotal > 0}<Chip label={`${row.childDone}/${row.childTotal}`} icon="subtask" />{/if}
 						{#if row.images > 0}<Chip label={String(row.images)} icon="image" />{/if}
 					</span>
 				{/if}
@@ -88,10 +97,13 @@
 			{#if tag}<span class={['grid h-12 place-items-center', done && 'opacity-50']}><TagDot color={tag} /></span>{/if}
 		</a>
 	{/if}
+	{#if row.folded && row.childTotal > 0}
+		<span class="grid h-12 place-items-center wide:my-1"><Chip label={`${row.childDone}/${row.childTotal}`} /></span>
+	{/if}
 	{#if onFold && row.under > 0}
 		<IconButton
 			icon={row.folded ? 'expandMore' : 'expandLess'}
-			label={`${row.folded ? 'Unfold' : 'Fold'} subtasks of ${t.title}`}
+			label={`${row.folded ? 'Unfold' : 'Fold'} ${isNote(t) ? 'rows under' : 'subtasks of'} ${t.title}`}
 			class="wide:m-1"
 			onclick={onFold}
 		/>

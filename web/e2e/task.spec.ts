@@ -22,7 +22,7 @@ test('a task opens as a page on a phone and beside the list on a wide screen', a
 	await shoot(page, 'task', info.project.name);
 
 	await pane(page).getByRole('link', { name: 'Decrypt on apply' }).click();
-	await expect(pane(page).getByRole('link', { name: 'Subtask of Encrypt secrets with age' })).toBeVisible();
+	await expect(pane(page).getByRole('navigation', { name: 'Rows above' }).getByRole('link')).toHaveText(['Encrypt secrets with age']);
 
 	if (phone(info)) {
 		await page.goBack();
@@ -37,19 +37,20 @@ test('a task opens as a page on a phone and beside the list on a wide screen', a
 test('a note’s page lists the rows under it at every depth, and a row under it takes its own', async ({ page, app }) => {
 	await withFerry(page, app());
 	await page.getByRole('list', { name: 'ferry' }).locator('[data-key="t:c-v130-docs"]').getByRole('link').click();
-	const under = pane(page).getByRole('list', { name: 'Subtasks' });
+	const under = pane(page).getByRole('list', { name: 'Rows under' });
 	await expect(under.getByRole('link')).toHaveText(['Man page for ferry apply', 'Migration guide from v1.2']);
 
 	await under.getByRole('link', { name: 'Man page for ferry apply' }).click();
-	await expect(pane(page).getByRole('link', { name: 'Subtask of docs' })).toBeVisible();
+	const docs = pane(page).getByRole('navigation', { name: 'Rows above' }).getByRole('link', { name: 'docs' });
+	await expect(docs).toBeVisible();
 	await pane(page).getByRole('textbox', { name: 'Add a subtask' }).fill('Cover the flags');
 	await page.keyboard.press('Enter');
-	await expect(under.getByRole('link')).toHaveText(['Cover the flags']);
+	await expect(pane(page).getByRole('list', { name: 'Subtasks' }).getByRole('link')).toHaveText(['Cover the flags']);
 
-	await pane(page).getByRole('link', { name: 'Subtask of docs' }).click();
+	await docs.click();
 	await expect(under.getByRole('link')).toHaveText(['Man page for ferry apply', 'Cover the flags', 'Migration guide from v1.2']);
 	const indents = await under.locator('li:has(a)').evaluateAll((items) => items.map((el) => getComputedStyle(el).marginLeft));
-	expect(indents).toEqual(['0px', '32px', '0px']);
+	expect(indents).toEqual(['0px', '24px', '0px']);
 });
 
 test('the task page edits title, description, status, priority, colour and subtasks', async ({ page, app }) => {

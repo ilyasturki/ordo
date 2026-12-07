@@ -13,8 +13,8 @@
 	import { priorityIcon, statusIcon } from '#lib/app/icons.ts';
 	import { shift } from '#lib/app/keys.ts';
 	import { gotoInPlace, openTask, ui, wide } from '#lib/app/ui.svelte.ts';
-	import type { Op } from '#lib/core/types.ts';
-	import { blockEnd, depths } from '#lib/model/board.ts';
+	import type { Op, Task } from '#lib/core/types.ts';
+	import { blockEnd, depths, indent } from '#lib/model/board.ts';
 	import { fields, join, refs, type ImageRef } from '#lib/model/description.ts';
 	import {
 		find,
@@ -57,7 +57,7 @@
 	let viewer: { url: string; name: string } | undefined = $state();
 	let viewerDialog: HTMLDialogElement | undefined = $state();
 	let picker: HTMLInputElement | undefined = $state();
-	let subtask = $state('');
+	let adding = $state({ task: '', note: '' });
 
 	const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
 
@@ -160,12 +160,10 @@
 		);
 	}
 
-	function addSubtask(e: SubmitEvent) {
-		e.preventDefault();
-		const text = flat(subtask);
-		if (!text || !cat || !task) return;
-		subtask = '';
-		edit({ action: 'task.add', cat: cat.id, title: text, parent: task.id });
+	function addUnder(kind: 'task' | 'note') {
+		const text = flat(adding[kind]);
+		adding[kind] = '';
+		if (text && cat && task) edit({ action: kind === 'note' ? 'note.add' : 'task.add', cat: cat.id, title: text, parent: task.id });
 	}
 
 	function close() {
@@ -176,7 +174,14 @@
 		if (viewer && viewerDialog && !viewerDialog.open) viewerDialog.showModal();
 	});
 
-	const parent = $derived(task?.parent_id && cat ? cat.tasks.find((t) => t.id === task.parent_id) : undefined);
+	const ancestors = $derived.by(() => {
+		const out: Task[] = [];
+		for (let at = task; at?.parent_id && cat; ) {
+			at = cat.tasks.find((t) => t.id === at!.parent_id);
+			if (at) out.unshift(at);
+		}
+		return out;
+	});
 	const under = $derived.by(() => {
 		if (!task || !cat) return [];
 		const at = cat.tasks.findIndex((t) => t.id === task.id);
@@ -249,17 +254,26 @@
 		</Menu>
 
 		<div class="flex-1 pb-32 wide:mx-auto wide:w-full wide:max-w-[42rem]">
-			{#if parent}
-				<a
-					href={app(`/p/${pid}/t/${parent.id}`)}
-					onclick={(e) => {
-						e.preventDefault();
-						void openTask(pid, parent.id);
-					}}
-					class="text-label-large inline-block rounded-full px-4 py-2 text-primary hover:underline"
-				>
-					{isNote(task) ? 'Under' : 'Subtask of'} {parent.title}
-				</a>
+			{#if ancestors.length}
+				<nav aria-label="Rows above" class="px-2">
+					<ol class="text-label-large flex flex-wrap items-center text-primary">
+						{#each ancestors as a, i (a.id)}
+							{#if i > 0}<li aria-hidden="true"><Icon name="chevronRight" class="size-4 text-on-surface-variant" /></li>{/if}
+							<li class="min-w-0">
+								<a
+									href={app(`/p/${pid}/t/${a.id}`)}
+									onclick={(e) => {
+										e.preventDefault();
+										void openTask(pid, a.id);
+									}}
+									class="block truncate rounded-full px-2 py-2 outline-primary hover:underline focus-visible:outline-2"
+								>
+									{a.title}
+								</a>
+							</li>
+						{/each}
+					</ol>
+				</nav>
 			{/if}
 			<textarea
 				bind:this={titleField}
@@ -352,9 +366,9 @@
 			</Menu>
 
 			{#if !isSeparator(task)}
-				<ul class="pt-2" aria-label="Subtasks">
+				<ul class="pt-2" aria-label={isNote(task) ? 'Rows under' : 'Subtasks'}>
 					{#each under as { row: c, depth } (c.id)}
-						<li class="flex items-start rounded-lg pr-4 pl-1 hover:bg-on-surface/8" style:margin-left={depth ? `${depth * 2}rem` : undefined}>
+						<li class="flex items-start rounded-lg pr-4 pl-1 hover:bg-on-surface/8" style:margin-left={depth ? `${depth * indent}px` : undefined}>
 							{#if isNote(c)}
 								<span class="grid size-12 shrink-0 place-items-center wide:size-10" aria-label="Note"><span class="h-0.5 w-2.5 rounded-full bg-on-surface-variant"></span></span>
 							{:else}
@@ -377,28 +391,34 @@
 							</a>
 						</li>
 					{/each}
-					<li class="flex items-center pr-4 pl-1">
-						<span class="grid size-12 place-items-center text-on-surface-variant wide:size-10"><Icon name="subtask" /></span>
-						<form class="min-w-0 flex-1" onsubmit={addSubtask}>
-							<input
-								bind:value={subtask}
-								placeholder="Add a subtask"
-								aria-label="Add a subtask"
-								enterkeyhint="done"
-								onblur={() => {
-									if (flat(subtask) && cat && task) edit({ action: 'task.add', cat: cat.id, title: flat(subtask), parent: task.id });
-									subtask = '';
+					{#each ['task', 'note'] as const as kind (kind)}
+						{@const label = kind === 'note' ? 'Add a note' : 'Add a subtask'}
+						<li class="flex items-center pr-4 pl-1">
+							<span class="grid size-12 place-items-center text-on-surface-variant wide:size-10"><Icon name={kind === 'note' ? 'note' : 'subtask'} /></span>
+							<form
+								class="min-w-0 flex-1"
+								onsubmit={(e) => {
+									e.preventDefault();
+									addUnder(kind);
 								}}
-								onkeydown={(e) => {
-									if (e.key === 'Escape') {
-										e.preventDefault();
-										e.currentTarget.blur();
-									}
-								}}
-								class="text-body-large w-full bg-transparent py-3 pl-1 outline-none placeholder:text-on-surface-variant"
-							/>
-						</form>
-					</li>
+							>
+								<input
+									bind:value={adding[kind]}
+									placeholder={label}
+									aria-label={label}
+									enterkeyhint="done"
+									onblur={() => addUnder(kind)}
+									onkeydown={(e) => {
+										if (e.key === 'Escape') {
+											e.preventDefault();
+											e.currentTarget.blur();
+										}
+									}}
+									class="text-body-large w-full bg-transparent py-3 pl-1 outline-none placeholder:text-on-surface-variant"
+								/>
+							</form>
+						</li>
+					{/each}
 				</ul>
 			{/if}
 		</div>

@@ -26,7 +26,7 @@ test('categories and subtasks fold, and stay folded through a reload', async ({ 
 	await expect(taskLink(page, 'Shell completions')).toBeVisible();
 });
 
-test('a note holding a task holding a task shows each under the other, indented by its depth', async ({ page, app }, info) => {
+test('a note holding a task holding a task shows each under the other, indented by its depth and threaded by thin lines', async ({ page, app }, info) => {
 	const at = '2026-01-01T00:00:00Z';
 	const line = (id: string, title: string, more: object = {}) => ({ id, title, status: 'todo', created_at: at, updated_at: at, ...more });
 	const tree = {
@@ -57,10 +57,12 @@ test('a note holding a task holding a task shows each under the other, indented 
 	const at_ = (id: string) => list.locator(`[data-key="t:${id}"]`);
 	await expect(at_('n')).toBeVisible();
 	const indent = (id: string) => at_(id).evaluate((el) => getComputedStyle(el).paddingLeft);
-	expect(await Promise.all(['n', 'a', 'b', 'z'].map(indent))).toEqual(['0px', '32px', '64px', '0px']);
+	expect(await Promise.all(['n', 'a', 'b', 'z'].map(indent))).toEqual(['0px', '24px', '48px', '0px']);
 	const tops = await Promise.all(['n', 'a', 'b', 'z'].map(async (id) => (await at_(id).boundingBox())!.y));
 	expect(tops).toEqual([...tops].sort((x, y) => x - y));
-	await expect(at_('a').getByText('1/1')).toBeVisible();
+	const guides = (id: string) => at_(id).locator('span.w-px').count();
+	expect(await Promise.all(['n', 'a', 'b', 'z'].map(guides)), 'from each open row down to its last child').toEqual([1, 2, 1, 0]);
+	await expect(at_('a').getByText('1/1'), 'an open row counts nothing').toHaveCount(0);
 	await shoot(page, 'tree', info.project.name);
 
 	if (!phone(info)) {
@@ -72,20 +74,36 @@ test('a note holding a task holding a task shows each under the other, indented 
 
 	await page.getByRole('button', { name: 'Fold subtasks of Send the minutes' }).click();
 	await expect(at_('b')).toHaveCount(0);
-	await expect(at_('a')).toBeVisible();
-	await page.getByRole('button', { name: 'Fold subtasks of Monday sync' }).click();
+	await expect(at_('a').getByText('1/1'), 'a folded row counts the done ones under it').toBeVisible();
+	await shoot(page, 'tree-folded', info.project.name);
+	await page.getByRole('button', { name: 'Fold rows under Monday sync' }).click();
 	await expect(at_('a')).toHaveCount(0);
 	await expect(at_('z')).toBeVisible();
-	await page.getByRole('button', { name: 'Unfold subtasks of Monday sync' }).click();
+	await page.getByRole('button', { name: 'Unfold rows under Monday sync' }).click();
 	await expect(at_('a')).toBeVisible();
 	await expect(at_('b'), 'the row under it is still folded').toHaveCount(0);
+	await page.getByRole('button', { name: 'Unfold subtasks of Send the minutes' }).click();
 
 	await at_('n').getByRole('link').click();
-	const under = pane(page).getByRole('list', { name: 'Subtasks' });
-	await expect(under.getByRole('link')).toHaveText(['Send the minutes', 'Attach the slides']);
+	await expect(pane(page).getByRole('list', { name: 'Rows under' }).getByRole('link')).toHaveText(['Send the minutes', 'Attach the slides']);
 	await shoot(page, 'tree-task', info.project.name);
-	await under.getByRole('link', { name: 'Attach the slides' }).click();
-	await expect(pane(page).getByRole('link', { name: 'Subtask of Send the minutes' })).toBeVisible();
+	await pane(page).getByRole('link', { name: 'Attach the slides' }).click();
+	const above = pane(page).getByRole('navigation', { name: 'Rows above' });
+	await expect(above.getByRole('link')).toHaveText(['Monday sync', 'Send the minutes']);
+	await pane(page).getByRole('textbox', { name: 'Add a subtask' }).fill('Print the handouts');
+	await page.keyboard.press('Enter');
+	await expect(pane(page).getByRole('list', { name: 'Subtasks' }).getByRole('link')).toHaveText(['Print the handouts']);
+	await above.getByRole('link', { name: 'Send the minutes' }).click();
+	await expect(above.getByRole('link')).toHaveText(['Monday sync']);
+	await pane(page).getByRole('textbox', { name: 'Add a note' }).fill('Ask who missed it');
+	await page.keyboard.press('Enter');
+	await expect(pane(page).getByRole('list', { name: 'Subtasks' }).getByRole('link')).toHaveText(['Attach the slides', 'Print the handouts', 'Ask who missed it']);
+	await shoot(page, 'tree-add', info.project.name);
+
+	if (phone(info)) await pane(page).getByRole('button', { name: 'Back' }).click();
+	const deep = list.locator('[data-key]').filter({ hasText: 'Print the handouts' });
+	await expect(deep).toHaveCSS('padding-left', '72px');
+	await expect(list.locator('[data-key]').filter({ hasText: 'Ask who missed it' })).toHaveCSS('padding-left', '48px');
 });
 
 test('the add sheet adds a task with its priority and colour, and Esc keeps what was typed', async ({ page, app }, info) => {

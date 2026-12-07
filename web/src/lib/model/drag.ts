@@ -1,16 +1,46 @@
 import type { Op } from '#lib/core/types.ts';
-import { blockEnd, type Block, type Header, type Line, type Section } from './board';
+import { blockEnd, type Header, type Line, type RowLine, type Section } from './board';
+import { isSeparator } from './project';
 
-/** A line a drag lifts and drops around: a block, or a hidden section's line. */
-export type Moving = Block | Section;
+/** A line a drag lifts and drops around: a row, or a hidden section's line. */
+export type Moving = RowLine | Section;
 
-const moving = (line: Line): line is Moving => line.kind === 'block' || line.kind === 'section';
+const moving = (line: Line | undefined): line is Moving => line?.kind === 'row' || line?.kind === 'section';
+const level = (line: Line | undefined) => (line?.kind === 'row' ? line.row.depth : 0);
 
-/** A slot is the index, in the list without the lifted line, of the line it lands above. */
-export function slotAllowed(others: Line[], slot: number): boolean {
-	if (slot < 1 || slot > others.length) return false;
+/** What a press on the line lifts: it and the rows drawn under it. */
+export function carried(lines: Line[], key: string): Line[] {
+	const i = lines.findIndex((l) => l.key === key);
+	if (!moving(lines[i])) return [];
+	let end = i + 1;
+	while (lines[i].kind === 'row' && lines[end]?.kind === 'row' && level(lines[end]) > level(lines[i])) end++;
+	return lines.slice(i, end);
+}
+
+/**
+ * The depths the lifted line can take at a slot, the index in the list without the lifted lines of
+ * the line it lands above: from the row below's, so that one keeps its parent, to one under the row
+ * above. A separator stays top-level, and nothing goes under a folded row.
+ */
+export function reach(others: Line[], slot: number, lifted: Moving): [number, number] | undefined {
+	if (slot < 1 || slot > others.length) return undefined;
 	const above = others[slot - 1];
-	return above.kind === 'header' || moving(above);
+	if (above.kind !== 'header' && !moving(above)) return undefined;
+	const nests = lifted.kind === 'row' && !isSeparator(lifted.row.task);
+	const opens = above.kind === 'row' && !isSeparator(above.row.task) && !above.row.folded;
+	const low = level(others[slot]);
+	const high = nests ? level(above) + (opens ? 1 : 0) : 0;
+	return low <= high ? [low, high] : undefined;
+}
+
+export function slotAllowed(others: Line[], slot: number, lifted: Moving): boolean {
+	return reach(others, slot, lifted) !== undefined;
+}
+
+/** The depth a sideways move of dx pixels asks for, kept to what the slot allows. */
+export function depthAt(others: Line[], slot: number, lifted: Moving, dx: number, indent: number): number {
+	const [low, high] = reach(others, slot, lifted) ?? [0, 0];
+	return Math.max(low, Math.min(high, level(lifted) + Math.round(dx / indent)));
 }
 
 /** The "No tasks" lines of categories a lifted line has entered, kept blank so the list holds still. */
@@ -25,21 +55,40 @@ export function entered(order: Line[]): Set<string> {
 	return out;
 }
 
-export type Drop = { id: string; cat: string; before: string; unfold: boolean };
+/** The rows a filter keeps where a drag left them: those it lifted and those the lifted one sat under. */
+export function holds(lines: Line[], lifted: Moving): string[] {
+	if (lifted.kind !== 'row') return [];
+	const out = carried(lines, lifted.key).flatMap((l) => (l.kind === 'row' ? [l.row.task.id] : []));
+	let depth = lifted.row.depth;
+	for (let i = lines.findIndex((l) => l.key === lifted.key) - 1; i >= 0 && depth > 0; i--) {
+		const l = lines[i];
+		if (l.kind === 'row' && l.row.depth < depth) {
+			out.push(l.row.task.id);
+			depth = l.row.depth;
+		}
+	}
+	return out;
+}
+
+export type Drop = { id: string; cat: string; parent: string; before: string; unfold: boolean };
 
 export function placeOp(drop: Drop): Op {
-	return { action: 'task.place', ids: [drop.id], cat: drop.cat, before: drop.before };
+	return { action: 'task.place', ids: [drop.id], cat: drop.cat, ...(drop.parent && { parent: drop.parent }), before: drop.before };
 }
 
 function shape(order: Line[]): string[] {
 	return order.filter((l) => l.kind === 'header' || moving(l)).map((l) => l.key);
 }
 
-/** Hidden rows around the drop stay below a line moved down, as J, and above one moved up, as K; a collapsed section's line stands for its run. */
-export function dropPlace(order: Line[], lifted: Moving, before: Line[]): Drop | undefined {
+/**
+ * Where the lifted line lands, under the row above it at depth - 1. Hidden rows among its new
+ * siblings stay below a line moved down, as J, and above one moved up, as K; a collapsed section's
+ * line stands for its run.
+ */
+export function dropPlace(order: Line[], lifted: Moving, before: Line[], depth = level(lifted)): Drop | undefined {
 	const now = shape(order);
 	const was = shape(before);
-	if (now.join('\n') === was.join('\n')) return undefined;
+	if (now.join('\n') === was.join('\n') && depth === level(lifted)) return undefined;
 	const i = order.findIndex((l) => l.key === lifted.key);
 	let h = i - 1;
 	while (h >= 0 && order[h].kind !== 'header') h--;
@@ -49,25 +98,28 @@ export function dropPlace(order: Line[], lifted: Moving, before: Line[]): Drop |
 	const all = header.category.tasks;
 	const at = all.findIndex((t) => t.id === id);
 	const tasks = at < 0 ? all : [...all.slice(0, at), ...all.slice(blockEnd(all, at))];
-	if (header.folded) return { id, cat: header.cat, before: tasks.find((t) => !t.parent_id)?.id ?? '', unfold: true };
-	let above: Moving | undefined;
-	for (const l of order.slice(h + 1, i)) if (moving(l)) above = l;
-	let below: Moving | undefined;
-	for (const l of order.slice(i + 1)) {
-		if (l.kind === 'header') break;
-		if (moving(l)) {
-			below = l;
-			break;
-		}
+	if (header.folded) return { id, cat: header.cat, parent: '', before: tasks.find((t) => !t.parent_id)?.id ?? '', unfold: true };
+	let parent: Moving | undefined;
+	let prev: Moving | undefined;
+	for (let j = i - 1; j > h && !parent; j--) {
+		const l = order[j];
+		if (!moving(l)) continue;
+		if (level(l) < depth) parent = l;
+		else if (level(l) === depth) prev ??= l;
 	}
+	const below = order[i + carried(before, lifted.key).length];
+	const next = moving(below) && level(below) === depth ? below : undefined;
 	const index = (l: Moving) => tasks.findIndex((t) => t.id === l.row.task.id);
-	const to = below && index(below) >= 0 ? index(below) : tasks.length;
+	const p = parent ? index(parent) : -1;
+	const start = p + 1;
+	const end = p < 0 ? tasks.length : blockEnd(tasks, p);
+	const to = next && index(next) >= 0 ? index(next) : end;
 	const past = (l: Moving) => {
 		const k = index(l);
 		if (k < 0) return to;
-		return l.kind === 'block' ? blockEnd(tasks, k) : k + 1 + (l.revealed ? 0 : l.count);
+		return l.kind === 'row' ? blockEnd(tasks, k) : k + 1 + (l.revealed ? 0 : l.count);
 	};
-	const from = above ? Math.min(past(above), to) : 0;
-	const slot = now.indexOf(lifted.key) < was.indexOf(lifted.key) ? to : from;
-	return { id, cat: header.cat, before: tasks[slot]?.id ?? '', unfold: false };
+	const from = prev ? Math.min(past(prev), to) : start;
+	const slot = now.indexOf(lifted.key) > was.indexOf(lifted.key) ? from : to;
+	return { id, cat: header.cat, parent: parent?.row.task.id ?? '', before: tasks[slot]?.id ?? '', unfold: false };
 }

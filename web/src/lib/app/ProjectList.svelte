@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { Project } from '#lib/core/types.ts';
 	import type { Local } from '#lib/local.svelte.ts';
-	import type { Line } from '#lib/model/board.ts';
-	import { dropPlace, entered, placeOp, slotAllowed, type Moving } from '#lib/model/drag.ts';
+	import { indent, type Line } from '#lib/model/board.ts';
+	import { carried, depthAt, dropPlace, entered, holds, placeOp, slotAllowed, type Moving } from '#lib/model/drag.ts';
 	import { active } from '#lib/model/filter.ts';
 	import { nextStatus } from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
@@ -20,6 +20,7 @@
 	const drag = new Reorder();
 	let list: HTMLElement | undefined = $state();
 	let lifted: Line[] = $state.raw([]);
+	let last = $state('');
 	// A drop's order stays on screen until its edit lands.
 	let landing: Line[] | undefined = $state.raw();
 	const shown = $derived(drag.key ? lifted : (landing ?? lines));
@@ -32,26 +33,33 @@
 	function press(e: PointerEvent, item: Moving) {
 		if (searching || !list) return;
 		const from = shown;
-		const others = from.filter((l) => l.key !== item.key);
+		const group = carried(from, item.key);
+		const others = from.filter((l) => !group.includes(l));
+		const level = item.kind === 'row' ? item.row.depth : 0;
 		drag.press(e, {
 			key: item.key,
+			with: group.length - 1,
 			items: [...list.children] as HTMLElement[],
-			allowed: (slot) => slotAllowed(others, slot),
+			allowed: (slot) => slotAllowed(others, slot, item),
+			shift: (slot, dx) => (depthAt(others, slot, item, dx, indent) - level) * indent,
 			top,
-			drop: (order) => {
-				const at = new Map(from.map((l) => [l.key, l]));
-				void land(order.map((k) => at.get(k)!), item, from);
+			drop: (order, _, shift) => {
+				const by = Math.round(shift / indent);
+				const moved = new Map(group.map((l) => [l.key, l.kind === 'row' ? { ...l, row: { ...l.row, depth: l.row.depth + by } } : l]));
+				const at = new Map(from.map((l) => [l.key, moved.get(l.key) ?? l]));
+				void land(order.map((k) => at.get(k)!), item, from, level + by);
 			}
 		});
 		lifted = from;
+		last = group.at(-1)!.key;
 	}
 
-	async function land(order: Line[], item: Moving, from: Line[]) {
-		const drop = dropPlace(order, item, from);
+	async function land(order: Line[], item: Moving, from: Line[], depth: number) {
+		const drop = dropPlace(order, item, from, depth);
 		if (!drop) return;
 		landing = order;
 		ui.cursor = item.key;
-		if (item.kind === 'block' && active(local.view(pid).filter)) hold(drop.id);
+		if (active(local.view(pid).filter)) for (const id of holds(from, item)) hold(id);
 		const answer = await local.perform(pid, placeOp(drop), { quiet: true });
 		if (answer.status === 'applied' && drop.unfold) await local.setFolded(pid, drop.cat, false);
 		else if (answer.status === 'refused') local.say(answer.msg ?? '');
@@ -104,9 +112,17 @@
 				data-line={line.key}
 				class={drag.look(line.key)}
 				style:transform={drag.transform(line.key)}
-				onpointerdown={line.kind === 'block' || line.kind === 'section' ? (e) => press(e, line) : undefined}
+				onpointerdown={line.kind === 'row' || line.kind === 'section' ? (e) => press(e, line) : undefined}
 			>
-				{#if drag.key === line.key}<span class="absolute inset-x-2 inset-y-0 -z-10 rounded-lg bg-surface-container-high shadow-lg"></span>{/if}
+				{#if drag.lifts(line.key)}
+					<span
+						class={[
+							'absolute inset-x-2 inset-y-0 -z-10 bg-surface-container-high shadow-lg',
+							drag.key === line.key && 'rounded-t-lg',
+							last === line.key && 'rounded-b-lg'
+						]}
+					></span>
+				{/if}
 				{#if line.kind === 'header'}
 					<CategoryHeader
 						header={line}
@@ -117,7 +133,7 @@
 						}}
 						onFold={searching ? undefined : () => fold(line.cat, line.folded)}
 					/>
-				{:else if line.kind === 'block'}
+				{:else if line.kind === 'row'}
 					<TaskRow
 						row={line.row}
 						href={app(`/p/${pid}/t/${line.row.task.id}`)}
@@ -126,16 +142,6 @@
 						onOpen={(e) => open(e, line.row.task.id)}
 						onFold={searching ? undefined : () => fold(line.row.task.id, line.row.folded)}
 					/>
-					{#each line.children as c (c.task.id)}
-						<TaskRow
-							row={c}
-							href={app(`/p/${pid}/t/${c.task.id}`)}
-							selected={ui.cursor === 't:' + c.task.id}
-							onCycle={() => cycle(c.task.id, c.task.status)}
-							onOpen={(e) => open(e, c.task.id)}
-							onFold={searching ? undefined : () => fold(c.task.id, c.folded)}
-						/>
-					{/each}
 				{:else if line.kind === 'section'}
 					<SectionLine section={line} selected={ui.cursor === line.key} onclick={() => (ui.peek = line.revealed ? undefined : line.row.task.id)} />
 				{:else if line.kind === 'hidden'}

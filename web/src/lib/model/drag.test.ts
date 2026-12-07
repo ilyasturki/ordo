@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { nodeCore } from '#lib/core/node.ts';
 import type { Category, Project, Status, Task } from '#lib/core/types.ts';
 import { lines as boardLines, type Line } from './board';
-import { dropPlace, entered, placeOp, slotAllowed, type Moving } from './drag';
+import { carried, depthAt, dropPlace, entered, holds, placeOp, reach, slotAllowed, type Moving } from './drag';
 import { active, noFilter, type Filter } from './filter';
 
 function task(id: string, o: { status?: Status; parent?: string; kind?: Task['kind'] } = {}): Task {
@@ -18,17 +18,23 @@ const statuses = (...s: string[]): Filter => ({ ...noFilter, statuses: s });
 
 const at = (order: Line[], key: string) => order.findIndex((l) => l.key === key);
 
+/** The lines left once the line is lifted with the rows drawn under it. */
+function without(lines: Line[], key: string): [Line[], Line[]] {
+	const group = carried(lines, key);
+	return [lines.filter((l) => !group.includes(l)), group];
+}
+
 /** The list with the line lifted from it and set down at slot. */
 function placed(lines: Line[], key: string, slot: number): Line[] {
-	const others = lines.filter((l) => l.key !== key);
-	expect(slotAllowed(others, slot), `${key} at ${slot}`).toBe(true);
-	return [...others.slice(0, slot), lines[at(lines, key)], ...others.slice(slot)];
+	const [others, group] = without(lines, key);
+	expect(slotAllowed(others, slot, group[0] as Moving), `${key} at ${slot}`).toBe(true);
+	return [...others.slice(0, slot), ...group, ...others.slice(slot)];
 }
 
 /** The line dragged onto another: below it going down, above it going up, and above the lines that count a category's rows when that one is a header. */
 function drag(lines: Line[], id: string, over: string): Line[] {
 	const key = 't:' + id;
-	const others = lines.filter((l) => l.key !== key);
+	const [others] = without(lines, key);
 	const t = at(others, over);
 	if (at(lines, over) > at(lines, key)) return placed(lines, key, t + 1);
 	let slot = t;
@@ -38,12 +44,12 @@ function drag(lines: Line[], id: string, over: string): Line[] {
 
 const block = (order: Line[], id: string) => order.find((l) => l.key === 't:' + id) as Moving;
 
-function drop(lines: Line[], id: string, over: string) {
-	const d = dropPlace(drag(lines, id, over), block(lines, id), lines);
+function drop(lines: Line[], id: string, over: string, depth?: number) {
+	const d = dropPlace(drag(lines, id, over), block(lines, id), lines, depth);
 	return d && placeOp(d);
 }
 
-const place = (id: string, cat: string, before: string) => ({ action: 'task.place', ids: [id], cat, before });
+const place = (id: string, cat: string, before: string, parent?: string) => ({ action: 'task.place', ids: [id], cat, ...(parent && { parent }), before });
 const row = (id: string) => 't:' + id;
 const header = (id: string) => 'c:' + id;
 
@@ -87,7 +93,7 @@ describe('dropPlace', () => {
 	it('lands above the next row under the header above it', () => {
 		const all = lines();
 		for (const [name, [id, over], want] of [
-			['down by one, past the rows under it', ['a', row('b')], place('a', 'feat', 'sep')],
+			['down by one, past the rows under it', ['a', row('b11')], place('a', 'feat', 'sep')],
 			['up by one', ['f', row('e')], place('f', 'fix', 'e')],
 			['first under its header', ['c', row('a')], place('c', 'feat', 'a')],
 			['last above the next header', ['a', row('c')], place('a', 'feat', '')],
@@ -103,13 +109,51 @@ describe('dropPlace', () => {
 		}
 	});
 
+	it('lands under the row above at the depth it is dropped', () => {
+		const all = lines();
+		for (const [name, [id, over, depth], want] of [
+			['down under the row above', ['a', row('b11'), 1], place('a', 'feat', 'sep', 'b')],
+			['down under the deepest', ['a', row('b11'), 2], place('a', 'feat', 'sep', 'b1')],
+			['down under the last row', ['a', row('c'), 1], place('a', 'feat', '', 'c')],
+			['up out of its parent', ['b11', row('a'), 0], place('b11', 'feat', 'a')],
+			['across a header under its first row', ['a', header('ui'), 0], place('a', 'ui', 'd')]
+		] as const) {
+			expect(drop(all, id, over, depth), name).toEqual(want);
+		}
+		const b11 = block(all, 'b11');
+		expect(dropPlace(all, b11, all, 1), 'out by one, in place').toEqual({ id: 'b11', cat: 'feat', parent: 'b', before: 'sep', unfold: false });
+		expect(dropPlace(all, b11, all, 0), 'out to the top').toEqual({ id: 'b11', cat: 'feat', parent: '', before: 'sep', unfold: false });
+		expect(dropPlace(all, block(all, 'c'), all, 0), 'nothing for the depth it had').toBeUndefined();
+	});
+
+	it('reaches from the row below’s depth to one under the row above', () => {
+		const all = lines();
+		const [others] = without(all, row('a'));
+		const a = block(all, 'a');
+		const slot = (key: string) => at(others, key);
+		expect(reach(others, slot(row('b1')), a), 'the row below keeps its parent').toEqual([1, 1]);
+		expect(reach(others, slot(row('sep')), a)).toEqual([0, 3]);
+		expect(reach(others, slot(row('c')), a), 'not under a separator').toEqual([0, 0]);
+		expect(reach(others, slot(row('b1')), block(all, 'sep')), 'a separator stays top-level').toBeUndefined();
+		expect(depthAt(others, slot(row('sep')), a, 30, 24)).toBe(1);
+		expect(depthAt(others, slot(row('sep')), a, 200, 24)).toBe(3);
+		expect(depthAt(others, slot(row('b1')), a, -100, 24)).toBe(1);
+		const folded = lines(noFilter, ['b']);
+		const [shut] = without(folded, row('a'));
+		expect(reach(shut, at(shut, row('sep')), block(folded, 'a')), 'not under a folded row').toEqual([0, 0]);
+		expect(carried(all, row('b')).map((l) => l.key)).toEqual([row('b'), row('b1'), row('b11')]);
+		expect(carried(all, row('b1')).map((l) => l.key)).toEqual([row('b1'), row('b11')]);
+		expect(holds(all, block(all, 'b1'))).toEqual(['b1', 'b11', 'b']);
+	});
+
 	it('never takes a slot above the first header nor below a line that counts rows', () => {
 		for (const all of [lines(statuses('todo')), boardLines(sections, statuses('todo'))]) {
 			expect(all.some((l) => l.kind === 'hidden') && all.some((l) => l.kind === 'empty' || l.kind === 'section')).toBe(true);
 			const others = all.filter((l) => l.key !== row('e') && l.key !== row('c'));
+			const lifted = all.find((l) => l.key === row('e') || l.key === row('c')) as Moving;
 			for (let s = 0; s <= others.length; s++) {
 				const above = others[s - 1];
-				expect(slotAllowed(others, s), String(s)).toBe(s > 0 && (above.kind === 'header' || above.kind === 'block' || above.kind === 'section'));
+				expect(slotAllowed(others, s, lifted), String(s)).toBe(s > 0 && (above.kind === 'header' || above.kind === 'row' || above.kind === 'section'));
 			}
 		}
 	});
@@ -117,7 +161,7 @@ describe('dropPlace', () => {
 	it('sends nothing for a drop where the block was lifted', () => {
 		const all = lines();
 		expect(dropPlace(all, block(all, 'a'), all)).toBeUndefined();
-		const there = drag(all, 'a', row('b'));
+		const there = drag(all, 'a', row('b11'));
 		const back = drag(there, 'a', row('b'));
 		expect(back.map((l) => l.key)).toEqual(all.map((l) => l.key));
 		expect(dropPlace(back, block(back, 'a'), all)).toBeUndefined();
@@ -127,7 +171,7 @@ describe('dropPlace', () => {
 	it('under a filter keeps the hidden line last of its category', () => {
 		const all = lines(statuses('todo'));
 		const down = drag(all, 'e', header('empty'));
-		expect(dropPlace(down, block(down, 'e'), all)).toEqual({ id: 'e', cat: 'empty', before: '', unfold: false });
+		expect(dropPlace(down, block(down, 'e'), all)).toEqual({ id: 'e', cat: 'empty', parent: '', before: '', unfold: false });
 		expect(down.slice(at(down, header('fix')), at(down, header('docs')) + 1).map((l) => l.key), 'No tasks keeps its place under the row').toEqual([
 			header('fix'),
 			'h:fix',
@@ -182,14 +226,15 @@ describe('dropPlace', () => {
 	it('below a folded header lands first there and unfolds it', () => {
 		const all = lines(noFilter, ['fix']);
 		const down = drag(all, 'c', header('fix'));
-		expect(dropPlace(down, block(down, 'c'), all)).toEqual({ id: 'c', cat: 'fix', before: 'e', unfold: true });
+		expect(dropPlace(down, block(down, 'c'), all)).toEqual({ id: 'c', cat: 'fix', parent: '', before: 'e', unfold: true });
 		const up = drag(all, 'h', header('empty'));
 		expect(dropPlace(up, block(up, 'h'), all)).toMatchObject({ cat: 'fix', before: 'e' });
 	});
 
 	it('below a folded row lands past the rows it hides', () => {
 		const all = lines(noFilter, ['b']);
-		expect(all.find((l) => l.key === row('b'))).toMatchObject({ children: [] });
+		expect(all.find((l) => l.key === row('b'))).toMatchObject({ row: { folded: true } });
+		expect(all.some((l) => l.key === row('b1'))).toBe(false);
 		expect(drop(all, 'a', row('b'))).toEqual(place('a', 'feat', 'sep'));
 	});
 });
@@ -224,11 +269,11 @@ const fixtures: Record<string, View[]> = {
 	]
 };
 
-const shape = (order: Line[]) => order.filter((l) => l.kind === 'header' || l.kind === 'block' || l.kind === 'section').map((l) => l.key);
+const shape = (order: Line[]) => order.filter((l) => l.kind === 'header' || l.kind === 'row' || l.kind === 'section').map((l) => l.key + (l.kind === 'row' && l.row.depth ? '>' + l.row.depth : ''));
 
 const names = (order: Line[]) =>
 	order.map((l) =>
-		l.kind === 'header' ? `[${l.category.name}]` : l.kind === 'block' ? l.row.task.title : l.kind === 'section' ? `${l.row.task.title}·${l.count}` : l.key[0]
+		l.kind === 'header' ? `[${l.category.name}]` : l.kind === 'row' ? '  '.repeat(l.row.depth) + l.row.task.title : l.kind === 'section' ? `${l.row.task.title}·${l.count}` : l.key[0]
 	);
 
 describe('a drop through the core', () => {
@@ -245,7 +290,7 @@ describe('a drop through the core', () => {
 		const rows = (c: number) => after.categories[c].tasks.map((t) => [t.id, t.parent_id ?? '']);
 		expect(rows(0)).toEqual([['a', ''], ['sep', ''], ['c', '']]);
 		expect(rows(1)).toEqual([['b', ''], ['b1', 'b'], ['b11', 'b1'], ['d', '']]);
-		expect(shape(boardLines(after, noFilter)).slice(0, 7)).toEqual([header('feat'), row('a'), row('sep'), row('c'), header('ui'), row('b'), row('d')]);
+		expect(shape(boardLines(after, noFilter)).slice(0, 9)).toEqual([header('feat'), row('a'), row('sep'), row('c'), header('ui'), row('b'), row('b1') + '>1', row('b11') + '>2', row('d')]);
 	});
 
 	it('lands every row on every slot of the fixtures where it was shown', async () => {
@@ -262,44 +307,48 @@ describe('a drop through the core', () => {
 				const folds = new Set(v.folds ?? []);
 				const all = boardLines(project, filter, { peek: v.peek, folds });
 				for (const b of all) {
-					if (b.kind !== 'block' && b.kind !== 'section') continue;
-					const others = all.filter((l) => l.key !== b.key);
+					if (b.kind !== 'row' && b.kind !== 'section') continue;
+					const [others, group] = without(all, b.key);
 					for (let s = 0; s <= others.length; s++) {
-						if (!slotAllowed(others, s)) continue;
-						const order = [...others.slice(0, s), b, ...others.slice(s)];
-						const what = `${file} ${v.name}: ${b.row.task.title} at ${s}`;
-						const d = dropPlace(order, b, all);
-						if (shape(order).join() === shape(all).join()) {
-							if (d) failures.push(`${what}: sends ${JSON.stringify(placeOp(d))} for an order it didn't change`);
-							continue;
-						}
-						if (!d) {
-							failures.push(`${what}: sends nothing`);
-							continue;
-						}
-						drops++;
-						const pid = core.open(raw);
-						const answer = core.perform(pid, placeOp(d));
-						const after = JSON.parse(core.project(pid)!) as Project;
-						core.close(pid);
-						if (answer.status !== 'applied') {
-							failures.push(`${what}: answered ${answer.status}`);
-							continue;
-						}
-						const id = b.row.task.id;
-						const held = new Set(active(filter) && b.kind === 'block' ? [id] : []);
-						const edited = boardLines(after, filter, { peek: v.peek, held, folds: d.unfold ? new Set([...folds].filter((f) => f !== d.cat)) : folds });
-						const was = shape(order);
-						// A peek shows the rows a drop takes out of a hidden section's run, and no longer those it puts in one.
-						const peeked = (ls: Line[]) => ls.filter((l) => l.kind === 'block' && l.row.muted && l.key !== b.key).map((l) => l.key);
-						const came = new Set(peeked(edited).filter((key) => !was.includes(key)));
-						const landedAll = shape(edited).filter((key) => !came.has(key));
-						const gone = new Set(peeked(order).filter((key) => !landedAll.includes(key)));
-						const shown = was.filter((key) => !gone.has(key));
-						const landed = d.unfold ? landedAll.filter((key) => shown.includes(key)) : landedAll;
-						const above = (keys: string[]) => keys[keys.indexOf(b.key) - 1];
-						if (landed.join() !== shown.join() || above(landedAll) !== above(shown)) {
-							failures.push(`${what}: shown ${names(order.filter((l) => shown.includes(l.key)))}, landed ${names(edited.filter((l) => shape([l]).length > 0))}`);
+						const [low, high] = reach(others, s, b) ?? [1, 0];
+						for (let depth = low; depth <= high; depth++) {
+							const by = depth - (b.kind === 'row' ? b.row.depth : 0);
+							const moved = group.map((l) => (l.kind === 'row' ? { ...l, row: { ...l.row, depth: l.row.depth + by } } : l));
+							const order = [...others.slice(0, s), ...moved, ...others.slice(s)];
+							const what = `${file} ${v.name}: ${b.row.task.title} at ${s}, depth ${depth}`;
+							const d = dropPlace(order, b, all, depth);
+							if (shape(order).join() === shape(all).join()) {
+								if (d) failures.push(`${what}: sends ${JSON.stringify(placeOp(d))} for an order it didn't change`);
+								continue;
+							}
+							if (!d) {
+								failures.push(`${what}: sends nothing`);
+								continue;
+							}
+							drops++;
+							const pid = core.open(raw);
+							const answer = core.perform(pid, placeOp(d));
+							const after = JSON.parse(core.project(pid)!) as Project;
+							core.close(pid);
+							if (answer.status !== 'applied') {
+								failures.push(`${what}: answered ${answer.status}`);
+								continue;
+							}
+							const held = new Set(active(filter) ? holds(all, b) : []);
+							const edited = boardLines(after, filter, { peek: v.peek, held, folds: d.unfold ? new Set([...folds].filter((f) => f !== d.cat)) : folds });
+							const was = shape(order);
+							const lifted = new Set(group.map((l) => l.key));
+							// A peek shows the rows a drop takes out of a hidden section's run, and no longer those it puts in one.
+							const peeked = (ls: Line[]) => shape(ls.filter((l) => l.kind === 'row' && l.row.muted && !lifted.has(l.key)));
+							const came = new Set(peeked(edited).filter((key) => !was.includes(key)));
+							const landedAll = shape(edited).filter((key) => !came.has(key));
+							const gone = new Set(peeked(order).filter((key) => !landedAll.includes(key)));
+							const shown = was.filter((key) => !gone.has(key));
+							const landed = d.unfold ? landedAll.filter((key) => shown.includes(key)) : landedAll;
+							const above = (keys: string[]) => keys[keys.findIndex((k) => k === b.key || k.startsWith(b.key + '>')) - 1];
+							if (landed.join() !== shown.join() || above(landedAll) !== above(shown)) {
+								failures.push(`${what}: shown ${names(order.filter((l) => shown.includes(shape([l])[0])))}, landed ${names(edited.filter((l) => shape([l]).length > 0))}`);
+							}
 						}
 					}
 				}
