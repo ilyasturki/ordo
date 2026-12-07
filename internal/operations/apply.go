@@ -341,7 +341,7 @@ func swapText(p *domain.Project, op Op) (Outcome, error) {
 	return Outcome{Msg: "Swapped the title and the description"}, nil
 }
 
-// setText sets a row's title and description together, if the file's title is still base.
+// setText sets a row's title and description together, if the file's description is still base.
 func setText(p *domain.Project, op Op) (Outcome, error) {
 	t, cat, err := oneTask(p, op.IDs)
 	if err != nil {

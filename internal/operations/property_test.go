@@ -35,6 +35,9 @@ var opGens = map[string]func(r *rand.Rand, p *domain.Project) operations.Op{
 		id := pickRow(r, p)
 		return operations.Op{Action: "task.description", IDs: []string{id}, Text: pick(r, "", "details", "line one\nline two"), Base: rowOf(p, id).Description}
 	},
+	"task.swap": func(r *rand.Rand, p *domain.Project) operations.Op {
+		return operations.Op{Action: "task.swap", IDs: []string{pickRow(r, p)}}
+	},
 	"task.attach": func(r *rand.Rand, p *domain.Project) operations.Op {
 		return operations.Op{Action: "task.attach", IDs: []string{pickRow(r, p)}, Lines: []string{"![shot](attachments/0123456789abcdef0123456789abcdef.png)"}}
 	},
