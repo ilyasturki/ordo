@@ -572,6 +572,9 @@ func placeRows(p *domain.Project, op Op) (Outcome, error) {
 	if err != nil {
 		return Outcome{}, refuse("That category is gone")
 	}
+	if op.Parent != "" && holds(p, op.IDs, op.Parent) {
+		return Outcome{}, errNestUnderItself
+	}
 	tasks := p.Categories[ci].Tasks
 	parent, index := op.Parent, len(tasks)
 	if pi := slices.IndexFunc(tasks, func(t domain.Task) bool { return t.ID == parent }); parent != "" && pi >= 0 {
@@ -592,6 +595,21 @@ func placeRows(p *domain.Project, op Op) (Outcome, error) {
 		return Outcome{Msg: "Nested under " + quote(t.Title), Row: rows[0].ID}, nil
 	}
 	return Outcome{Msg: "Moved", Row: rows[0].ID}, nil
+}
+
+// holds reports whether row is one of ids or sits under one, in any category.
+func holds(p *domain.Project, ids []string, row string) bool {
+	for _, id := range ids {
+		ci, ti, err := LocateTask(p, id)
+		if err != nil {
+			continue
+		}
+		tasks := p.Categories[ci].Tasks
+		if slices.ContainsFunc(tasks[ti:domain.BlockEnd(tasks, ti)], func(t domain.Task) bool { return t.ID == row }) {
+			return true
+		}
+	}
+	return false
 }
 
 func addCategory(p *domain.Project, op Op) (Outcome, error) {

@@ -128,6 +128,26 @@ func TestMoveTaskWithinCategoryMovesBlocks(t *testing.T) {
 	}
 }
 
+func TestPlacingARowUnderOneItHoldsIsRefusedInAnyCategory(t *testing.T) {
+	p, cid := projectWithTasks(t, "parent")
+	parent := p.Categories[0].Tasks[0].ID
+	child, err := CreateTask(p, cid, TaskFields{Title: "child", ParentID: parent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Categories = append(p.Categories, domain.Category{ID: "other", Name: "Other"})
+
+	for _, cat := range []string{cid, "other"} {
+		_, err := Apply(p, Op{Action: "task.place", IDs: []string{parent}, Cat: cat, Parent: child.ID})
+		if msg, _ := Explain(err); VerdictOf(err) != Refused || msg != "Can't nest a row under itself" {
+			t.Fatalf("into %s: err = %v", cat, err)
+		}
+	}
+	if got := shape(p); !equal(got, []string{"parent", ">child"}) {
+		t.Fatalf("shape = %v", got)
+	}
+}
+
 func TestSubCategoriesAreRefused(t *testing.T) {
 	p, _ := projectWithTasks(t)
 	parent := p.Categories[0].ID

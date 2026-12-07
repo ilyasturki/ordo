@@ -10,6 +10,8 @@ import (
 // ErrSubCategories refuses what an app older than the row tree still asks of a sub-category.
 var ErrSubCategories = refuse("Sub-categories are gone: nest rows under a note instead")
 
+var errNestUnderItself = refuse("Can't nest a row under itself")
+
 // Refusal is a request the rules turn down; its message is written for the user.
 type Refusal struct{ Msg string }
 

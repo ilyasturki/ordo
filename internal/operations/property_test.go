@@ -42,7 +42,7 @@ var opGens = map[string]func(r *rand.Rand, p *domain.Project) operations.Op{
 		return operations.Op{Action: "task.attach", IDs: []string{pickRow(r, p)}, Lines: []string{"![shot](attachments/0123456789abcdef0123456789abcdef.png)"}}
 	},
 	"task.delete": func(r *rand.Rand, p *domain.Project) operations.Op {
-		return operations.Op{Action: "task.delete", IDs: pickRun(r, p)}
+		return operations.Op{Action: "task.delete", IDs: pickRun(r, p), Keep: r.IntN(3) == 0}
 	},
 	"status.cycle": func(r *rand.Rand, p *domain.Project) operations.Op {
 		return operations.Op{Action: "status.cycle", IDs: pickRun(r, p), Reverse: r.IntN(2) == 0}

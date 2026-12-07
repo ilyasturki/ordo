@@ -95,7 +95,7 @@ func MoveRows(p *domain.Project, ids []string, categoryID string, index int, par
 		pi := slices.IndexFunc(dst.Tasks, func(t domain.Task) bool { return t.ID == parentID })
 		switch {
 		case lifted[parentID]:
-			return nil, refuse("Can't nest a row under itself")
+			return nil, errNestUnderItself
 		case pi < 0:
 			return nil, domain.ErrTaskNotFound
 		case !dst.Tasks[pi].Nests():
