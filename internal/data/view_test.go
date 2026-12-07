@@ -708,3 +708,28 @@ func TestHasProjectAndViewFileStems(t *testing.T) {
 		t.Fatal("a view file's stem must not pass as an ID: every scanner relies on it")
 	}
 }
+
+func TestAFilterWriteWithoutPerCategoryKeepsTheFilesOwn(t *testing.T) {
+	store, _ := viewStore(t)
+	writeFile(t, store.viewPath("p1"), `{"filter":{"tags":["teal"],"per_category":{"c1":{"statuses":["todo"]}}}}`)
+	fromAnotherApp := Filter{Statuses: []string{"completed"}}
+	if err := store.MergeView("p1", ViewChange{Filter: &fromAnotherApp}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := store.View("p1")
+	if !reflect.DeepEqual(got.Filter.Statuses, []string{"completed"}) || len(got.Filter.Tags) != 0 {
+		t.Fatalf("filter = %+v", got.Filter)
+	}
+	if !reflect.DeepEqual(got.Filter.PerCategory["c1"].Statuses, []string{"todo"}) {
+		t.Fatalf("per_category = %+v", got.Filter.PerCategory)
+	}
+
+	cleared := Filter{PerCategory: map[string]CategoryFilter{}}
+	if err := store.MergeView("p1", ViewChange{Filter: &cleared}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = store.View("p1")
+	if !got.Filter.IsZero() {
+		t.Fatalf("an empty per_category clears it: %+v", got.Filter)
+	}
+}

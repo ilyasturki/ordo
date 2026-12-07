@@ -396,6 +396,10 @@ func (m *StateManager) GetFilter(projectID string) Filter {
 	return view.Filter
 }
 
+// SetFilter writes the whole filter, per_category included even when empty.
 func (m *StateManager) SetFilter(projectID string, filter Filter) error {
+	if filter.PerCategory == nil {
+		filter.PerCategory = map[string]CategoryFilter{}
+	}
 	return m.writeView(projectID, ViewChange{Filter: &filter})
 }

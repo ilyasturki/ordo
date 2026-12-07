@@ -264,7 +264,7 @@ func TestSetFilterEmptyClearsProject(t *testing.T) {
 	dir := stateDirWithP1(t)
 	m := newLoadedStateManager(t, dir, "")
 
-	if err := m.SetFilter("p1", Filter{Statuses: []string{"todo"}}); err != nil {
+	if err := m.SetFilter("p1", Filter{Statuses: []string{"todo"}, PerCategory: map[string]CategoryFilter{"c1": {Statuses: []string{"completed"}}}}); err != nil {
 		t.Fatalf("set filter: %v", err)
 	}
 	if err := m.SetFilter("p1", Filter{}); err != nil {

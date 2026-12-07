@@ -138,6 +138,9 @@ func (s *Store) mergeViewLocked(id string, change ViewChange) error {
 		}
 		if change.Filter != nil {
 			filter := change.Filter.cleaned()
+			if change.Filter.PerCategory == nil {
+				filter.PerCategory = filedPerCategory(doc)
+			}
 			if err := setField(doc, "filter", filter, filter.IsZero()); err != nil {
 				return err
 			}
@@ -277,4 +280,13 @@ func (s *Store) mergeLink(dir, id string, keep bool) (prev string, err error) {
 		return setField(doc, key, id, id == "")
 	})
 	return prev, err
+}
+
+// filedPerCategory reads the file's filter.per_category, which an app that doesn't know it leaves out of its writes.
+func filedPerCategory(doc map[string]json.RawMessage) map[string]CategoryFilter {
+	var filed Filter
+	if json.Unmarshal(doc["filter"], &filed) != nil {
+		return nil
+	}
+	return filed.cleaned().PerCategory
 }
