@@ -98,8 +98,10 @@ class TabsTest : AppFixture(NAMES) {
         compose.onNodeWithText("Set").performClick()
         compose.waitUntil(20_000) { group("Zed") == "Work" }
         waitSheetGone()
+        val zedFirst = listOf("Zed") + NAMES.filter { it != "Zed" }
+        compose.waitUntil(20_000) { engine.state.value.projects.map { it.id } == zedFirst.map(::id) }
 
-        // The tab sheet's Group offers the groups in use, and the tabs keep their places.
+        // The tab sheet's Group offers the groups in use, and a project put in one joins it.
         tap("Ab")
         tap("Ab")
         compose.onNodeWithText("Group").performClick()
@@ -107,9 +109,9 @@ class TabsTest : AppFixture(NAMES) {
         compose.onNode(hasText("Work") and hasClickAction()).performClick()
         compose.waitUntil(20_000) { group("Ab") == "Work" }
         settled()
-        assertEquals(NAMES.map(::id), engine.state.value.projects.map { it.id })
+        assertEquals(zedFirst.map(::id), engine.state.value.projects.map { it.id })
 
-        // Dividers now stand before Ordo app and Zulu field notes; the underline still sits under the tab.
+        // A divider now stands before Ordo app; the underline still sits under the tab.
         for (name in listOf("Ordo app", "Zulu field notes", "Planning the next big release")) {
             tap(name)
             assertUnder(name)
