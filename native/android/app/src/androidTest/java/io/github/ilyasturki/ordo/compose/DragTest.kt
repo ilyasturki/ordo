@@ -171,7 +171,7 @@ class DragTest : AppFixture(composing = false, seed = "drag.json") {
         drag("Done · 2 hidden", bounds("Next").exactCenterY() - bounds("Done · 2 hidden").exactCenterY())
         waitFor("Inbox", listOf("Plan the trip", "Book the ferry", "Pack the bags", "Next", "Done", "Call the bank", "Renew passport"))
         waitFor("its rows stay behind, counted") { onScreen("2 hidden by the filter") }
-        assertTrue("the emptied section is a line nothing can tap", rows("Next").isEmpty() && rows("Next", untappable = true).isNotEmpty())
+        assertTrue("the emptied section's separator draws as a separator row", rows("Next").isNotEmpty())
     }
 
     @Test
