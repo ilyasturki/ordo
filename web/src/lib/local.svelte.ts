@@ -1,5 +1,5 @@
 import type { Core } from '#lib/core/core.ts';
-import type { Answer, Category, Op, Project } from '#lib/core/types.ts';
+import type { Answer, Op, Project } from '#lib/core/types.ts';
 import { fromFile, noFilter, pruned, toFile, type Filter } from '#lib/model/filter.ts';
 import { gatherGroups, rankProjects } from '#lib/model/project.ts';
 import type { DB, Queued } from '#lib/store.ts';
@@ -496,11 +496,7 @@ function sameView(a: View, b: View): boolean {
 function importOps(p: Project): Op[] {
 	const ops: Op[] = [{ action: 'project.create', title: p.name }];
 	if (p.group) ops.push({ action: 'project.group', value: p.group });
-	const under = (parent: Category): Category[] =>
-		p.categories.filter((c) => c.parent_id === parent.id).flatMap((c) => [c, ...under(c)]);
-	for (const top of p.categories.filter((c) => !c.parent_id)) {
-		ops.push({ action: 'category.restore', cats: [top, ...under(top)] });
-	}
+	for (const cat of p.categories) ops.push({ action: 'category.restore', cats: [cat] });
 	return ops;
 }
 

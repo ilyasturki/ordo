@@ -8,7 +8,6 @@
 
 	let {
 		row,
-		child = false,
 		href,
 		selected = false,
 		onCycle,
@@ -16,7 +15,6 @@
 		onFold
 	}: {
 		row: Row;
-		child?: boolean;
 		href: string;
 		selected?: boolean;
 		onCycle: () => void;
@@ -37,13 +35,14 @@
 		selected ? 'bg-secondary-container text-on-secondary-container' : 'hover:bg-on-surface/8',
 		row.muted && 'opacity-50'
 	]}
+	style:padding-left={row.depth ? `${row.depth * 2}rem` : undefined}
 >
 	{#if isSeparator(t)}
 		<a
 			{href}
 			onclick={onOpen}
 			aria-label={t.title || 'Separator'}
-			class={['flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-lg pr-4 outline-primary focus-visible:outline-2', child ? 'pl-12' : 'pl-3']}
+			class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-lg pr-4 pl-3 outline-primary focus-visible:outline-2"
 		>
 			{#if t.title}
 				<span class="h-[3px] w-5 rounded-full bg-on-surface"></span>
@@ -69,7 +68,7 @@
 			icon={statusIcon(t.status)}
 			label={`${statusLabel(t.status)}, change status`}
 			tone={t.status === 'in_progress' || t.status === 'completed' ? 'primary' : 'muted'}
-			class={['wide:m-1', child && 'ml-8']}
+			class="wide:m-1"
 			onclick={onCycle}
 		/>
 		<a {href} onclick={onOpen} class="flex min-h-12 min-w-0 flex-1 items-start gap-1 rounded-lg pr-3 outline-primary focus-visible:outline-2">
@@ -88,13 +87,13 @@
 			</span>
 			{#if tag}<span class={['grid h-12 place-items-center', done && 'opacity-50']}><TagDot color={tag} /></span>{/if}
 		</a>
-		{#if onFold && row.childTotal > 0}
-			<IconButton
-				icon={row.folded ? 'expandMore' : 'expandLess'}
-				label={`${row.folded ? 'Unfold' : 'Fold'} subtasks of ${t.title}`}
-				class="wide:m-1"
-				onclick={onFold}
-			/>
-		{/if}
+	{/if}
+	{#if onFold && row.under > 0}
+		<IconButton
+			icon={row.folded ? 'expandMore' : 'expandLess'}
+			label={`${row.folded ? 'Unfold' : 'Fold'} subtasks of ${t.title}`}
+			class="wide:m-1"
+			onclick={onFold}
+		/>
 	{/if}
 </div>

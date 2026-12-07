@@ -5,6 +5,8 @@ import { finished, isLine, isSeparator } from './project';
 
 export type Row = {
 	task: Task;
+	depth: number;
+	under: number;
 	childDone: number;
 	childTotal: number;
 	images: number;
@@ -20,14 +22,13 @@ export type Header = {
 	key: string;
 	cat: string;
 	category: Category;
-	parentName: string;
 	folded: boolean;
 	status: string;
 	done: number;
 	total: number;
 };
 
-/** A top-level row with the subtasks the filter shows. */
+/** A top-level row with the rows under it the list draws, in file order. */
 export type Block = { kind: 'block'; key: string; cat: string; row: Row; children: Row[] };
 export type Hidden = { kind: 'hidden'; key: string; cat: string; count: number; peeking: boolean };
 /** A separator the filter hides, in its place: the count of its run's rows, which a peek at its ID reveals. */
@@ -36,10 +37,19 @@ export type NoTasks = { kind: 'empty'; key: string; cat: string };
 export type Line = Header | Block | Hidden | Section | NoTasks;
 
 export function blockEnd(tasks: Task[], i: number): number {
+	const inside = new Set([tasks[i].id]);
 	let end = i + 1;
-	if (tasks[i].parent_id) return end;
-	while (end < tasks.length && tasks[end].parent_id === tasks[i].id) end++;
+	while (end < tasks.length && inside.has(tasks[end].parent_id ?? '')) inside.add(tasks[end++].id);
 	return end;
+}
+
+export function depths(tasks: Task[]): number[] {
+	const at = new Map<string, number>();
+	return tasks.map((t) => {
+		const depth = t.parent_id && at.has(t.parent_id) ? at.get(t.parent_id)! + 1 : 0;
+		at.set(t.id, depth);
+		return depth;
+	});
 }
 
 export function shownRows(cat: Category, filter: Filter, held: Set<string> = new Set()): boolean[] {
@@ -51,20 +61,17 @@ export function shownRows(cat: Category, filter: Filter, held: Set<string> = new
 		if (!sectionVisible(filter, section)) return false;
 		return isLine(t) ? lineMatches(filter, t, cat) : taskVisible(filter, t, cat);
 	});
-	// A line shows with a task of its section, from a separator to the next or the category's end.
-	let start = 0;
-	while (start < tasks.length) {
+	const at = new Map(tasks.map((t, i) => [t.id, i]));
+	for (let i = tasks.length - 1; i >= 0; i--) {
+		const parent = shown[i] ? at.get(tasks[i].parent_id ?? '') : undefined;
+		if (parent !== undefined) shown[parent] = true;
+	}
+	// A separator shows with a row of its section, up to the next separator or the category's end.
+	for (let start = 0; start < tasks.length; ) {
 		let end = start + 1;
 		while (end < tasks.length && !isSeparator(tasks[end])) end++;
-		let any = false;
-		for (let j = start; j < end; j++) any ||= !isLine(tasks[j]) && shown[j];
-		if (any) for (let j = start; j < end; j++) if (isLine(tasks[j])) shown[j] = true;
+		if (isSeparator(tasks[start])) for (let j = start + 1; j < end; j++) shown[start] ||= shown[j];
 		start = end;
-	}
-	for (let i = 0; i < tasks.length; ) {
-		const end = blockEnd(tasks, i);
-		for (let j = i + 1; j < end; j++) shown[i] ||= shown[j];
-		i = end;
 	}
 	return shown;
 }
@@ -86,6 +93,8 @@ export function addedLineShows(cat: Category, filter: Filter, kind: 'note' | 'se
 function row(task: Task, cat: Category, filter: Filter, held: Set<string>, hidden: boolean): Row {
 	return {
 		task,
+		depth: 0,
+		under: 0,
 		childDone: 0,
 		childTotal: 0,
 		images: refs(task.description).length,
@@ -103,57 +112,52 @@ function aggregateStatus(tasks: Task[]): string {
 	return 'todo';
 }
 
-function header(cat: Category, parentName: string): Header {
-	return { kind: 'header', key: 'c:' + cat.id, cat: cat.id, category: cat, parentName, folded: false, status: '', done: 0, total: 0 };
+function header(cat: Category): Header {
+	return { kind: 'header', key: 'c:' + cat.id, cat: cat.id, category: cat, folded: false, status: '', done: 0, total: 0 };
 }
 
-/** A parent speaks for its sub-categories too. */
-function foldedHeader(project: Project, cat: Category, parentName: string): Header {
-	const tree = cat.parent_id
-		? cat.tasks
-		: project.categories.filter((c) => c.id === cat.id || c.parent_id === cat.id).flatMap((c) => c.tasks);
-	const tasks = tree.filter((t) => !isLine(t));
-	const counted = !cat.parent_id;
-	return {
-		...header(cat, parentName),
-		folded: true,
-		status: aggregateStatus(tasks),
-		done: counted ? tasks.filter(finished).length : 0,
-		total: counted ? tasks.length : 0
-	};
+function foldedHeader(cat: Category): Header {
+	const tasks = cat.tasks.filter((t) => !isLine(t));
+	return { ...header(cat), folded: true, status: aggregateStatus(tasks), done: tasks.filter(finished).length, total: tasks.length };
 }
 
 /**
  * The list the TUI draws: every category header, rows in file order with the finished ones in
  * place, a separator the filter hides as its section's line, and a line counting the other rows
- * the filter hides. A folded category shows its header alone and hides its sub-categories; a
- * folded row hides its subtasks.
+ * the filter hides. A folded category shows its header alone; a folded row hides every row under it.
  */
 export function lines(
 	project: Project,
 	filter: Filter,
 	{ peek, held = new Set(), folds = new Set() }: { peek?: string; held?: Set<string>; folds?: Set<string> } = {}
 ): Line[] {
-	const names = new Map(project.categories.map((c) => [c.id, c.name]));
 	const out: Line[] = [];
-	let foldedParent = '';
 	for (const cat of project.categories) {
-		if (!cat.parent_id) foldedParent = '';
-		else if (cat.parent_id === foldedParent) continue;
-		const parentName = cat.parent_id ? (names.get(cat.parent_id) ?? '') : '';
 		if (folds.has(cat.id)) {
-			if (!cat.parent_id) foldedParent = cat.id;
-			out.push(foldedHeader(project, cat, parentName));
+			out.push(foldedHeader(cat));
 			continue;
 		}
-		out.push(header(cat, parentName));
+		out.push(header(cat));
 		const first = out.length;
 		const shown = shownRows(cat, filter, held);
 		const peeking = peek === cat.id;
 		const tasks = cat.tasks;
+		const depth = depths(tasks);
 		const sections = categoryVisible(filter, cat);
 		const run: (string | undefined)[] = [];
 		const visible = (j: number) => shown[j] || (run[j] === undefined ? peeking : run[j] === peek);
+		const draw = (j: number): Row => {
+			const under = tasks.slice(j + 1, blockEnd(tasks, j));
+			const kids = under.filter((t) => !isLine(t));
+			return {
+				...row(tasks[j], cat, filter, held, !shown[j]),
+				depth: depth[j],
+				under: under.length,
+				childDone: kids.filter(finished).length,
+				childTotal: kids.length,
+				folded: under.length > 0 && folds.has(tasks[j].id)
+			};
+		};
 		for (let i = 0; i < tasks.length; ) {
 			const end = blockEnd(tasks, i);
 			if (sections && isSeparator(tasks[i]) && !shown[i] && hiddenSectionEnd(tasks, shown, i) > i + 1) {
@@ -168,32 +172,24 @@ export function lines(
 					revealed: peek === tasks[i].id
 				});
 			} else if (visible(i) || (sections && isSeparator(tasks[i]))) {
-				const folded = folds.has(tasks[i].id);
+				const top = draw(i);
 				const children: Row[] = [];
-				for (let j = i + 1; j < end; j++) {
-					if (!folded && visible(j)) children.push(row(tasks[j], cat, filter, held, !shown[j]));
+				for (let j = i + 1; j < end && !top.folded; ) {
+					if (!visible(j)) {
+						j++;
+						continue;
+					}
+					const child = draw(j);
+					children.push(child);
+					j += child.folded ? child.under + 1 : 1;
 				}
-				const kids = tasks.slice(i + 1, end);
-				out.push({
-					kind: 'block',
-					key: 't:' + tasks[i].id,
-					cat: cat.id,
-					row: {
-						...row(tasks[i], cat, filter, held, !shown[i]),
-						childDone: kids.filter(finished).length,
-						childTotal: kids.length,
-						folded: folded && kids.length > 0
-					},
-					children
-				});
+				out.push({ kind: 'block', key: 't:' + tasks[i].id, cat: cat.id, row: top, children });
 			}
 			i = end;
 		}
 		const hidden = tasks.filter((t, i) => !shown[i] && !isLine(t) && run[i] === undefined).length;
 		if (hidden > 0) out.push({ kind: 'hidden', key: 'h:' + cat.id, cat: cat.id, count: hidden, peeking });
-		if (out.length === first && !project.categories.some((c) => c.parent_id === cat.id)) {
-			out.push({ kind: 'empty', key: 'n:' + cat.id, cat: cat.id });
-		}
+		if (out.length === first) out.push({ kind: 'empty', key: 'n:' + cat.id, cat: cat.id });
 	}
 	return out;
 }
@@ -207,7 +203,7 @@ function matches(task: Task, query: string): boolean {
 	return contains(task.title, query) || contains(display(task.description), query);
 }
 
-/** The TUI's search as a narrower list: a row stays when it or a subtask matches, every row under a matching category. */
+/** The TUI's search as a narrower list: a row stays when it or a row under it matches, every row under a matching category. */
 export function search(all: Line[], query: string): Line[] {
 	const q = query.trim();
 	if (q === '') return all;
@@ -220,11 +216,18 @@ export function search(all: Line[], query: string): Line[] {
 			named = contains(line.category.name, q);
 			if (named) out.push(line);
 		} else if (line.kind === 'block') {
-			const children = named ? line.children : line.children.filter((c) => matches(c.task, q));
-			if (named || children.length > 0 || matches(line.row.task, q)) {
+			const rows = [line.row, ...line.children];
+			const keep = rows.map((r) => named || matches(r.task, q));
+			for (let j = rows.length - 1; j > 0; j--) {
+				if (!keep[j]) continue;
+				let parent = j - 1;
+				while (rows[parent].depth >= rows[j].depth) parent--;
+				keep[parent] = true;
+			}
+			if (keep[0]) {
 				if (!named && pending) out.push(pending);
 				pending = undefined;
-				out.push({ ...line, children });
+				out.push({ ...line, children: line.children.filter((_, j) => keep[j + 1]) });
 			}
 		} else if (line.kind === 'empty' && named) {
 			out.push(line);
@@ -242,7 +245,7 @@ export function target(project: Project, filter: Filter, focus: string | undefin
 	);
 }
 
-/** The rows a cursor walks, in the order the list draws them: headers, tasks and subtasks. */
+/** The rows a cursor walks, in the order the list draws them: headers, then each row and the rows under it. */
 export function stops(shown: Line[]): string[] {
 	const out: string[] = [];
 	for (const line of shown) {
@@ -263,4 +266,13 @@ export function unshown(project: Project, shown: Line[]): string[] {
 		for (const c of line.children) drawn.add(c.task.id);
 	}
 	return project.categories.flatMap((c) => c.tasks.filter((t) => !drawn.has(t.id)).map((t) => t.id));
+}
+
+export function rowAt(shown: Line[], key: string): Row | undefined {
+	for (const line of shown) {
+		if (line.kind !== 'block') continue;
+		const found = [line.row, ...line.children].find((r) => 't:' + r.task.id === key);
+		if (found) return found;
+	}
+	return undefined;
 }

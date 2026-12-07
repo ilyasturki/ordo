@@ -18,7 +18,7 @@
 <Menu bind:open {anchor} align="end" label="Project">
 	<MenuItem icon="edit" label="Rename project" onclick={() => (ui.sheet = { kind: 'project', pid })} />
 	<MenuItem icon="group" label="Group" onclick={() => (ui.sheet = { kind: 'group', pid })} />
-	<MenuItem icon="newFolder" label="New category" keys="A" onclick={() => (ui.sheet = { kind: 'newCategory', pid, parent: '' })} />
+	<MenuItem icon="newFolder" label="New category" keys="A" onclick={() => (ui.sheet = { kind: 'newCategory', pid })} />
 	<MenuItem icon="categories" label="Categories" onclick={() => void goto(app(`/p/${pid}/categories`))} />
 	<MenuItem icon="download" label="Export project" onclick={() => exportProject(local, pid)} />
 	<MenuItem icon="upload" label="Import a project" onclick={() => importProject(local)} />

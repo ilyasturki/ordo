@@ -118,38 +118,26 @@ test('one undo takes a drop back, and the keys still move rows', async ({ page, 
 	await expect.poll(() => titles(page, 'Inbox')).toEqual(['Plan the trip', 'Done', 'Book the ferry', 'Pack the bags', 'Next', 'Renew passport', 'Call the bank']);
 });
 
-test('a category drags among its siblings with its sub-categories', async ({ page, app }, info) => {
+test('a category drags among the others', async ({ page, app }, info) => {
 	await withDrag(page, app());
 	await page.goto(app(`/p/${pid}/categories`));
 	const page_ = page.getByRole('article', { name: 'Categories' });
 	const shapes = await box(page_.getByRole('button', { name: 'Shapes', exact: true }));
 	const empty = await box(page_.getByRole('button', { name: 'Empty', exact: true }));
-	await expect(page_.getByRole('list', { name: 'Shapes sub-categories' }).getByRole('button', { name: 'Sub', exact: true })).toBeVisible();
 	await hand(info)(page, { x: shapes.x + 20, from: middle(shapes), to: middle(empty) });
-	await expect.poll(async () => (await file(page)).categories.map((c) => c.name)).toEqual(['Inbox', 'Work', 'Shapes', 'Sub', 'Empty', 'Home', 'Reading']);
+	await expect.poll(async () => (await file(page)).categories.map((c) => c.name)).toEqual(['Inbox', 'Work', 'Shapes', 'Empty', 'Home', 'Reading']);
 	await expect(page).toHaveURL(app(`/p/${pid}/categories`));
 	await shoot(page, 'drag-categories', info.project.name);
 });
 
-test('a sub-category drags among its siblings and stays under its parent', async ({ page, app }, info) => {
+test('a note drags with every row under it, and a row under it lifts it', async ({ page, app }, info) => {
 	await withDrag(page, app());
-	await page.goto(app(`/p/${pid}/categories`));
-	const page_ = page.getByRole('article', { name: 'Categories' });
-	await page_.getByRole('button', { name: 'Edit Shapes' }).click();
-	await page.getByRole('button', { name: 'New sub-category' }).click();
-	await page.getByRole('textbox', { name: 'New sub-category' }).fill('Second');
-	await page.keyboard.press('Enter');
-	await expect(page.locator('dialog[open]')).toHaveCount(0);
-	const subs = page_.getByRole('list', { name: 'Shapes sub-categories' });
-	await expect(subs.getByRole('button', { name: 'Second', exact: true })).toBeVisible();
-	const second = await box(subs.getByRole('button', { name: 'Second', exact: true }));
-	const sub = await box(subs.getByRole('button', { name: 'Sub', exact: true }));
-	await hand(info)(page, { x: second.x + 20, from: middle(second), to: middle(sub) });
-	await expect
-		.poll(async () => (await file(page)).categories.map((c) => c.name))
-		.toEqual(['Inbox', 'Work', 'Empty', 'Home', 'Shapes', 'Second', 'Sub', 'Reading']);
-	expect((await file(page)).categories.filter((c) => c.parent_id).map((c) => c.name)).toEqual(['Second', 'Sub']);
-	await expect(page).toHaveURL(app(`/p/${pid}/categories`));
+	await centre(row(page, 'Last'));
+	const under = await box(row(page, 'Sub task'));
+	await hand(info)(page, { x: under.x + under.width / 2, from: middle(under), to: middle(under) - (await box(row(page, 'Last'))).height });
+	await expect.poll(() => titles(page, 'Shapes')).toEqual(['Head', 'Old one', 'Mid', 'A note', 'Gone', 'Tail', 'Kept', 'Sub', 'Last']);
+	const shapes = (await file(page)).categories.find((c) => c.name === 'Shapes')!.tasks.map((t) => t.title);
+	expect(shapes.slice(-4)).toEqual(['Sub', 'Sub task', 'Sub done', 'Last']);
 });
 
 test.describe('a real touch', () => {

@@ -62,7 +62,9 @@ describe('Local', () => {
 		const exported = local.export(id)!;
 		expect(exported).toContain('\n  "schema": ');
 		const titles = (raw: string) => (JSON.parse(raw) as Project).categories.flatMap((c) => c.tasks.map((t) => t.title));
-		expect(titles(exported)).toEqual(titles(ferry));
+		// The file's sub-category comes back as a note holding its rows.
+		expect(titles(exported).filter((t) => t !== 'docs')).toEqual(titles(ferry));
+		expect(titles(exported)).toContain('docs');
 		await expect(local.import(ferry)).rejects.toThrow('A project with that name already exists');
 		expect((await reopen()).project(id)?.name).toBe(JSON.parse(ferry).name);
 	});

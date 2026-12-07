@@ -3,7 +3,7 @@
 	import type { Task } from '#lib/core/types.ts';
 	import type { Local } from '#lib/local.svelte.ts';
 	import { taskVisible } from '#lib/model/filter.ts';
-	import { categoryPath, priorities, priorityLabel, priorityTone, tagLabel, tags } from '#lib/model/project.ts';
+	import { priorities, priorityLabel, priorityTone, tagLabel, tags } from '#lib/model/project.ts';
 	import Chip from './Chip.svelte';
 	import Icon from './Icon.svelte';
 	import IconButton from './IconButton.svelte';
@@ -60,7 +60,6 @@
 		if (tag) await local.perform(pid, { action: 'tag.set', ids: [row], value: tag }, { quiet: true });
 		details = undefined;
 		await local.setFolded(pid, into.id, false);
-		if (into.parent_id) await local.setFolded(pid, into.parent_id, false);
 		ui.cursor = 't:' + row;
 		return true;
 	}
@@ -135,7 +134,7 @@
 	<Menu open={menu === 'cat'} onclose={() => (menu = '')} anchor={anchors.cat} label="Category">
 		{#each project.categories as c (c.id)}
 			<MenuItem
-				label={categoryPath(project, c)}
+				label={c.name}
 				checked={c.id === cat}
 				onclick={() => {
 					if (c.id !== cat) after = '';

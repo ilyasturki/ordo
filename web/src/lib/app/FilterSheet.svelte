@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { Local } from '#lib/local.svelte.ts';
 	import { active, flip, hasValues, noFilter, type Filter } from '#lib/model/filter.ts';
-	import { categoryPath, isSeparator, priorities, priorityLabel, priorityTone, statusLabel, statuses, tagLabel, tags } from '#lib/model/project.ts';
+	import { isSeparator, priorities, priorityLabel, priorityTone, statusLabel, statuses, tagLabel, tags } from '#lib/model/project.ts';
 	import Icon from './Icon.svelte';
 	import Sheet from './Sheet.svelte';
 	import TagDot from './TagDot.svelte';
@@ -87,7 +87,7 @@
 		{#if project.categories.length}
 			{#snippet categoryChips()}
 				{#each project.categories as c (c.id)}
-					{@render toggle(categoryPath(project, c), filter.categories.includes(c.id), () =>
+					{@render toggle(c.name, filter.categories.includes(c.id), () =>
 						set({ ...filter, off: false, categories: flip(filter.categories, c.id) })
 					)}
 				{/each}
@@ -99,7 +99,7 @@
 			{#snippet sectionChips()}
 				{#each separators as { t, c } (t.id)}
 					{@const name = t.title || 'Separator'}
-					{@render toggle(across ? `${categoryPath(project, c)} · ${name}` : name, filter.sections.includes(t.id), () =>
+					{@render toggle(across ? `${c.name} · ${name}` : name, filter.sections.includes(t.id), () =>
 						set({ ...filter, off: false, sections: flip(filter.sections, t.id) })
 					)}
 				{/each}

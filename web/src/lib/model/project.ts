@@ -73,12 +73,6 @@ export function category(project: Project, id: string): Category | undefined {
 	return project.categories.find((c) => c.id === id);
 }
 
-/** The category's name, after its parent's for a sub-category. */
-export function categoryPath(project: Project, cat: Category): string {
-	const parent = cat.parent_id ? category(project, cat.parent_id) : undefined;
-	return parent ? `${parent.name} › ${cat.name}` : cat.name;
-}
-
 export function find(project: Project, taskId: string): { cat: Category; task: Task } | undefined {
 	for (const cat of project.categories) {
 		const task = cat.tasks.find((t) => t.id === taskId);
@@ -96,12 +90,6 @@ export function hasVersion(name: string): boolean {
 		if (!(rest.length >= 2 && rest[0] === '.' && rest[1] >= '0' && rest[1] <= '9')) return true;
 	}
 	return false;
-}
-
-/** Whether "Add next version" has a version to go from: the category's own name, else its parent's. */
-export function versioned(project: Project, cat: Category): boolean {
-	const parent = cat.parent_id ? category(project, cat.parent_id) : undefined;
-	return hasVersion(cat.name) || (parent !== undefined && hasVersion(parent.name));
 }
 
 /** The TUI picker's grouping: groups match trimmed and case-insensitive, "" is no group. */
@@ -147,19 +135,8 @@ export function projectGroups(projects: Project[]): string[] {
 	return [...seen.values()];
 }
 
-/** The tasks a category's delete takes: its own and its sub-categories'. */
-export function countTasks(project: Project, cat: Category): number {
-	return project.categories
-		.filter((c) => c.id === cat.id || c.parent_id === cat.id)
-		.reduce((n, c) => n + c.tasks.filter((t) => !isLine(t)).length, 0);
-}
-
 /** What deleting a category takes with it, in the TUI's words. */
-export function deletedWith(project: Project, cat: Category): string {
-	const subs = project.categories.filter((c) => c.parent_id === cat.id).length;
-	const n = countTasks(project, cat);
-	const tasks = n === 1 ? '1 task' : `${n} tasks`;
-	if (subs === 0) return `Its ${tasks} go too.`;
-	if (subs === 1) return `Its sub-category and ${tasks} go too.`;
-	return `Its ${subs} sub-categories and ${tasks} go too.`;
+export function deletedWith(cat: Category): string {
+	const n = cat.tasks.filter((t) => !isLine(t)).length;
+	return `Its ${n === 1 ? '1 task' : `${n} tasks`} go too.`;
 }

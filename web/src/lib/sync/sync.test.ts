@@ -204,10 +204,11 @@ describe('sync', () => {
 		await sync.sync();
 		const [theirs] = await onServer(s);
 		expect(theirs.id).toBe(id);
-		expect(titles(theirs)).toEqual(titles(JSON.parse(ferry) as Project));
-		expect(theirs.categories.map((c) => [c.name, c.parent_id ?? ''])).toEqual(
-			(JSON.parse(ferry) as Project).categories.map((c) => [c.name, c.parent_id ?? ''])
-		);
+		// The file's sub-category comes back as a note holding its rows.
+		expect(titles(theirs).filter((t) => t !== 'docs')).toEqual(titles(JSON.parse(ferry) as Project));
+		const rows = (p: Project) => p.categories.map((c) => [c.name, ...c.tasks.map((t) => `${t.parent_id ?? ''}>${t.title}`)]);
+		expect(rows(theirs)).toEqual(rows(local.project(id)!));
+		expect(rows(theirs).find(([name]) => name === 'v1.3.0')).toContain('c-v130-docs>Man page for ferry apply');
 	});
 
 	it('uploads an image before the line naming it, and another browser fetches it', async () => {

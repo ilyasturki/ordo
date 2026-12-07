@@ -3,7 +3,7 @@
 	import type { Answer, Op } from '#lib/core/types.ts';
 	import type { Local } from '#lib/local.svelte.ts';
 	import { addedLineShows } from '#lib/model/board.ts';
-	import { categoryPath, category as findCategory, deletedWith, find, groupKey, isLine, projectGroups, versioned } from '#lib/model/project.ts';
+	import { category as findCategory, deletedWith, find, groupKey, hasVersion, isLine, projectGroups } from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import AddSheet from './AddSheet.svelte';
@@ -102,7 +102,7 @@
 	>
 		{#snippet extra()}
 			<SheetAction icon="group" label="Group" onclick={() => (ui.sheet = { kind: 'group', pid })} />
-			<SheetAction icon="newFolder" label="New category" onclick={() => (ui.sheet = { kind: 'newCategory', pid, parent: '' })} />
+			<SheetAction icon="newFolder" label="New category" onclick={() => (ui.sheet = { kind: 'newCategory', pid })} />
 			<SheetAction icon="delete" label="Delete project" danger onclick={() => (ui.sheet = { kind: 'deleteProject', pid })} />
 		{/snippet}
 	</NameSheet>
@@ -160,8 +160,7 @@
 		onDone={(name) => named(pid, name, (title) => ({ action: 'category.rename', cat: cat.id, title }))}
 	>
 		{#snippet extra()}
-			<SheetAction icon="newFolder" label="New sub-category" onclick={() => (ui.sheet = { kind: 'newCategory', pid, parent: cat.parent_id || cat.id })} />
-			{#if versioned(p, cat)}
+			{#if hasVersion(cat.name)}
 				<SheetAction
 					icon="add"
 					label="Add next version"
@@ -186,18 +185,13 @@
 	</NameSheet>
 {:else if sheet?.kind === 'newCategory' && local.project(sheet.pid)}
 	{@const pid = sheet.pid}
-	{@const parent = sheet.parent}
 	<NameSheet
 		open
-		label={parent ? 'New sub-category' : 'New category'}
-		placeholder={parent ? 'New sub-category' : 'New category'}
+		label="New category"
+		placeholder="New category"
 		action="Add"
 		onclose={close}
-		onDone={async (name) => {
-			const ok = await named(pid, name, (title) => ({ action: 'category.add', title, parent }));
-			if (ok && parent) await unfold(pid, parent);
-			return ok;
-		}}
+		onDone={(name) => named(pid, name, (title) => ({ action: 'category.add', title }))}
 	/>
 {:else if sheet?.kind === 'line' && local.project(sheet.pid)}
 	{@const { pid, cat, after, type } = sheet}
@@ -232,7 +226,7 @@
 						close();
 					}}
 				>
-					{categoryPath(p, c)}
+					{c.name}
 				</button>
 			{:else}
 				<p class="text-body-medium px-6 py-3 text-on-surface-variant">No other category</p>
@@ -244,7 +238,7 @@
 	{@const pid = sheet.pid}
 	{@const cat = findCategory(p, sheet.cat)!}
 	<Dialog open title={`Delete category “${cat.name}”?`} onclose={close}>
-		{deletedWith(p, cat)}
+		{deletedWith(cat)}
 		{#snippet actions()}
 			<TextButton onclick={close}>Cancel</TextButton>
 			<TextButton

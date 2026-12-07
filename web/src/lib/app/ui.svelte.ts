@@ -8,7 +8,7 @@ export type SheetState =
 	| { kind: 'group'; pid: string }
 	| { kind: 'newProject' }
 	| { kind: 'category'; pid: string; cat: string }
-	| { kind: 'newCategory'; pid: string; parent: string }
+	| { kind: 'newCategory'; pid: string }
 	| { kind: 'line'; pid: string; cat: string; after?: string; type: 'note' | 'separator' }
 	| { kind: 'deleteCategory'; pid: string; cat: string }
 	| { kind: 'deleteProject'; pid: string }

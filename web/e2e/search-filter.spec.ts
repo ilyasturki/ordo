@@ -56,3 +56,34 @@ test('the filter hides rows, counts them, peeks at them, turns off and clears', 
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeVisible();
 });
+
+test('a status filter keeps a note and judges the tasks under it, a shown row brings the rows above it, and a tag hides the note', async ({ page, app }) => {
+	await withFerry(page, app());
+	const docs = page.getByRole('list', { name: 'ferry' }).locator('[data-key="t:c-v130-docs"]');
+	await page.getByRole('button', { name: 'Filter', exact: true }).click();
+	const sheet = page.getByRole('dialog', { name: 'Filter' });
+	await sheet.getByRole('button', { name: 'Completed', exact: true }).click();
+	await page.keyboard.press('Escape');
+	await expect(sheet).toBeHidden();
+	await expect(docs).toBeVisible();
+	await expect(taskLink(page, 'Man page for ferry apply')).toBeHidden();
+	await expect(taskLink(page, 'Generate a key on first run')).toBeVisible();
+	await expect(taskLink(page, 'Encrypt secrets with age'), 'in progress, above a completed row').toBeVisible();
+	await expect(taskLink(page, 'Decrypt on apply')).toBeHidden();
+	await expect(page.locator('[data-key="h:c-v130"]')).toHaveText('7 hidden by the filter');
+
+	await page.getByRole('button', { name: 'Filter, on' }).click();
+	await sheet.getByRole('button', { name: 'Completed', exact: true }).click();
+	await sheet.getByRole('button', { name: 'Blue', exact: true }).click();
+	await page.keyboard.press('Escape');
+	await expect(sheet).toBeHidden();
+	await expect(taskLink(page, 'Per-host overrides')).toBeVisible();
+	await expect(docs).toHaveCount(0);
+
+	await page.getByRole('button', { name: 'Filter, on' }).click();
+	await sheet.getByRole('button', { name: 'Blue', exact: true }).click();
+	await sheet.getByRole('button', { name: 'Green', exact: true }).click();
+	await page.keyboard.press('Escape');
+	await expect(docs, 'above the green rows it holds').toBeVisible();
+	await expect(taskLink(page, 'Man page for ferry apply')).toBeVisible();
+});

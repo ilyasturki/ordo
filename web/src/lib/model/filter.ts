@@ -1,10 +1,7 @@
 import type { Category, Project, Task } from '#lib/core/types.ts';
-import { priorityOf, tagDot } from './project';
+import { isNote, priorityOf, tagDot } from './project';
 
-/**
- * The TUI's filter (internal/app/state.go): "" is the medium and the untagged bucket, and a
- * selected category also shows its sub-categories.
- */
+/** The TUI's filter (internal/app/state.go): "" is the medium and the untagged bucket. */
 export type Filter = {
 	off: boolean;
 	statuses: string[];
@@ -26,12 +23,7 @@ export function active(f: Filter): boolean {
 }
 
 export function categoryVisible(f: Filter, cat: Category): boolean {
-	return (
-		f.off ||
-		f.categories.length === 0 ||
-		f.categories.includes(cat.id) ||
-		(!!cat.parent_id && f.categories.includes(cat.parent_id))
-	);
+	return f.off || f.categories.length === 0 || f.categories.includes(cat.id);
 }
 
 export function taskVisible(f: Filter, task: Task, cat: Category): boolean {
@@ -43,10 +35,11 @@ export function taskVisible(f: Filter, task: Task, cat: Category): boolean {
 	return true;
 }
 
-/** A separator's or a note's own verdict: only its tag or a category list alone matches it. */
+/** A line's own verdict: only a tag list hides a note, and only its tag or a category list alone matches a separator. */
 export function lineMatches(f: Filter, line: Task, cat: Category): boolean {
 	if (!active(f)) return true;
 	if (!categoryVisible(f, cat)) return false;
+	if (isNote(line)) return f.tags.length === 0 || f.tags.includes(tagDot(line.tag_color));
 	if (!f.statuses.length && !f.priorities.length && !f.tags.length) return true;
 	return !!line.tag_color && f.tags.includes(tagDot(line.tag_color));
 }

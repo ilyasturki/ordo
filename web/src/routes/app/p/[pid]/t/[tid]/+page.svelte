@@ -14,9 +14,9 @@
 	import { shift } from '#lib/app/keys.ts';
 	import { gotoInPlace, openTask, ui, wide } from '#lib/app/ui.svelte.ts';
 	import type { Op } from '#lib/core/types.ts';
+	import { blockEnd, depths } from '#lib/model/board.ts';
 	import { fields, join, refs, type ImageRef } from '#lib/model/description.ts';
 	import {
-		categoryPath,
 		find,
 		finished,
 		isLine,
@@ -177,7 +177,12 @@
 	});
 
 	const parent = $derived(task?.parent_id && cat ? cat.tasks.find((t) => t.id === task.parent_id) : undefined);
-	const children = $derived(task && cat && !task.parent_id && !isLine(task) ? cat.tasks.filter((t) => t.parent_id === task.id) : []);
+	const under = $derived.by(() => {
+		if (!task || !cat) return [];
+		const at = cat.tasks.findIndex((t) => t.id === task.id);
+		const depth = depths(cat.tasks);
+		return cat.tasks.slice(at + 1, blockEnd(cat.tasks, at)).map((row, j) => ({ row, depth: depth[at + 1 + j] - depth[at] - 1 }));
+	});
 	const images = $derived(task && !isSeparator(task) ? refs(task.description) : []);
 	const done = $derived(task ? finished(task) : false);
 	const statusSet = $derived(task?.status === 'in_progress' || task?.status === 'cancelled');
@@ -212,7 +217,7 @@
 
 		<Menu open={menu === 'move'} onclose={() => (menu = '')} anchor={anchors.move} label="Move to">
 			{#each project.categories.filter((c) => c.id !== cat.id) as c (c.id)}
-				<MenuItem label={categoryPath(project, c)} onclick={() => edit({ action: 'task.move', ids: [tid], cat: c.id }, false)} />
+				<MenuItem label={c.name} onclick={() => edit({ action: 'task.move', ids: [tid], cat: c.id }, false)} />
 			{:else}
 				<p class="text-body-medium px-3 py-2 text-on-surface-variant">No other category</p>
 			{/each}
@@ -220,11 +225,10 @@
 		<Menu open={menu === 'more'} onclose={() => (menu = '')} anchor={more} align="end" label="Task">
 			<MenuItem icon="arrowUp" label="Move up" keys="K" onclick={() => void shift(local, project, tid, true)} />
 			<MenuItem icon="arrowDown" label="Move down" keys="J" onclick={() => void shift(local, project, tid, false)} />
-			{#if !isLine(task)}
+			{#if !isSeparator(task)}
+				<MenuItem icon="indent" label="Nest under the row above" keys=">" onclick={() => edit({ action: 'task.nest', ids: [tid] }, false)} />
 				{#if task.parent_id}
 					<MenuItem icon="outdent" label="Un-nest" keys="<" onclick={() => edit({ action: 'task.unnest', ids: [tid] }, false)} />
-				{:else}
-					<MenuItem icon="indent" label="Nest under the row above" keys=">" onclick={() => edit({ action: 'task.nest', ids: [tid] }, false)} />
 				{/if}
 			{/if}
 			{#if !isSeparator(task)}
@@ -254,7 +258,7 @@
 					}}
 					class="text-label-large inline-block rounded-full px-4 py-2 text-primary hover:underline"
 				>
-					Subtask of {parent.title}
+					{isNote(task) ? 'Under' : 'Subtask of'} {parent.title}
 				</a>
 			{/if}
 			<textarea
@@ -347,23 +351,27 @@
 				{/each}
 			</Menu>
 
-			{#if !isLine(task) && !task.parent_id}
+			{#if !isSeparator(task)}
 				<ul class="pt-2" aria-label="Subtasks">
-					{#each children as c (c.id)}
-						<li class="flex items-start rounded-lg pr-4 pl-1 hover:bg-on-surface/8">
-							<IconButton
-								icon={statusIcon(c.status)}
-								label={`${statusLabel(c.status)}, change status`}
-								tone={c.status === 'in_progress' || c.status === 'completed' ? 'primary' : 'muted'}
-								onclick={() => edit({ action: 'status.cycle', ids: [c.id] }, nextStatus(c.status) !== 'completed')}
-							/>
+					{#each under as { row: c, depth } (c.id)}
+						<li class="flex items-start rounded-lg pr-4 pl-1 hover:bg-on-surface/8" style:margin-left={depth ? `${depth * 2}rem` : undefined}>
+							{#if isNote(c)}
+								<span class="grid size-12 shrink-0 place-items-center wide:size-10" aria-label="Note"><span class="h-0.5 w-2.5 rounded-full bg-on-surface-variant"></span></span>
+							{:else}
+								<IconButton
+									icon={statusIcon(c.status)}
+									label={`${statusLabel(c.status)}, change status`}
+									tone={c.status === 'in_progress' || c.status === 'completed' ? 'primary' : 'muted'}
+									onclick={() => edit({ action: 'status.cycle', ids: [c.id] }, nextStatus(c.status) !== 'completed')}
+								/>
+							{/if}
 							<a
 								href={app(`/p/${pid}/t/${c.id}`)}
 								onclick={(e) => {
 									e.preventDefault();
 									void openTask(pid, c.id);
 								}}
-								class={['text-body-large min-w-0 flex-1 py-3 pl-1', finished(c) && 'text-on-surface-variant line-through']}
+								class={['text-body-large min-w-0 flex-1 py-3 pl-1', (isNote(c) || finished(c)) && 'text-on-surface-variant', finished(c) && 'line-through']}
 							>
 								{c.title}
 							</a>

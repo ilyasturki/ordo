@@ -82,7 +82,7 @@
 		<button
 			type="button"
 			class="text-label-large h-10 cursor-pointer rounded-full bg-secondary-container px-6 text-on-secondary-container hover:shadow-sm"
-			onclick={() => (ui.sheet = { kind: 'newCategory', pid, parent: '' })}
+			onclick={() => (ui.sheet = { kind: 'newCategory', pid })}
 		>
 			New category
 		</button>
@@ -129,11 +129,11 @@
 					{#each line.children as c (c.task.id)}
 						<TaskRow
 							row={c}
-							child
 							href={app(`/p/${pid}/t/${c.task.id}`)}
 							selected={ui.cursor === 't:' + c.task.id}
 							onCycle={() => cycle(c.task.id, c.task.status)}
 							onOpen={(e) => open(e, c.task.id)}
+							onFold={searching ? undefined : () => fold(c.task.id, c.folded)}
 						/>
 					{/each}
 				{:else if line.kind === 'section'}

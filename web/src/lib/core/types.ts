@@ -12,7 +12,6 @@ export type Project = {
 export type Category = {
 	id: string;
 	name: string;
-	parent_id?: string;
 	created_at: string;
 	updated_at?: string;
 	pinned?: boolean;

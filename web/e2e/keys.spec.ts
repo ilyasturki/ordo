@@ -119,7 +119,7 @@ test('J and K move, > and < nest, h and l change the priority, m moves to a cate
 	await expect.poll(async () => (await titles(page))[0]).toMatch(/^Shell completions/);
 });
 
-test('c turns a task into a note and back, and refuses one with subtasks', async ({ page, app }) => {
+test('c turns a task into a note and back, the rows under it staying', async ({ page, app }) => {
 	await withFerry(page, app());
 	await page.keyboard.press('j');
 	await page.keyboard.press('j');
@@ -136,8 +136,9 @@ test('c turns a task into a note and back, and refuses one with subtasks', async
 	await taskLink(page, 'Encrypt secrets with age').click();
 	await page.keyboard.press('Escape');
 	await page.keyboard.press('c');
-	await expect(page.getByRole('status')).toContainText(/subtask/i);
-	await expect(row(page, 'Encrypt secrets with age').getByRole('button', { name: /change status/ })).toBeVisible();
+	await expect(page.getByRole('status')).toContainText('Turned into a note');
+	await expect(page.locator('[data-key="t:t-a1"]').getByRole('button', { name: /change status/ })).toHaveCount(0);
+	await expect(taskLink(page, 'Decrypt on apply')).toBeVisible();
 });
 
 test('/ searches and f filters from the keys', async ({ page, app }) => {

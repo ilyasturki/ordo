@@ -5,14 +5,13 @@ import type { Category, Project, Status, Task } from '#lib/core/types.ts';
 import { lines as boardLines, type Line } from './board';
 import { dropPlace, entered, placeOp, slotAllowed, type Moving } from './drag';
 import { active, noFilter, type Filter } from './filter';
-import { isLine, isNote, isSeparator } from './project';
 
 function task(id: string, o: { status?: Status; parent?: string; kind?: Task['kind'] } = {}): Task {
 	return { id, parent_id: o.parent, title: id, status: o.status ?? 'todo', kind: o.kind, created_at: '', updated_at: '' };
 }
 
-function cat(id: string, name: string, tasks: Task[] = [], parent?: string): Category {
-	return { id, name, parent_id: parent, created_at: '', tasks };
+function cat(id: string, name: string, tasks: Task[] = []): Category {
+	return { id, name, created_at: '', tasks };
 }
 
 const statuses = (...s: string[]): Filter => ({ ...noFilter, statuses: s });
@@ -48,15 +47,15 @@ const place = (id: string, cat: string, before: string) => ({ action: 'task.plac
 const row = (id: string) => 't:' + id;
 const header = (id: string) => 'c:' + id;
 
-// Feature [a, b (b1), separator, c] with the sub-category UI [d], Fix [e, f done], an empty category, Docs [g done, h].
+// Feature [a, b (b1 (b11)), separator, c], UI [d], Fix [e, f done], an empty category, Docs [g done, h].
 const project: Project = {
 	id: 'p',
 	name: 'P',
 	created_at: '',
 	updated_at: '',
 	categories: [
-		cat('feat', 'Feature', [task('a'), task('b'), task('b1', { parent: 'b' }), task('sep', { kind: 'separator' }), task('c')]),
-		cat('ui', 'UI', [task('d')], 'feat'),
+		cat('feat', 'Feature', [task('a'), task('b'), task('b1', { parent: 'b' }), task('b11', { parent: 'b1' }), task('sep', { kind: 'separator' }), task('c')]),
+		cat('ui', 'UI', [task('d')]),
 		cat('fix', 'Fix', [task('e'), task('f', { status: 'completed' })]),
 		cat('empty', 'Empty'),
 		cat('docs', 'Docs', [task('g', { status: 'completed' }), task('h')])
@@ -88,16 +87,15 @@ describe('dropPlace', () => {
 	it('lands above the next row under the header above it', () => {
 		const all = lines();
 		for (const [name, [id, over], want] of [
-			['down by one', ['a', row('b')], place('a', 'feat', 'sep')],
+			['down by one, past the rows under it', ['a', row('b')], place('a', 'feat', 'sep')],
 			['up by one', ['f', row('e')], place('f', 'fix', 'e')],
 			['first under its header', ['c', row('a')], place('c', 'feat', 'a')],
 			['last above the next header', ['a', row('c')], place('a', 'feat', '')],
 			['above a separator', ['c', row('sep')], place('c', 'feat', 'sep')],
 			['a dragged separator', ['sep', row('a')], place('sep', 'feat', 'a')],
-			['a row with its subtasks', ['b', row('a')], place('b', 'feat', 'a')],
+			['a row with the rows under it', ['b', row('a')], place('b', 'feat', 'a')],
 			['past a header going down: first of the next category', ['c', header('ui')], place('c', 'ui', 'd')],
 			['past a header going up: last of the previous one', ['e', header('fix')], place('e', 'ui', '')],
-			['a parent category, above its first sub-category', ['d', header('ui')], place('d', 'feat', '')],
 			['into an empty category from above', ['f', header('empty')], place('f', 'empty', '')],
 			['into an empty category from below', ['g', header('docs')], place('g', 'empty', '')]
 		] as const) {
@@ -189,10 +187,10 @@ describe('dropPlace', () => {
 		expect(dropPlace(up, block(up, 'h'), all)).toMatchObject({ cat: 'fix', before: 'e' });
 	});
 
-	it('below a folded parent lands in the parent', () => {
-		const all = lines(noFilter, ['feat']);
-		expect(all.slice(0, 2).map((l) => l.key)).toEqual([header('feat'), header('fix')]);
-		expect(drop(all, 'e', header('fix'))).toEqual(place('e', 'feat', 'a'));
+	it('below a folded row lands past the rows it hides', () => {
+		const all = lines(noFilter, ['b']);
+		expect(all.find((l) => l.key === row('b'))).toMatchObject({ children: [] });
+		expect(drop(all, 'a', row('b'))).toEqual(place('a', 'feat', 'sep'));
 	});
 });
 
@@ -201,7 +199,7 @@ type View = { name: string; filter?: Filter; peek?: string; folds?: string[] };
 const todo = statuses('todo');
 
 // Sections the filters hide whole: at a category's head, in its middle, at its tail; an empty category, a
-// separator and a note shown by their own tag, a sub-category.
+// separator and a note shown by their own tag, a note holding rows.
 const fixtures: Record<string, View[]> = {
 	'seed.json': [
 		{ name: 'all' },
@@ -221,7 +219,8 @@ const fixtures: Record<string, View[]> = {
 		{ name: 'a revealed section', filter: todo, peek: 'dddddddd-0000-4000-8000-000000000012' },
 		{ name: 'a revealed section with a note', filter: todo, peek: 'dddddddd-0000-4000-8000-000000000004' },
 		{ name: 'one category', filter: { ...noFilter, categories: ['cccccccc-0000-4000-8000-000000000018'] } },
-		{ name: 'folded categories', folds: ['cccccccc-0000-4000-8000-000000000031', 'cccccccc-0000-4000-8000-000000000010'] }
+		{ name: 'folded categories', folds: ['cccccccc-0000-4000-8000-000000000031', 'cccccccc-0000-4000-8000-000000000010'] },
+		{ name: 'a folded note', folds: ['cccccccc-0000-4000-8000-000000000034'] }
 	]
 };
 
@@ -233,13 +232,31 @@ const names = (order: Line[]) =>
 	);
 
 describe('a drop through the core', () => {
+	it('takes every row under the lifted one with it', async () => {
+		const core = await nodeCore();
+		const at = '2026-01-01T00:00:00Z';
+		const stamped = { ...project, schema: 2, created_at: at, updated_at: at };
+		stamped.categories = project.categories.map((c) => ({ ...c, created_at: at, tasks: c.tasks.map((t) => ({ ...t, created_at: at, updated_at: at })) }));
+		const pid = core.open(JSON.stringify(stamped));
+		const answer = core.perform(pid, drop(lines(), 'b', header('ui'))!);
+		const after = JSON.parse(core.project(pid)!) as Project;
+		core.close(pid);
+		expect(answer.status).toBe('applied');
+		const rows = (c: number) => after.categories[c].tasks.map((t) => [t.id, t.parent_id ?? '']);
+		expect(rows(0)).toEqual([['a', ''], ['sep', ''], ['c', '']]);
+		expect(rows(1)).toEqual([['b', ''], ['b1', 'b'], ['b11', 'b1'], ['d', '']]);
+		expect(shape(boardLines(after, noFilter)).slice(0, 7)).toEqual([header('feat'), row('a'), row('sep'), row('c'), header('ui'), row('b'), row('d')]);
+	});
+
 	it('lands every row on every slot of the fixtures where it was shown', async () => {
 		const core = await nodeCore();
 		const failures: string[] = [];
 		let drops = 0;
 		for (const [file, views] of Object.entries(fixtures)) {
 			const raw = readFileSync(new URL(`../../../../testdata/native/${file}`, import.meta.url), 'utf8');
-			const project = JSON.parse(raw) as Project;
+			const read = core.open(raw);
+			const project = JSON.parse(core.project(read)!) as Project;
+			core.close(read);
 			for (const v of views) {
 				const filter = v.filter ?? noFilter;
 				const folds = new Set(v.folds ?? []);
@@ -272,29 +289,13 @@ describe('a drop through the core', () => {
 						const id = b.row.task.id;
 						const held = new Set(active(filter) && b.kind === 'block' ? [id] : []);
 						const edited = boardLines(after, filter, { peek: v.peek, held, folds: d.unfold ? new Set([...folds].filter((f) => f !== d.cat)) : folds });
-						// A separator dragged off hands its rows to the section above, whose lines show with them.
-						const left = project.categories.find((c) => c.tasks.some((t) => t.id === id))!.tasks;
-						const k = left.findIndex((t) => t.id === id);
-						const prevSep = left.slice(0, k).findLastIndex(isSeparator);
-						const joined = new Set(isSeparator(b.row.task) ? left.slice(Math.max(0, prevSep), k).filter(isLine).map((t) => 't:' + t.id) : []);
-						// A note shows with the section the row lands in, wherever the row goes in it.
-						const into = after.categories.find((c) => c.id === d.cat)!.tasks;
-						const x = into.findIndex((t) => t.id === id);
-						const start = Math.max(0, into.slice(0, x).findLastIndex(isSeparator));
-						const next = into.slice(x + 1).findIndex(isSeparator);
-						const end = next < 0 ? into.length : x + 1 + next;
-						const notes = new Set(into.slice(start, end).filter(isNote).map((t) => 't:' + t.id));
 						const was = shape(order);
 						// A peek shows the rows a drop takes out of a hidden section's run, and no longer those it puts in one.
 						const peeked = (ls: Line[]) => ls.filter((l) => l.kind === 'block' && l.row.muted && l.key !== b.key).map((l) => l.key);
 						const came = new Set(peeked(edited).filter((key) => !was.includes(key)));
-						const landedAll = shape(edited).filter((key) => ((!joined.has(key) && !notes.has(key)) || was.includes(key)) && !came.has(key));
+						const landedAll = shape(edited).filter((key) => !came.has(key));
 						const gone = new Set(peeked(order).filter((key) => !landedAll.includes(key)));
-						// A note whose section the drop emptied hides with it.
-						const emptied = new Set(
-							order.filter((l) => l.kind === 'block' && isLine(l.row.task) && l.key !== b.key && !landedAll.includes(l.key)).map((l) => l.key)
-						);
-						const shown = was.filter((key) => !emptied.has(key) && !gone.has(key));
+						const shown = was.filter((key) => !gone.has(key));
 						const landed = d.unfold ? landedAll.filter((key) => shown.includes(key)) : landedAll;
 						const above = (keys: string[]) => keys[keys.indexOf(b.key) - 1];
 						if (landed.join() !== shown.join() || above(landedAll) !== above(shown)) {

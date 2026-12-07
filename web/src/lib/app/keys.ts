@@ -1,6 +1,6 @@
 import type { Answer, Project } from '#lib/core/types.ts';
 import type { Local } from '#lib/local.svelte.ts';
-import { lines, stops, target, unshown, type Line } from '#lib/model/board.ts';
+import { lines, rowAt, stops, target, unshown, type Line } from '#lib/model/board.ts';
 import { active } from '#lib/model/filter.ts';
 import { find, isLine, isNote, isSeparator, nextStatus, nextTag, priorities, priorityOf } from '#lib/model/project.ts';
 import { app } from '#lib/paths.ts';
@@ -123,7 +123,7 @@ function run(key: string, ctx: KeyContext): boolean {
 			return true;
 		case 'a': {
 			const cat = catOf();
-			if (!cat) ui.sheet = { kind: 'newCategory', pid, parent: '' };
+			if (!cat) ui.sheet = { kind: 'newCategory', pid };
 			else ui.sheet = { kind: 'add', pid, cat, after: task?.task.id };
 			return true;
 		}
@@ -136,7 +136,7 @@ function run(key: string, ctx: KeyContext): boolean {
 			return true;
 		}
 		case 'A':
-			ui.sheet = { kind: 'newCategory', pid, parent: '' };
+			ui.sheet = { kind: 'newCategory', pid };
 			return true;
 		case ' ':
 		case 'x':
@@ -248,7 +248,8 @@ function move(ctx: KeyContext, by: number): boolean {
 function fold(ctx: KeyContext): boolean {
 	const pid = ctx.project.id;
 	const line = ctx.lines.find((l) => l.key === ui.cursor);
+	const row = rowAt(ctx.lines, ui.cursor);
 	if (line?.kind === 'header') void ctx.local.setFolded(pid, line.cat, !line.folded);
-	else if (line?.kind === 'block' && line.row.childTotal > 0) void ctx.local.setFolded(pid, line.row.task.id, !line.row.folded);
+	else if (row && row.under > 0) void ctx.local.setFolded(pid, row.task.id, !row.folded);
 	return true;
 }

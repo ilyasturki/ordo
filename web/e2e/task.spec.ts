@@ -34,6 +34,24 @@ test('a task opens as a page on a phone and beside the list on a wide screen', a
 	}
 });
 
+test('a note’s page lists the rows under it at every depth, and a row under it takes its own', async ({ page, app }) => {
+	await withFerry(page, app());
+	await page.getByRole('list', { name: 'ferry' }).locator('[data-key="t:c-v130-docs"]').getByRole('link').click();
+	const under = pane(page).getByRole('list', { name: 'Subtasks' });
+	await expect(under.getByRole('link')).toHaveText(['Man page for ferry apply', 'Migration guide from v1.2']);
+
+	await under.getByRole('link', { name: 'Man page for ferry apply' }).click();
+	await expect(pane(page).getByRole('link', { name: 'Subtask of docs' })).toBeVisible();
+	await pane(page).getByRole('textbox', { name: 'Add a subtask' }).fill('Cover the flags');
+	await page.keyboard.press('Enter');
+	await expect(under.getByRole('link')).toHaveText(['Cover the flags']);
+
+	await pane(page).getByRole('link', { name: 'Subtask of docs' }).click();
+	await expect(under.getByRole('link')).toHaveText(['Man page for ferry apply', 'Cover the flags', 'Migration guide from v1.2']);
+	const indents = await under.locator('li:has(a)').evaluateAll((items) => items.map((el) => getComputedStyle(el).marginLeft));
+	expect(indents).toEqual(['0px', '32px', '0px']);
+});
+
 test('the task page edits title, description, status, priority, colour and subtasks', async ({ page, app }) => {
 	await withFerry(page, app());
 	await taskLink(page, 'Dry-run flag').click();
@@ -125,10 +143,12 @@ test('a task moves to another category, up and down, and deletes with an Undo', 
 	await pane(page).getByRole('button', { name: 'More' }).click();
 	await page.getByRole('menuitem', { name: 'Move up' }).click();
 	if (!phone(info)) {
+		// It lands last in the category, and steps up over the note above it with the rows under it.
 		await expect.poll(async () => {
-			const titles = await list.getByRole('link').allInnerTexts();
-			return titles.findIndex((t) => t.startsWith('Page long output')) - titles.findIndex((t) => t.startsWith('Dry-run flag'));
-		}).toBe(-1);
+			const titles = (await list.getByRole('link').allInnerTexts()).map((t) => t.split('\n')[0]);
+			const at = titles.indexOf('Page long output in ferry diff');
+			return [titles[at - 1], titles[at + 1]];
+		}).toEqual(['Dry-run flag for apply', 'docs']);
 	}
 	const before = phone(info) ? [] : await list.getByRole('link').allInnerTexts();
 	await pane(page).getByRole('button', { name: 'More' }).click();
