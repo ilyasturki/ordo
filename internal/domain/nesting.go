@@ -52,7 +52,6 @@ func ParentIndex(tasks []Task, i int) int {
 	return -1
 }
 
-// RootIndex returns the index of the top-level row whose subtree holds tasks[i].
 func RootIndex(tasks []Task, i int) int {
 	for p := ParentIndex(tasks, i); p >= 0; p = ParentIndex(tasks, i) {
 		i = p
@@ -60,7 +59,6 @@ func RootIndex(tasks []Task, i int) int {
 	return i
 }
 
-// Depth counts tasks[i]'s ancestors.
 func Depth(tasks []Task, i int) int {
 	depth := 0
 	for p := ParentIndex(tasks, i); p >= 0; p = ParentIndex(tasks, p) {
@@ -69,7 +67,6 @@ func Depth(tasks []Task, i int) int {
 	return depth
 }
 
-// Depths is Depth for every row.
 func Depths(tasks []Task) []int {
 	depths := make([]int, len(tasks))
 	at := make(map[string]int, len(tasks))
@@ -188,7 +185,6 @@ func HasChildren(tasks []Task, i int) bool {
 	return i+1 < len(tasks) && tasks[i].ID != "" && tasks[i+1].ParentID == tasks[i].ID
 }
 
-// DescendantCount is the number of rows under tasks[i], at every depth.
 func DescendantCount(tasks []Task, i int) int {
 	return BlockEnd(tasks, i) - i - 1
 }
