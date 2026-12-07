@@ -24,6 +24,9 @@ type Outside struct {
 // LoadOutside adopts the file as a load does. Parent is what the copy last wrote when the file was
 // built on it, else what its edits started from, so a swapped-in file can't lose them.
 func (s *Store) LoadOutside(id string) (Outside, error) {
+	if domain.ValidateID(id) != nil {
+		return Outside{}, ErrProjectNotFound
+	}
 	s.mu.Lock()
 	var origin, written []byte
 	if l := s.copies[id]; l != nil {
@@ -88,6 +91,9 @@ func (s *Store) builtOn(id string, wrote, theirs []byte) bool {
 }
 
 func (s *Store) WriteRecovery(project domain.Project, side string) (string, error) {
+	if err := domain.ValidateID(project.ID); err != nil {
+		return "", err
+	}
 	raw, err := json.MarshalIndent(project, "", "  ")
 	if err != nil {
 		return "", err
