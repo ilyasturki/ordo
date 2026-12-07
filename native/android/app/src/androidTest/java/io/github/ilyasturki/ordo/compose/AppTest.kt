@@ -229,7 +229,7 @@ class AppTest : AppFixture() {
 
     @Test
     fun theFilterRefusesANoteItWouldHide() {
-        runBlocking { engine.setFilter(PID, Filter(statuses = setOf("completed"))) }
+        runBlocking { engine.setFilter(PID, Filter(tags = setOf("blue"))) }
         scrollTo("Research")
         header("Research").performClick()
         compose.onNodeWithText("Add a note").performClick()
