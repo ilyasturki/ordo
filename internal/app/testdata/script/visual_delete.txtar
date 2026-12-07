@@ -1,0 +1,110 @@
+Deleting a visual range leaves the cursor on the row after it, and one undo
+brings the whole range back.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys j v j j
+frame selected
+keys d
+frame confirm
+keys y
+status "Deleted 2 task(s)"
+frame deleted
+saved deleted
+keys u
+saved undone
+-- frame selected --
+  ■ Board [visual]                    -- VISUAL -- 2 tasks, 1 separator selected
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+> [/] ▲ Beta
+> ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+> [x] Gamma
+   -  A note
+  [ ] Delta 1/1
+    [x] Delta child
+
+  ▼ Later [/]
+
+  [ ] Echo
+  [x] Foxtrot
+
+  ▼ Done [x]
+
+  [x] Golf
+
+
+
+J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
+-- frame confirm --
+  ■ Board
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+  [/] ▲ Beta
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+> [x] Gamma
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Delete 2 task(s)?                                                       │
+  │                                                                          │
+  │    Delete                                                                │
+  │    Cancel                                                                │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  ▼ Done [x]
+
+  [x] Golf
+-- frame deleted --
+  ■ Board                                                      Deleted 2 task(s)
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+>  -  A note
+  [ ] Delta 1/1
+    [x] Delta child
+
+  ▼ Later [/]
+
+  [ ] Echo
+  [x] Foxtrot
+
+  ▼ Done [x]
+
+  [x] Golf
+
+
+
+
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filter  ·  / search
+-- saved deleted --
+# Inbox
+  [ ] Alpha
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved undone --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf

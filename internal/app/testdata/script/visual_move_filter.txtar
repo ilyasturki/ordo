@@ -1,0 +1,65 @@
+Moving a visual selection under a filter moves only the rows it shows; the
+hidden ones keep their place. A selection with hidden rows inside it refuses.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys f enter space esc esc
+keys v j j J
+status "Can't: selection isn't contiguous (rows hidden by filter)"
+keys esc v j K
+saved moved up
+frame moved up
+keys esc u
+saved undone
+-- saved moved up --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  - A note
+  [ ] Delta
+    [x] Delta child
+  ---
+  [x] Gamma
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- frame moved up --
+  ■ Board [filtered] [visual]               -- VISUAL -- 1 task, 1 note selected
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+>  -  A note
+> [ ] Delta 1/1
+  ── 1 hidden ────────────────────────────────
+  (2 hidden by the filter)
+
+  ▼ Later [/]
+
+  [ ] Echo
+  (1 hidden by the filter)
+
+  ▼ Done [x]
+  (1 hidden by the filter)
+
+
+
+
+
+
+J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
+-- saved undone --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf

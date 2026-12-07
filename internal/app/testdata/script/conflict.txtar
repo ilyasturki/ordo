@@ -1,0 +1,64 @@
+A title committed over one another program changed meanwhile opens the
+conflict dialog; keeping mine saves it, and undo gives theirs back.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys enter
+outside "Alpha" "Web title"
+keys ctrl+u
+type "Typed"
+keys enter
+disk
+frame conflict
+keys m
+saved mine
+keys u
+saved theirs
+-- frame conflict --
+  ■ Board
+
+  ▼ Inbox [/]
+
+> [ ] Typed
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Changed on disk: 1 conflict                                             │
+  │                                                                          │
+  │  Web title, title                                                        │
+  │                                                                          │
+  │    mine    Typed                                                         │
+  │    theirs  Web title                                                     │
+  │                                                                          │
+  │    Mine                                                                  │
+  │    Theirs                                                                │
+  │    Both                                   theirs, then mine as a copy    │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  [x] Golf
+-- saved mine --
+# Inbox
+  [ ] Typed
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved theirs --
+# Inbox
+  [ ] Web title
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf

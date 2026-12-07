@@ -1,0 +1,34 @@
+{
+  "id": "board",
+  "name": "Board",
+  "categories": [
+    {
+      "id": "inbox",
+      "name": "Inbox",
+      "tasks": [
+        {"id": "alpha", "title": "Alpha", "status": "todo"},
+        {"id": "beta", "title": "Beta", "status": "in_progress", "priority": "high"},
+        {"id": "sep1", "title": "", "status": "", "kind": "separator"},
+        {"id": "gamma", "title": "Gamma", "status": "completed"},
+        {"id": "note1", "title": "A note", "status": "", "kind": "note"},
+        {"id": "delta", "title": "Delta", "status": "todo"},
+        {"id": "delta1", "parent_id": "delta", "title": "Delta child", "status": "completed"}
+      ]
+    },
+    {
+      "id": "later",
+      "name": "Later",
+      "tasks": [
+        {"id": "echo", "title": "Echo", "status": "todo"},
+        {"id": "foxtrot", "title": "Foxtrot", "status": "completed"}
+      ]
+    },
+    {
+      "id": "done",
+      "name": "Done",
+      "tasks": [
+        {"id": "golf", "title": "Golf", "status": "completed"}
+      ]
+    }
+  ]
+}

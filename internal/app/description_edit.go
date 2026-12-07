@@ -49,6 +49,7 @@ func (m *model) startDescriptionInlineEdit(catIdx, taskIdx int) tea.Cmd {
 	// real fg/bg — a high-contrast, theme-adaptive cursor matching the app's
 	// other edit cursors (ui.SelectedStyle) instead of a washed-out gray box.
 	styles.Cursor.Color = nil
+	styles.Cursor.Blink = cursorBlinks
 	ta.SetStyles(styles)
 	ta.ShowLineNumbers = false
 	cursorRow := new(int)

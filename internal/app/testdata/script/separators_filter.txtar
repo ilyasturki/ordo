@@ -1,0 +1,66 @@
+Two separators in a row under a filter. Today the first one's section is
+empty, so it draws as a faint hidden-section line instead of a separator,
+and d on it deletes nothing.
+-- seed.json --
+{"id": "board", "name": "Board", "categories": [{"id": "inbox", "name": "Inbox", "tasks": [
+  {"id": "alpha", "title": "Alpha", "status": "todo"},
+  {"id": "sep1", "title": "", "status": "", "kind": "separator"},
+  {"id": "sep2", "title": "Later", "status": "", "kind": "separator"},
+  {"id": "beta", "title": "Beta", "status": "todo"},
+  {"id": "gamma", "title": "Gamma", "status": "completed"}
+]}]}
+-- script --
+size 60 12
+frame unfiltered
+keys f enter space esc esc
+frame filtered
+keys j
+frame on first separator
+keys d
+saved after d
+-- frame unfiltered --
+  ■ Board
+
+  ▼ Inbox [/]
+
+> [ ] Alpha
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ━━ Later ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [ ] Beta
+  [x] Gamma
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move
+-- frame filtered --
+  ■ Board [filtered]
+
+  ▼ Inbox [/]
+
+> [ ] Alpha
+  ────────────────────────────────────────────
+  ━━ Later ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [ ] Beta
+  (1 hidden by the filter)
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move
+-- frame on first separator --
+  ■ Board [filtered]
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+> ────────────────────────────────────────────
+  ━━ Later ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [ ] Beta
+  (1 hidden by the filter)
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move
+-- saved after d --
+# Inbox
+  [ ] Alpha
+  ---
+  --- Later
+  [ ] Beta
+  [x] Gamma

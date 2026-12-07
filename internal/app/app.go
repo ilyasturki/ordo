@@ -992,38 +992,58 @@ func linkDirIfUnset(sm data.StateRepository, projectID string) {
 }
 
 func Run(dataDir, projectSelector, taskSelector string, cfgManager config.Reader, workingDir string, forcePicker bool, pickerQuery string) (err error) {
+	m, closeSession, err := newSession(dataDir, projectSelector, taskSelector, cfgManager, workingDir, forcePicker, pickerQuery)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, closeSession()) }()
+	_, err = tea.NewProgram(m).Run()
+	return err
+}
+
+// newSession builds the model Run hands to Bubble Tea, which the script tests drive too.
+func newSession(dataDir, projectSelector, taskSelector string, cfgManager config.Reader, workingDir string, forcePicker bool, pickerQuery string) (_ model, closeSession func() error, err error) {
 	taskCommands, err := bindTaskCommands(cfgManager.Get().TaskCommands)
 	if err != nil {
-		return fmt.Errorf("config: %w", err)
+		return model{}, nil, fmt.Errorf("config: %w", err)
 	}
 
 	store := data.NewStore(dataDir)
 	if err := store.Ensure(); err != nil {
-		return err
+		return model{}, nil, err
 	}
 
-	// Persist off the event loop so no keystroke blocks on fsync. Deferring
-	// Close here means the final edit is flushed on exit regardless of which
-	// quit path the program took — program.Run only returns once the event loop
-	// has stopped, so no Enqueue can race this Close. Edits that never reached
-	// disk come back as the error ordo exits with.
+	// Persist off the event loop so no keystroke blocks on fsync. Run closes it
+	// once program.Run returns, so the final edit is flushed whatever the quit
+	// path, and no Enqueue can race the Close. Edits that never reached disk
+	// come back as the error ordo exits with.
 	saver := data.NewSaver(store)
-	defer func() { err = errors.Join(err, saver.Close()) }()
+	var cursorSaver *data.CursorSaver
+	closeSession = func() error {
+		if cursorSaver != nil {
+			cursorSaver.Close()
+		}
+		return saver.Close()
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, closeSession())
+		}
+	}()
 
 	stateManager := data.NewStateManager(filepath.Dir(dataDir), workingDir)
 	if err := stateManager.Load(); err != nil {
-		return err
+		return model{}, nil, err
 	}
 
 	// Records the focused row as it moves, so the cursor is already on disk when
 	// the process dies without running any exit code. Close flushes the last
 	// interval, which covers every ordinary quit path.
-	cursorSaver := data.NewCursorSaver(stateManager)
-	defer cursorSaver.Close()
+	cursorSaver = data.NewCursorSaver(stateManager)
 
 	projects, err := store.ListProjects()
 	if err != nil {
-		return err
+		return model{}, nil, err
 	}
 
 	var project domain.Project
@@ -1032,7 +1052,7 @@ func Run(dataDir, projectSelector, taskSelector string, cfgManager config.Reader
 	if len(projects) == 0 {
 		project, err = store.InitDefault()
 		if err != nil {
-			return err
+			return model{}, nil, err
 		}
 		_ = stateManager.SetProjectForDir(project.ID)
 		projects = []domain.Project{project}
@@ -1040,9 +1060,9 @@ func Run(dataDir, projectSelector, taskSelector string, cfgManager config.Reader
 		project, err = store.LoadProject(projectSelector)
 		if err != nil {
 			if errors.Is(err, data.ErrProjectNotFound) {
-				return fmt.Errorf("project %q not found", projectSelector)
+				return model{}, nil, fmt.Errorf("project %q not found", projectSelector)
 			}
-			return err
+			return model{}, nil, err
 		}
 		// --project opens a project for this session only: link the directory
 		// when it has no link yet, but never override an existing one.
@@ -1053,7 +1073,7 @@ func Run(dataDir, projectSelector, taskSelector string, cfgManager config.Reader
 			if errors.Is(err, data.ErrProjectNotFound) {
 				startMode = modes.ModeProjectPicker
 			} else {
-				return err
+				return model{}, nil, err
 			}
 		} else {
 			_ = stateManager.SetProjectForDir(project.ID)
@@ -1098,10 +1118,10 @@ func Run(dataDir, projectSelector, taskSelector string, cfgManager config.Reader
 	m.ui.Screen.PendingCenter = true
 	if taskSelector != "" {
 		if startMode == modes.ModeProjectPicker {
-			return errors.New("--task needs a project: pass --project")
+			return model{}, nil, errors.New("--task needs a project: pass --project")
 		}
 		if err := m.focusTask(taskSelector); err != nil {
-			return err
+			return model{}, nil, err
 		}
 	}
 
@@ -1125,8 +1145,7 @@ func Run(dataDir, projectSelector, taskSelector string, cfgManager config.Reader
 		}
 	}
 
-	_, err = tea.NewProgram(m).Run()
-	return err
+	return m, closeSession, nil
 }
 
 func findFirstTaskIndex(positions []selection.Position) int {

@@ -84,8 +84,14 @@ var killKeys = map[string]bool{
 	"ctrl+k": false, "alt+d": false, "alt+delete": false, "ctrl+delete": false,
 }
 
+// cursorBlinks is off in the script tests, whose commands run to completion.
+var cursorBlinks = true
+
 func newTextInput() lineField {
 	ti := textinput.New()
+	styles := ti.Styles()
+	styles.Cursor.Blink = cursorBlinks
+	ti.SetStyles(styles)
 	// bubbles' own ctrl+v reads through atotto, whose wl-paste can't be killed; handleKeyMsg reads it through internal/clipboard.
 	ti.KeyMap.Paste.SetEnabled(false)
 	return lineField{Model: ti}

@@ -1,0 +1,90 @@
+A separator cut with x and pasted with p moves to the new place, keeps its
+kind, and undo puts it back.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys j j
+frame on separator
+keys x j j j j j j
+keys p
+frame pasted
+saved pasted
+keys u
+saved undone
+-- frame on separator --
+  ■ Board
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+  [/] ▲ Beta
+> ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Gamma
+   -  A note
+  [ ] Delta 1/1
+    [x] Delta child
+
+  ▼ Later [/]
+
+  [ ] Echo
+  [x] Foxtrot
+
+  ▼ Done [x]
+
+  [x] Golf
+
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filter  ·  / search
+-- frame pasted --
+  ■ Board                                                                 Moved!
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+  [/] ▲ Beta
+  [x] Gamma
+   -  A note
+  [ ] Delta 1/1
+    [x] Delta child
+
+  ▼ Later [/]
+
+  [ ] Echo
+> ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Foxtrot
+
+  ▼ Done [x]
+
+  [x] Golf
+
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filter  ·  / search
+-- saved pasted --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  ---
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved undone --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf

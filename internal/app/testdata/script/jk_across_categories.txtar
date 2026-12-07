@@ -1,0 +1,131 @@
+J on a category's last row carries it into the next category, K on the first
+row into the one above; the cursor follows the row.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys j j j j j j j j
+frame on echo
+keys K
+saved echo up
+frame echo up
+keys J
+saved echo back
+keys j J
+saved foxtrot down
+frame foxtrot down
+-- frame on echo --
+  ■ Board
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+  [/] ▲ Beta
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Gamma
+   -  A note
+  [ ] Delta 1/1
+    [x] Delta child
+
+  ▼ Later [/]
+
+> [ ] Echo
+  [x] Foxtrot
+
+  ▼ Done [x]
+
+  [x] Golf
+
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filter  ·  / search
+-- saved echo up --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+  [ ] Echo
+# Later
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- frame echo up --
+  ■ Board
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+  [/] ▲ Beta
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Gamma
+   -  A note
+  [ ] Delta 1/1
+    [x] Delta child
+> [ ] Echo
+
+  ▼ Later [x]
+
+  [x] Foxtrot
+
+  ▼ Done [x]
+
+  [x] Golf
+
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filter  ·  / search
+-- saved echo back --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved foxtrot down --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+# Done
+  [x] Foxtrot
+  [x] Golf
+-- frame foxtrot down --
+  ■ Board
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+  [/] ▲ Beta
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Gamma
+   -  A note
+  [ ] Delta 1/1
+    [x] Delta child
+
+  ▼ Later [ ]
+
+  [ ] Echo
+
+  ▼ Done [x]
+
+> [x] Foxtrot
+  [x] Golf
+
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filter  ·  / search

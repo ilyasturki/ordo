@@ -1,0 +1,100 @@
+Undo walks back a chain of edits one at a time, each step saved to disk, and
+redo walks it forward again.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys j space J a
+type "Brand new"
+keys enter esc
+saved three edits
+keys u
+status "Undid change"
+saved add undone
+keys u u
+saved all undone
+keys u
+status "Nothing to undo"
+keys ctrl+r ctrl+r
+saved two redone
+frame two redone
+-- saved three edits --
+# Inbox
+  [ ] Alpha
+  ---
+  [x] Beta !high
+  [ ] Brand new
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved add undone --
+# Inbox
+  [ ] Alpha
+  ---
+  [x] Beta !high
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved all undone --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved two redone --
+# Inbox
+  [ ] Alpha
+  ---
+  [x] Beta !high
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- frame two redone --
+  ■ Board                                                           Redid change
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+> [x] ▲ Beta
+  [x] Gamma
+   -  A note
+  [ ] Delta 1/1
+    [x] Delta child
+
+  ▼ Later [/]
+
+  [ ] Echo
+  [x] Foxtrot
+
+  ▼ Done [x]
+
+  [x] Golf
+
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filter  ·  / search

@@ -1,0 +1,89 @@
+A visual selection that ends on a folded category takes the category's rows
+along: cut with x and pasted elsewhere, they all move and the fold stays.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys j j j j j j j j tab k k v j j
+frame selected
+keys x j j p
+saved pasted
+frame pasted
+keys u
+saved undone
+-- frame selected --
+  ■ Board [visual]   -- VISUAL -- 2 tasks + 1 folded category (2 tasks) selected
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+  [/] ▲ Beta
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Gamma
+   -  A note
+> [ ] Delta 1/1
+>   [x] Delta child
+
+> ▶ Later [/]
+
+  ▼ Done [x]
+
+  [x] Golf
+
+
+
+
+
+
+J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
+-- saved pasted --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+# Later
+# Done
+  [x] Golf
+  [ ] Delta
+    [x] Delta child
+  [ ] Echo
+  [x] Foxtrot
+-- frame pasted --
+  ■ Board                                                        Moved 4 task(s)
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+  [/] ▲ Beta
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Gamma
+   -  A note
+
+  ▶ Later
+
+  ▼ Done [/]
+
+  [x] Golf
+> [ ] Delta 1/1
+    [x] Delta child
+  [ ] Echo
+  [x] Foxtrot
+
+
+
+
+? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filter  ·  / search
+-- saved undone --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf

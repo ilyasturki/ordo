@@ -1,0 +1,86 @@
+Under a filter, enter on a category's hidden line peeks its rows open; leaving
+the category hides them again.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys f enter space esc esc
+keys j j j j
+frame on hidden line
+keys enter
+frame peeked
+keys j j j j j j j j j
+frame left
+-- frame on hidden line --
+  ■ Board [filtered]
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   -  A note
+  [ ] Delta 1/1
+> (3 hidden by the filter)
+
+  ▼ Later [/]
+
+  [ ] Echo
+  (1 hidden by the filter)
+
+  ▼ Done [x]
+  (1 hidden by the filter)
+
+
+
+
+
+
+enter show 3  ·  ? help  ·  a add  ·  A/gA category/sub  ·  m move
+-- frame peeked --
+  ■ Board [filtered]             Hidden again by esc, or on leaving the category
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+> [/] ▲ Beta (filtered out)
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Gamma (filtered out)
+   -  A note
+  [ ] Delta 1/1
+    [x] Delta child (filtered out)
+  (hide the 3 filtered out)
+
+  ▼ Later [/]
+
+  [ ] Echo
+  (1 hidden by the filter)
+
+  ▼ Done [x]
+  (1 hidden by the filter)
+
+
+
+esc hide 3  ·  ? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filtered
+-- frame left --
+  ■ Board [filtered]
+
+  ▼ Inbox [/]
+
+  [ ] Alpha
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   -  A note
+  [ ] Delta 1/1
+  (3 hidden by the filter)
+
+  ▼ Later [/]
+
+  [ ] Echo
+> (1 hidden by the filter)
+
+  ▼ Done [x]
+  (1 hidden by the filter)
+
+
+
+
+
+
+enter show 1  ·  ? help  ·  a add  ·  A/gA category/sub  ·  m move

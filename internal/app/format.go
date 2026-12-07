@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+var clockNow = time.Now
+
 func FormatDate(timestamp string) string {
 	if timestamp == "" {
 		return ""
@@ -24,8 +26,7 @@ func FormatRelativeTime(timestamp string) string {
 	if err != nil {
 		return ""
 	}
-	now := time.Now()
-	diff := now.Sub(t)
+	diff := clockNow().Sub(t)
 
 	if diff < 0 {
 		diff = -diff
