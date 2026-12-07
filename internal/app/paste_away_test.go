@@ -72,6 +72,33 @@ func TestCutInOneProjectPastesIntoAnother(t *testing.T) {
 	assert.Equal(t, []string{"t2", "t1", "t1a"}, taskIDs(m.project.Categories[0]))
 }
 
+func TestCutAcrossProjectsTakesTheWholeTree(t *testing.T) {
+	m, store, alpha, beta := awayStores(t)
+	alpha.Categories[0].Tasks = slices.Insert(alpha.Categories[0].Tasks, 2,
+		domain.Task{ID: "n1", Kind: domain.KindNote, Title: "Sizes", ParentID: "t1a"},
+		domain.Task{ID: "t3", Title: "Wool", Status: domain.StatusTodo, ParentID: "n1"},
+	)
+	require.NoError(t, store.SaveProjectLocked(alpha))
+	m.project = onDisk(t, store, alpha.ID)
+	m.rebuildPositions()
+	require.True(t, m.selectRow("t1"))
+	hit(m, "x")
+	openOther(t, m, beta.ID)
+	require.True(t, m.selectRow("t2"))
+	hit(m, "p")
+
+	assert.Equal(t, []string{"t2"}, taskIDs(onDisk(t, store, alpha.ID).Categories[0]))
+	got := m.project.Categories[0].Tasks
+	parents := make([]string, len(got))
+	for i, row := range got {
+		parents[i] = row.ID + "<" + row.ParentID
+	}
+	assert.Equal(t, []string{"t2<", "t1<", "t1a<t1", "n1<t1a", "t3<n1"}, parents)
+
+	hit(m, "u")
+	assert.Equal(t, []string{"t1", "t1a", "n1", "t3", "t2"}, taskIDs(onDisk(t, store, alpha.ID).Categories[0]), "undo puts the tree back in Alpha")
+}
+
 func TestCutAcrossProjectsMintsAnIDTheTargetHolds(t *testing.T) {
 	m, store, alpha, beta := awayStores(t)
 	require.True(t, m.selectRow("t2"))
