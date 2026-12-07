@@ -40,7 +40,6 @@ type LayoutConfig struct {
 	FooterHeight      int
 	BlankAfterProject int
 	BlankBetweenCats  int
-	BlankAfterCatHead int
 }
 
 func DefaultLayoutConfig() LayoutConfig {
@@ -48,7 +47,6 @@ func DefaultLayoutConfig() LayoutConfig {
 		FooterHeight:      footerHeight,
 		BlankAfterProject: blankAfterProj,
 		BlankBetweenCats:  blankBetweenCat,
-		BlankAfterCatHead: blankAfterCat,
 	}
 }
 
@@ -134,7 +132,7 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 		add(LayoutItem{Kind: kind, Height: 1, PositionIndex: -1, CategoryIndex: catIdx, TaskIndex: -1})
 	}
 
-	seenCategory, prevFolded, prevParentID := false, false, ""
+	seenCategory := false
 	for posIndex, pos := range positions {
 		item := LayoutItem{PositionIndex: posIndex, CategoryIndex: pos.CategoryIndex, TaskIndex: pos.TaskIndex}
 		switch pos.Kind {
@@ -146,20 +144,13 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 		case selection.FocusCategory:
 			category := project.Categories[pos.CategoryIndex]
 			folded := b.fold != nil && b.fold.IsFolded(category.ID)
-			stacked := folded && prevFolded && category.ParentID == prevParentID
-			if seenCategory && !stacked {
+			if seenCategory {
 				spacing(b.config.BlankBetweenCats)
 			}
-			seenCategory, prevFolded, prevParentID = true, folded, category.ParentID
+			seenCategory = true
 			item.Kind, item.Height = LayoutCategory, b.rowHeight(posIndex, b.countCategoryLines(&project, pos.CategoryIndex))
 			add(item)
-			switch {
-			case folded:
-			case rowOfCategory(positions, posIndex+1, pos.CategoryIndex):
-				if category.ParentID == "" && positions[posIndex+1].Kind != selection.FocusHidden {
-					spacing(b.config.BlankAfterCatHead)
-				}
-			case !subCategoryOf(project, positions, posIndex+1, category.ID):
+			if !folded && !rowOfCategory(positions, posIndex+1, pos.CategoryIndex) && !subCategoryOf(project, positions, posIndex+1, category.ID) {
 				placeholder(LayoutEmptyCategory, pos.CategoryIndex)
 			}
 

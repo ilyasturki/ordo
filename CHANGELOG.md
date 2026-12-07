@@ -12,6 +12,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ### Changed
 
+- In the TUI, every category header has one blank line above it and none under it, folded or open, so folded categories no longer stack one per row and an open category's rows start right under its name
 - ordo.ilyasturki.com counts its visits with Umami, without cookies. The private build that `ordo serve` answers with sends nothing
 - In the web app, a separator whose section the filter leaves empty draws as the separator itself, and one whose rows the filter hides reads like a separator too, with `· 2 hidden` beside its label
 

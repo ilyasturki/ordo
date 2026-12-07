@@ -97,7 +97,6 @@ const (
 	footerHeight    = 0 // No bottom status area: status text sits on the project line, or on "↑ more above" once that scrolls off.
 	blankAfterProj  = 1
 	blankBetweenCat = 1
-	blankAfterCat   = 1
 )
 
 func (m model) footerHeight() int {

@@ -54,54 +54,63 @@ func lineOf(t *testing.T, lines []string, name string) int {
 	return i
 }
 
-func TestFoldedRunsStackOneHeaderPerRow(t *testing.T) {
+// gapsAround reports the blank lines just above and just below the header named name.
+func gapsAround(t *testing.T, lines []string, name string) (above, below bool) {
+	t.Helper()
+	i := lineOf(t, lines, name)
+	return strings.TrimSpace(lines[i-1]) == "", i+1 < len(lines) && strings.TrimSpace(lines[i+1]) == ""
+}
+
+func TestEveryCategoryHeaderHasOneBlankLineBeforeAndNoneAfter(t *testing.T) {
 	lines := screen(newFoldedRunsModel(t))
+	for _, name := range []string{"v0.0.1", "v0.0.2", "v0.0.3", "now", "area", "ui", "ux", "lone", "tail"} {
+		above, _ := gapsAround(t, lines, name)
+		assert.True(t, above, "a blank line before %q", name)
+	}
+	for _, name := range []string{"now", "tail"} {
+		_, below := gapsAround(t, lines, name)
+		assert.False(t, below, "no blank line after the open %q", name)
+	}
 	a := lineOf(t, lines, "v0.0.1")
-	assert.Equal(t, a+1, lineOf(t, lines, "v0.0.2"))
-	assert.Equal(t, a+2, lineOf(t, lines, "v0.0.3"))
-	assert.Equal(t, "", strings.TrimSpace(lines[a-1]), "a blank line still parts the run from the project line")
-	assert.Equal(t, "", strings.TrimSpace(lines[a+3]), "a blank line still parts the run from the open category")
-	assert.Equal(t, a+4, lineOf(t, lines, "now"))
+	assert.Equal(t, a+2, lineOf(t, lines, "v0.0.2"), "folded categories keep their gap")
+	assert.Equal(t, a+4, lineOf(t, lines, "v0.0.3"))
+	now := lineOf(t, lines, "now")
+	assert.Contains(t, lines[now+1], "open work", "an open category's rows start right under its header")
 	assert.NotContains(t, strings.Join(lines, "\n"), "(folded)")
 }
 
-func TestFoldedSubCategoriesStackAtTheirIndent(t *testing.T) {
+func TestTheFirstCategoryGetsNoExtraGapAtTheTop(t *testing.T) {
+	lines := screen(newFoldedRunsModel(t))
+	a := lineOf(t, lines, "v0.0.1")
+	assert.Contains(t, lines[a-2], "P", "only the project line's own gap sits above the first category")
+}
+
+func TestFoldedSubCategoriesKeepTheirIndent(t *testing.T) {
 	lines := screen(newFoldedRunsModel(t))
 	ui := lineOf(t, lines, "ui")
-	assert.Equal(t, ui+1, lineOf(t, lines, "ux"))
+	assert.Equal(t, ui+2, lineOf(t, lines, "ux"))
 	assert.True(t, strings.HasPrefix(lines[ui], "    ▶ ui"), "sub-category keeps its indent: %q", lines[ui])
-	assert.True(t, strings.HasPrefix(lines[ui+1], "    ▶ ux"), "sub-category keeps its indent: %q", lines[ui+1])
-	assert.Equal(t, "", strings.TrimSpace(lines[ui-1]), "the run sits one blank line under its parent")
 }
 
-func TestLoneFoldedCategoryKeepsItsGapsButNoPlaceholder(t *testing.T) {
-	lines := screen(newFoldedRunsModel(t))
-	lone := lineOf(t, lines, "lone")
-	assert.Equal(t, "", strings.TrimSpace(lines[lone-1]), "a top-level category never stacks under another parent's sub-categories")
-	assert.Equal(t, "", strings.TrimSpace(lines[lone+1]))
-	assert.Equal(t, lone+2, lineOf(t, lines, "tail"))
-}
-
-func TestUnfoldingSplitsTheRun(t *testing.T) {
+func TestUnfoldingKeepsTheSpacing(t *testing.T) {
 	m := newFoldedRunsModel(t)
 	m.ui.Selection.MoveTo(slices.IndexFunc(m.positions(), func(p selection.Position) bool { return p.ID == "b" }))
 	m.toggleFold()
 	lines := screen(m)
 	a, b, c := lineOf(t, lines, "v0.0.1"), lineOf(t, lines, "v0.0.2"), lineOf(t, lines, "v0.0.3")
-	assert.Equal(t, a+2, b, "the unfolded category gets its gap back")
-	assert.Contains(t, lines[b+2], "task b1")
-	assert.Equal(t, b+4, c, "the category after it starts a new run")
+	assert.Equal(t, a+2, b)
+	assert.Contains(t, lines[b+1], "task b1")
+	assert.Equal(t, b+3, c)
 }
 
-func TestVisualOverAFoldedRunIsOneBand(t *testing.T) {
+func TestVisualOverFoldedCategoriesPadsEachHeader(t *testing.T) {
 	m := newFoldedRunsModel(t)
 	m.ui.Selection.MoveTo(slices.IndexFunc(m.positions(), func(p selection.Position) bool { return p.ID == "a" }))
 	m.enterVisualMode()
 	m.visualMoveCursor(2)
 	lines := screen(m)
-	a := lineOf(t, lines, "v0.0.1")
-	for i := a; i <= a+2; i++ {
-		assert.Equal(t, m.ui.Screen.Width, ansi.StringWidth(lines[i]), "row %d is padded to the full width: %q", i, lines[i])
+	for _, name := range []string{"v0.0.1", "v0.0.2", "v0.0.3"} {
+		i := lineOf(t, lines, name)
+		assert.Equal(t, m.ui.Screen.Width, ansi.StringWidth(lines[i]), "row %q is padded to the full width: %q", name, lines[i])
 	}
-	assert.Equal(t, a+2, lineOf(t, lines, "v0.0.3"))
 }
