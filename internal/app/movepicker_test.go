@@ -281,3 +281,30 @@ func TestMovePickerScrollsALongList(t *testing.T) {
 	m = sendMsg(m, tea.WindowSizeMsg{Width: m.ui.Screen.Width, Height: 16})
 	assert.Contains(t, ansi.Strip(m.movePickerView()), "cat 30", "a shrink keeps the selection on screen")
 }
+
+func TestMovePickerOffersTheNotesThatHoldRows(t *testing.T) {
+	p := deepProject()
+	p.Categories = append(p.Categories, domain.Category{ID: "d", Name: "Dock", Tasks: []domain.Task{
+		{ID: "meet", Kind: domain.KindNote, Title: "Meeting"},
+		{ID: "point", ParentID: "meet", Kind: domain.KindNote, Title: "Point"},
+		{ID: "lone", Kind: domain.KindNote, Title: "Lone"},
+	}})
+	m := newTestModel(t, p)
+	withStubStateManager(m)
+	m.rebuildPositions()
+
+	selectRow(t, m, selection.FocusTask, "chore")
+	m.startMove()
+	assert.Equal(t, []string{"Cat", "Dock", "  Meeting"}, targetLabels(m),
+		"the top of its own category, and every note holding rows but the one it sits in")
+
+	m = movePickerKeys(m, "/", "m", "e", "e", "t")
+	require.Len(t, m.ui.MovePicker.targets, 1, "the filter reads the category and the note")
+	m = movePickerKeys(m, "enter")
+	assert.Equal(t, []string{"meet", "point<meet", "chore<meet", "lone"}, shapeOf(catByID(t, m, "d")), "the rows go last in the note")
+	assert.Equal(t, "Moved to Meeting", m.ui.Screen.StatusMsg)
+
+	selectRow(t, m, selection.FocusSeparator, "area")
+	m.startMove()
+	assert.Equal(t, []string{"Dock", "  Meeting"}, targetLabels(m), "a note never goes into itself")
+}

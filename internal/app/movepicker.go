@@ -14,11 +14,15 @@ import (
 
 const noMoveTarget = "No other category to move to"
 
+// moveTarget is a category, or a note of it that holds rows when noteID is set.
 type moveTarget struct {
 	categoryID string
+	noteID     string
 	label      string
 	path       string
 }
+
+func (t moveTarget) key() string { return t.categoryID + "/" + t.noteID }
 
 type MovePickerState struct {
 	all       []moveTarget
@@ -53,7 +57,7 @@ func (m *model) visualMove() {
 	for i, t := range rows {
 		ids[i] = t.ID
 	}
-	if len(ids) == 0 || len(m.moveTargets(m.sourceCategory(ids))) == 0 {
+	if len(ids) == 0 || len(m.moveTargets(ids)) == 0 {
 		m.ui.Screen.StatusMsg = noMoveTarget
 		return
 	}
@@ -65,8 +69,7 @@ func (m *model) openMovePicker(ids []string) {
 	if len(ids) == 0 {
 		return
 	}
-	source := m.sourceCategory(ids)
-	targets := m.moveTargets(source)
+	targets := m.moveTargets(ids)
 	if len(targets) == 0 {
 		m.ui.Screen.StatusMsg = noMoveTarget
 		return
@@ -87,45 +90,63 @@ func (m *model) openMovePicker(ids []string) {
 	m.ui.Modes.ToMovePicker()
 }
 
-// sourceCategory is the one category every row comes from, or "" when they span several.
-func (m *model) sourceCategory(ids []string) string {
-	source := ""
-	for _, id := range ids {
-		ci, _ := m.findTaskByID(id)
-		if ci < 0 {
-			continue
-		}
-		cid := m.project.Categories[ci].ID
-		if source != "" && source != cid {
-			return ""
-		}
-		source = cid
+// moveTargets lists, in project order, each category and each note holding rows
+// under it, but the one the rows already sit at the top of and the moved rows.
+func (m *model) moveTargets(ids []string) []moveTarget {
+	rows := m.movedRows(ids)
+	moving := make(map[string]bool, len(rows))
+	for _, t := range rows {
+		moving[t.ID] = true
 	}
-	return source
-}
-
-// moveTargets lists every category but the source in project order.
-func (m *model) moveTargets(exclude string) []moveTarget {
+	parents := make(map[string]bool)
+	for _, t := range rows {
+		if !moving[t.ParentID] {
+			parents[m.categoryOf(t.ID)+"/"+t.ParentID] = true
+		}
+	}
+	samePlace := func(t moveTarget) bool { return len(parents) == 1 && parents[t.key()] }
 	var out []moveTarget
 	for _, c := range m.project.Categories {
-		if c.ID == exclude {
-			continue
+		if t := (moveTarget{categoryID: c.ID, label: c.Name, path: c.Name}); !samePlace(t) {
+			out = append(out, t)
 		}
-		out = append(out, moveTarget{categoryID: c.ID, label: c.Name, path: c.Name})
+		depths := domain.Depths(c.Tasks)
+		for i, row := range c.Tasks {
+			if !row.IsNote() || moving[row.ID] || !domain.HasChildren(c.Tasks, i) {
+				continue
+			}
+			t := moveTarget{
+				categoryID: c.ID,
+				noteID:     row.ID,
+				label:      strings.Repeat("  ", depths[i]+1) + row.Title,
+				path:       c.Name + " / " + row.Title,
+			}
+			if !samePlace(t) {
+				out = append(out, t)
+			}
+		}
 	}
 	return out
+}
+
+func (m *model) categoryOf(id string) string {
+	ci, _ := m.findTaskByID(id)
+	if ci < 0 {
+		return ""
+	}
+	return m.project.Categories[ci].ID
 }
 
 // defaultMoveTarget is the last target picked, else the category right after the rows' own, else the one before it.
 func (m *model) defaultMoveTarget(targets []moveTarget, ids []string) int {
 	for i, t := range targets {
-		if t.categoryID == m.ui.MovePicker.last {
+		if t.key() == m.ui.MovePicker.last {
 			return i
 		}
 	}
 	from, _ := m.findTaskByID(ids[0])
 	for i, t := range targets {
-		if ci, err := m.project.FindCategoryByID(t.categoryID); err == nil && ci > from {
+		if ci, err := m.project.FindCategoryByID(t.categoryID); err == nil && ci > from && t.noteID == "" {
 			return i
 		}
 	}
@@ -240,7 +261,7 @@ func (m *model) pickMoveTarget() {
 		return
 	}
 	m.ui.Modes.ToNormal()
-	m.moveToCategory(p.targets[p.selected].categoryID)
+	m.moveTo(p.targets[p.selected])
 }
 
 func (p *MovePickerState) startFiltering() {
@@ -254,14 +275,14 @@ func (p *MovePickerState) startFiltering() {
 func (p *MovePickerState) cancelFiltering() {
 	keep := ""
 	if p.selected >= 0 && p.selected < len(p.targets) {
-		keep = p.targets[p.selected].categoryID
+		keep = p.targets[p.selected].key()
 	}
 	p.filtering = false
 	p.filter = lineField{}
 	p.query = ""
 	p.targets = p.all
 	for i, t := range p.targets {
-		if t.categoryID == keep {
+		if t.key() == keep {
 			p.selected = i
 		}
 	}
@@ -280,12 +301,24 @@ func (p *MovePickerState) applyFilter() {
 	p.selected, p.offset = 0, 0
 }
 
-// moveToCategory leaves the cursor where the rows were, so a run of moves can triage a list.
-func (m *model) moveToCategory(categoryID string) {
+// moveTo puts the rows last in the target, and leaves the cursor where they
+// were, so a run of moves can triage a list.
+func (m *model) moveTo(target moveTarget) {
+	categoryID := target.categoryID
 	dst, err := m.project.FindCategoryByID(categoryID)
 	if err != nil {
 		m.ui.Screen.StatusMsg = "That category is gone"
 		return
+	}
+	tasks := m.project.Categories[dst].Tasks
+	index, name := len(tasks), m.project.Categories[dst].Name
+	if target.noteID != "" {
+		ni := slices.IndexFunc(tasks, func(t domain.Task) bool { return t.ID == target.noteID })
+		if ni < 0 {
+			m.ui.Screen.StatusMsg = "That note is gone"
+			return
+		}
+		index, name = domain.BlockEnd(tasks, ni), tasks[ni].Title
 	}
 	ids := m.ui.MovePicker.taskIDs
 	moving := make(map[string]bool)
@@ -294,19 +327,19 @@ func (m *model) moveToCategory(categoryID string) {
 	}
 	stay := m.stayAnchor(moving)
 	m.recordHistory()
-	rows := m.moveRows(ids, dst, len(m.project.Categories[dst].Tasks), "")
+	rows := m.moveRows(ids, dst, index, target.noteID)
 	if len(rows) == 0 {
 		m.discardLastHistory()
 		m.ui.Screen.StatusMsg = "Nothing to move: the rows are gone"
 		return
 	}
-	m.ui.MovePicker.last = categoryID
+	m.ui.MovePicker.last = target.key()
 	m.rebuildPositions()
 	m.selectItem(stay.Kind, stay.ID)
 	m.ensureVisible()
 	m.storeTaskUpdate()
-	status := strings.TrimSuffix(pastedRowsStatus(rows, true), "!") + " to " + m.project.Categories[dst].Name
-	if m.ui.Fold.IsFolded(categoryID) {
+	status := strings.TrimSuffix(pastedRowsStatus(rows, true), "!") + " to " + name
+	if m.ui.Fold.IsFolded(categoryID) || (target.noteID != "" && m.ui.Fold.IsFolded(target.noteID)) {
 		status += " (folded)"
 	} else if m.ui.Filter.HasActiveFilter() && !m.anyRowShown(rowIDsOf(rows)) {
 		status += " (hidden by the filter)"
