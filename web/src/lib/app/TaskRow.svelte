@@ -58,7 +58,7 @@
 			<span class="text-body-medium min-w-0 flex-1 py-3.5 break-words text-on-surface-variant">
 				<span class="block whitespace-pre-line">{t.title}</span>
 				{#if row.preview}
-					<span class="line-clamp-2 whitespace-pre-line">{row.preview}</span>
+					<span class="text-body-small line-clamp-2 whitespace-pre-line">{row.preview}</span>
 				{/if}
 				{#if row.images > 0}<span class="mt-1.5 flex"><Chip label={String(row.images)} icon="image" /></span>{/if}
 			</span>
