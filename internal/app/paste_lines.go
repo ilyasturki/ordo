@@ -307,9 +307,14 @@ func (m *model) pasteLinesInEdit(text string) bool {
 
 	cat := &m.project.Categories[pos.CategoryIndex]
 	idx := pos.TaskIndex
-	if adding && rows[0].line() && cat.Tasks[idx].ParentID != "" {
-		// A separator or a note never nests, so the new row first leaves its parent's block.
-		idx, _ = cat.OutdentTasks(idx, idx+1)
+	if adding && rows[0].kind == domain.KindSeparator {
+		for cat.Tasks[idx].ParentID != "" {
+			out, err := cat.OutdentTasks(idx, idx+1)
+			if err != nil {
+				break
+			}
+			idx = out
+		}
 	}
 	edited := &cat.Tasks[idx]
 	switch {
@@ -330,21 +335,27 @@ func (m *model) pasteLinesInEdit(text string) bool {
 		edited.Description = operations.JoinDescription(edited.Description, rows[0].description)
 	}
 	edited.UpdatedAt = domain.NowTimestamp()
-	editedID := edited.ID
+	editedID, parentID, settles := edited.ID, edited.ParentID, edited.ParentID != "" || !edited.IsTask()
 	last := editedID
 	at := domain.BlockEnd(cat.Tasks, idx)
-	if fold && edited.IsTask() {
+	if fold && edited.Nests() {
 		linkRows(newRows, rest, editedID)
 	} else {
 		linkRows(newRows, rest, "")
 	}
-	if edited.ParentID != "" || !edited.IsTask() {
-		at = operations.SettleTasks(cat.Tasks, newRows, at, edited.ParentID)
+	own := 0
+	for own < len(newRows) && newRows[own].ParentID != "" {
+		own++
 	}
-	tookSubtasks := slices.ContainsFunc(newRows, func(t domain.Task) bool { return t.ParentID == editedID })
-	cat.Tasks = slices.Insert(cat.Tasks, at, newRows...)
+	cat.Tasks = slices.Insert(cat.Tasks, at, newRows[:own]...)
+	at += own
+	beside := newRows[own:]
+	if settles {
+		at = operations.SettleTasks(cat.Tasks, beside, at, parentID)
+	}
+	cat.Tasks = slices.Insert(cat.Tasks, at, beside...)
 	cat.UpdatedAt = domain.NowTimestamp()
-	if tookSubtasks {
+	if own > 0 {
 		m.revealChildrenOf(editedID)
 	}
 

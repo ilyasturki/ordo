@@ -428,6 +428,32 @@ func TestAddedSubtaskTurnedSeparatorLeavesTheBlock(t *testing.T) {
 	assertNestingValid(t, m.project)
 }
 
+func TestAddedRowTwoLevelsDownTurnedSeparatorReachesTheTopLevel(t *testing.T) {
+	m := newNestedModel(t)
+	catByID(t, m, "ui").Tasks[2].ParentID = "pick"
+	m.rebuildPositions()
+	selectRow(t, m, selection.FocusTask, "sound")
+	m.startAddingTask()
+	require.True(t, m.pasteLinesInEdit("# Heading\n- a"))
+	ui := catByID(t, m, "ui")
+	assert.Equal(t, []string{"timer", "pick<timer", "sound<pick"}, shapeOf(ui)[:3])
+	assert.True(t, ui.Tasks[3].IsSeparator())
+	assert.Empty(t, ui.Tasks[3].ParentID)
+	assert.Equal(t, "a", ui.Tasks[4].Title)
+	assertNestingValid(t, m.project)
+}
+
+func TestAddedSubtaskTurnedNoteStaysUnderItsParent(t *testing.T) {
+	m := newNestedModel(t)
+	selectRow(t, m, selection.FocusTask, "pick")
+	m.startAddingTask()
+	require.True(t, m.pasteLinesInEdit("> Remember\n- a"))
+	ui := catByID(t, m, "ui")
+	require.True(t, ui.Tasks[2].IsNote(), "%v", shapeOf(ui))
+	assert.Equal(t, "timer", ui.Tasks[2].ParentID)
+	assertNestingValid(t, m.project)
+}
+
 func TestEditorPasteShowsSubtasksOfAFoldedParent(t *testing.T) {
 	m := newNestedModel(t)
 	m.ui.Fold.Toggle("timer")
