@@ -51,15 +51,33 @@ func TestSplitTitleRefusesAnEmptyTitle(t *testing.T) {
 	}
 }
 
-func TestSplitTitleRefusesALine(t *testing.T) {
+func TestSplitTitleRefusesASeparator(t *testing.T) {
 	p, _, _ := projectWithTask(t, "Task")
-	note, err := domain.NewLine(domain.KindNote, "a note")
+	sep, err := domain.NewLine(domain.KindSeparator, "later on")
 	if err != nil {
 		t.Fatal(err)
 	}
+	p.Categories[0].InsertTask(1, sep)
+
+	if _, err := SplitTitle(p, sep.ID, "later", "on"); !errors.Is(err, domain.ErrTaskNotFound) {
+		t.Fatalf("err = %v, want ErrTaskNotFound", err)
+	}
+}
+
+func TestSplitTitleMovesANotesRestToItsDescription(t *testing.T) {
+	p, _, _ := projectWithTask(t, "Task")
+	note, err := domain.NewLine(domain.KindNote, "ask Sam about the ferry")
+	if err != nil {
+		t.Fatal(err)
+	}
+	note.Description = "before"
 	p.Categories[0].InsertTask(1, note)
 
-	if _, err := SplitTitle(p, note.ID, "a", "note"); !errors.Is(err, domain.ErrTaskNotFound) {
-		t.Fatalf("err = %v, want ErrTaskNotFound", err)
+	got, err := SplitTitle(p, note.ID, "ask Sam", "about the ferry")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "ask Sam" || got.Description != "about the ferry\n\nbefore" || !got.IsNote() {
+		t.Fatalf("split note = %+v", got)
 	}
 }

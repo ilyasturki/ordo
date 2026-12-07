@@ -72,13 +72,13 @@ An op names its rows by ID and says where they end up, never how far they moved,
 | `separator.add` | `new`, `cat`, `ids`, `title` | The same, for a separator labelled `title`. |
 | `note.add` | `new`, `cat`, `ids`, `title` | The same, for a note reading `title`, which can't be empty. |
 | `task.title` | `ids`, `title`, `base` | Sets the title, if the file's title is still `base`. |
-| `task.description` | `ids`, `text`, `base` | Sets the details, if the file's details are still `base`. |
-| `task.attach` | `ids`, `lines` | Appends the image lines the details don't hold yet. |
+| `task.description` | `ids`, `text`, `base` | Sets the details of a task or a note, if the file's details are still `base`. A server from before 0.16 refuses it on a note. |
+| `task.attach` | `ids`, `lines` | Appends the image lines the details of a task or a note don't hold yet. |
 | `task.delete` | `ids`, `keep` | Deletes the rows with their subtasks, or frees the subtasks with `keep`. |
 | `status.set` | `ids`, `value` | `todo`, `in_progress`, `completed` or `cancelled`. |
 | `priority.set` | `ids`, `value` | A priority, or empty for medium. `medium` from an older client lands as empty. |
 | `tag.set` | `ids`, `value` | A tag mark, or empty to clear it, on tasks, separators and notes. A `-diamond` name from an older client lands as its colour's dot. A server from before 0.14.3 leaves a separator or a note untagged and answers no change. |
-| `task.kind` | `ids`, `value` | `note` turns the tasks into notes, which keep their title and tag and drop their status and priority; empty turns the notes into `todo` tasks. Separators stay. A task with a description, an image or subtasks, or a subtask, can't become a note: the op is `refused` for every row. |
+| `task.kind` | `ids`, `value` | `note` turns the tasks into notes, which keep their title, tag and description and drop their status and priority; empty turns the notes into `todo` tasks, their description kept. Separators stay. A task with subtasks, or a subtask, can't become a note: the op is `refused` for every row, as is one with a description on a server from before 0.16. |
 | `task.place` | `ids`, `cat`, `parent`, `before` | Moves the rows' blocks above `before` in `cat`, under `parent` when set, or last without `before`. |
 | `task.move` | `ids`, `cat` | Moves the rows' blocks last in `cat`. |
 | `task.restore` | `cat`, `parent`, `before`, `rows` | Puts back rows a delete removed, with their IDs and every field, above `before` in `cat`, under `parent` when set, or last without `before`. `rows` is one top-level row followed by its subtasks, or one row. |

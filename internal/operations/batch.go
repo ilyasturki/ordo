@@ -18,6 +18,17 @@ func realTasks(p *domain.Project, ids []string) []*domain.Task {
 	return out
 }
 
+// describedRows is realTasks with notes, which carry a description too.
+func describedRows(p *domain.Project, ids []string) []*domain.Task {
+	var out []*domain.Task
+	for _, t := range taggedRows(p, ids) {
+		if !t.IsSeparator() {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 // taggedRows is realTasks with separators and notes, which carry a mark too.
 func taggedRows(p *domain.Project, ids []string) []*domain.Task {
 	var out []*domain.Task
@@ -151,7 +162,7 @@ func SetTags(p *domain.Project, ids []string, color string) (int, error) {
 }
 
 // SetKinds turns every task among ids into a note (kind "note") or every note into a todo task
-// (kind ""), refusing them all when one task holds what a note can't; separators stay.
+// (kind ""), refusing them all when one task nests; separators stay and descriptions carry over.
 func SetKinds(p *domain.Project, ids []string, kind string) (int, error) {
 	if kind != "" && kind != domain.KindNote {
 		return 0, ErrInvalidKind
@@ -186,10 +197,6 @@ func noteRefusal(p *domain.Project, t domain.Task) error {
 	switch {
 	case t.ParentID != "":
 		return refuse("%s is a subtask, and a note doesn't nest: un-nest it first", quote(t.Title))
-	case strings.Contains(t.Description, "!["):
-		return refuse("%s has images, and a note holds one line of text", quote(t.Title))
-	case t.Description != "":
-		return refuse("%s has a description, and a note holds one line of text", quote(t.Title))
 	}
 	ci, _, _ := LocateTask(p, t.ID)
 	for _, c := range p.Categories[ci].Tasks {
@@ -218,7 +225,7 @@ func PrependDescription(existing, text string) string {
 }
 
 func SplitTitle(p *domain.Project, id, title, rest string) (domain.Task, error) {
-	tasks := realTasks(p, []string{id})
+	tasks := describedRows(p, []string{id})
 	if len(tasks) == 0 {
 		return domain.Task{}, domain.ErrTaskNotFound
 	}
@@ -238,7 +245,7 @@ func SplitTitle(p *domain.Project, id, title, rest string) (domain.Task, error) 
 
 // AppendDescription adds text as the last line of the task's description.
 func AppendDescription(p *domain.Project, id, text string) (domain.Task, error) {
-	tasks := realTasks(p, []string{id})
+	tasks := describedRows(p, []string{id})
 	if len(tasks) == 0 {
 		return domain.Task{}, domain.ErrTaskNotFound
 	}

@@ -94,8 +94,8 @@ Fields marked optional are left out of the file when empty or zero, and a reader
 | `updated_at` | timestamp | Restamped whenever the task changes. |
 | `priority` | string | Optional. `critical`, `high`, `low` or `trivial`; missing means medium. Older builds also wrote `medium`, and kept a missing one apart as no priority: a reader takes `medium` as missing, and ordo drops it on its next save. |
 | `completion_date` | timestamp | Optional. Set when the status becomes `completed`, cleared when it leaves it. |
-| `description` | string | Optional. The one field that may hold newlines and tabs. |
-| `kind` | string | Optional. `separator` turns the row into a divider, `note` into a line of free text; missing means an ordinary task. Either kind keeps only its `title` and `tag_color`: no status, priority or description. |
+| `description` | string | Optional. The one field that may hold newlines and tabs. A task's or a note's, never a separator's. |
+| `kind` | string | Optional. `separator` turns the row into a divider, `note` into a line of free text; missing means an ordinary task. A separator keeps only its `title` and `tag_color`, a note those and its `description`: neither has a status or a priority. Before 0.16 ordo refused a description on a note but kept one it read. |
 | `tag_color` | string | Optional. A mark, drawn as a dot, on a task, a separator or a note: `green`, `blue`, `magenta` or `cyan`. Older builds also wrote these names with `-diamond` appended; a reader takes such a name as its colour's dot, and ordo writes the plain name back on its next save. |
 
 Every string is valid UTF-8 with no control characters: nothing below U+0020, no U+007F, nothing from U+0080 to U+009F. `description` is the exception for newline and tab. Ordo strips control characters from any file it loads, since a terminal would run them as commands.

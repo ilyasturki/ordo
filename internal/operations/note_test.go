@@ -156,20 +156,71 @@ func TestTaskKindTurnsTasksIntoNotesAndBack(t *testing.T) {
 }
 
 func TestTaskKindRefusesWhatANoteCantHold(t *testing.T) {
-	p := outline(t, "cat:a", "plain", "parent", ">child", "described", "pictured")
-	p.Categories[0].Tasks[3].Description = "more"
-	p.Categories[0].Tasks[4].Description = "see\n![shot](attachments/0123456789abcdef0123456789abcdef.png)"
+	p := outline(t, "cat:a", "plain", "parent", ">child")
 	for id, want := range map[string]string{
-		"parent":    "“parent” has subtasks, and a note doesn't nest",
-		"child":     "“child” is a subtask, and a note doesn't nest: un-nest it first",
-		"described": "“described” has a description, and a note holds one line of text",
-		"pictured":  "“pictured” has images, and a note holds one line of text",
+		"parent": "“parent” has subtasks, and a note doesn't nest",
+		"child":  "“child” is a subtask, and a note doesn't nest: un-nest it first",
 	} {
 		_, err := Apply(p, Op{Action: "task.kind", IDs: []string{"plain", id}, Value: domain.KindNote})
 		wantRefusal(t, err, want)
 		if !p.Categories[0].Tasks[0].IsTask() {
 			t.Fatalf("%s: a refusal turned the batch's other task", id)
 		}
+	}
+}
+
+func TestTaskKindKeepsTheDescription(t *testing.T) {
+	p := outline(t, "cat:a", "described")
+	desc := "more\n![shot](attachments/0123456789abcdef0123456789abcdef.png)"
+	p.Categories[0].Tasks[0].Description = desc
+	for _, kind := range []string{domain.KindNote, ""} {
+		if _, err := Apply(p, Op{Action: "task.kind", IDs: []string{"described"}, Value: kind}); err != nil {
+			t.Fatal(err)
+		}
+		if got := p.Categories[0].Tasks[0]; got.Kind != kind || got.Description != desc {
+			t.Fatalf("turned to %q: %+v", kind, got)
+		}
+	}
+}
+
+func TestNoteTakesADescription(t *testing.T) {
+	p, cid := projectWithTasks(t, "first")
+	note, err := CreateTask(p, cid, TaskFields{Kind: domain.KindNote, Title: "n", Description: "said Sam\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if note.Description != "said Sam" {
+		t.Fatalf("a note added with a description = %+v", note)
+	}
+
+	op := Op{Action: "task.description", IDs: []string{note.ID}, Text: "said Sam, twice", Base: "said Sam"}
+	if _, err := Apply(p, op); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Apply(p, op); !errors.Is(err, ErrNoChange) {
+		t.Fatalf("landing twice = %v, want ErrNoChange", err)
+	}
+	shot := "![shot](attachments/0123456789abcdef0123456789abcdef.png)"
+	if _, err := Apply(p, Op{Action: "task.attach", IDs: []string{note.ID}, Lines: []string{shot}}); err != nil {
+		t.Fatal(err)
+	}
+	got := p.Categories[0].Tasks[1]
+	if !got.IsNote() || got.Status != "" || got.Description != "said Sam, twice\n"+shot {
+		t.Fatalf("note after its edits: %+v", got)
+	}
+
+	sep, err := CreateTask(p, cid, TaskFields{Kind: domain.KindSeparator})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := CreateTask(p, cid, TaskFields{Kind: domain.KindSeparator, Description: "x"}); !errors.Is(err, ErrSeparatorFieldNotAllowed) {
+		t.Fatalf("a separator added with a description = %v", err)
+	}
+	if _, err := Apply(p, Op{Action: "task.description", IDs: []string{sep.ID}, Text: "x"}); !errors.Is(err, ErrSeparatorFieldNotAllowed) {
+		t.Fatalf("a separator's description = %v", err)
+	}
+	if _, err := Apply(p, Op{Action: "task.attach", IDs: []string{sep.ID}, Lines: []string{shot}}); !errors.Is(err, domain.ErrTaskNotFound) {
+		t.Fatalf("attach to a separator = %v", err)
 	}
 }
 

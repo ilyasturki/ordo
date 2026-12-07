@@ -52,7 +52,7 @@ func TestImportNotes(t *testing.T) {
 func TestNoteRoundTrip(t *testing.T) {
 	project := domain.Project{Name: "RT", Categories: []domain.Category{{Name: "C", Tasks: []domain.Task{
 		{Title: "a", Status: domain.StatusTodo},
-		{Kind: domain.KindNote, Title: "a note > with a quote"},
+		{Kind: domain.KindNote, Title: "a note > with a quote", Description: "said Sam\n\n> on the ferry\n- [ ] not a task"},
 		{Kind: domain.KindSeparator, Title: "later"},
 		{Kind: domain.KindNote, Title: "### not a separator"},
 	}}}}
@@ -67,5 +67,6 @@ func TestNoteRoundTrip(t *testing.T) {
 	for i, want := range project.Categories[0].Tasks {
 		assert.Equal(t, want.Kind, got[i].Kind)
 		assert.Equal(t, want.Title, got[i].Title)
+		assert.Equal(t, want.Description, got[i].Description)
 	}
 }

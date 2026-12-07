@@ -34,8 +34,8 @@ func (f TaskFields) isLineKind() bool { return f.Kind != "" }
 // validateLineFields rejects the fields a separator or a note does not have,
 // so a client can't smuggle a status or a priority onto one.
 func validateLineFields(f TaskFields) error {
-	if f.Status != "" || f.Priority != "" ||
-		f.Description != "" || f.TagColor != "" || f.ParentID != "" {
+	if f.Status != "" || f.Priority != "" || f.TagColor != "" || f.ParentID != "" ||
+		(f.Description != "" && f.Kind != domain.KindNote) {
 		return ErrSeparatorFieldNotAllowed
 	}
 	return nil
@@ -150,6 +150,7 @@ func createTask(p *domain.Project, categoryID string, f TaskFields, afterTaskID 
 		if f.ID != "" {
 			line.ID = f.ID
 		}
+		line.Description = strings.TrimRight(f.Description, "\n")
 		cat.InsertTask(insertAt, line)
 		return line, nil
 	}
@@ -310,30 +311,36 @@ func UpdateTask(p *domain.Project, categoryID, taskID string, u TaskUpdate) (dom
 	return *task, nil
 }
 
-// updateLine applies the only edit a separator or a note accepts: its title.
+// updateLine applies the edits a separator or a note accepts: its title, and a note's description.
 // Any other field in u is rejected rather than ignored, so a client that
 // thinks it set a status finds out it didn't.
-func updateLine(sep *domain.Task, u TaskUpdate) (domain.Task, error) {
-	if u.Status != nil || u.Priority != nil || u.Description != nil {
+func updateLine(line *domain.Task, u TaskUpdate) (domain.Task, error) {
+	if u.Status != nil || u.Priority != nil || (u.Description != nil && !line.IsNote()) {
 		return domain.Task{}, ErrSeparatorFieldNotAllowed
 	}
-	if u.Title == nil {
-		return *sep, ErrNoChange
+	label, desc := line.Title, line.Description
+	if u.Title != nil {
+		// Empty clears a separator's label back to a plain rule; a note needs text.
+		label = strings.TrimSpace(*u.Title)
+		if label == "" && line.IsNote() {
+			return domain.Task{}, ErrTitleRequired
+		}
+		if err := domain.ValidateLine(label); err != nil {
+			return domain.Task{}, err
+		}
 	}
-	// Empty clears a separator's label back to a plain rule; a note needs text.
-	label := strings.TrimSpace(*u.Title)
-	if label == "" && sep.IsNote() {
-		return domain.Task{}, ErrTitleRequired
+	if u.Description != nil {
+		if err := domain.ValidateMultiline(*u.Description); err != nil {
+			return domain.Task{}, err
+		}
+		desc = strings.TrimRight(*u.Description, "\n")
 	}
-	if err := domain.ValidateLine(label); err != nil {
-		return domain.Task{}, err
+	if label == line.Title && desc == line.Description {
+		return *line, ErrNoChange
 	}
-	if label == sep.Title {
-		return *sep, ErrNoChange
-	}
-	sep.Title = label
-	sep.UpdatedAt = domain.NowTimestamp()
-	return *sep, nil
+	line.Title, line.Description = label, desc
+	line.UpdatedAt = domain.NowTimestamp()
+	return *line, nil
 }
 
 // DeleteTask removes the identified task, with its subtasks, from its category

@@ -301,7 +301,7 @@ func trimText(s string) string {
 
 // attachLines appends the image lines the description doesn't hold yet.
 func attachLines(p *domain.Project, op Op) (Outcome, error) {
-	tasks := realTasks(p, op.IDs[:min(1, len(op.IDs))])
+	tasks := describedRows(p, op.IDs[:min(1, len(op.IDs))])
 	if len(tasks) == 0 {
 		return Outcome{}, domain.ErrTaskNotFound
 	}

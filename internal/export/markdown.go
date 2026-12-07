@@ -112,23 +112,21 @@ func LineMarkdown(task domain.Task) string {
 func writeCategory(sb *strings.Builder, heading string, cat domain.Category, opts Options) {
 	fmt.Fprintf(sb, "## %s\n\n", heading)
 	for _, task := range cat.Tasks {
-		if !task.IsTask() {
-			sb.WriteString(LineMarkdown(task))
-			sb.WriteByte('\n')
-			continue
-		}
 		indent := ""
 		if task.ParentID != "" {
 			indent = subtaskIndent
 		}
-		marker := statusToMarker(task.Status)
-		line := fmt.Sprintf("%s- [%s] %s", indent, marker, opts.text(task.Title))
-		if priority := domain.CanonicalPriority(task.Priority); priority != domain.PriorityMedium {
-			line += fmt.Sprintf(" (%s)", priority)
+		if task.IsTask() {
+			line := fmt.Sprintf("%s- [%s] %s", indent, statusToMarker(task.Status), opts.text(task.Title))
+			if priority := domain.CanonicalPriority(task.Priority); priority != domain.PriorityMedium {
+				line += fmt.Sprintf(" (%s)", priority)
+			}
+			sb.WriteString(line)
+		} else {
+			sb.WriteString(LineMarkdown(task))
 		}
-		sb.WriteString(line)
 		sb.WriteByte('\n')
-		if task.Description != "" {
+		if task.Description != "" && !task.IsSeparator() {
 			for _, dline := range strings.Split(opts.text(task.Description), "\n") {
 				if dline == "" {
 					sb.WriteByte('\n')
@@ -216,6 +214,7 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 			flushDescription()
 			if text := strings.TrimSpace(m[1]); text != "" {
 				currentCategory.tasks = append(currentCategory.tasks, taskData{kind: domain.KindNote, title: text})
+				currentTask = &currentCategory.tasks[len(currentCategory.tasks)-1]
 			}
 			continue
 		}
@@ -302,6 +301,7 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 				if err != nil {
 					return domain.Project{}, err
 				}
+				line.Description = td.description
 				cat.Tasks = append(cat.Tasks, line)
 				parentTask = ""
 				continue
