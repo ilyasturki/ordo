@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,13 +15,17 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -46,21 +51,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilyasturki.ordo.compose.data.ImageRefused
 import io.github.ilyasturki.ordo.compose.data.Images
@@ -80,27 +100,69 @@ import io.github.ilyasturki.ordo.compose.ui.NavKey
 import io.github.ilyasturki.ordo.compose.ui.SnackScaffold
 import io.github.ilyasturki.ordo.compose.ui.TaskKey
 import io.github.ilyasturki.ordo.compose.ui.ViewerKey
+import io.github.ilyasturki.ordo.compose.ui.home.MarkChip
 import io.github.ilyasturki.ordo.compose.ui.home.Picker
+import io.github.ilyasturki.ordo.compose.ui.home.PriorityChip
 import io.github.ilyasturki.ordo.compose.ui.home.StatusIcon
 import io.github.ilyasturki.ordo.compose.ui.home.TagDot
-import io.github.ilyasturki.ordo.compose.ui.home.MarkChip
-import io.github.ilyasturki.ordo.compose.ui.home.PriorityChip
 import io.github.ilyasturki.ordo.compose.ui.home.plainFieldColors
 import io.github.ilyasturki.ordo.compose.ui.rememberFeedback
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val space = Regex("\\s+")
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+// TextField's own padding above its text, without a label.
+private val DETAILS_PAD = 16.dp
+
+// Where the eye was in the description before a text from elsewhere replaced it: the line at the top of the
+// screen, by its text, and how far below the screen's top it sat.
+private class DetailsAnchor {
+    var top = 0f
+    private var last: TextLayoutResult? = null
+    private var held: Triple<String, Float, Float>? = null
+
+    fun hold(scroll: Int) {
+        val l = last ?: return
+        val y = scroll - top
+        if (y <= 0f) return
+        if (y >= l.size.height) {
+            held = Triple("", y - l.size.height, 0f)
+            return
+        }
+        val line = l.getLineForVerticalPosition(y)
+        val text = l.layoutInput.text.text
+        held = Triple(text.substring(l.getLineStart(line), l.getLineEnd(line)), l.getLineTop(line) - y, l.getLineStart(line).toFloat())
+    }
+
+    suspend fun settle(l: TextLayoutResult, scroll: ScrollState) {
+        last = l
+        val (line, gap, at) = held ?: return
+        held = null
+        val text = l.layoutInput.text.text
+        val y = if (line == "") {
+            l.size.height + gap
+        } else {
+            val starts = generateSequence(text.indexOf(line)) { i -> text.indexOf(line, i + 1).takeIf { it >= 0 } }.takeWhile { it >= 0 }.toList()
+            val start = starts.minByOrNull { kotlin.math.abs(it - at) } ?: return
+            l.getLineTop(l.getLineForOffset(start)) - gap
+        }
+        scroll.scrollTo((top + y).toInt())
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, FlowPreview::class)
 @Composable
 fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Unit) {
     val engine = LocalEngine.current
     val appScope = LocalAppScope.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val feedback = rememberFeedback()
     val context = LocalContext.current
@@ -114,26 +176,32 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
     }
     val (cat, task) = found
 
-    var title by remember(tid) { mutableStateOf(task.title) }
-    var titleBase by remember(tid) { mutableStateOf(task.title) }
+    // Saved, so a rotation, a resize or the process's death brings back the text, the cursor and the field being edited.
+    var title by rememberSaveable(tid, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(task.title)) }
+    var titleBase by rememberSaveable(tid) { mutableStateOf(task.title) }
     var editingTitle by remember { mutableStateOf(false) }
     val fields = Description.fields(task.description)
-    var details by remember(tid) { mutableStateOf(fields.first) }
-    var detailsBase by remember(tid) { mutableStateOf(fields.first) }
-    var descBase by remember(tid) { mutableStateOf(task.description) }
+    var details by rememberSaveable(tid, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(fields.first)) }
+    var detailsBase by rememberSaveable(tid) { mutableStateOf(fields.first) }
+    var descBase by rememberSaveable(tid) { mutableStateOf(task.description) }
     var editingDetails by remember { mutableStateOf(false) }
+    var editing by rememberSaveable(tid) { mutableStateOf("") }
     var menu by remember { mutableStateOf("") }
+    val scroll = rememberScrollState()
+    val anchor = remember { DetailsAnchor() }
 
     fun adoptTitle() {
-        if (task.title != titleBase) {
-            title = task.title
+        if (task.title != titleBase && title.text.replace(space, " ").trim() == titleBase) {
+            title = TextFieldValue(task.title, TextRange(task.title.length))
             titleBase = task.title
         }
     }
+    // Text not saved yet stays: its save keeps both.
     fun adoptDetails() {
-        if (task.description != descBase) {
+        if (task.description != descBase && details.text == detailsBase) {
             val text = Description.fields(task.description).first
-            details = text
+            if (text != details.text) anchor.hold(scroll.value)
+            details = TextFieldValue(text, TextRange(details.selection.end.coerceAtMost(text.length)))
             detailsBase = text
             descBase = task.description
         }
@@ -142,7 +210,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
     LaunchedEffect(task.description) { if (!editingDetails) adoptDetails() }
 
     suspend fun saveTitle() {
-        val next = title.replace(space, " ").trim()
+        val next = title.text.replace(space, " ").trim()
         if ((next.isEmpty() && !task.separator) || next == titleBase) return
         val base = titleBase
         titleBase = next
@@ -151,19 +219,28 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
     }
 
     suspend fun saveDetails() {
-        if (details == detailsBase) return
+        if (details.text == detailsBase) return
         val current = engine.state.value.project(pid)?.project?.find(tid)?.second ?: return
         val (theirs, lines) = Description.fields(current.description)
+        // Already there, as a save that landed after the page saved its state leaves it.
+        if (theirs == details.text) {
+            detailsBase = theirs
+            descBase = current.description
+            return
+        }
         // Rewritten on another device while this one was typing: both texts stay, theirs first, for the user to settle.
         if (current.description != descBase && theirs != detailsBase && theirs.isNotBlank()) {
-            details = Description.keepBoth(theirs, details)
+            val mine = details.text
+            val both = Description.keepBoth(theirs, mine)
+            val shift = if (both.endsWith(mine.trimStart())) both.length - mine.length else 0
+            details = TextFieldValue(both, TextRange((details.selection.end + shift).coerceIn(0, both.length)))
             engine.say("Changed on another device: both texts kept")
         }
-        val text = Description.join(details, lines)
+        val text = Description.join(details.text, lines)
         val base = current.description
         val savedBase = descBase
         val savedDetails = detailsBase
-        detailsBase = details
+        detailsBase = details.text
         descBase = text
         val a = engine.edit(pid, Ops.description(tid, text, base), quiet = true)
         if (!a.applied && a.status != "unchanged") {
@@ -172,14 +249,14 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
         }
     }
 
-    LaunchedEffect(title) {
-        if (title.replace(space, " ").trim() != titleBase) {
+    LaunchedEffect(title.text) {
+        if (title.text.replace(space, " ").trim() != titleBase) {
             delay(800)
             saveTitle()
         }
     }
-    LaunchedEffect(details) {
-        if (details != detailsBase) {
+    LaunchedEffect(details.text) {
+        if (details.text != detailsBase) {
             delay(1000)
             saveDetails()
         }
@@ -333,12 +410,54 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
             }
         },
     ) { pad ->
+        val titleFocus = remember { FocusRequester() }
+        val detailsFocus = remember { FocusRequester() }
+        val cursor = remember { BringIntoViewRequester() }
+        val density = LocalDensity.current
+        val padTop = with(density) { DETAILS_PAD.toPx() }
+        // The description laid out as its field lays it out, which Material's field doesn't hand out with a TextFieldValue.
+        val measurer = rememberTextMeasurer()
+        val bodyStyle = MaterialTheme.typography.bodyLarge
+        var fieldWidth by remember { mutableIntStateOf(0) }
+        val layout = remember(details.text, fieldWidth, bodyStyle) {
+            val width = fieldWidth - 2 * padTop.toInt()
+            if (width <= 0) null else measurer.measure(details.text, bodyStyle, constraints = Constraints(maxWidth = width))
+        }
+        // The cursor's line, with a line's room around it: the field is taller than the screen when the text is long.
+        suspend fun showCursor() {
+            val l = layout ?: return
+            if (!editingDetails) return
+            val r = l.getCursorRect(details.selection.end.coerceAtMost(l.layoutInput.text.length))
+            val room = r.height
+            cursor.bringIntoView(Rect(0f, r.top + padTop - room, r.right, r.bottom + padTop + room))
+        }
+        // Back from another app or window, or the keyboard come or gone: the cursor, not the field's top, is what comes into view.
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { scope.launch { showCursor() } }
+        val windowFocused = LocalWindowInfo.current.isWindowFocused
+        LaunchedEffect(windowFocused) { if (windowFocused) showCursor() }
+        LaunchedEffect(details.selection) { showCursor() }
+        val ime = WindowInsets.ime
+        LaunchedEffect(Unit) {
+            snapshotFlow { ime.getBottom(density) }.debounce(150).collect { showCursor() }
+        }
+        LaunchedEffect(Unit) {
+            when (editing) {
+                "title" -> titleFocus.requestFocus()
+                "details" -> detailsFocus.requestFocus()
+            }
+        }
+        // A description replaced from elsewhere keeps what was under the eye in place.
+        LaunchedEffect(layout) {
+            val l = layout ?: return@LaunchedEffect
+            anchor.settle(l, scroll)
+        }
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(pad)
+                .consumeWindowInsets(pad)
                 .imePadding()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scroll),
         ) {
             if (parent != null) {
                 Text(
@@ -352,13 +471,19 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
             }
             TextField(
                 title,
-                { title = it.replace("\n", " ") },
+                { title = it.copy(text = it.text.replace("\n", " ")) },
                 modifier = Modifier
                     .fillMaxWidth()
+                    .focusRequester(titleFocus)
                     .onFocusChanged {
+                        val was = editingTitle
                         editingTitle = it.isFocused
-                        if (it.isFocused) return@onFocusChanged
-                        if (title.replace(space, " ").trim() == titleBase) adoptTitle() else scope.launch { saveTitle() }
+                        if (it.isFocused) {
+                            editing = "title"
+                            return@onFocusChanged
+                        }
+                        if (was && lifecycle.currentState != Lifecycle.State.DESTROYED) editing = ""
+                        if (title.text.replace(space, " ").trim() == titleBase) adoptTitle() else scope.launch { saveTitle() }
                     },
                 placeholder = { Text(if (task.separator) "Separator label" else if (task.note) "Note" else "Title") },
                 textStyle = MaterialTheme.typography.headlineSmall.copy(textDecoration = if (done) TextDecoration.LineThrough else null),
@@ -371,13 +496,25 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                     { details = it },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .bringIntoViewRequester(cursor)
+                        .focusRequester(detailsFocus)
+                        .onGloballyPositioned {
+                            anchor.top = it.positionInParent().y + padTop
+                            fieldWidth = it.size.width
+                        }
                         .onFocusChanged {
+                            val was = editingDetails
                             editingDetails = it.isFocused
-                            if (it.isFocused) return@onFocusChanged
-                            if (details == detailsBase) adoptDetails() else scope.launch { saveDetails() }
+                            if (it.isFocused) {
+                                editing = "details"
+                                return@onFocusChanged
+                            }
+                            // Not as the field attaches or the page goes: the page saves its state after, and a recreated one refocuses the field.
+                            if (was && lifecycle.currentState != Lifecycle.State.DESTROYED) editing = ""
+                            if (details.text == detailsBase) adoptDetails() else scope.launch { saveDetails() }
                         },
                     placeholder = { Text("Add a description") },
-                    textStyle = MaterialTheme.typography.bodyLarge,
+                    textStyle = bodyStyle,
                     colors = plainFieldColors(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )

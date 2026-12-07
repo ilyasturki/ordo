@@ -37,6 +37,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- In the app, the description you are typing keeps its text, its cursor and the cursor's line on screen across a rotation, a resize into split screen, a switch to another app and back, the app being closed in the background, and the keyboard going down and up. In a long description the line you type on stays above the keyboard, without the empty band that sat between them, and a description changed on another device while you scroll keeps the line you were reading in place
 - In the app, a separator added under a filter is added and drawn in its place, instead of being refused. Two separators added in a row keep the order you added them in, a tap right after adding one goes through to the list instead of being taken by the closing sheet, and a separator added out of sight scrolls into view
 - In the app, a project you put in a group joins that group's tabs at once, instead of keeping its old place until the app came back from the background
 
