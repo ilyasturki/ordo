@@ -119,6 +119,16 @@ func TestASubCategoryWithoutItsParentStaysACategory(t *testing.T) {
 	assert.Equal(t, []string{"note:c", "x<c"}, kindShape(p.Categories[1].Tasks))
 }
 
+func TestASubCategoryThatStaysACategoryTakesAFreeName(t *testing.T) {
+	p := Project{Categories: nestedCategories("a<gone", "b", "c<gone")}
+	p.Categories[0].Name, p.Categories[2].Name = "B", "b"
+	NormalizeNesting(&p)
+	assert.Equal(t, []string{"B (2)", "b", "b (3)"}, []string{p.Categories[0].Name, p.Categories[1].Name, p.Categories[2].Name})
+
+	NormalizeNesting(&p)
+	assert.Equal(t, "B (2)", p.Categories[0].Name, "a settled project is left alone")
+}
+
 func TestAFileThatNeedsNoTreeKeepsItsSchema(t *testing.T) {
 	p := Project{Name: "P", Categories: []Category{{ID: "c", Name: "c", Tasks: nestedTasks("a", "a1<a", "-")}}}
 	data, err := FileBytes(p)

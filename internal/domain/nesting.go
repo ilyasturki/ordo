@@ -360,11 +360,18 @@ func foldSubCategories(p *Project) {
 		}
 	}
 	kept := p.Categories[:0]
+	var stayed []int
 	for i, c := range p.Categories {
 		if !folded[i] {
+			if c.LegacyParentID != "" {
+				stayed = append(stayed, len(kept))
+			}
 			c.LegacyParentID = ""
 			kept = append(kept, c)
 		}
+	}
+	for _, i := range stayed {
+		kept[i].Name = UniqueCategoryName(slices.Concat(kept[:i], kept[i+1:]), kept[i].Name)
 	}
 	p.Categories = kept
 }
