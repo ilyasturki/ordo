@@ -1,3 +1,5 @@
+import type { Project } from '../src/lib/core/types';
+import { Api } from '../src/lib/sync/api';
 import { expect, shoot, test } from './fixtures';
 import { pane, phone, row, taskLink, withFerry } from './ordo';
 
@@ -26,7 +28,7 @@ test('categories and subtasks fold, and stay folded through a reload', async ({ 
 	await expect(taskLink(page, 'Shell completions')).toBeVisible();
 });
 
-test('a note holding a task holding a task shows each under the other, indented by its depth and threaded by thin lines', async ({ page, app }, info) => {
+test('a note holding a task holding a task shows each under the other, indented by its depth and threaded by thin lines', async ({ page, app, build, stack }, info) => {
 	const at = '2026-01-01T00:00:00Z';
 	const line = (id: string, title: string, more: object = {}) => ({ id, title, status: 'todo', created_at: at, updated_at: at, ...more });
 	const tree = {
@@ -104,6 +106,23 @@ test('a note holding a task holding a task shows each under the other, indented 
 	const deep = list.locator('[data-key]').filter({ hasText: 'Print the handouts' });
 	await expect(deep).toHaveCSS('padding-left', '72px');
 	await expect(list.locator('[data-key]').filter({ hasText: 'Ask who missed it' })).toHaveCSS('padding-left', '48px');
+
+	if (build !== 'private') return;
+	const served = stack.served!;
+	const api = new Api({ server: served.url, token: await served.token(), cookie: false });
+	const under = async () => {
+		const [p] = (await api.sync([], {}, {})).projects.map((p) => p.data as unknown as Project);
+		if (!p) return [];
+		const rows = p.categories.flatMap((c) => c.tasks);
+		const title = new Map(rows.map((t) => [t.id, t.title]));
+		return rows.filter((t) => t.parent_id).map((t) => `${title.get(t.parent_id!)} > ${t.kind || 'task'} ${t.title}`);
+	};
+	await expect.poll(under, 'the server holds the rows added under a parent').toEqual([
+		'Monday sync > task Send the minutes',
+		'Send the minutes > task Attach the slides',
+		'Attach the slides > task Print the handouts',
+		'Send the minutes > note Ask who missed it'
+	]);
 });
 
 test('the add sheet adds a task with its priority and colour, and Esc keeps what was typed', async ({ page, app }, info) => {
