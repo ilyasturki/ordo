@@ -183,7 +183,17 @@ class SyncEngineTest {
         assertEquals(FEATURE, a.clash!!.taken)
         assertEquals("feature (2)", a.clash!!.mine)
         assertEquals("Feature (2)", a.clash!!.other)
+        assertEquals(null, a.clash!!.up)
         assertEquals(0, e.state.value.pending)
+    }
+
+    @Test
+    fun aTakenNameEndingInANumberAnswersTheNextFreeOnes() = test {
+        val e = paired(engine())
+        assertTrue(e.edit(PID, Ops.categoryAdd("Sprint 3"), quiet = true).applied)
+        val a = e.edit(PID, Ops.categoryAdd("Sprint 3"), quiet = true)
+        assertEquals("Sprint 4", a.clash!!.up)
+        assertEquals("Sprint 2", a.clash!!.down)
     }
 
     @Test

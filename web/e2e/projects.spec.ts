@@ -53,6 +53,26 @@ test('a project is created, renamed, grouped and deleted in the browser', async 
 	await expect(page).toHaveURL(app());
 });
 
+test('a taken name ending in a number offers the next free number up and down', async ({ page, app }) => {
+	await page.goto(app());
+	await page.getByRole('button', { name: 'New project' }).click();
+	await page.getByRole('textbox', { name: 'New project' }).fill('Sprints');
+	await page.keyboard.press('Enter');
+	await page.getByRole('button', { name: 'New category' }).click();
+	await page.getByRole('textbox', { name: 'New category' }).fill('Sprint 3');
+	await page.keyboard.press('Enter');
+	for (const name of ['Sprint 4', 'Sprint 4']) {
+		await page.getByRole('button', { name: 'More options' }).click();
+		await page.getByRole('menuitem', { name: 'New category' }).click();
+		await page.getByRole('textbox', { name: 'New category' }).fill(name);
+		await page.keyboard.press('Enter');
+	}
+	const dialog = page.getByRole('dialog', { name: '“Sprint 4” is taken' });
+	await expect(dialog.getByRole('button', { name: 'Down to “Sprint 2”' })).toBeVisible();
+	await dialog.getByRole('button', { name: 'Up to “Sprint 5”' }).click();
+	await expect(page.getByRole('button', { name: 'Sprint 5, category menu' })).toBeVisible();
+});
+
 test('projects switch from the tabs on a phone and the side list on a wide screen', async ({ page, app }, info) => {
 	await withFerry(page, app());
 	const nav = page.getByRole('navigation', { name: 'Projects' }).filter({ visible: true });

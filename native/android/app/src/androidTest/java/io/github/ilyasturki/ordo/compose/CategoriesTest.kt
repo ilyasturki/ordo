@@ -356,6 +356,20 @@ class CategoriesTest : AppFixture() {
     }
 
     @Test
+    fun aTakenNameEndingInANumberStepsIt() {
+        val id = engine.state.value.project(PID)!!.project.categories.first { it.name == "Feature" }.id
+        runBlocking { engine.edit(PID, Ops.categoryRename(id, "Sprint 3"), quiet = true) }
+        scrollTo("Research")
+        research().performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Rename"), 20_000)
+        compose.onNode(hasSetTextAction()).performTextReplacement("Sprint 3")
+        compose.onNodeWithText("Rename").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Down to “Sprint 2”"), 20_000)
+        compose.onNodeWithText("Up to “Sprint 4”").performClick()
+        compose.waitUntil(20_000) { order().last() == "Sprint 4" }
+    }
+
+    @Test
     fun cancellingATakenNameKeepsTheSheet() {
         renameResearchTo("Feature")
         compose.onNodeWithText("Cancel").performClick()

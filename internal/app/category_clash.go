@@ -13,6 +13,8 @@ type clashChoice int
 
 const (
 	clashRenameThis clashChoice = iota
+	clashStepUp
+	clashStepDown
 	clashRenameOther
 	clashMerge
 )
@@ -23,22 +25,21 @@ type clashOption struct {
 	label  string
 }
 
-// clashNames are the names the chooser offers: this one's with a free " (n)", and the other's.
-func (m model) clashNames() (this, other string, ok bool) {
+func (m model) clashNames() (operations.Clash, bool) {
 	src, _, ok := m.mergeOffer()
 	if !ok {
-		return "", "", false
+		return operations.Clash{}, false
 	}
 	p := m.project
 	clash := operations.CategoryClash(&p, operations.Op{Action: "category.rename", Cat: p.Categories[src].ID, Title: m.ui.Edit.input.Value()})
 	if clash == nil {
-		return "", "", false
+		return operations.Clash{}, false
 	}
-	return clash.This, clash.Other, true
+	return *clash, true
 }
 
 func (m model) clashOptions() []clashOption {
-	this, other, ok := m.clashNames()
+	names, ok := m.clashNames()
 	if !ok {
 		return nil
 	}
@@ -48,11 +49,17 @@ func (m model) clashOptions() []clashOption {
 	if m.ui.Edit.isAdding {
 		which = "the new one"
 	}
-	return []clashOption{
-		{"t", clashRenameThis, fmt.Sprintf("Name %s “%s”", which, truncateText(this, 30))},
-		{"o", clashRenameOther, fmt.Sprintf("Rename the other to “%s”", truncateText(other, 30))},
-		{"m", clashMerge, fmt.Sprintf("Merge into “%s”", taken)},
+	options := []clashOption{{"t", clashRenameThis, fmt.Sprintf("Name %s “%s”", which, truncateText(names.This, 30))}}
+	if names.Up != "" {
+		options = append(options, clashOption{"u", clashStepUp, fmt.Sprintf("Up to “%s”", truncateText(names.Up, 30))})
 	}
+	if names.Down != "" {
+		options = append(options, clashOption{"d", clashStepDown, fmt.Sprintf("Down to “%s”", truncateText(names.Down, 30))})
+	}
+	return append(options,
+		clashOption{"o", clashRenameOther, fmt.Sprintf("Rename the other to “%s”", truncateText(names.Other, 30))},
+		clashOption{"m", clashMerge, fmt.Sprintf("Merge into “%s”", taken)},
+	)
 }
 
 func (m model) clashChoice() (ui.Choice, []clashOption) {
@@ -95,7 +102,7 @@ func (m *model) resolveClash(choice clashChoice) {
 		return
 	}
 	src, dst, ok := m.mergeOffer()
-	this, other, named := m.clashNames()
+	names, named := m.clashNames()
 	if !ok || !named {
 		m.cancelEditing()
 		return
@@ -106,13 +113,18 @@ func (m *model) resolveClash(choice clashChoice) {
 		m.recordHistory()
 	}
 	var err error
-	if choice == clashRenameOther {
-		if _, err = operations.RenameCategory(&m.project, taken.ID, other); err == nil {
+	switch choice {
+	case clashRenameOther:
+		if _, err = operations.RenameCategory(&m.project, taken.ID, names.Other); err == nil {
 			_, err = operations.RenameCategory(&m.project, edited.ID, typed)
 		}
-		m.ui.Screen.StatusMsg = fmt.Sprintf("Renamed %q to %q", taken.Name, other)
-	} else {
-		_, err = operations.RenameCategory(&m.project, edited.ID, this)
+		m.ui.Screen.StatusMsg = fmt.Sprintf("Renamed %q to %q", taken.Name, names.Other)
+	case clashStepUp:
+		_, err = operations.RenameCategory(&m.project, edited.ID, names.Up)
+	case clashStepDown:
+		_, err = operations.RenameCategory(&m.project, edited.ID, names.Down)
+	default:
+		_, err = operations.RenameCategory(&m.project, edited.ID, names.This)
 	}
 	if err != nil {
 		if !m.ui.Edit.isAdding {

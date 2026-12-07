@@ -64,7 +64,7 @@ export type Answer = {
 	row?: string;
 	saved?: boolean;
 	theirs?: string;
-	clash?: { taken: string; this: string; other: string };
+	clash?: { taken: string; this: string; other: string; up?: string; down?: string };
 	/** The op that carries the edit to a server, set when it applied. */
 	queue?: Op;
 	/** The ops that take the edit back, set when it applied. */

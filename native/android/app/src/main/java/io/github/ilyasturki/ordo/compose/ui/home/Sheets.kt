@@ -167,7 +167,7 @@ fun ConfirmDialog(title: String, text: String, action: String, onDismiss: () -> 
     )
 }
 
-enum class ClashPick { MINE, OTHER }
+enum class ClashPick { MINE, UP, DOWN, OTHER }
 
 // The TUI's chooser for a taken category name (internal/app/category_clash.go), merge aside.
 @Composable
@@ -179,6 +179,8 @@ fun ClashDialog(takenName: String, clash: Clash, onPick: (ClashPick?) -> Unit) {
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
                 TextButton(onClick = { onPick(ClashPick.MINE) }) { Text("Name it “${clash.mine}”") }
+                clash.up?.let { TextButton(onClick = { onPick(ClashPick.UP) }) { Text("Up to “$it”") } }
+                clash.down?.let { TextButton(onClick = { onPick(ClashPick.DOWN) }) { Text("Down to “$it”") } }
                 TextButton(onClick = { onPick(ClashPick.OTHER) }) { Text("Rename the other to “${clash.other}”") }
                 TextButton(onClick = { onPick(null) }) { Text("Cancel") }
             }

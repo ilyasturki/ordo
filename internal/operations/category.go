@@ -54,6 +54,9 @@ type Clash struct {
 	Taken string `json:"taken"`
 	This  string `json:"this"`
 	Other string `json:"other"`
+	// The name's trailing number stepped to the nearest free one, for the edited category.
+	Up   string `json:"up,omitempty"`
+	Down string `json:"down,omitempty"`
 }
 
 // CategoryClash is op's clash on p, nil when op names a free name or is no add or rename.
@@ -82,10 +85,13 @@ func CategoryClash(p *domain.Project, op Op) *Clash {
 	if except >= 0 {
 		others = slices.Delete(slices.Clone(others), except, except+1)
 	}
+	up, down := domain.SteppedCategoryNames(others, parent, name)
 	return &Clash{
 		Taken: p.Categories[ti].ID,
 		This:  domain.UniqueCategoryName(others, parent, name),
 		Other: domain.UniqueCategoryName(p.Categories, parent, p.Categories[ti].Name),
+		Up:    up,
+		Down:  down,
 	}
 }
 

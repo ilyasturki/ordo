@@ -50,3 +50,33 @@ func TestBumpVersionRefusals(t *testing.T) {
 	_, err = BumpVersion("v1.0", PatchPart, -1)
 	assert.ErrorIs(t, err, ErrVersionZero, "a two-part version takes its minor as the last part")
 }
+
+func TestSteppedCategoryNames(t *testing.T) {
+	cats := func(names ...string) []Category {
+		out := make([]Category, len(names))
+		for i, n := range names {
+			out[i] = Category{ID: n, Name: n}
+		}
+		return out
+	}
+	cases := []struct {
+		name     string
+		cats     []Category
+		typed    string
+		up, down string
+	}{
+		{"one each way", cats("Sprint 3"), "Sprint 3", "Sprint 4", "Sprint 2"},
+		{"past taken ones", cats("Sprint 3", "Sprint 4", "Sprint 5", "Sprint 2"), "Sprint 3", "Sprint 6", "Sprint 1"},
+		{"down stops at zero", cats("Week 0", "Week 1"), "Week 1", "Week 2", ""},
+		{"padding kept", cats("Lot 09", "Lot 08"), "Lot 09", "Lot 10", "Lot 07"},
+		{"a version's last part", cats("v0.2.0"), "v0.2.0", "v0.2.1", ""},
+		{"no trailing number", cats("Inbox"), "Inbox", "", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			up, down := SteppedCategoryNames(c.cats, "", c.typed)
+			assert.Equal(t, c.up, up)
+			assert.Equal(t, c.down, down)
+		})
+	}
+}

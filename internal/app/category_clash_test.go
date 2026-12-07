@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -107,4 +108,34 @@ func TestClashChooserCountsOnlySiblings(t *testing.T) {
 	pressKey(m, 't')
 	assert.Equal(t, "UI (2)", m.project.Categories[focusIndex(t, m)].Name)
 	assert.Equal(t, "v2", m.project.Categories[focusIndex(t, m)].ParentID)
+}
+
+func TestClashChooserStepsTheTrailingNumber(t *testing.T) {
+	p := sampleProject()
+	p.Categories[0].Name, p.Categories[1].Name = "Sprint 3", "Sprint 4"
+	for _, c := range []struct {
+		key  rune
+		want []string
+	}{
+		{'u', []string{"Sprint 5", "Sprint 4"}},
+		{'d', []string{"Sprint 3", "Sprint 4"}},
+	} {
+		t.Run(string(c.key), func(t *testing.T) {
+			m := newTestModel(t, p)
+			m.ui.Selection.MoveTo(1)
+			m.startEditing()
+			m.ui.Edit.input.SetValue("Sprint 4")
+			pressKey(m, tea.KeyEnter)
+			view := ansi.Strip(m.clashChooserView())
+			assert.Contains(t, view, "Up to “Sprint 5”")
+			assert.Contains(t, view, "Down to “Sprint 3”", "this one's own name is free to step down to")
+			pressKey(m, c.key)
+			assert.True(t, m.ui.Modes.IsNormal())
+			assert.Equal(t, c.want, categoryNamesOf(m))
+		})
+	}
+
+	m := newTestModel(t, sampleProject())
+	addCategoryNamed(t, m, "Cat B")
+	assert.NotContains(t, ansi.Strip(m.clashChooserView()), "Up to", "no trailing number, no step")
 }

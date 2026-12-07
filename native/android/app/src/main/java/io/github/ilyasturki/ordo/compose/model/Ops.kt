@@ -30,6 +30,8 @@ data class Clash(
     val taken: String,
     @SerialName("this") val mine: String,
     val other: String,
+    val up: String? = null,
+    val down: String? = null,
 )
 
 // The ops of docs/sync.md the app makes.

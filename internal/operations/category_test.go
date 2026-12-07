@@ -247,3 +247,17 @@ func TestDeleteCategory_Unknown(t *testing.T) {
 		t.Fatalf("err = %v, want ErrCategoryNotFound", err)
 	}
 }
+
+func TestCategoryClashStepsATrailingNumber(t *testing.T) {
+	p := projectWithCategories("Sprint 1", "Sprint 3", "Sprint 4")
+	got := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories[0].ID, Title: "Sprint 3"})
+	want := operations.Clash{Taken: p.Categories[1].ID, This: "Sprint 3 (2)", Other: "Sprint 3 (2)", Up: "Sprint 5", Down: "Sprint 2"}
+	if got == nil || *got != want {
+		t.Fatalf("clash = %+v, want %+v", got, want)
+	}
+
+	add := operations.CategoryClash(p, operations.Op{Action: "category.add", Title: "Sprint 1"})
+	if add == nil || add.Up != "Sprint 2" || add.Down != "Sprint 0" {
+		t.Fatalf("add clash = %+v, want up Sprint 2 and down Sprint 0", add)
+	}
+}

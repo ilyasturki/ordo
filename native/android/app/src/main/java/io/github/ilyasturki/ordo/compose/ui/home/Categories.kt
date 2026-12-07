@@ -105,6 +105,8 @@ fun CategorySheets(entry: Entry, filter: Filter, sheet: CategorySheet, onSheet: 
         clash = taken to pick
         return when (pick.await()) {
             ClashPick.MINE -> engine.edit(pid, edit(taken.mine), quiet = quiet).applied
+            ClashPick.UP -> engine.edit(pid, edit(taken.up.orEmpty()), quiet = quiet).applied
+            ClashPick.DOWN -> engine.edit(pid, edit(taken.down.orEmpty()), quiet = quiet).applied
             ClashPick.OTHER -> engine.edit(pid, Ops.categoryRename(taken.taken, taken.other), quiet = true).applied &&
                 engine.edit(pid, edit(name), quiet = quiet).applied
             null -> false

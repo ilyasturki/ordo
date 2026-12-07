@@ -23,7 +23,8 @@
 	// A handler reads its sheet's values before this: they are gone after it.
 	const close = () => (ui.sheet = undefined);
 
-	let clash: { taken: string; mine: string; other: string; pick: (p: 'mine' | 'other' | undefined) => void } | undefined = $state();
+	type ClashPick = { name: string } | 'other' | undefined;
+	let clash: { taken: string; mine: string; up?: string; down?: string; other: string; pick: (p: ClashPick) => void } | undefined = $state();
 
 	/** A taken category name asks what frees it; the sheet stays open until a pick lands or is cancelled. */
 	async function named(pid: string, name: string, edit: (name: string) => Op): Promise<boolean> {
@@ -33,11 +34,11 @@
 			return a.status === 'applied';
 		}
 		const taken = a.clash;
-		const pick = await new Promise<'mine' | 'other' | undefined>((resolve) => {
-			clash = { taken: findCategory(local.project(pid)!, taken.taken)?.name ?? '', mine: taken.this, other: taken.other, pick: resolve };
+		const pick = await new Promise<ClashPick>((resolve) => {
+			clash = { taken: findCategory(local.project(pid)!, taken.taken)?.name ?? '', mine: taken.this, up: taken.up, down: taken.down, other: taken.other, pick: resolve };
 		});
 		clash = undefined;
-		if (pick === 'mine') return applied(await local.perform(pid, edit(taken.this), { quiet: true }));
+		if (typeof pick === 'object') return applied(await local.perform(pid, edit(pick.name), { quiet: true }));
 		if (pick === 'other') {
 			return (
 				applied(await local.perform(pid, { action: 'category.rename', cat: taken.taken, title: taken.other }, { quiet: true })) &&
@@ -284,7 +285,15 @@
 		Another category here has that name.
 		{#snippet actions()}
 			<div class="flex flex-col items-end gap-1">
-				<TextButton onclick={() => c.pick('mine')}>Name it “{c.mine}”</TextButton>
+				<TextButton onclick={() => c.pick({ name: c.mine })}>Name it “{c.mine}”</TextButton>
+				{#if c.up}
+					{@const up = c.up}
+					<TextButton onclick={() => c.pick({ name: up })}>Up to “{up}”</TextButton>
+				{/if}
+				{#if c.down}
+					{@const down = c.down}
+					<TextButton onclick={() => c.pick({ name: down })}>Down to “{down}”</TextButton>
+				{/if}
 				<TextButton onclick={() => c.pick('other')}>Rename the other to “{c.other}”</TextButton>
 				<TextButton onclick={() => c.pick(undefined)}>Cancel</TextButton>
 			</div>
