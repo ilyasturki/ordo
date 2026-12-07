@@ -159,6 +159,18 @@ func TestAViewKeepsWhatAFilterRowOffers(t *testing.T) {
 	}
 }
 
+func TestAViewKeepsSectionsAsSortedIDs(t *testing.T) {
+	store, _ := viewStore(t)
+	writeFile(t, store.viewPath("p1"), `{"filter":{"sections":["s2","../x","s1","s2"]}}`)
+	got, _ := store.View("p1")
+	if want := []string{"s1", "s2"}; !reflect.DeepEqual(got.Filter.Sections, want) {
+		t.Fatalf("sections = %v", got.Filter.Sections)
+	}
+	if got.Filter.IsZero() {
+		t.Fatal("a filter on sections alone reads as no filter")
+	}
+}
+
 func TestAViewFoldsTheMediumBucketIntoNone(t *testing.T) {
 	store, _ := viewStore(t)
 	writeFile(t, store.viewPath("p1"), `{"filter":{"priorities":["medium","none","high"]}}`)

@@ -7,10 +7,16 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Changed
 
 - ordo.ilyasturki.com counts its visits with Umami, without cookies. The private build that `ordo serve` answers with sends nothing
+- In the web app, a separator whose section the filter leaves empty draws as the separator itself, and one whose rows the filter hides reads like a separator too, with `· 2 hidden` beside its label
+
+### Added
+
+- In the web app, the filter sheet has a Section row: pick separators to see only the rows under them. Every separator still shows, the others with the count of rows they hide
 
 ### Fixed
 
 - In the web app, a project put in a group joins the other projects of that group in the side list and the tabs, instead of keeping its place and showing the group's name a second time until a reload
+- In the web app, a second separator added in a row under a filter is no longer refused with "Clear the filter to add a separator here"
 
 ## [0.15.2] - 2026-11-22
 

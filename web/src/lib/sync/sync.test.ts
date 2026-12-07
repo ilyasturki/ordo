@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { nodeCore } from '#lib/core/node.ts';
 import type { Project } from '#lib/core/types.ts';
 import { Local } from '#lib/local.svelte.ts';
+import { noFilter } from '#lib/model/filter.ts';
 import { openStore } from '#lib/store.ts';
 import { ordo, serve, type Served } from '../../../e2e/serve';
 import { Api, parsePairing, parseServer, pairingCode, type Session } from './api';
@@ -186,7 +187,7 @@ describe('sync', () => {
 		await a.sync.sync();
 		const p = a.local.projects[0];
 		await a.local.setFolded(p.id, p.categories[0].id, true);
-		await a.local.setFilter(p.id, { off: false, statuses: ['todo'], priorities: [''], categories: [], tags: [] });
+		await a.local.setFilter(p.id, { ...noFilter, statuses: ['todo'], priorities: [''] });
 		expect(a.local.viewsWaiting).toBe(1);
 		await a.sync.sync();
 		expect(a.local.viewsWaiting).toBe(0);

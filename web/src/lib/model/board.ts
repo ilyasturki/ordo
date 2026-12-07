@@ -1,6 +1,6 @@
 import type { Category, Project, Task } from '#lib/core/types.ts';
 import { display, preview, refs } from './description';
-import { categoryVisible, lineMatches, taskVisible, type Filter } from './filter';
+import { categoryVisible, lineMatches, sectionVisible, taskVisible, type Filter } from './filter';
 import { finished, isLine, isSeparator } from './project';
 
 export type Row = {
@@ -44,9 +44,13 @@ export function blockEnd(tasks: Task[], i: number): number {
 
 export function shownRows(cat: Category, filter: Filter, held: Set<string> = new Set()): boolean[] {
 	const tasks = cat.tasks;
-	const shown = tasks.map(
-		(t) => held.has(t.id) || (isLine(t) ? lineMatches(filter, t, cat) : taskVisible(filter, t, cat))
-	);
+	let section = '';
+	const shown = tasks.map((t) => {
+		if (isSeparator(t)) section = t.id;
+		if (held.has(t.id)) return true;
+		if (!sectionVisible(filter, section)) return false;
+		return isLine(t) ? lineMatches(filter, t, cat) : taskVisible(filter, t, cat);
+	});
 	// A line shows with a task of its section, from a separator to the next or the category's end.
 	let start = 0;
 	while (start < tasks.length) {
@@ -72,8 +76,9 @@ export function hiddenSectionEnd(tasks: Task[], shown: boolean[], sep: number): 
 	return end;
 }
 
-/** Whether a separator or a note added first in cat would show under the filter. */
+/** Whether a separator or a note added first in cat would show under the filter: a separator always draws in a shown category. */
 export function addedLineShows(cat: Category, filter: Filter, kind: 'note' | 'separator'): boolean {
+	if (kind === 'separator') return categoryVisible(filter, cat);
 	const added = { id: '+', title: '', status: 'todo', kind, created_at: '', updated_at: '' } as Task;
 	return shownRows({ ...cat, tasks: [added, ...cat.tasks] }, filter)[0];
 }
@@ -151,7 +156,7 @@ export function lines(
 		const visible = (j: number) => shown[j] || (run[j] === undefined ? peeking : run[j] === peek);
 		for (let i = 0; i < tasks.length; ) {
 			const end = blockEnd(tasks, i);
-			if (sections && isSeparator(tasks[i]) && !shown[i]) {
+			if (sections && isSeparator(tasks[i]) && !shown[i] && hiddenSectionEnd(tasks, shown, i) > i + 1) {
 				const runEnd = hiddenSectionEnd(tasks, shown, i);
 				for (let j = i + 1; j < runEnd; j++) run[j] = tasks[i].id;
 				out.push({
@@ -162,7 +167,7 @@ export function lines(
 					count: runEnd - i - 1,
 					revealed: peek === tasks[i].id
 				});
-			} else if (visible(i)) {
+			} else if (visible(i) || (sections && isSeparator(tasks[i]))) {
 				const folded = folds.has(tasks[i].id);
 				const children: Row[] = [];
 				for (let j = i + 1; j < end; j++) {

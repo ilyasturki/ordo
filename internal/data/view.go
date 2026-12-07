@@ -74,6 +74,9 @@ func (f Filter) cleaned() Filter {
 		Categories: cleanIDs(f.Categories),
 		Tags:       keep(tags, append([]string{FilterNone}, domain.TagColorCycle...)...),
 	}
+	if len(f.Sections) > 0 {
+		out.Sections = cleanIDs(f.Sections)
+	}
 	out.Off = f.Off && !out.IsZero()
 	return out
 }

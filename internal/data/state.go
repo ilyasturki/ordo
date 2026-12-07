@@ -36,10 +36,11 @@ type Filter struct {
 	Priorities []string `json:"priorities,omitempty"`
 	Categories []string `json:"categories,omitempty"`
 	Tags       []string `json:"tags,omitempty"`
+	Sections   []string `json:"sections,omitempty"`
 }
 
 func (f Filter) IsZero() bool {
-	return len(f.Statuses) == 0 && len(f.Priorities) == 0 && len(f.Categories) == 0 && len(f.Tags) == 0
+	return len(f.Statuses) == 0 && len(f.Priorities) == 0 && len(f.Categories) == 0 && len(f.Tags) == 0 && len(f.Sections) == 0
 }
 
 type State struct {

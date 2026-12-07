@@ -11,12 +11,14 @@ export type Filter = {
 	priorities: string[];
 	categories: string[];
 	tags: string[];
+	/** Separator IDs: a row shows only inside a listed section. */
+	sections: string[];
 };
 
-export const noFilter: Filter = { off: false, statuses: [], priorities: [], categories: [], tags: [] };
+export const noFilter: Filter = { off: false, statuses: [], priorities: [], categories: [], tags: [], sections: [] };
 
 export function hasValues(f: Filter): boolean {
-	return f.statuses.length + f.priorities.length + f.categories.length + f.tags.length > 0;
+	return f.statuses.length + f.priorities.length + f.categories.length + f.tags.length + f.sections.length > 0;
 }
 
 export function active(f: Filter): boolean {
@@ -49,10 +51,17 @@ export function lineMatches(f: Filter, line: Task, cat: Category): boolean {
 	return !!line.tag_color && f.tags.includes(tagDot(line.tag_color));
 }
 
-/** The filter without the categories the project no longer holds. */
+/** Whether the section a row stands in, by its separator's ID or "" above the first, is one the filter keeps. */
+export function sectionVisible(f: Filter, section: string): boolean {
+	return !active(f) || f.sections.length === 0 || f.sections.includes(section);
+}
+
+/** The filter without the categories and separators the project no longer holds. */
 export function pruned(f: Filter, project: Project): Filter {
 	const ids = new Set(project.categories.map((c) => c.id));
-	return f.categories.every((c) => ids.has(c)) ? f : { ...f, categories: f.categories.filter((c) => ids.has(c)) };
+	const rows = new Set(project.categories.flatMap((c) => c.tasks.map((t) => t.id)));
+	if (f.categories.every((c) => ids.has(c)) && f.sections.every((s) => rows.has(s))) return f;
+	return { ...f, categories: f.categories.filter((c) => ids.has(c)), sections: f.sections.filter((s) => rows.has(s)) };
 }
 
 export function flip(values: string[], v: string): string[] {
@@ -60,18 +69,19 @@ export function flip(values: string[], v: string): string[] {
 }
 
 /** The `filter` of `<id>.view.json`: lists sorted, empty ones left out, "none" for "". */
-export type FilterFile = { off?: boolean; statuses?: string[]; priorities?: string[]; categories?: string[]; tags?: string[] };
+export type FilterFile = { off?: boolean; statuses?: string[]; priorities?: string[]; categories?: string[]; tags?: string[]; sections?: string[] };
 
 export function toFile(f: Filter): FilterFile {
 	const out: FilterFile = {};
 	if (f.off && hasValues(f)) out.off = true;
-	const put = (key: 'statuses' | 'priorities' | 'categories' | 'tags', bucket: boolean) => {
+	const put = (key: 'statuses' | 'priorities' | 'categories' | 'tags' | 'sections', bucket: boolean) => {
 		if (f[key].length) out[key] = f[key].map((v) => (bucket && v === '' ? 'none' : v)).sort();
 	};
 	put('statuses', false);
 	put('priorities', true);
 	put('categories', false);
 	put('tags', true);
+	put('sections', false);
 	return out;
 }
 
@@ -83,6 +93,7 @@ export function fromFile(file: FilterFile | undefined): Filter {
 		statuses: [...(file?.statuses ?? [])],
 		priorities: bucket(file?.priorities),
 		categories: [...(file?.categories ?? [])],
-		tags: bucket(file?.tags)
+		tags: bucket(file?.tags),
+		sections: [...(file?.sections ?? [])]
 	};
 }

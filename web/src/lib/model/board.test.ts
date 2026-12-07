@@ -75,7 +75,7 @@ describe('board', () => {
 	it('says so for an empty category without sub-categories', () => {
 		const empty = project([cat('a', 'A'), cat('b', 'B'), cat('b1', 'B1', [], 'b'), cat('c', 'C', [task('s', { kind: 'separator' })])]);
 		expect(shape(lines(empty, noFilter))).toEqual(['# A', '(no tasks)', '# B', '# B1 < B', '(no tasks)', '# C', 's']);
-		expect(shape(lines(empty, f({ statuses: ['todo'] })))).toEqual(['# A', '(no tasks)', '# B', '# B1 < B', '(no tasks)', '# C', '[s · 0]']);
+		expect(shape(lines(empty, f({ statuses: ['todo'] })))).toEqual(['# A', '(no tasks)', '# B', '# B1 < B', '(no tasks)', '# C', 's']);
 	});
 
 	it('counts the rows a filter hides', () => {
@@ -109,22 +109,22 @@ describe('board', () => {
 
 	it('draws a separator the filter hides as its section’s line, counting its run apart', () => {
 		const todo = f({ statuses: ['todo'] });
-		expect(shape(lines(trip(), todo))).toEqual(['# Trip', 'p', '[Done · 2]', 'next', 'c', 'r', '(2 hidden)', '# Two', '[ · 1]', '[End · 0]']);
+		expect(shape(lines(trip(), todo))).toEqual(['# Trip', 'p', '[Done · 2]', 'next', 'c', 'r', '(2 hidden)', '# Two', '[ · 1]', 'end']);
 		expect(stops(lines(trip(), todo))).toEqual(['c:trip', 't:p', 't:done', 't:next', 't:c', 't:r', 'h:trip', 'c:two', 't:u', 't:end']);
 		expect(shape(lines(trip(), todo, { peek: 'done' })).slice(0, 9), 'a revealed run, muted under its line').toEqual(['# Trip', 'p', '[Done · 2, revealed]', 'b~', 'k~', 'next', 'c', 'r', '(2 hidden)']);
 		expect(shape(lines(trip(), todo, { peek: 'trip' })).slice(0, 9), 'the category’s peek leaves the run behind its line').toEqual(['# Trip', 'x~', 'p', '[Done · 2]', 'next', 'c', 'r', 'q~', '(2 hidden, peeking)']);
 		expect(shape(lines(trip(), todo, { held: new Set(['done']) })).slice(0, 7), 'a held separator').toEqual(['# Trip', 'p', 'done', 'next', 'c', 'r', '(4 hidden)']);
-		expect(shape(lines(trip(), todo, { held: new Set(['d']) })).slice(-4), 'a held row').toEqual(['# Two', 'u', 'd~', '[End · 0]']);
+		expect(shape(lines(trip(), todo, { held: new Set(['d']) })).slice(-4), 'a held row').toEqual(['# Two', 'u', 'd~', 'end']);
 		expect(shape(lines(trip({ tag: 'green' }), f({ tags: ['green'] }))).slice(0, 5), 'its own tag').toEqual(['# Trip', 'p', 'done', '[Next · 3]', '(3 hidden)']);
 		expect(shape(lines(trip(), f({ categories: ['two'] }))).slice(0, 2), 'not in a category the filter leaves out').toEqual(['# Trip', '(7 hidden)']);
 		expect(shape(lines(trip(), noFilter)).slice(0, 10)).toEqual(['# Trip', 'x', 'p', 'done', 'b', 'k', 'next', 'c', 'r', 'q']);
-		expect(shape(search(lines(trip(), todo), 'e')), 'search leaves the lines out').toEqual(['# Trip', 'next']);
+		expect(shape(search(lines(trip(), todo), 'e')), 'search leaves the lines out').toEqual(['# Trip', 'next', '# Two', 'end']);
 	});
 
 	it('names the rows the list doesn’t draw', () => {
 		const todo = f({ statuses: ['todo'] });
-		expect(unshown(trip(), lines(trip(), todo))).toEqual(['x', 'done', 'b', 'k', 'q', 'u', 'd', 'end']);
-		expect(unshown(trip(), lines(trip(), todo, { peek: 'done' }))).toEqual(['x', 'done', 'q', 'u', 'd', 'end']);
+		expect(unshown(trip(), lines(trip(), todo))).toEqual(['x', 'done', 'b', 'k', 'q', 'u', 'd']);
+		expect(unshown(trip(), lines(trip(), todo, { peek: 'done' }))).toEqual(['x', 'done', 'q', 'u', 'd']);
 		expect(unshown(board, lines(board, noFilter, { folds: new Set(['a', 'fix']) }))).toEqual(['a1', 'a2', 'e']);
 		expect(unshown(board, lines(board, noFilter))).toEqual([]);
 	});
@@ -150,8 +150,26 @@ describe('board', () => {
 		const p = sections();
 		const todo = f({ statuses: ['todo'] });
 		expect(addedLineShows(p.categories[0], todo, 'note')).toBe(true);
-		expect(addedLineShows(p.categories[1], todo, 'separator')).toBe(false);
+		expect(addedLineShows(p.categories[1], todo, 'separator'), 'a separator always draws').toBe(true);
+		expect(addedLineShows(p.categories[1], f({ categories: ['c1'] }), 'separator'), 'not in a category left out').toBe(false);
 		expect(addedLineShows(p.categories[1], noFilter, 'separator')).toBe(true);
+	});
+
+	it('draws two separators in a row under a filter, the first as a real separator', () => {
+		const two = project([cat('c', 'C', [task('s1', { kind: 'separator', title: 'One' }), task('s2', { kind: 'separator', title: 'Two' }), task('t'), task('x', { status: 'completed' })])]);
+		expect(shape(lines(two, f({ statuses: ['todo'] })))).toEqual(['# C', 's1', 's2', 't', '(1 hidden)']);
+		expect(shape(lines(two, f({ statuses: ['completed'] })))).toEqual(['# C', 's1', 's2', 'x', '(1 hidden)']);
+		expect(shape(lines(two, f({ statuses: ['cancelled'] })))).toEqual(['# C', 's1', '[Two · 2]']);
+	});
+
+	it('keeps only the rows of the listed sections, every separator drawn', () => {
+		const p = trip();
+		const done = f({ sections: ['done'] });
+		expect(shape(lines(p, done))).toEqual(['# Trip', 'done', 'b', 'k', '[Next · 3]', '(2 hidden)', '# Two', '[ · 1]', 'end']);
+		expect(shape(lines(p, f({ sections: ['done', 'end'], statuses: ['todo'] }))), 'with the other lists').toEqual(['# Trip', '[Done · 2]', '[Next · 3]', '(2 hidden)', '# Two', '[ · 1]', 'end']);
+		expect(shape(lines(p, { ...done, off: true })).slice(0, 4), 'off shows every row').toEqual(['# Trip', 'x', 'p', 'done']);
+		expect(toFile(fromFile({ sections: ['b2', 'a1'] }))).toEqual({ sections: ['a1', 'b2'] });
+		expect(pruned(f({ sections: ['done', 'gone'] }), p).sections, 'a separator the project lost').toEqual(['done']);
 	});
 
 	it('keeps sub-categories under a selected category', () => {

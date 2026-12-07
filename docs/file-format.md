@@ -186,6 +186,7 @@ Groups need no schema bump: an older ordo that saves the file drops `group`, so 
 | `filter.priorities` | array | Optional. Priorities, with `none` for medium, the task without one. Older builds also wrote `medium`, which a reader folds into `none`. |
 | `filter.categories` | array | Optional. Category IDs. A sub-category shows when its parent is listed. |
 | `filter.tags` | array | Optional. Tag marks, with `none` for a task without one. |
+| `filter.sections` | array | Optional. Separator IDs. A row shows only inside a listed section, from that separator to the next or the category's end; the rows above a category's first separator belong to no section. Every separator still shows, an unlisted one with the count of the rows it hides. |
 
 - Ordo writes the lists sorted and leaves out what is empty, so two devices that agree write the same bytes.
 - A missing file reads as nothing folded and no filter. A file that doesn't parse reads the same way, and Ordo refuses to write over it.
