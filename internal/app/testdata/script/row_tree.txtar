@@ -1,0 +1,99 @@
+> nests a row one level under the one above it, with the rows it holds, under a
+note as under a task; < takes it back out one level and u takes that back. d on
+a note that holds rows asks before taking them all.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys j j j j j >
+saved delta under the note
+frame three levels
+keys k d
+frame asks
+keys esc j <
+saved delta back out
+keys u
+saved undone
+-- saved delta under the note --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+    [ ] Delta
+      [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- frame three levels --
+  ■ Board
+
+  ▼ Inbox [/]
+  [ ] Alpha
+  [/] ▲ Beta
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Gamma
+   -  A note
+>   [ ] Delta 1/1
+      [x] Delta child
+
+  ▼ Later [/]
+  [ ] Echo
+  [x] Foxtrot
+
+  ▼ Done [x]
+  [x] Golf
+
+
+
+
+
+
+? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame asks --
+  ■ Board
+
+  ▼ Inbox [/]
+  [ ] Alpha
+  [/] ▲ Beta
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [x] Gamma
+> ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Delete note "A note" and the 2 rows under it?                           │
+  │                                                                          │
+  │    Delete                                                                │
+  │    Keep its rows                                                         │
+  │    Cancel                                                                │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  [x] Golf
+-- saved delta back out --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved undone --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+    [ ] Delta
+      [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
