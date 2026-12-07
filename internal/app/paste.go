@@ -95,6 +95,10 @@ func (m *model) pasteTasks() {
 		m.ui.Screen.StatusMsg = "No category to paste into"
 		return
 	}
+	if m.cutElsewhere() {
+		m.pasteTasksAway(catIndex, index, parentID)
+		return
+	}
 	clip := m.ui.Clipboard
 	var rows []domain.Task
 	if clip.IsCut {
@@ -210,6 +214,10 @@ func settleCategories(cats, rows []domain.Category, index int, parentID string) 
 func (m *model) pasteCategories() {
 	index, parentID, ok := m.categoryDestination()
 	if !ok {
+		return
+	}
+	if m.cutElsewhere() {
+		m.pasteCategoriesAway(index, parentID)
 		return
 	}
 	clip := m.ui.Clipboard

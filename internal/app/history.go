@@ -15,6 +15,8 @@ type historyEntry struct {
 	clipboard ClipboardState
 	cursor    data.Cursor
 	rebased   int // outside changes carried onto project, counted from the session's first
+	// What the step from this entry to the state after it took out of another project's file.
+	away *awayMove
 }
 
 type outsideChange struct{ mine, merged domain.Project }
@@ -41,6 +43,12 @@ func (h *HistoryState) CanRedo() bool { return len(h.redo) > 0 }
 
 func (h *HistoryState) UndoDepth() int { return len(h.undo) }
 func (h *HistoryState) RedoDepth() int { return len(h.redo) }
+
+func (h *HistoryState) markAway(a *awayMove) {
+	if n := len(h.undo); n > 0 {
+		h.undo[n-1].away = a
+	}
+}
 
 func (h *HistoryState) Reset() {
 	h.undo = nil
@@ -181,9 +189,13 @@ func (m *model) undo() {
 		m.ui.Screen.StatusMsg = "Nothing to undo"
 		return
 	}
-	current := m.snapshotEntry()
 	n := len(m.ui.History.undo) - 1
 	entry := m.ui.History.undo[n]
+	if entry.away != nil && !m.runAway(entry.away, entry.away.restore) {
+		return
+	}
+	current := m.snapshotEntry()
+	current.away = entry.away
 	m.ui.History.undo = m.ui.History.undo[:n]
 	m.ui.History.redo = append(m.ui.History.redo, current)
 	m.ui.History.pendingRedo = nil
@@ -194,6 +206,9 @@ func (m *model) undo() {
 	// instead of overwriting it with the optimistic "Undid change" message.
 	if m.ui.Screen.StatusMsg == "" {
 		m.ui.Screen.StatusMsg = "Undid change"
+		if entry.away != nil {
+			m.ui.Screen.StatusMsg = "Undid change: back in " + entry.away.name
+		}
 	}
 }
 
@@ -202,9 +217,13 @@ func (m *model) redo() {
 		m.ui.Screen.StatusMsg = "Nothing to redo"
 		return
 	}
-	current := m.snapshotEntry()
 	n := len(m.ui.History.redo) - 1
 	entry := m.ui.History.redo[n]
+	if entry.away != nil && !m.runAway(entry.away, entry.away.take) {
+		return
+	}
+	current := m.snapshotEntry()
+	current.away = entry.away
 	m.ui.History.redo = m.ui.History.redo[:n]
 	m.ui.History.undo = append(m.ui.History.undo, current)
 	m.ui.History.pendingRedo = nil

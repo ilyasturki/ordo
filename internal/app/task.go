@@ -217,7 +217,7 @@ func (m *model) cutSelectedTask() tea.Cmd {
 	task := m.project.Categories[position.CategoryIndex].Tasks[position.TaskIndex]
 	text := m.copyTextForPosition(position)
 	tasks, ids := m.taskBlock(position)
-	m.ui.Clipboard = ClipboardState{Tasks: tasks, TaskIDs: ids, IsCut: true, Text: text, Written: true}
+	m.ui.Clipboard = ClipboardState{Tasks: tasks, TaskIDs: ids, IsCut: true, Text: text, Written: true, Source: m.project.ID, SourceName: m.project.Name}
 	m.ui.TagCopiedLast = false
 
 	what := truncateText(task.Title, 30)

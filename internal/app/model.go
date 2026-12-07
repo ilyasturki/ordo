@@ -38,6 +38,8 @@ type ClipboardState struct {
 	Written bool
 	// A copy left by pasting a cut: the rows kept their IDs.
 	Moved bool
+	// The project a cut was made in: a paste in another one moves the rows out of its file.
+	Source, SourceName string
 }
 
 func (c ClipboardState) empty() bool {

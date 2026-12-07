@@ -6,6 +6,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- A cut pasted in another project moves the rows out of the project they were cut from, with their subtasks, descriptions and tags; `u` puts them back there
 - `gs` swaps a task's title and its description: the description's first line becomes the title, and the old title heads the rest of the description
 
 ### Changed

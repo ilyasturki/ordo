@@ -60,7 +60,7 @@ func (m model) selectedPosition() (selection.Position, bool) {
 }
 
 func (m model) isTaskCut(taskID string) bool {
-	if !m.ui.Clipboard.IsCut || taskID == "" {
+	if !m.ui.Clipboard.IsCut || taskID == "" || m.cutElsewhere() {
 		return false
 	}
 	for _, id := range m.ui.Clipboard.TaskIDs {
@@ -72,7 +72,7 @@ func (m model) isTaskCut(taskID string) bool {
 }
 
 func (m model) isCategoryCut(categoryID string) bool {
-	if !m.ui.Clipboard.IsCut || categoryID == "" {
+	if !m.ui.Clipboard.IsCut || categoryID == "" || m.cutElsewhere() {
 		return false
 	}
 	for _, id := range m.ui.Clipboard.CategoryIDs {

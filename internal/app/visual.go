@@ -515,6 +515,7 @@ func (m *model) stashVisualClipboard(selPositions []selection.Position, isCut bo
 		}
 		// Cloned: each category's Tasks would otherwise alias the project's backing array.
 		m.ui.Clipboard = cloneClipboard(ClipboardState{Categories: cats, CategoryIDs: ids, IsCut: isCut, Text: text, Written: true})
+		m.ui.Clipboard.Source, m.ui.Clipboard.SourceName = m.cutSource(isCut)
 	default:
 		// Task-level: stash the tasks and any interleaved separators so a paste
 		// reproduces the block, dividers and all.
@@ -524,7 +525,15 @@ func (m *model) stashVisualClipboard(selPositions []selection.Position, isCut bo
 			ids[i] = t.ID
 		}
 		m.ui.Clipboard = ClipboardState{Tasks: tasks, TaskIDs: ids, IsCut: isCut, Text: text, Written: true}
+		m.ui.Clipboard.Source, m.ui.Clipboard.SourceName = m.cutSource(isCut)
 	}
+}
+
+func (m *model) cutSource(isCut bool) (string, string) {
+	if !isCut {
+		return "", ""
+	}
+	return m.project.ID, m.project.Name
 }
 
 // visualCycleStatus sets every task in the visual selection to a single shared
