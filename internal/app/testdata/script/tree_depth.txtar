@@ -1,0 +1,211 @@
+Three levels deep, za folds any parent and shows its count; K, a visual range,
+a cut and a delete each take a row with every row under it, and u takes each
+back.
+-- seed testdata/vhs/tree.json --
+-- script --
+size 80 40
+keys /
+type "Fold the parents"
+keys enter esc z a
+frame folded at depth two
+keys z a K
+saved fold moved up with its rows
+keys v j x
+keys /
+type "Export as"
+keys enter esc p
+saved range pasted at the top level
+keys /
+type "Migrate"
+keys enter esc d
+frame asks for its three rows
+keys enter
+saved migrate gone with its rows
+keys u u u
+saved back as seeded
+-- frame folded at depth two --
+  ■ Roadmap
+
+  ▼ v0.16.0 [/]
+    [/] Row tree in the TUI
+     ├─ [x] A row holds rows
+     ├─ [/] Show the level ¶ Faint lines from the parent's status mark, four co…
+     │   ├─ [x] Render the variants
+     │   ├─ [ ] ▲ Pick a variant
+>    │   └─ [ ] Fold the parents ▶ 1/2
+     └─ [ ] Migrate the sub-categories
+         ├─ [x] Read the old files
+         ├─ [ ] Keep the folds
+         └─ [ ] Drop the filters
+    [x] Fix the version counter
+    ━━ later ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [ ] Export as CSV
+
+  ▼ v0.15.2 [x]
+    [x] Ship the phone build
+
+  ▼ meeting notes [/]
+     -  Meeting 18/11 with Oriol
+     ├─  -  Export expected by Friday
+     ├─  -  Budget approved
+     └─ [ ] Follow up on the API
+     -  Meeting 01/12 with Daniel
+     ├─  -  Pick the hosting
+     ├─ [x] Compare two offers
+     ├─ [ ] Ask for a quote
+     └─ [ ] Book the next call
+
+
+
+
+
+
+
+
+
+? help  ·  a add  ·  A category  ·  gn next version  ·  m move  ·  f filter
+-- saved fold moved up with its rows --
+# v0.16.0
+  [~] Row tree in the TUI
+    [x] A row holds rows
+    [~] Show the level ¶ Faint lines from the parent's status mark, four columns a level.
+      [x] Render the variants
+      [ ] Fold the parents
+        [x] Same spacing folded or open
+        [ ] Count the folded rows
+      [ ] Pick a variant !high
+    [ ] Migrate the sub-categories
+      [x] Read the old files
+      [ ] Keep the folds
+      [ ] Drop the filters
+  [x] Fix the version counter
+  --- later
+  [ ] Export as CSV
+# v0.15.2
+  [x] Ship the phone build
+# meeting notes
+  - Meeting 18/11 with Oriol
+    - Export expected by Friday
+    - Budget approved
+    [ ] Follow up on the API
+  - Meeting 01/12 with Daniel
+    - Pick the hosting
+    [x] Compare two offers
+    [ ] Ask for a quote
+    [ ] Book the next call
+-- saved range pasted at the top level --
+# v0.16.0
+  [~] Row tree in the TUI
+    [x] A row holds rows
+    [~] Show the level ¶ Faint lines from the parent's status mark, four columns a level.
+      [x] Render the variants
+      [ ] Pick a variant !high
+    [ ] Migrate the sub-categories
+      [x] Read the old files
+      [ ] Keep the folds
+      [ ] Drop the filters
+  [x] Fix the version counter
+  --- later
+  [ ] Export as CSV
+  [ ] Fold the parents
+    [x] Same spacing folded or open
+    [ ] Count the folded rows
+# v0.15.2
+  [x] Ship the phone build
+# meeting notes
+  - Meeting 18/11 with Oriol
+    - Export expected by Friday
+    - Budget approved
+    [ ] Follow up on the API
+  - Meeting 01/12 with Daniel
+    - Pick the hosting
+    [x] Compare two offers
+    [ ] Ask for a quote
+    [ ] Book the next call
+-- frame asks for its three rows --
+  ■ Roadmap
+
+  ▼ v0.16.0 [/]
+    [/] Row tree in the TUI
+     ├─ [x] A row holds rows
+     ├─ [/] Show the level ¶ Faint lines from the parent's status mark, four co…
+     │   ├─ [x] Render the variants
+     │   └─ [ ] ▲ Pick a variant
+>    └─ [ ] Migrate the sub-categories
+         ├─ [x] Read the old files
+         ├─ [ ] Keep the folds
+         └─ [ ] Drop the filters
+    [x] Fix the version counter
+    ━━ later ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [ ] Export as CSV
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Delete task "Migrate the sub-categories" and the 3 rows under it?       │
+  │                                                                          │
+  │    Delete                                                                │
+  │    Keep its rows                                                         │
+  │    Cancel                                                                │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+     ├─  -  Export expected by Friday
+     ├─  -  Budget approved
+     └─ [ ] Follow up on the API
+     -  Meeting 01/12 with Daniel
+     ├─  -  Pick the hosting
+     ├─ [x] Compare two offers
+     ├─ [ ] Ask for a quote
+     └─ [ ] Book the next call
+-- saved migrate gone with its rows --
+# v0.16.0
+  [~] Row tree in the TUI
+    [x] A row holds rows
+    [~] Show the level ¶ Faint lines from the parent's status mark, four columns a level.
+      [x] Render the variants
+      [ ] Pick a variant !high
+  [x] Fix the version counter
+  --- later
+  [ ] Export as CSV
+  [ ] Fold the parents
+    [x] Same spacing folded or open
+    [ ] Count the folded rows
+# v0.15.2
+  [x] Ship the phone build
+# meeting notes
+  - Meeting 18/11 with Oriol
+    - Export expected by Friday
+    - Budget approved
+    [ ] Follow up on the API
+  - Meeting 01/12 with Daniel
+    - Pick the hosting
+    [x] Compare two offers
+    [ ] Ask for a quote
+    [ ] Book the next call
+-- saved back as seeded --
+# v0.16.0
+  [~] Row tree in the TUI
+    [x] A row holds rows
+    [~] Show the level ¶ Faint lines from the parent's status mark, four columns a level.
+      [x] Render the variants
+      [ ] Pick a variant !high
+      [ ] Fold the parents
+        [x] Same spacing folded or open
+        [ ] Count the folded rows
+    [ ] Migrate the sub-categories
+      [x] Read the old files
+      [ ] Keep the folds
+      [ ] Drop the filters
+  [x] Fix the version counter
+  --- later
+  [ ] Export as CSV
+# v0.15.2
+  [x] Ship the phone build
+# meeting notes
+  - Meeting 18/11 with Oriol
+    - Export expected by Friday
+    - Budget approved
+    [ ] Follow up on the API
+  - Meeting 01/12 with Daniel
+    - Pick the hosting
+    [x] Compare two offers
+    [ ] Ask for a quote
+    [ ] Book the next call
