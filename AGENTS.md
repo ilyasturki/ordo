@@ -10,6 +10,11 @@ just test                          # `go test ./...`, then `nix build`
 go test -v ./internal/domain/...   # Run tests for specific package
 ```
 
+# Tests
+
+`docs/testing.md` says where a new behaviour's test goes: a TUI script for a key
+or a frame, `opGens` for a new App action, Playwright for the web, Compose for the phone.
+
 # Visual TUI Testing
 
 Run `./testdata/vhs/run.sh [tape-name]` to verify UI changes. It rebuilds,
