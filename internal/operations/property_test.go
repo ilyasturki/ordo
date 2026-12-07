@@ -121,6 +121,9 @@ func insertGen(action string) func(r *rand.Rand, p *domain.Project) operations.O
 		if r.IntN(4) > 0 {
 			op.IDs = []string{pickRow(r, p)}
 		}
+		if action == "note.add" && r.IntN(3) == 0 {
+			op.Parent = pickRow(r, p)
+		}
 		return op
 	}
 }

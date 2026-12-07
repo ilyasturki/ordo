@@ -70,7 +70,7 @@ An op names its rows by ID and says where they end up, never how far they moved,
 | `task.add` | `new`, `cat`, `title`, `parent` | Adds a task last in `cat`, or last under `parent`, a task or a note at any depth, wherever it is. |
 | `task.insert` | `new`, `cat`, `ids`, `title` | Adds a task below `ids[0]` and the rows under it, at its level, or first in `cat`. |
 | `separator.add` | `new`, `cat`, `ids`, `title` | The same, for a separator labelled `title`, which lands top-level, below the top-level row `ids[0]` sits under. |
-| `note.add` | `new`, `cat`, `ids`, `title` | Like `task.insert`, for a note reading `title`, which can't be empty. |
+| `note.add` | `new`, `cat`, `ids`, `parent`, `title` | Like `task.insert`, for a note reading `title`, which can't be empty. With `parent`, it lands last under that row instead, as `task.add` does. |
 | `task.title` | `ids`, `title`, `base` | Sets the title, if the file's title is still `base`. |
 | `task.description` | `ids`, `text`, `base` | Sets the details of a task or a note, if the file's details are still `base`. A server from before 0.16 refuses it on a note. |
 | `task.text` | `ids`, `title`, `text`, `base` | Sets the title and the details of a task or a note together, if the file's details are still `base`: what a swap of the two landed on. |
@@ -94,7 +94,7 @@ An op names its rows by ID and says where they end up, never how far they moved,
 | `project.delete` | | Deletes the project. |
 | `project.group` | `value` | Sets the project's group, or clears it with an empty `value`. See [Groups](file-format.md#groups). |
 
-`new` is a client-minted ID (see [IDs](file-format.md#ids-and-timestamps)), so the ops queued after an add can name its row or category. An add whose `new` is already in the project is `unchanged`. A row an op was made beside can be gone by the time it lands: `task.insert` then adds first in `cat`, `task.add`, `task.place`, `task.restore` and `category.add` drop a missing `parent` and land top-level, and `task.place` and `task.restore` put a missing `before` last. `category.add` and `category.place` put a missing `before` last.
+`new` is a client-minted ID (see [IDs](file-format.md#ids-and-timestamps)), so the ops queued after an add can name its row or category. An add whose `new` is already in the project is `unchanged`. A row an op was made beside can be gone by the time it lands: `task.insert` then adds first in `cat`, `task.add`, `note.add`, `task.place`, `task.restore` and `category.add` drop a missing `parent` and land top-level, and `task.place` and `task.restore` put a missing `before` last. `category.add` and `category.place` put a missing `before` last.
 
 `task.restore` takes `rows` as the Task objects of [file-format.md](file-format.md#task) and checks them like a file it imports. It skips the rows the project holds again; the rows under a row that is back go last under it. A category name another category already has is `refused`, and so is a project name another project has.
 

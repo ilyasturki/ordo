@@ -28,6 +28,37 @@ func TestNoteAddLandsBelowTheBlock(t *testing.T) {
 	}
 }
 
+func TestNoteAddLandsLastUnderItsParent(t *testing.T) {
+	p, cid := projectWithTasks(t, "first", "second")
+	parent := p.Categories[0].Tasks[0].ID
+	sub, err := CreateTask(p, cid, TaskFields{Title: "sub", ParentID: parent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := CreateTask(p, cid, TaskFields{Title: "deeper", ParentID: sub.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := Apply(p, Op{Action: "note.add", New: "n1", Cat: "elsewhere", Parent: parent, Title: "ask Sam"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Msg != "Added a note" || out.Row != "n1" {
+		t.Fatalf("outcome %+v", out)
+	}
+	tasks := p.Categories[0].Tasks
+	if note := tasks[3]; note.ID != "n1" || !note.IsNote() || note.ParentID != parent || tasks[4].Title != "second" {
+		t.Fatalf("the note lands last under its parent, past the rows under its last child: %+v", tasks)
+	}
+
+	if _, err := Apply(p, Op{Action: "note.add", New: "n2", Cat: cid, Parent: "gone", Title: "orphan"}); err != nil {
+		t.Fatal(err)
+	}
+	if last := p.Categories[0].Tasks[len(p.Categories[0].Tasks)-1]; last.ID != "n2" || last.ParentID != "" {
+		t.Fatalf("a note under a parent since gone lands last at the top level: %+v", last)
+	}
+}
+
 func TestNoteNeedsText(t *testing.T) {
 	p, cid := projectWithTasks(t, "first")
 	if _, err := Apply(p, Op{Action: "note.add", New: "n1", Cat: cid, Title: "  "}); !errors.Is(err, ErrTitleRequired) {

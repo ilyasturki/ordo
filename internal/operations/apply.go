@@ -230,10 +230,18 @@ func oneTask(p *domain.Project, ids []string) (*domain.Task, string, error) {
 	return &p.Categories[ci].Tasks[ti], p.Categories[ci].ID, nil
 }
 
-// addTask falls back to a top-level row when the parent is gone, so an add queued offline survives it.
 func addTask(p *domain.Project, op Op) (Outcome, error) {
+	t, err := addUnder(p, op, "")
+	if err != nil {
+		return Outcome{Row: op.New}, err
+	}
+	return Outcome{Msg: "Added " + quote(t.Title), Row: t.ID}, nil
+}
+
+// addUnder falls back to a top-level row when the parent is gone, so an add queued offline survives it.
+func addUnder(p *domain.Project, op Op, kind string) (domain.Task, error) {
 	cat := op.Cat
-	f := TaskFields{Title: op.Title, ParentID: op.Parent, ID: op.New}
+	f := TaskFields{Kind: kind, Title: op.Title, ParentID: op.Parent, ID: op.New}
 	if f.ParentID != "" {
 		if ci, _, err := LocateTask(p, f.ParentID); err == nil {
 			cat = p.Categories[ci].ID
@@ -241,14 +249,10 @@ func addTask(p *domain.Project, op Op) (Outcome, error) {
 			f.ParentID = ""
 		}
 	}
-	t, err := CreateTask(p, cat, f)
-	if err != nil {
-		return Outcome{Row: op.New}, err
-	}
-	return Outcome{Msg: "Added " + quote(t.Title), Row: t.ID}, nil
+	return CreateTask(p, cat, f)
 }
 
-// insertRow puts the row below the block of op.IDs[0], or first in op.Cat without one or once it is gone.
+// insertRow puts the row below the block of op.IDs[0], or first in op.Cat without one or once it is gone; a note with op.Parent lands last under it.
 func insertRow(kind string) applier {
 	return func(p *domain.Project, op Op) (Outcome, error) {
 		f := TaskFields{Kind: kind, Title: op.Title, ID: op.New}
@@ -256,7 +260,9 @@ func insertRow(kind string) applier {
 			t   domain.Task
 			err error
 		)
-		if _, cat, lookup := oneTask(p, op.IDs); lookup == nil {
+		if kind == domain.KindNote && op.Parent != "" {
+			t, err = addUnder(p, op, kind)
+		} else if _, cat, lookup := oneTask(p, op.IDs); lookup == nil {
 			t, err = CreateTaskAfter(p, cat, f, op.IDs[0])
 		} else {
 			t, err = CreateTaskAtTop(p, op.Cat, f)
