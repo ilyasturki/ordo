@@ -43,7 +43,7 @@ test('j and k walk the rows, enter opens the task beside them and esc comes back
 	await page.keyboard.press('Escape');
 });
 
-test('a, o, - and A add below the cursor; x and space cycle; d deletes; u and ctrl+r undo and redo', async ({ page, app }) => {
+test('a, -, _ and A add below the cursor; x and space cycle; d deletes; u and ctrl+r undo and redo', async ({ page, app }) => {
 	await withFerry(page, app());
 	await page.keyboard.press('j');
 	await page.keyboard.press('j');
@@ -56,11 +56,11 @@ test('a, o, - and A add below the cursor; x and space cycle; d deletes; u and ct
 	await expect.poll(async () => (await titles(page)).slice(0, 2)).toEqual(['Shell completions for fish', 'Bash completions']);
 	await expect(cursor(page)).toContainText('Bash completions');
 
-	await page.keyboard.press('o');
+	await page.keyboard.press('-');
 	await page.getByRole('textbox', { name: 'Note' }).fill('zsh too?');
 	await page.keyboard.press('Enter');
 	await closed(page);
-	await page.keyboard.press('-');
+	await page.keyboard.press('_');
 	await expect(page.getByRole('textbox', { name: 'Separator label' })).toBeFocused();
 	await page.keyboard.press('Enter');
 	await closed(page);

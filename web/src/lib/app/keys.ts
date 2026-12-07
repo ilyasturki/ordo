@@ -23,8 +23,8 @@ export const keyHelp: [string, [string, string][]][] = [
 		[
 			['enter / e', 'open and edit'],
 			['a', 'add a task below'],
-			['o / _', 'add a note'],
-			['-', 'add a separator'],
+			['- / o', 'add a note'],
+			['_', 'add a separator'],
 			['A', 'add a category'],
 			['space / x', 'cycle status'],
 			['h / l', 'priority down / up'],
@@ -132,7 +132,7 @@ function run(key: string, ctx: KeyContext): boolean {
 		case '-': {
 			const cat = catOf();
 			if (!cat) return false;
-			ui.sheet = { kind: 'line', pid, cat, after: task?.task.id, type: key === '-' ? 'separator' : 'note' };
+			ui.sheet = { kind: 'line', pid, cat, after: task?.task.id, type: key === '_' ? 'separator' : 'note' };
 			return true;
 		}
 		case 'A':

@@ -16,7 +16,7 @@ Show
 # Land on the first task, drop a labeled separator below it.
 Type "j"
 Sleep 200ms
-Type "-"
+Type "_"
 Sleep 300ms
 Enter
 Sleep 200ms

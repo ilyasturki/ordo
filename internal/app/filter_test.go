@@ -427,7 +427,7 @@ func TestPeekEndsOnFilterChangeUndoRedoAndReload(t *testing.T) {
 
 func TestHiddenRowRefusesRowActions(t *testing.T) {
 	for _, keys := range [][]string{
-		{"d"}, {"y"}, {"Y"}, {"p"}, {"x"}, {"e"}, {"ctrl+t"}, {"v"}, {"-"},
+		{"d"}, {"y"}, {"Y"}, {"p"}, {"x"}, {"e"}, {"ctrl+t"}, {"v"}, {"-"}, {"_"},
 		{"J"}, {"K"}, {">"}, {"<"}, {"m"}, {"h"}, {"l"}, {"t"}, {"T"},
 		{"shift+space"}, {"shift+enter"}, {"g", "t"}, {"g", "x"}, {"g", "y"},
 	} {

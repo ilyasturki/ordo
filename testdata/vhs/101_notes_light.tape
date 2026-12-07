@@ -18,13 +18,13 @@ Type "zd"
 Sleep 300ms
 Type "j"
 Sleep 200ms
-Type "-"
+Type "_"
 Sleep 200ms
 Enter
 Type "Next up"
 Enter
 Sleep 300ms
-Type "_"
+Type "-"
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/101_note_editor_light.png"
 Type "Ask Sam before merging the dashboard: the reports page still reads the old totals, and the export needs the same fix before Friday's release."

@@ -51,8 +51,8 @@ func TestAddNoteBelowTheBlock(t *testing.T) {
 	require.True(t, m.selectRow("t1a"))
 	depth := m.ui.History.UndoDepth()
 
-	m, _ = pressKeys(m, "_")
-	require.True(t, m.ui.Modes.IsEdit(), "_ opens the note's editor at once")
+	m, _ = pressKeys(m, "-")
+	require.True(t, m.ui.Modes.IsEdit(), "- opens the note's editor at once")
 	assert.Contains(t, ansi.Strip(m.View().Content), "Enter note text...")
 	m, _ = pressKeys(m, "c", "a", "l", "l", "enter")
 
@@ -68,7 +68,7 @@ func TestAddNoteBelowTheBlock(t *testing.T) {
 	assert.Len(t, m.project.Categories[0].Tasks, 4)
 }
 
-func TestOAddsANoteLikeUnderscore(t *testing.T) {
+func TestOAddsANoteLikeDash(t *testing.T) {
 	m := newTestModel(t, noteProject())
 	require.True(t, m.selectRow("t1a"))
 
@@ -88,7 +88,7 @@ func TestAddNoteLeftEmptyIsDropped(t *testing.T) {
 			m := newTestModel(t, noteProject())
 			require.True(t, m.selectRow("t2"))
 			depth := m.ui.History.UndoDepth()
-			m, _ = pressKeys(m, "_", " ", key)
+			m, _ = pressKeys(m, "-", " ", key)
 			assert.Len(t, m.project.Categories[0].Tasks, 4)
 			assert.Equal(t, depth, m.ui.History.UndoDepth())
 			assert.True(t, m.ui.Modes.IsNormal())

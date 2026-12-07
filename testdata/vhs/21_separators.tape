@@ -17,7 +17,7 @@ Type "j"
 Sleep 300ms
 
 # Insert a bare separator below the cursor (instant, no editor).
-Type "-"
+Type "_"
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/21_bare_separator.png"
 

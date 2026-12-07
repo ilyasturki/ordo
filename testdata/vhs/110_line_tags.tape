@@ -15,7 +15,7 @@ Show
 # A labelled separator below the first task, and t marks it like a task.
 Type "j"
 Sleep 200ms
-Type "-"
+Type "_"
 Sleep 200ms
 Enter
 Type "Next up"
@@ -25,7 +25,7 @@ Type "t"
 Sleep 300ms
 
 # A note below it, and T picks its mark.
-Type "_"
+Type "-"
 Sleep 300ms
 Type "Check the old totals first"
 Enter

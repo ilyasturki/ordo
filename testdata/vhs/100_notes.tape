@@ -17,15 +17,15 @@ Type "zd"
 Sleep 300ms
 Type "j"
 Sleep 200ms
-Type "-"
+Type "_"
 Sleep 200ms
 Enter
 Type "Next up"
 Enter
 Sleep 300ms
 
-# _ adds a note below the cursor and opens its editor at once.
-Type "_"
+# - adds a note below the cursor and opens its editor at once.
+Type "-"
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/100_note_editor.png"
 

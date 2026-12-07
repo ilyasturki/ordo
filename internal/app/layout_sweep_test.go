@@ -165,6 +165,7 @@ func TestLayoutSweep_CursorStaysOnScreen(t *testing.T) {
 		keys("a", typed("New"), "enter"),
 		keys("G", "o", "N", "enter"),
 		keys("a", "esc"),
+		keys("_", "esc"),
 		keys("-", "esc"),
 		keys("enter", typed(" and some more words to wrap the title over two rows or more"), "enter"),
 		keys("y", "p"),

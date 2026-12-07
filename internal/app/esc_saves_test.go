@@ -65,7 +65,7 @@ func TestEscWhileAdding_AnEmptyRowGoes(t *testing.T) {
 func TestEscWhileAddingANote_KeepsIt(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	selectFirstTask(m)
-	m = pressAll(m, "_")
+	m = pressAll(m, "-")
 	require.True(t, m.ui.Modes.IsEdit())
 	typeText(m, "remember the ferry")
 
@@ -84,7 +84,7 @@ func TestEscWhileAddingANote_KeepsIt(t *testing.T) {
 func TestEscInSeparatorLabel_Saves(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	selectFirstTask(m)
-	m = pressAll(m, "-")
+	m = pressAll(m, "_")
 	require.True(t, m.ui.Modes.IsNormal())
 	m = pressAll(m, "enter")
 	require.True(t, m.ui.Modes.IsEdit())

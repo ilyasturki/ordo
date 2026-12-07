@@ -16,7 +16,7 @@ Show
 # The tagged separator and note of 110_line_tags on a light theme.
 Type "j"
 Sleep 200ms
-Type "-"
+Type "_"
 Sleep 200ms
 Enter
 Type "Next up"
@@ -24,7 +24,7 @@ Enter
 Sleep 300ms
 Type "t"
 Sleep 300ms
-Type "_"
+Type "-"
 Sleep 300ms
 Type "Check the old totals first"
 Enter

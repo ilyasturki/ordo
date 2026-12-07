@@ -143,25 +143,25 @@ func TestAddLineUnderAFilterWhenItWouldShow(t *testing.T) {
 	m.rebuildPositions()
 
 	require.True(t, m.selectRow("t1"))
-	m, _ = pressKeys(m, "-")
+	m, _ = pressKeys(m, "_")
 	assert.Equal(t, "Clear the filter to add a separator here", m.ui.Screen.StatusMsg, "no shown task would follow it")
 	assert.Len(t, m.project.Categories[0].Tasks, 8)
 
 	depth := m.ui.History.UndoDepth()
 	require.True(t, m.selectRow("s2"))
-	m, _ = pressKeys(m, "-")
+	m, _ = pressKeys(m, "_")
 	require.Len(t, m.project.Categories[0].Tasks, 9, "t3 follows it")
 	assert.True(t, m.project.Categories[0].Tasks[5].IsSeparator())
 	assert.Equal(t, depth+1, m.ui.History.UndoDepth())
 	assert.Equal(t, "separator:"+m.project.Categories[0].Tasks[5].ID, cursorItem(t, m))
 
 	require.True(t, m.selectRow("t3"))
-	m, _ = pressKeys(m, "_", "o", "k", "enter")
+	m, _ = pressKeys(m, "-", "o", "k", "enter")
 	assert.Equal(t, "ok", m.project.Categories[0].Tasks[7].Title, "a note in a shown section")
 	assert.True(t, m.project.Categories[0].Tasks[7].IsNote())
 
 	require.True(t, m.selectRow("t4"))
-	m, _ = pressKeys(m, "_")
+	m, _ = pressKeys(m, "-")
 	assert.True(t, m.ui.Modes.IsEdit())
 }
 
