@@ -247,7 +247,11 @@ fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> 
     var tag by rememberSaveable { mutableStateOf("") }
     var after by rememberSaveable { mutableStateOf("") }
     val pid = entry.id
-    val hidden = categories.firstOrNull { it.id == cat }?.let { !filter.taskVisible(Task(id = "", priority = priority, tagColor = tag), it) } == true
+    // A new task lands last in its category, in the section of its last separator.
+    val hidden = categories.firstOrNull { it.id == cat }?.let {
+        !filter.taskVisible(Task(id = "", priority = priority, tagColor = tag), it) ||
+            !filter.sectionVisible(it.tasks.lastOrNull { t -> t.separator }?.id.orEmpty())
+    } == true
     var left by rememberSaveable { mutableStateOf(false) }
     // A sheet recreated after its leaving save landed opens empty.
     LaunchedEffect(Unit) {
@@ -430,6 +434,20 @@ fun FilterSheet(project: Project, filter: Filter, onChange: (Filter) -> Unit, on
                         val parent = project.categories.firstOrNull { it.id == c.parentId }
                         Toggle(parent?.let { "${it.name} › ${c.name}" } ?: c.name, c.id in filter.categories) {
                             onChange(filter.copy(off = false, categories = filter.categories.flip(c.id)))
+                        }
+                    }
+                }
+            }
+            val separators = project.categories.flatMap { c -> c.tasks.filter { it.separator }.map { it to c } }
+            if (separators.isNotEmpty()) {
+                val across = separators.distinctBy { it.second.id }.size > 1
+                Section("Section") {
+                    for ((t, c) in separators) {
+                        val name = t.title.ifEmpty { "Separator" }
+                        val parent = project.categories.firstOrNull { it.id == c.parentId }
+                        val path = parent?.let { "${it.name} › ${c.name}" } ?: c.name
+                        Toggle(if (across) "$path · $name" else name, t.id in filter.sections) {
+                            onChange(filter.copy(off = false, sections = filter.sections.flip(t.id)))
                         }
                     }
                 }

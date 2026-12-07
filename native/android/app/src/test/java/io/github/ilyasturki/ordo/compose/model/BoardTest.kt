@@ -246,6 +246,29 @@ class BoardTest {
     }
 
     @Test
+    fun aSectionFilterShowsOnlyTheRowsUnderTheListedSeparators() {
+        assertEquals("rows above the first separator belong to no section", listOf("s1", "n1", "t2"), shown(sections(), Filter(sections = setOf("s1"))))
+        assertEquals(listOf("s1", "n1", "t2", "s3", "t4"), shown(sections(), Filter(sections = setOf("s1", "s3"))))
+        assertEquals("ANDed with the statuses", listOf("s2", "t3", "n2"), shown(sections(), Filter(statuses = setOf(Status.TODO), sections = setOf("s1", "s2"))))
+        assertEquals("off shows all", 10, shown(sections(), Filter(sections = setOf("s1"), off = true)).size)
+    }
+
+    @Test
+    fun underASectionFilterEverySeparatorStillDraws() {
+        assertEquals(
+            listOf("# A", "s1", "n1", "t2", "[s2 · 2]", "s4", "(1 hidden)", "# B", "[s3 · 1]"),
+            shape(Board.lines(sections(), Filter(sections = setOf("s1")))),
+        )
+    }
+
+    @Test
+    fun aSectionGoneFromTheProjectIsPruned() {
+        val f = Filter(sections = setOf("s1", "gone"))
+        assertEquals(setOf("s1"), f.pruned(sections()).sections)
+        assertTrue(Filter(sections = setOf("gone")).hasValues)
+    }
+
+    @Test
     fun linesAddedInARowKeepTheirOrder() {
         val b = sections().categories[1]
         assertEquals("the first goes first", "", Board.lineAfter(b, ""))

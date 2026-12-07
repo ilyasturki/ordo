@@ -209,9 +209,11 @@ object Board {
 
     fun shownRows(cat: Category, filter: Filter, held: Set<String> = emptySet()): BooleanArray {
         val tasks = cat.tasks
+        var section = ""
         val shown = BooleanArray(tasks.size) { i ->
             val t = tasks[i]
-            t.id in held || if (t.line) filter.lineMatches(t, cat) else filter.taskVisible(t, cat)
+            if (t.separator) section = t.id
+            t.id in held || filter.sectionVisible(section) && if (t.line) filter.lineMatches(t, cat) else filter.taskVisible(t, cat)
         }
         // A line shows with a task of its section, from a separator to the next or the category's end (internal/app/sync.go showSections).
         var start = 0

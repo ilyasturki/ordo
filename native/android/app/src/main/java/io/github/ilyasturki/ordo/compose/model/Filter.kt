@@ -30,9 +30,11 @@ data class Filter(
     @Serializable(with = Buckets::class) val priorities: Set<String> = emptySet(),
     val categories: Set<String> = emptySet(),
     @Serializable(with = Buckets::class) val tags: Set<String> = emptySet(),
+    // Separator IDs: a row shows only inside a listed section.
+    val sections: Set<String> = emptySet(),
 ) {
     val hasValues: Boolean
-        get() = statuses.isNotEmpty() || priorities.isNotEmpty() || categories.isNotEmpty() || tags.isNotEmpty()
+        get() = statuses.isNotEmpty() || priorities.isNotEmpty() || categories.isNotEmpty() || tags.isNotEmpty() || sections.isNotEmpty()
 
     val active: Boolean get() = hasValues && !off
 
@@ -56,9 +58,14 @@ data class Filter(
         return line.tagColor != "" && Tags.dot(line.tagColor) in tags
     }
 
+    // Whether the section a row stands in, by its separator's ID or "" above the first, is one the filter keeps.
+    fun sectionVisible(section: String): Boolean = !active || sections.isEmpty() || section in sections
+
     fun pruned(project: Project): Filter {
         val ids = project.categories.mapTo(HashSet()) { it.id }
-        return if (categories.all { it in ids }) this else copy(categories = categories.filterTo(HashSet()) { it in ids })
+        val rows = project.categories.flatMapTo(HashSet()) { c -> c.tasks.map { it.id } }
+        if (categories.all { it in ids } && sections.all { it in rows }) return this
+        return copy(categories = categories.filterTo(HashSet()) { it in ids }, sections = sections.filterTo(HashSet()) { it in rows })
     }
 
     companion object {

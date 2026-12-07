@@ -30,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -343,6 +344,21 @@ class AppTest : AppFixture() {
         }
         val research = engine.state.value.project(PID)!!.project.categories.first { it.name == "Research" }
         assertEquals(listOf("TEST One", "TEST Two"), research.tasks.take(2).map { it.title })
+    }
+
+    @Test
+    fun theSectionRowKeepsTheRowsUnderASeparator() {
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Filter"), 20_000)
+        compose.onNodeWithContentDescription("Filter").performClick()
+        val inSheet = hasAnyAncestor(hasAnyDescendant(hasContentDescription("Filter on")))
+        compose.onNode(hasText("Later") and hasClickAction() and inSheet).performScrollTo().performClick()
+        val later = task("Later")!!.id
+        compose.waitUntil(20_000) { engine.state.value.views[PID]?.filter == Filter(sections = setOf(later)) }
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitUntilDoesNotExist(hasText("Drag to reorder"), 20_000)
+        scrollTo("Recurring tasks")
+        compose.onNodeWithText("Recurring tasks").assertIsDisplayed()
+        compose.onNodeWithText("Compare htmx and plain fetch").assertDoesNotExist()
     }
 
     @Test
