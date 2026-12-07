@@ -72,6 +72,7 @@ func TestUndoPutsBackWhatAnOpChanged(t *testing.T) {
 		{"attach to a note", operations.Op{Action: "task.attach", IDs: ids("m"), Lines: []string{"![shot](attachments/0123456789abcdef0123456789abcdef.png)"}}, 1},
 		{"a described task to a note", operations.Op{Action: "task.kind", IDs: ids("a"), Value: domain.KindNote}, 2},
 		{"description", operations.Op{Action: "task.description", IDs: ids("a"), Text: "new notes\n", Base: "notes"}, 1},
+		{"swap title and description", operations.Op{Action: "task.swap", IDs: ids("a")}, 1},
 		{"attach", operations.Op{Action: "task.attach", IDs: ids("a"), Lines: []string{"![shot](attachments/0123456789abcdef0123456789abcdef.png)"}}, 1},
 		{"status of a mixed selection", operations.Op{Action: "status.set", IDs: ids("a", "c", "s", "b1", "x"), Value: domain.StatusCancelled}, 2},
 		{"status cycle", operations.Op{Action: "status.cycle", IDs: ids("c")}, 1},

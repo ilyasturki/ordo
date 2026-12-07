@@ -114,6 +114,8 @@ var normalBindings = []keyBinding{
 	// Shift+Enter reaches this action regardless of terminal encoding.
 	{keys: []string{"shift+enter", "alt+enter"}, display: "shift+enter", desc: "edit description", section: sectionTasks,
 		action: func(m *model) tea.Cmd { return m.editOrFocusDescription() }},
+	{keys: []string{"s"}, prefix: 'g', display: "gs", desc: "swap title and description", section: sectionTasks,
+		action: void((*model).swapTitleAndDescription)},
 	{keys: []string{"e"}, desc: "edit in your $EDITOR", section: sectionTasks,
 		action: func(m *model) tea.Cmd { return m.startExternalEdit() }},
 	{keys: []string{"space"}, display: "space / ⇧space", desc: "cycle status forward / back", section: sectionTasks,

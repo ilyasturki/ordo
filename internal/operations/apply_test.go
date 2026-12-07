@@ -47,6 +47,7 @@ func TestReplayingAnOpChangesNothingMore(t *testing.T) {
 		{Action: "note.add", New: "n5", Cat: "c1", IDs: []string{"b1"}, Title: "ask first"},
 		{Action: "task.title", IDs: []string{"a"}, Title: "renamed", Base: "a"},
 		{Action: "task.description", IDs: []string{"a"}, Text: "details", Base: ""},
+		{Action: "task.text", IDs: []string{"a"}, Title: "details", Text: "a", Base: ""},
 		{Action: "task.attach", IDs: []string{"a"}, Lines: []string{"![shot](attachments/0123456789abcdef0123456789abcdef.png)"}},
 		{Action: "status.set", IDs: []string{"a", "c"}, Value: domain.StatusCompleted},
 		{Action: "priority.set", IDs: []string{"a"}, Value: domain.PriorityHigh},

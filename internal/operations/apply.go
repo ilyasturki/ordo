@@ -61,6 +61,8 @@ var appliers = map[string]applier{
 	"note.add":         insertRow(domain.KindNote),
 	"task.title":       editTitle,
 	"task.description": editDescription,
+	"task.swap":        swapText,
+	"task.text":        setText,
 	"task.attach":      attachLines,
 	"task.delete":      deleteRows,
 	"status.cycle":     cycleStatus,
@@ -84,7 +86,7 @@ var appliers = map[string]applier{
 	"project.group":    setGroup,
 }
 
-var gestures = map[string]bool{"version.next": true, "status.cycle": true, "task.shift": true, "task.nest": true, "task.unnest": true}
+var gestures = map[string]bool{"version.next": true, "status.cycle": true, "task.shift": true, "task.nest": true, "task.unnest": true, "task.swap": true}
 
 // Replayable reports whether an op can wait in a queue and land later as it is. A gesture
 // steps from the state it was made on, so it travels as the op Perform returns instead.
@@ -136,6 +138,10 @@ func PerformIn(p *domain.Project, op Op, v View) (Outcome, Op, error) {
 			op.New = id
 		}
 	}
+	var base string
+	if t, _, err := oneTask(p, op.IDs); err == nil && op.Action == "task.swap" {
+		base = t.Description
+	}
 	out, err := applyIn(p, op, v)
 	if err != nil {
 		return out, Op{}, err
@@ -150,6 +156,12 @@ func PerformIn(p *domain.Project, op Op, v View) (Outcome, Op, error) {
 		return out, Op{Action: "category.add", New: cat.ID, Parent: cat.ParentID, Title: cat.Name, Before: nextCategory(p.Categories, ci)}, nil
 	case "status.cycle":
 		return out, Op{Action: "status.set", IDs: op.IDs, Value: realTasks(p, op.IDs)[0].Status}, nil
+	case "task.swap":
+		t, _, err := oneTask(p, op.IDs)
+		if err != nil {
+			return out, Op{}, err
+		}
+		return out, Op{Action: "task.text", IDs: op.IDs[:1], Title: t.Title, Text: t.Description, Base: base}, nil
 	case "task.nest", "task.unnest", "task.shift":
 		ci, lo, hi, err := TaskRun(p, op.IDs)
 		if err != nil {
@@ -290,6 +302,59 @@ func editDescription(p *domain.Project, op Op) (Outcome, error) {
 		return Outcome{}, &Conflict{Theirs: t.Description}
 	}
 	if _, err := UpdateTask(p, cat, t.ID, TaskUpdate{Description: &desc}); err != nil {
+		return Outcome{}, err
+	}
+	return Outcome{Saved: true}, nil
+}
+
+// SwappedText is t's title and description exchanged: the description's first line becomes the
+// title, and the old title heads what remains of the description.
+func SwappedText(t domain.Task) (title, desc string, err error) {
+	if t.IsSeparator() {
+		return "", "", refuse("A separator has no description")
+	}
+	lines := strings.Split(trimText(t.Description), "\n")
+	for i, line := range lines {
+		if title = strings.TrimSpace(line); title != "" {
+			lines = lines[i+1:]
+			break
+		}
+	}
+	if title == "" {
+		return "", "", refuse("No description to swap with the title")
+	}
+	return title, strings.Join(append([]string{t.Title}, lines...), "\n"), nil
+}
+
+func swapText(p *domain.Project, op Op) (Outcome, error) {
+	t, cat, err := oneTask(p, op.IDs)
+	if err != nil {
+		return Outcome{}, err
+	}
+	title, desc, err := SwappedText(*t)
+	if err != nil {
+		return Outcome{}, err
+	}
+	if _, err := UpdateTask(p, cat, t.ID, TaskUpdate{Title: &title, Description: &desc}); err != nil {
+		return Outcome{}, err
+	}
+	return Outcome{Msg: "Swapped the title and the description"}, nil
+}
+
+// setText sets a row's title and description together, if the file's title is still base.
+func setText(p *domain.Project, op Op) (Outcome, error) {
+	t, cat, err := oneTask(p, op.IDs)
+	if err != nil {
+		return Outcome{}, err
+	}
+	title, desc := strings.TrimSpace(op.Title), trimText(op.Text)
+	if title == t.Title && desc == trimText(t.Description) {
+		return Outcome{Saved: true}, ErrNoChange
+	}
+	if trimText(t.Description) != trimText(op.Base) {
+		return Outcome{}, &Conflict{Theirs: t.Description}
+	}
+	if _, err := UpdateTask(p, cat, t.ID, TaskUpdate{Title: &title, Description: &desc}); err != nil {
 		return Outcome{}, err
 	}
 	return Outcome{Saved: true}, nil

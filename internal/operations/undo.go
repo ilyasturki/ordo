@@ -18,7 +18,7 @@ func Undo(before, after domain.Project, op Op) []Op {
 		if op.New != "" {
 			return []Op{{Action: "task.delete", IDs: []string{op.New}}}
 		}
-	case "task.title", "task.description", "task.attach":
+	case "task.title", "task.description", "task.attach", "task.text":
 		return undoText(before, after, op)
 	case "status.set", "priority.set", "tag.set":
 		return undoValues(before, after, op)
@@ -88,6 +88,9 @@ func undoText(before, after domain.Project, op Op) []Op {
 	now, isThere := rowOf(&after, id)
 	if !wasThere || !isThere {
 		return nil
+	}
+	if op.Action == "task.text" {
+		return []Op{{Action: "task.text", IDs: []string{id}, Title: old.Title, Text: old.Description, Base: now.Description}}
 	}
 	if op.Action == "task.title" {
 		return []Op{{Action: "task.title", IDs: []string{id}, Title: old.Title, Base: now.Title}}

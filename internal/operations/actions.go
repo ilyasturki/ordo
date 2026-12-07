@@ -25,6 +25,7 @@ var Actions = []Action{
 	{"task.title", "Edit title", Both},
 	{"task.description", "Edit description", Both},
 	{"task.split", "Move the rest of the title to the description", TUI},
+	{"task.swap", "Swap the title and the description", Both},
 	{"task.attach", "Attach image", Both},
 	{"task.delete", "Delete", Both},
 	{"status.cycle", "Cycle status", Both},

@@ -73,6 +73,7 @@ An op names its rows by ID and says where they end up, never how far they moved,
 | `note.add` | `new`, `cat`, `ids`, `title` | The same, for a note reading `title`, which can't be empty. |
 | `task.title` | `ids`, `title`, `base` | Sets the title, if the file's title is still `base`. |
 | `task.description` | `ids`, `text`, `base` | Sets the details of a task or a note, if the file's details are still `base`. A server from before 0.16 refuses it on a note. |
+| `task.text` | `ids`, `title`, `text`, `base` | Sets the title and the details of a task or a note together, if the file's details are still `base`: what a swap of the two landed on. |
 | `task.attach` | `ids`, `lines` | Appends the image lines the details of a task or a note don't hold yet. |
 | `task.delete` | `ids`, `keep` | Deletes the rows with their subtasks, or frees the subtasks with `keep`. |
 | `status.set` | `ids`, `value` | `todo`, `in_progress`, `completed` or `cancelled`. |
@@ -99,7 +100,7 @@ An op names its rows by ID and says where they end up, never how far they moved,
 
 `category.restore` takes `cats` as the Category objects of [file-format.md](file-format.md#category) and checks them like a file it imports. It skips the categories and rows the project holds again, drops a missing parent and lands top-level, and puts a missing `before` last. A name a sibling already has is `refused`.
 
-`status.cycle`, `task.shift`, `task.nest` and `task.unnest` step from the state they were made on, so the server refuses them from a queue. The client runs them on its copy and queues the `status.set` or `task.place` that describes where they landed; `operations.Perform` returns that op.
+`status.cycle`, `task.shift`, `task.nest`, `task.unnest` and `task.swap` step from the state they were made on, so the server refuses them from a queue. The client runs them on its copy and queues the `status.set`, `task.place` or `task.text` that describes where they landed; `operations.Perform` returns that op. `task.swap` makes the first line of the details the title, and the old title the first line of the details, and is `refused` when the details are empty.
 
 Undoing an edit queues more ops: `operations.Undo` lists the ones that put back what an applied op changed, from the project before and after it, and the client runs and queues them like any edit.
 
