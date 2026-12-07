@@ -55,7 +55,13 @@
 	{:else if isNote(t)}
 		<a {href} onclick={onOpen} class="flex min-h-12 min-w-0 flex-1 items-start rounded-lg pr-3 outline-primary focus-visible:outline-2">
 			<span class="grid size-12 shrink-0 place-items-center" aria-label="Note"><span class="h-0.5 w-2.5 rounded-full bg-on-surface-variant"></span></span>
-			<span class="text-body-medium min-w-0 flex-1 py-3.5 break-words whitespace-pre-line text-on-surface-variant">{t.title}</span>
+			<span class="text-body-medium min-w-0 flex-1 py-3.5 break-words text-on-surface-variant">
+				<span class="block whitespace-pre-line">{t.title}</span>
+				{#if row.preview}
+					<span class="line-clamp-2 whitespace-pre-line">{row.preview}</span>
+				{/if}
+				{#if row.images > 0}<span class="mt-1.5 flex"><Chip label={String(row.images)} icon="image" /></span>{/if}
+			</span>
 			{#if tag}<span class="grid h-12 place-items-center"><TagDot color={tag} /></span>{/if}
 		</a>
 	{:else}

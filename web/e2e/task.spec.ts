@@ -89,6 +89,31 @@ test('a task turns into a note and back from its menu, with an Undo', async ({ p
 	await expect(pane(page).getByRole('button', { name: 'Mark done' })).toBeVisible();
 });
 
+test('a note keeps its description from the task it was, and takes another and an image', async ({ page, app }, info) => {
+	await withFerry(page, app());
+	await taskLink(page, 'Shell completions').click();
+	const description = pane(page).getByRole('textbox', { name: 'Description' });
+	await description.fill('Said Sam');
+	await description.blur();
+	await pane(page).getByRole('button', { name: 'More' }).click();
+	await page.getByRole('menuitem', { name: 'Turn into note' }).click();
+	await expect(page.getByRole('status')).toContainText('Turned into a note');
+	await expect(pane(page).getByRole('button', { name: 'Mark done' })).toBeHidden();
+	await expect(description).toHaveValue('Said Sam');
+
+	await description.fill('Said Sam, twice');
+	await description.blur();
+	const chooser = page.waitForEvent('filechooser');
+	await pane(page).getByRole('button', { name: 'Add an image' }).click();
+	await (await chooser).setFiles({ name: 'fish prompt.png', mimeType: 'image/png', buffer: png });
+	await expect(pane(page).getByRole('img', { name: 'fish prompt' })).toBeVisible();
+	await shoot(page, 'note-description', info.project.name);
+
+	await page.reload();
+	await expect(description).toHaveValue('Said Sam, twice');
+	if (!phone(info)) await expect(page.getByRole('list', { name: 'ferry' })).toContainText('Said Sam, twice');
+});
+
 test('a task moves to another category, up and down, and deletes with an Undo', async ({ page, app }, info) => {
 	await withFerry(page, app());
 	await taskLink(page, 'Page long output').click();

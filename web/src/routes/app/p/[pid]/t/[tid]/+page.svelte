@@ -178,7 +178,7 @@
 
 	const parent = $derived(task?.parent_id && cat ? cat.tasks.find((t) => t.id === task.parent_id) : undefined);
 	const children = $derived(task && cat && !task.parent_id && !isLine(task) ? cat.tasks.filter((t) => t.parent_id === task.id) : []);
-	const images = $derived(task && !isLine(task) ? refs(task.description) : []);
+	const images = $derived(task && !isSeparator(task) ? refs(task.description) : []);
 	const done = $derived(task ? finished(task) : false);
 	const statusSet = $derived(task?.status === 'in_progress' || task?.status === 'cancelled');
 </script>
@@ -202,7 +202,7 @@
 				</button>
 			</span>
 			<span class="flex-1"></span>
-			{#if !isLine(task)}
+			{#if !isSeparator(task)}
 				<IconButton icon="addPhoto" label="Add an image" onclick={() => picker?.click()} />
 				<input bind:this={picker} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple class="hidden" onchange={(e) => attach(e.currentTarget.files)} />
 			{/if}
@@ -276,7 +276,7 @@
 					done && 'line-through'
 				]}
 			></textarea>
-			{#if !isLine(task)}
+			{#if !isSeparator(task)}
 				<textarea
 					bind:value={details}
 					use:autosize={details}
