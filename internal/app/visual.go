@@ -1,8 +1,8 @@
 package app
 
 import (
-	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -110,17 +110,14 @@ func (m model) inVisualDomain(p selection.Position) bool {
 	return m.ui.Visual.Kind == selection.FocusTask && p.Kind == selection.FocusCategory && m.ui.Fold.IsFolded(p.ID)
 }
 
-// foldedCategoryRows lists the rows of the category at i and of its
-// sub-categories, as the filter shows them.
+// foldedCategoryRows lists the rows of the category at i, as the filter shows them.
 func (m model) foldedCategoryRows(i int) []domain.Task {
-	cats := m.project.Categories
+	c := m.project.Categories[i]
+	shown := shownRows(c, &m.ui.Filter, nil)
 	var rows []domain.Task
-	for _, c := range cats[i:domain.BlockEnd(cats, i)] {
-		shown := shownRows(c, &m.ui.Filter, nil)
-		for j, t := range c.Tasks {
-			if shown[j] {
-				rows = append(rows, t)
-			}
+	for j, t := range c.Tasks {
+		if shown[j] {
+			rows = append(rows, t)
 		}
 	}
 	return rows
@@ -446,18 +443,12 @@ func markdownItem(task domain.Task, checkboxes bool) string {
 
 func (m model) visualCategoryText(selPositions []selection.Position, checkboxes bool) string {
 	cats := m.visualCategoryRows(selPositions)
-	picked := make(map[string]bool, len(cats))
-	for _, c := range cats {
-		picked[c.ID] = true
-	}
 	lines := make([]string, 0, len(cats))
 	for _, c := range cats {
 		i, _ := m.project.FindCategoryByID(c.ID)
 		switch {
 		case checkboxes:
 			lines = append(lines, "## "+export.CategoryHeading(m.project, i))
-		case c.ParentID != "" && picked[c.ParentID]:
-			lines = append(lines, "  - "+c.Name)
 		default:
 			lines = append(lines, "- "+c.Name)
 		}
@@ -491,11 +482,9 @@ func (m model) visualCategoryRows(selPositions []selection.Position) []domain.Ca
 	seen := make(map[string]bool)
 	var rows []domain.Category
 	for _, pos := range selPositions {
-		for _, c := range cats[pos.CategoryIndex:domain.BlockEnd(cats, pos.CategoryIndex)] {
-			if !seen[c.ID] {
-				seen[c.ID] = true
-				rows = append(rows, c)
-			}
+		if c := cats[pos.CategoryIndex]; !seen[c.ID] {
+			seen[c.ID] = true
+			rows = append(rows, c)
 		}
 	}
 	return rows
@@ -676,7 +665,7 @@ func (m *model) visualTaskIDs() []string {
 	return ids
 }
 
-// visualCategoryRun returns the selected categories' sibling blocks as [lo, hi); refusals go to the status line.
+// visualCategoryRun returns the selected categories as [lo, hi); a refusal goes to the status line.
 func (m *model) visualCategoryRun() (lo, hi int, ok bool) {
 	selPositions := m.visualSelectedPositions()
 	if len(selPositions) == 0 {
@@ -686,13 +675,9 @@ func (m *model) visualCategoryRun() (lo, hi int, ok bool) {
 	for _, p := range selPositions {
 		idxs = append(idxs, p.CategoryIndex)
 	}
-	lo, hi, err := domain.CoverBlocks(m.project.Categories, idxs)
-	switch {
-	case errors.Is(err, domain.ErrNotContiguous):
+	lo, hi = slices.Min(idxs), slices.Max(idxs)+1
+	if hi-lo != len(idxs) {
 		m.ui.Screen.StatusMsg = "Can't: selection isn't contiguous (rows hidden by filter)"
-		return 0, 0, false
-	case err != nil:
-		m.ui.Screen.StatusMsg = "Can't: the selection mixes levels"
 		return 0, 0, false
 	}
 	return lo, hi, true

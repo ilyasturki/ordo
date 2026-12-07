@@ -83,13 +83,23 @@ func (m model) isCategoryCut(categoryID string) bool {
 	return false
 }
 
-// A paste moves a cut parent with the children it has then, so one nested since the cut is cut too.
+// A paste moves a cut row with the rows it holds then, so one nested since the cut is cut too.
 func (m model) taskRowCut(t domain.Task) bool {
-	return m.isTaskCut(t.ID) || m.isTaskCut(t.ParentID)
+	if !m.ui.Clipboard.IsCut || len(m.ui.Clipboard.TaskIDs) == 0 {
+		return false
+	}
+	for !m.isTaskCut(t.ID) {
+		parent := m.taskByID(t.ParentID)
+		if t.ParentID == "" || parent == nil {
+			return false
+		}
+		t = *parent
+	}
+	return true
 }
 
 func (m model) categoryRowCut(c domain.Category) bool {
-	return m.isCategoryCut(c.ID) || m.isCategoryCut(c.ParentID)
+	return m.isCategoryCut(c.ID)
 }
 
 const (

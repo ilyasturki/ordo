@@ -26,7 +26,7 @@ func newCategoriesCmd() *cobra.Command {
 	return cmd
 }
 
-const categoryIdentifierHelp = "The <category> argument accepts a category name, a path parent/name for a sub-category, or an ID (full or 4+ char prefix)."
+const categoryIdentifierHelp = "The <category> argument accepts a category name or an ID (full or 4+ char prefix)."
 
 func newCategoryCmd() *cobra.Command {
 	cmd := &cobra.Command{
@@ -71,24 +71,16 @@ func newCategoryAddCmd() *cobra.Command {
 		Use:     "add <name>",
 		Aliases: []string{"ca"},
 		Short:   "Add a category",
-		Long:    "Add a category, or with --parent a sub-category of a top-level one.\n\n" + categoryIdentifierHelp,
+		Long:    "Add a category.\n\n" + categoryIdentifierHelp,
 		Args:    exactArgs("name"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
 			var created domain.Category
 			err := withProject(projectSelector(nil), func(_ *data.Store, project *domain.Project) error {
-				parentID := ""
 				if parent != "" {
-					p, _, err := resolveCategory(*project, parent)
-					if err != nil {
-						return err
-					}
-					if p.ParentID != "" {
-						return fmt.Errorf("category %q is a sub-category: nesting goes one level deep", p.Name)
-					}
-					parentID = p.ID
+					return operations.ErrSubCategories
 				}
-				cat, err := operations.CreateCategory(project, parentID, name)
+				cat, err := operations.CreateCategory(project, name)
 				if err != nil {
 					if errors.Is(err, domain.ErrDuplicateCategoryName) {
 						return fmt.Errorf("category %q already exists", strings.TrimSpace(name))
@@ -106,8 +98,8 @@ func newCategoryAddCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVar(&parent, "parent", "", "add it under this top-level category")
-	_ = cmd.RegisterFlagCompletionFunc("parent", completeParentCategories)
+	cmd.Flags().StringVar(&parent, "parent", "", "gone with sub-categories")
+	_ = cmd.Flags().MarkHidden("parent")
 
 	return cmd
 }
@@ -152,17 +144,13 @@ func newCategoryEditCmd() *cobra.Command {
 	return cmd
 }
 
-func categoryLoad(project domain.Project, i int) (rows, tasks, notes, subs int) {
-	block := project.Categories[i:domain.BlockEnd(project.Categories, i)]
-	for _, c := range block {
-		rows += len(c.Tasks)
-		for _, t := range c.Tasks {
-			if t.IsNote() {
-				notes++
-			}
+func categoryLoad(cat domain.Category) (rows, tasks, notes int) {
+	for _, t := range cat.Tasks {
+		if t.IsNote() {
+			notes++
 		}
 	}
-	return rows, project.TreeTaskCount(i), notes, len(block) - 1
+	return len(cat.Tasks), cat.TaskCount(), notes
 }
 
 func plural(n int, singular, plural string) string {
@@ -188,18 +176,14 @@ func newCategoryDeleteCmd() *cobra.Command {
 				return err
 			}
 
-			cat, idx, err := resolveCategory(project, args[0])
+			cat, _, err := resolveCategory(project, args[0])
 			if err != nil {
 				return err
 			}
 
-			rows, tasks, notes, subs := categoryLoad(project, idx)
-			if (rows > 0 || subs > 0) && !force {
-				var parts []string
-				if subs > 0 {
-					parts = append(parts, fmt.Sprintf("%d sub-categor%s", subs, plural(subs, "y", "ies")))
-				}
-				parts = append(parts, fmt.Sprintf("%d tasks", tasks))
+			rows, tasks, notes := categoryLoad(*cat)
+			if rows > 0 && !force {
+				parts := []string{fmt.Sprintf("%d tasks", tasks)}
 				if seps := rows - tasks - notes; seps > 0 {
 					parts = append(parts, fmt.Sprintf("%d separator%s", seps, plural(seps, "", "s")))
 				}
@@ -231,13 +215,11 @@ func newCategoryDeleteCmd() *cobra.Command {
 				if rerr != nil {
 					return rerr
 				}
-				lockedRows, _, _, lockedSubs := categoryLoad(*p, idx)
-				if !force && (lockedRows > rows || lockedSubs > subs) {
-					return fmt.Errorf("category %q gained tasks or sub-categories since the prompt; re-run with -f to confirm", lockedCat.Name)
+				if lockedRows, _, _ := categoryLoad(*lockedCat); !force && lockedRows > rows {
+					return fmt.Errorf("category %q gained tasks since the prompt; re-run with -f to confirm", lockedCat.Name)
 				}
 				deletedName = lockedCat.Name
-				p.RemoveCategoryBlock(idx)
-				return nil
+				return p.RemoveCategory(idx)
 			})
 			if err != nil {
 				return err

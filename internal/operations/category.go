@@ -7,12 +7,12 @@ import (
 	"github.com/ilyasturki/ordo/internal/domain"
 )
 
-// CreateCategory fails with ErrNameRequired, or the domain's ErrDuplicateCategoryName, ErrCategoryNotFound or ErrNestDepth.
-func CreateCategory(p *domain.Project, parentID, name string) (domain.Category, error) {
-	return createCategory(p, "", parentID, name)
+// CreateCategory fails with ErrNameRequired or the domain's ErrDuplicateCategoryName.
+func CreateCategory(p *domain.Project, name string) (domain.Category, error) {
+	return createCategory(p, "", name)
 }
 
-func createCategory(p *domain.Project, id, parentID, name string) (domain.Category, error) {
+func createCategory(p *domain.Project, id, name string) (domain.Category, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return domain.Category{}, ErrNameRequired
@@ -20,7 +20,7 @@ func createCategory(p *domain.Project, id, parentID, name string) (domain.Catego
 	if err := domain.ValidateLine(name); err != nil {
 		return domain.Category{}, err
 	}
-	cat, err := p.AddCategoryWithID(id, parentID, name)
+	cat, err := p.AddCategoryWithID(id, name)
 	if err != nil {
 		return domain.Category{}, err
 	}
@@ -48,8 +48,8 @@ func RenameCategory(p *domain.Project, categoryID, name string) (domain.Category
 	return p.Categories[idx], nil
 }
 
-// Clash is a category.add or category.rename refused for a name a sibling holds, with the names
-// that would free it: This for the edited category, Other for the sibling, Taken.
+// Clash is a category.add or category.rename refused for a name another category holds, with the
+// names that would free it: This for the edited category, Other for the one holding it, Taken.
 type Clash struct {
 	Taken string `json:"taken"`
 	This  string `json:"this"`
@@ -62,22 +62,19 @@ type Clash struct {
 // CategoryClash is op's clash on p, nil when op names a free name or is no add or rename.
 func CategoryClash(p *domain.Project, op Op) *Clash {
 	name := strings.TrimSpace(op.Title)
-	parent, except := "", -1
+	except := -1
 	switch op.Action {
 	case "category.add":
-		if pi, err := p.FindCategoryByID(op.Parent); err == nil && p.Categories[pi].ParentID == "" {
-			parent = op.Parent
-		}
 	case "category.rename":
 		ci, err := p.FindCategoryByID(op.Cat)
 		if err != nil {
 			return nil
 		}
-		parent, except = p.Categories[ci].ParentID, ci
+		except = ci
 	default:
 		return nil
 	}
-	ti := domain.CategoryNameConflict(p.Categories, parent, name, except)
+	ti := domain.CategoryNameConflict(p.Categories, name, except)
 	if ti < 0 {
 		return nil
 	}
@@ -85,11 +82,11 @@ func CategoryClash(p *domain.Project, op Op) *Clash {
 	if except >= 0 {
 		others = slices.Delete(slices.Clone(others), except, except+1)
 	}
-	up, down := domain.SteppedCategoryNames(others, parent, name)
+	up, down := domain.SteppedCategoryNames(others, name)
 	return &Clash{
 		Taken: p.Categories[ti].ID,
-		This:  domain.UniqueCategoryName(others, parent, name),
-		Other: domain.UniqueCategoryName(p.Categories, parent, p.Categories[ti].Name),
+		This:  domain.UniqueCategoryName(others, name),
+		Other: domain.UniqueCategoryName(p.Categories, p.Categories[ti].Name),
 		Up:    up,
 		Down:  down,
 	}
@@ -112,85 +109,42 @@ func MoveCategory(p *domain.Project, categoryID string, delta int) (domain.Categ
 	return p.Categories[at], nil
 }
 
-// ShiftCategories moves the run of sibling blocks ids cover one sibling block in dir. A run of
-// sub-categories at its parent's edge passes to the neighbouring parent: last under the one
-// above, first under the one below. It never takes an unpinned category into the pinned run.
+// ShiftCategories moves the run of categories ids cover one category in dir. It never takes an
+// unpinned category into the pinned run.
 func ShiftCategories(p *domain.Project, ids []string, dir int) error {
 	cats := p.Categories
-	idxs := make([]int, 0, len(ids))
+	lo, hi := len(cats), 0
 	for _, id := range ids {
 		i, err := p.FindCategoryByID(id)
 		if err != nil {
 			return err
 		}
-		idxs = append(idxs, i)
+		lo, hi = min(lo, i), max(hi, i+1)
 	}
-	lo, hi, err := domain.CoverBlocks(cats, idxs)
-	if err != nil {
-		return NestRefusal(err, false, "category", "sub-category", "sub-categories")
+	if hi-lo != len(ids) {
+		return refuse("Can't: selection isn't contiguous")
 	}
-	parent := cats[lo].ParentID
 	var pinned, unpinned bool
 	for _, c := range cats[lo:hi] {
-		if c.ParentID == parent {
-			pinned, unpinned = pinned || c.Pinned, unpinned || !c.Pinned
-		}
+		pinned, unpinned = pinned || c.Pinned, unpinned || !c.Pinned
 	}
-	head := lo
-	if dir > 0 {
-		head = domain.LastBlockStart(cats, lo, hi)
-	}
-	if nlo, nhi, ok := domain.SiblingBlock(cats, head, dir); ok {
-		switch {
-		case dir > 0 && pinned && !cats[nlo].Pinned:
-			return refuse("Already at the bottom of the pinned ones")
-		case dir < 0 && unpinned && cats[nlo].Pinned:
-			return refuse("Already at the top of the unpinned ones")
-		case dir > 0:
-			domain.SwapRanges(cats, lo, hi, nhi)
-		default:
-			domain.SwapRanges(cats, nlo, lo, hi)
-		}
-		p.UpdatedAt = domain.NowTimestamp()
-		return nil
-	}
-	if parent == "" {
+	switch {
+	case dir > 0 && hi >= len(cats), dir < 0 && lo == 0:
 		return EdgeRefusal(dir, false)
-	}
-	return shiftAcrossParents(p, lo, hi, dir)
-}
-
-// shiftAcrossParents expects cats[lo:hi] to be the sub-categories at their parent's edge in dir.
-func shiftAcrossParents(p *domain.Project, lo, hi, dir int) error {
-	cats := p.Categories
-	pi := domain.ParentIndex(cats, lo)
-	nlo, _, ok := domain.SiblingBlock(cats, pi, dir)
-	if !ok {
-		return EdgeRefusal(dir, true)
-	}
-	next := cats[nlo]
-	for i := lo; i < hi; i++ {
-		if domain.CategoryNameConflict(cats, next.ID, cats[i].Name, i) >= 0 {
-			return refuse("%q already has a %q", next.Name, cats[i].Name)
-		}
-	}
-	now := domain.NowTimestamp()
-	for i := lo; i < hi; i++ {
-		cats[i].ParentID = next.ID
-		cats[i].UpdatedAt = now
-	}
-	if dir > 0 {
+	case dir > 0 && pinned && !cats[hi].Pinned:
+		return refuse("Already at the bottom of the pinned ones")
+	case dir < 0 && unpinned && cats[lo-1].Pinned:
+		return refuse("Already at the top of the unpinned ones")
+	case dir > 0:
 		domain.SwapRanges(cats, lo, hi, hi+1)
-	} else {
-		domain.SwapRanges(cats, pi, lo, hi)
+	default:
+		domain.SwapRanges(cats, lo-1, lo, hi)
 	}
-	domain.SettlePinned(cats)
-	p.UpdatedAt = now
+	p.UpdatedAt = domain.NowTimestamp()
 	return nil
 }
 
-// PinCategory pins or unpins the category: pinned, it ends its siblings' pinned run; unpinned, it
-// starts the rest.
+// PinCategory pins or unpins the category: pinned, it ends the pinned run; unpinned, it starts the rest.
 func PinCategory(p *domain.Project, categoryID string, pinned bool) (domain.Category, error) {
 	ci, err := p.FindCategoryByID(categoryID)
 	if err != nil {
@@ -208,9 +162,8 @@ func PinCategory(p *domain.Project, categoryID string, pinned bool) (domain.Cate
 	return p.Categories[ci], nil
 }
 
-// PlaceCategory moves the category with its sub-categories above its sibling before; a before that
-// is empty, gone or at another level lands it last among its siblings. It stays in its pinned or
-// unpinned run, at the run's edge nearest before.
+// PlaceCategory moves the category above before; a before that is empty or gone lands it last.
+// It stays in its pinned or unpinned run, at the run's edge nearest before.
 func PlaceCategory(p *domain.Project, categoryID, before string) (domain.Category, error) {
 	ci, err := p.FindCategoryByID(categoryID)
 	if err != nil {
@@ -219,30 +172,23 @@ func PlaceCategory(p *domain.Project, categoryID, before string) (domain.Categor
 	if before == categoryID {
 		return p.Categories[ci], ErrNoChange
 	}
-	end := domain.BlockEnd(p.Categories, ci)
-	block := slices.Clone(p.Categories[ci:end])
-	cats := slices.Delete(slices.Clone(p.Categories), ci, end)
-	parent := block[0].ParentID
+	cat := p.Categories[ci]
+	cats := slices.Delete(slices.Clone(p.Categories), ci, ci+1)
 	at := len(cats)
-	if pi := slices.IndexFunc(cats, func(c domain.Category) bool { return c.ID == parent }); parent != "" && pi >= 0 {
-		at = domain.BlockEnd(cats, pi)
-	}
-	if bi := slices.IndexFunc(cats, func(c domain.Category) bool { return c.ID == before && c.ParentID == parent }); before != "" && bi >= 0 {
+	if bi := slices.IndexFunc(cats, func(c domain.Category) bool { return c.ID == before }); before != "" && bi >= 0 {
 		at = bi
 	}
-	p.Categories = slices.Insert(cats, at, block...)
+	p.Categories = slices.Insert(cats, at, cat)
 	domain.SettlePinned(p.Categories)
 	p.UpdatedAt = domain.NowTimestamp()
-	return block[0], nil
+	return cat, nil
 }
 
-// DeleteCategory removes the identified category and, with it, its
-// sub-categories and every task they held.
+// DeleteCategory removes the identified category and every row it held.
 func DeleteCategory(p *domain.Project, categoryID string) error {
 	idx, err := p.FindCategoryByID(categoryID)
 	if err != nil {
 		return err
 	}
-	p.RemoveCategoryBlock(idx)
-	return nil
+	return p.RemoveCategory(idx)
 }

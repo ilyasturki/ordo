@@ -2,13 +2,13 @@
 
 `ordo serve` answers the Android app and the web app under `/api`. The app keeps a copy of every project and a queue of the edits made on it, and edits the copy through `internal/operations`, bound with gomobile (`native/core`), so an edit made with no signal shows at once and reaches the files later. The server replays the queue through the same code, under the same lock as every other writer (see [file-format.md](file-format.md#locks)). Any path outside `/api` answers a short plain-text page saying what the server is; a pairing link opened in a browser says to scan or paste it in the app, and stays unspent.
 
-Every answer is JSON, and gzipped for a client that sends `Accept-Encoding: gzip`. An error answers `{"error": "<message for the user>", "protocol": 1}`.
+Every answer is JSON, and gzipped for a client that sends `Accept-Encoding: gzip`. An error answers `{"error": "<message for the user>", "protocol": 2}`.
 
 ## Signing in
 
-`GET /api/hello` needs no token. It answers `{"protocol": 1, "has_passphrase": true}`, so the sign-in screen knows whether to offer the passphrase.
+`GET /api/hello` needs no token. It answers `{"protocol": 2, "has_passphrase": true}`, so the sign-in screen knows whether to offer the passphrase.
 
-`POST /api/pair` takes `{"token": "<code>", "name": "<device name>"}`, where the code is the one `ordo serve pair` prints, or the link around it. It answers `{"token": "<device token>", "protocol": 1}`. The client sends that token on every later request as `Authorization: Bearer <device token>`, and the API answers it from any origin. With `"cookie": true` the server sets the token as an `HttpOnly` cookie and leaves it out of the answer; it answers 403 to such a request from another origin, without spending the code, and a request carrying the cookie must come from the same origin too.
+`POST /api/pair` takes `{"token": "<code>", "name": "<device name>"}`, where the code is the one `ordo serve pair` prints, or the link around it. It answers `{"token": "<device token>", "protocol": 2}`. The client sends that token on every later request as `Authorization: Bearer <device token>`, and the API answers it from any origin. With `"cookie": true` the server sets the token as an `HttpOnly` cookie and leaves it out of the answer; it answers 403 to such a request from another origin, without spending the code, and a request carrying the cookie must come from the same origin too.
 
 `POST /api/login` takes `{"passphrase": "<passphrase>", "name": "<device name>"}` and answers like `/api/pair`, `"cookie": true` included.
 
@@ -29,7 +29,7 @@ One round trip sends the queue and brings back every project that changed.
 
 ```json
 {
-  "protocol": 1,
+  "protocol": 2,
   "ops": [
     { "id": "q1", "project": "<pid>", "action": "status.set", "ids": ["<task>"], "value": "completed" },
     { "id": "q2", "project": "<pid>", "action": "task.add", "new": "<task id the client minted>", "cat": "<category>", "title": "Retry uploads" }
@@ -41,7 +41,7 @@ One round trip sends the queue and brings back every project that changed.
 
 ```json
 {
-  "protocol": 1,
+  "protocol": 2,
   "results": [
     { "id": "q1", "status": "applied", "msg": "Marked completed" },
     { "id": "q2", "status": "applied", "msg": "Added “Retry uploads”" }
@@ -67,40 +67,40 @@ An op names its rows by ID and says where they end up, never how far they moved,
 
 | Action | Fields | Does |
 | --- | --- | --- |
-| `task.add` | `new`, `cat`, `title`, `parent` | Adds a task last in `cat`, or last under `parent` wherever it is. |
-| `task.insert` | `new`, `cat`, `ids`, `title` | Adds a task below the block of `ids[0]`, or first in `cat`. |
-| `separator.add` | `new`, `cat`, `ids`, `title` | The same, for a separator labelled `title`. |
-| `note.add` | `new`, `cat`, `ids`, `title` | The same, for a note reading `title`, which can't be empty. |
+| `task.add` | `new`, `cat`, `title`, `parent` | Adds a task last in `cat`, or last under `parent`, a task or a note at any depth, wherever it is. |
+| `task.insert` | `new`, `cat`, `ids`, `title` | Adds a task below `ids[0]` and the rows under it, at its level, or first in `cat`. |
+| `separator.add` | `new`, `cat`, `ids`, `title` | The same, for a separator labelled `title`, which lands top-level, below the top-level row `ids[0]` sits under. |
+| `note.add` | `new`, `cat`, `ids`, `title` | Like `task.insert`, for a note reading `title`, which can't be empty. |
 | `task.title` | `ids`, `title`, `base` | Sets the title, if the file's title is still `base`. |
 | `task.description` | `ids`, `text`, `base` | Sets the details of a task or a note, if the file's details are still `base`. A server from before 0.16 refuses it on a note. |
 | `task.text` | `ids`, `title`, `text`, `base` | Sets the title and the details of a task or a note together, if the file's details are still `base`: what a swap of the two landed on. |
 | `task.attach` | `ids`, `lines` | Appends the image lines the details of a task or a note don't hold yet. |
-| `task.delete` | `ids`, `keep` | Deletes the rows with their subtasks, or frees the subtasks with `keep`. |
+| `task.delete` | `ids`, `keep` | Deletes the rows with every row under them, or with `keep` hands the rows right under each to its parent. |
 | `status.set` | `ids`, `value` | `todo`, `in_progress`, `completed` or `cancelled`. |
 | `priority.set` | `ids`, `value` | A priority, or empty for medium. `medium` from an older client lands as empty. |
 | `tag.set` | `ids`, `value` | A tag mark, or empty to clear it, on tasks, separators and notes. A `-diamond` name from an older client lands as its colour's dot. A server from before 0.14.3 leaves a separator or a note untagged and answers no change. |
-| `task.kind` | `ids`, `value` | `note` turns the tasks into notes, which keep their title, tag and description and drop their status and priority; empty turns the notes into `todo` tasks, their description kept. Separators stay. A task with subtasks, or a subtask, can't become a note: the op is `refused` for every row, as is one with a description on a server from before 0.16. |
-| `task.place` | `ids`, `cat`, `parent`, `before` | Moves the rows' blocks above `before` in `cat`, under `parent` when set, or last without `before`. |
-| `task.move` | `ids`, `cat` | Moves the rows' blocks last in `cat`. |
-| `task.restore` | `cat`, `parent`, `before`, `rows` | Puts back rows a delete removed, with their IDs and every field, above `before` in `cat`, under `parent` when set, or last without `before`. `rows` is one top-level row followed by its subtasks, or one row. |
-| `category.add` | `new`, `parent`, `title`, `before` | Adds a category above its sibling `before`, or last among the top-level ones, or last among `parent`'s sub-categories. The app's "Add next version" queues it with the name and the `before` the next version landed on. A server from before 0.15.0 ignores `before` and adds it last. |
+| `task.kind` | `ids`, `value` | `note` turns the tasks into notes, which keep their title, tag and description and drop their status and priority; empty turns the notes into `todo` tasks, their description kept. Separators stay. The rows under a row stay under it, and a row keeps its parent. |
+| `task.place` | `ids`, `cat`, `parent`, `before` | Moves the rows, each with every row under it, above `before` in `cat`, under `parent` when set, a task or a note at any depth, or last without `before`. A separator among them stays top-level, below the top-level row `parent` sits under; a `parent` that is a separator, or one of the rows moved, is `refused`. |
+| `task.move` | `ids`, `cat` | Moves the rows, each with every row under it, last in `cat`. |
+| `task.restore` | `cat`, `parent`, `before`, `rows` | Puts back rows a delete removed, with their IDs and every field, above `before` in `cat`, under `parent` when set, or last without `before`. `rows` is one row followed by every row under it, in file order. |
+| `category.add` | `new`, `title`, `before` | Adds a category above `before`, or last. The app's "Add next version" queues it with the name and the `before` the next version landed on. A server from before 0.15.0 ignores `before` and adds it last. With a `parent`, as a client before protocol 2 sent for a sub-category, it is `refused`. |
 | `category.rename` | `cat`, `title` | Renames the category. |
-| `category.place` | `cat`, `before` | Moves the category with its sub-categories above its sibling `before`, or last among its siblings without it. It stays under its parent. |
-| `category.pin` | `cat`, `value` | `true` pins the category, last among its pinned siblings; `false` unpins it, first among the unpinned ones. See [Pins](file-format.md#pins). |
-| `category.delete` | `cat` | Deletes the category with its sub-categories and all their tasks. |
-| `category.restore` | `cats`, `before` | Puts back a category a delete removed, above its sibling `before`, or last among its siblings without it. `cats` is the category followed by its sub-categories, with their tasks. |
+| `category.place` | `cat`, `before` | Moves the category above `before`, or last without it. |
+| `category.pin` | `cat`, `value` | `true` pins the category, last among the pinned ones; `false` unpins it, first among the unpinned ones. See [Pins](file-format.md#pins). |
+| `category.delete` | `cat` | Deletes the category with all its rows. |
+| `category.restore` | `cats`, `before` | Puts back a category a delete removed, above `before`, or last without it. `cats` is that one category, with its rows. |
 | `project.create` | `title` | Creates the project `project` names, with no categories. |
 | `project.rename` | `title` | Renames the project. |
 | `project.delete` | | Deletes the project. |
 | `project.group` | `value` | Sets the project's group, or clears it with an empty `value`. See [Groups](file-format.md#groups). |
 
-`new` is a client-minted ID (see [IDs](file-format.md#ids-and-timestamps)), so the ops queued after an add can name its row or category. An add whose `new` is already in the project is `unchanged`. A row an op was made beside can be gone by the time it lands: `task.insert` then adds first in `cat`, `task.add`, `task.place`, `task.restore` and `category.add` drop a missing `parent` and land top-level, and `task.place` and `task.restore` put a missing `before` last. `category.add` and `category.place` put a `before` that is missing or no longer its sibling last among its siblings.
+`new` is a client-minted ID (see [IDs](file-format.md#ids-and-timestamps)), so the ops queued after an add can name its row or category. An add whose `new` is already in the project is `unchanged`. A row an op was made beside can be gone by the time it lands: `task.insert` then adds first in `cat`, `task.add`, `task.place`, `task.restore` and `category.add` drop a missing `parent` and land top-level, and `task.place` and `task.restore` put a missing `before` last. `category.add` and `category.place` put a missing `before` last.
 
-`task.restore` takes `rows` as the Task objects of [file-format.md](file-format.md#task) and checks them like a file it imports. It skips the rows the project holds again; the subtasks of a row that is back go last under it. A category name a sibling already has is `refused`, and so is a project name another project has.
+`task.restore` takes `rows` as the Task objects of [file-format.md](file-format.md#task) and checks them like a file it imports. It skips the rows the project holds again; the rows under a row that is back go last under it. A category name another category already has is `refused`, and so is a project name another project has.
 
-`category.restore` takes `cats` as the Category objects of [file-format.md](file-format.md#category) and checks them like a file it imports. It skips the categories and rows the project holds again, drops a missing parent and lands top-level, and puts a missing `before` last. A name a sibling already has is `refused`.
+`category.restore` takes `cats` as the Category objects of [file-format.md](file-format.md#category) and checks them like a file it imports. It skips a category and the rows the project holds again, and puts a missing `before` last. A name another category already has is `refused`, and so is a second category in `cats` or one with a `parent_id`: sub-categories are gone.
 
-`status.cycle`, `task.shift`, `task.nest`, `task.unnest` and `task.swap` step from the state they were made on, so the server refuses them from a queue. The client runs them on its copy and queues the `status.set`, `task.place` or `task.text` that describes where they landed; `operations.Perform` returns that op. `task.swap` makes the first line of the details the title, and the old title the first line of the details, and is `refused` when the details are empty.
+`status.cycle`, `task.shift`, `task.nest`, `task.unnest` and `task.swap` step from the state they were made on, one level at a time for the nesting two, so the server refuses them from a queue. The client runs them on its copy and queues the `status.set`, `task.place` or `task.text` that describes where they landed; `operations.Perform` returns that op. `task.swap` makes the first line of the details the title, and the old title the first line of the details, and is `refused` when the details are empty.
 
 Undoing an edit queues more ops: `operations.Undo` lists the ones that put back what an applied op changed, from the project before and after it, and the client runs and queues them like any edit.
 
@@ -131,3 +131,5 @@ The client names an image the way the store does: `<hash>.<ext>`, the first 32 h
 ## Protocol
 
 `protocol` goes up when an older client or server would misread the other: an op whose fields change meaning, or an answer shaped differently. A new action doesn't need it: a server that doesn't know an action refuses it with a message to update. Nor does a removed one: `estimate.set`, which an app before 0.15 still queues, is `refused`. Neither does a new field both sides can go without, like `views`: each skips a field it doesn't know.
+
+Protocol 2 came with the row tree of [schema 5](file-format.md#schema): `parent` names a task or a note at any depth where it named a top-level task, `rows` holds a whole subtree, `cats` holds one category, and a category has no parent. `category.nest` and a `category.add` with a `parent` are `refused`, with a message saying to nest rows under a note instead.

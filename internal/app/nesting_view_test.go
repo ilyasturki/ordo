@@ -22,13 +22,13 @@ func nestedProject() domain.Project {
 			{ID: "v2", Name: "v0.2.0", Tasks: []domain.Task{
 				{ID: "loose", Title: "Loose", Status: todo},
 			}},
-			{ID: "ui", Name: "ui", ParentID: "v2", Tasks: []domain.Task{
+			{ID: "ui", Name: "ui", Tasks: []domain.Task{
 				{ID: "timer", Title: "Rest timer", Status: todo},
 				{ID: "pick", ParentID: "timer", Title: "Pick a default", Status: done},
 				{ID: "sound", ParentID: "timer", Title: "Add a sound", Status: todo},
 				{ID: "sets", Title: "Fix sets", Status: done},
 			}},
-			{ID: "api", Name: "api", ParentID: "v2", Tasks: []domain.Task{
+			{ID: "api", Name: "api", Tasks: []domain.Task{
 				{ID: "auth", Title: "Auth", Status: doing},
 			}},
 			{ID: "v1", Name: "v0.1.0", Tasks: []domain.Task{
@@ -36,6 +36,33 @@ func nestedProject() domain.Project {
 			}},
 		},
 	}
+}
+
+func deepProject() domain.Project {
+	todo, done := domain.StatusTodo, domain.StatusCompleted
+	return domain.Project{
+		ID:   "p1",
+		Name: "P",
+		Categories: []domain.Category{
+			{ID: "c", Name: "Cat", Tasks: []domain.Task{
+				{ID: "area", Kind: domain.KindNote, Title: "Area"},
+				{ID: "epic", ParentID: "area", Title: "Epic", Status: todo},
+				{ID: "story", ParentID: "epic", Title: "Story", Status: todo},
+				{ID: "leaf", ParentID: "story", Title: "Leaf", Status: done},
+				{ID: "twig", ParentID: "story", Title: "Twig", Status: todo},
+				{ID: "memo", ParentID: "area", Kind: domain.KindNote, Title: "Memo"},
+				{ID: "chore", ParentID: "area", Title: "Chore", Status: todo},
+				{ID: "solo", Title: "Solo", Status: todo},
+			}},
+		},
+	}
+}
+
+func newDeepModel(t *testing.T) *model {
+	t.Helper()
+	m := newTestModel(t, deepProject())
+	withStubStateManager(m)
+	return m
 }
 
 // rowIDs lists the shown rows as "kind:id", the project row as "project:".
@@ -73,13 +100,16 @@ func TestNestedRowsShowInOrder(t *testing.T) {
 }
 
 func TestFoldingNestedItems(t *testing.T) {
-	t.Run("a folded parent category hides its sub-categories", func(t *testing.T) {
+	t.Run("a folded category hides its rows at every depth", func(t *testing.T) {
 		m := newNestedModel(t)
 		selectRow(t, m, selection.FocusTask, "sound")
-		m.ui.Fold.Toggle("v2")
+		m.ui.Fold.Toggle("ui")
 		m.rebuildPositions()
-		assert.Equal(t, []string{"project:", "category:v2", "category:v1", "task:old"}, rowIDs(m))
-		assert.Equal(t, "category:v2", cursorItem(t, m), "the cursor climbs to the nearest shown ancestor")
+		assert.Equal(t, []string{
+			"project:", "category:v2", "task:loose", "category:ui",
+			"category:api", "task:auth", "category:v1", "task:old",
+		}, rowIDs(m))
+		assert.Equal(t, "category:ui", cursorItem(t, m), "the cursor climbs to the nearest shown ancestor")
 	})
 	t.Run("tab on a subtask folds its parent", func(t *testing.T) {
 		m := newNestedModel(t)
@@ -94,7 +124,7 @@ func TestFoldingNestedItems(t *testing.T) {
 		assert.False(t, m.ui.Fold.IsFolded("timer"))
 		assert.Contains(t, rowIDs(m), "task:pick")
 	})
-	t.Run("tab on a leaf task folds its sub-category", func(t *testing.T) {
+	t.Run("tab on a top-level leaf folds its category", func(t *testing.T) {
 		m := newNestedModel(t)
 		selectRow(t, m, selection.FocusTask, "sets")
 		m.toggleFold()
@@ -109,13 +139,69 @@ func TestFoldingNestedItems(t *testing.T) {
 		m.toggleFold()
 		assert.Equal(t, []string{"timer"}, stub.folded["p1"])
 	})
-	t.Run("zc folds sub-categories too and zo unfolds tasks", func(t *testing.T) {
+	t.Run("zc folds every category and zo unfolds tasks too", func(t *testing.T) {
 		m := newNestedModel(t)
 		m.ui.Fold.Toggle("timer")
 		m.foldAll()
 		assert.True(t, m.ui.Fold.IsFolded("ui"))
 		assert.True(t, m.ui.Fold.IsFolded("v2"))
 		m.unfoldAll()
+		assert.False(t, m.ui.Fold.HasFolded())
+	})
+	t.Run("tab on a row that holds rows hides its own subtree only", func(t *testing.T) {
+		m := newDeepModel(t)
+		selectRow(t, m, selection.FocusTask, "epic")
+		m.toggleFold()
+		assert.True(t, m.ui.Fold.IsFolded("epic"))
+		assert.Equal(t, []string{
+			"project:", "category:c", "separator:area", "task:epic",
+			"separator:memo", "task:chore", "task:solo",
+		}, rowIDs(m))
+
+		m.toggleFold()
+		assert.Contains(t, rowIDs(m), "task:leaf")
+	})
+	t.Run("tab on a deep leaf folds the row that holds it", func(t *testing.T) {
+		m := newDeepModel(t)
+		selectRow(t, m, selection.FocusTask, "twig")
+		m.toggleFold()
+		assert.True(t, m.ui.Fold.IsFolded("story"))
+		assert.Equal(t, "task:story", cursorItem(t, m))
+		assert.NotContains(t, rowIDs(m), "task:leaf")
+		assert.Contains(t, rowIDs(m), "task:epic")
+		assert.Contains(t, rowIDs(m), "task:chore")
+	})
+	t.Run("a fold inside a folded row stays hidden with it", func(t *testing.T) {
+		m := newDeepModel(t)
+		m.ui.Fold.Toggle("story")
+		m.ui.Fold.Toggle("area")
+		m.rebuildPositions()
+		assert.Equal(t, []string{"project:", "category:c", "separator:area", "task:solo"}, rowIDs(m))
+	})
+	t.Run("the cursor climbs to the nearest shown row above it", func(t *testing.T) {
+		m := newDeepModel(t)
+		selectRow(t, m, selection.FocusTask, "leaf")
+		m.ui.Fold.Toggle("epic")
+		m.rebuildPositions()
+		assert.Equal(t, "task:epic", cursorItem(t, m), "two levels up, not the category")
+	})
+	t.Run("tab on a note that holds rows folds and unfolds it", func(t *testing.T) {
+		m := newDeepModel(t)
+		selectRow(t, m, selection.FocusTask, "chore")
+		m.toggleFold()
+		assert.True(t, m.ui.Fold.IsFolded("area"))
+		assert.Equal(t, "separator:area", cursorItem(t, m))
+		assert.Equal(t, []string{"project:", "category:c", "separator:area", "task:solo"}, rowIDs(m))
+
+		m.toggleFold()
+		assert.False(t, m.ui.Fold.IsFolded("area"), "the note it left the cursor on opens it again")
+		assert.Contains(t, rowIDs(m), "task:chore")
+	})
+	t.Run("tab on a separator folds nothing", func(t *testing.T) {
+		m := newTestModel(t, separatorProject())
+		withStubStateManager(m)
+		require.True(t, m.selectSeparator(0, 1))
+		m.toggleFold()
 		assert.False(t, m.ui.Fold.HasFolded())
 	})
 }
@@ -131,20 +217,46 @@ func TestFilterShowsAParentForContext(t *testing.T) {
 	assert.NotContains(t, rows, "task:loose")
 }
 
-func TestCategoryFilterTakesSubCategories(t *testing.T) {
-	m := newNestedModel(t)
-	m.ui.Filter.categories["v2"] = true
+func TestStatusFilterKeepsNotesAndJudgesTheirRows(t *testing.T) {
+	t.Run("a matching deep task shows with every row above it", func(t *testing.T) {
+		m := newDeepModel(t)
+		m.ui.Filter.statuses[domain.StatusCompleted] = true
+		m.rebuildPositions()
+		assert.Equal(t, []string{
+			"project:", "category:c", "separator:area", "task:epic", "task:story", "task:leaf",
+			"separator:memo", "hidden:c",
+		}, rowIDs(m), "the notes stay, the open tasks beside them go")
+		lines := screen(m)
+		assert.Contains(t, strings.Join(lines, "\n"), "(3 hidden by the filter)", "twig, chore and solo")
+		assert.Equal(t, column(lineWith(t, lines, "Epic"), "[")+2*nestIndent, column(lineWith(t, lines, "Leaf"), "["), "the kept rows keep their depth")
+	})
+	t.Run("a status no task has leaves the notes alone", func(t *testing.T) {
+		m := newDeepModel(t)
+		m.ui.Filter.statuses[domain.StatusInProgress] = true
+		m.rebuildPositions()
+		assert.Equal(t, []string{"project:", "category:c", "separator:area", "separator:memo", "hidden:c"}, rowIDs(m))
+	})
+}
+
+func TestTagFilterHidesANoteWithoutTheTag(t *testing.T) {
+	p := deepProject()
+	p.Categories[0].Tasks[6].TagColor = domain.TagGreen
+	m := newTestModel(t, p)
+	withStubStateManager(m)
+	m.ui.Filter.tags[domain.TagGreen] = true
 	m.rebuildPositions()
-	rows := rowIDs(m)
-	assert.Contains(t, rows, "task:loose")
-	assert.Contains(t, rows, "task:auth", "picking a parent picks its areas")
-	assert.NotContains(t, rows, "task:old")
+	assert.Equal(t, []string{"project:", "category:c", "separator:area", "task:chore", "hidden:c"}, rowIDs(m),
+		"memo has no tag; area has none either, and stays as the row chore sits under")
+
+	m.project.Categories[0].Tasks[5].TagColor = domain.TagGreen
+	m.rebuildPositions()
+	assert.Contains(t, rowIDs(m), "separator:memo", "a note with the tag shows")
 }
 
 func TestSearchRevealsAFoldedSubtask(t *testing.T) {
 	m := newNestedModel(t)
 	m.ui.Fold.Toggle("timer")
-	m.ui.Fold.Toggle("v2")
+	m.ui.Fold.Toggle("ui")
 	m.rebuildPositions()
 	selectRow(t, m, selection.FocusProject, "")
 
@@ -152,7 +264,20 @@ func TestSearchRevealsAFoldedSubtask(t *testing.T) {
 	m.searchNext()
 	assert.Equal(t, "task:sound", cursorItem(t, m))
 	assert.False(t, m.ui.Fold.IsFolded("timer"))
-	assert.False(t, m.ui.Fold.IsFolded("v2"))
+	assert.False(t, m.ui.Fold.IsFolded("ui"))
+}
+
+func TestSearchUnfoldsEveryAncestorOfADeepRow(t *testing.T) {
+	m := newDeepModel(t)
+	m.ui.Fold.Toggle("story")
+	m.ui.Fold.Toggle("area")
+	m.rebuildPositions()
+	selectRow(t, m, selection.FocusProject, "")
+
+	m.ui.Search.query = "twig"
+	m.searchNext()
+	assert.Equal(t, "task:twig", cursorItem(t, m))
+	assert.False(t, m.ui.Fold.HasFolded())
 }
 
 func screen(m *model) []string {
@@ -179,15 +304,27 @@ func TestNestedRowsIndent(t *testing.T) {
 	selectRow(t, m, selection.FocusProject, "")
 	lines := screen(m)
 
-	top := column(lineWith(t, lines, "v0.2.0"), "▼")
-	sub := column(lineWith(t, lines, "▼ ui"), "▼")
-	assert.Equal(t, top+nestIndent, sub, "a sub-category sits a level in")
+	assert.Equal(t, column(lineWith(t, lines, "v0.2.0"), "▼"), column(lineWith(t, lines, "▼ ui"), "▼"), "every category header sits at the margin")
 
 	loose := column(lineWith(t, lines, "Loose"), "[")
 	timer := column(lineWith(t, lines, "Rest timer"), "[")
 	pick := column(lineWith(t, lines, "Pick a default"), "[")
-	assert.Equal(t, loose+nestIndent, timer, "a sub-category's tasks sit a level in")
+	assert.Equal(t, loose, timer)
 	assert.Equal(t, timer+nestIndent, pick, "a subtask sits a level in")
+}
+
+func TestEachLevelIndentsOneStepMore(t *testing.T) {
+	m := newDeepModel(t)
+	selectRow(t, m, selection.FocusProject, "")
+	lines := screen(m)
+
+	solo := column(lineWith(t, lines, "Solo"), "[")
+	for depth, title := range []string{"Solo", "Epic", "Story", "Leaf"} {
+		assert.Equal(t, solo+depth*nestIndent, column(lineWith(t, lines, title), "["), title)
+	}
+	assert.Equal(t, column(lineWith(t, lines, "Twig"), "["), column(lineWith(t, lines, "Leaf"), "["), "siblings share a column")
+	assert.Equal(t, column(lineWith(t, lines, "Area"), "Area")+nestIndent, column(lineWith(t, lines, "Memo"), "Memo"), "a note under a note sits a level in")
+	assert.Equal(t, 3*nestIndent, taskIndent(m.project.Categories[0], 3))
 }
 
 func TestParentsShowProgress(t *testing.T) {
@@ -196,20 +333,12 @@ func TestParentsShowProgress(t *testing.T) {
 	selectRow(t, m, selection.FocusProject, "")
 	lines := screen(m)
 	assert.Contains(t, lineWith(t, lines, "Rest timer"), "1/2")
-	assert.Contains(t, lineWith(t, lines, "v0.2.0"), "2/6", "a parent category counts its areas' tasks")
+	assert.Contains(t, lineWith(t, lines, "▼ ui"), "2/4", "a category counts its tasks at every depth")
 	assert.NotContains(t, lineWith(t, lines, "Fix sets"), "/")
 
 	m.ui.Fold.Toggle("timer")
 	m.rebuildPositions()
 	assert.Contains(t, lineWith(t, screen(m), "Rest timer"), foldedMark+" 1/2")
-}
-
-func TestParentCategoryWithOnlyAreasShowsNoPlaceholder(t *testing.T) {
-	p := nestedProject()
-	p.Categories[0].Tasks = nil
-	m := newTestModel(t, p)
-	selectRow(t, m, selection.FocusProject, "")
-	assert.NotContains(t, strings.Join(screen(m), "\n"), "(no tasks)")
 }
 
 func TestCategoryJumpsStopAtEveryHeader(t *testing.T) {

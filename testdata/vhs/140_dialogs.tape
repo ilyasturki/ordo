@@ -15,7 +15,7 @@ Enter
 Sleep 300ms
 Show
 
-# d on a task with subtasks: Delete is the red band, Keep subtasks takes s, no hint row.
+# d on a task that holds rows: Delete is the red band, Keep its rows takes s, no hint row.
 Type "d"
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/140_delete.png"

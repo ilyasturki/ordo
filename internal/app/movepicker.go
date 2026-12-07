@@ -104,23 +104,14 @@ func (m *model) sourceCategory(ids []string) string {
 	return source
 }
 
-// moveTargets lists every category but the source in project order; a sub-category whose parent is the source goes by its path.
+// moveTargets lists every category but the source in project order.
 func (m *model) moveTargets(exclude string) []moveTarget {
-	cats := m.project.Categories
 	var out []moveTarget
-	for i, c := range cats {
+	for _, c := range m.project.Categories {
 		if c.ID == exclude {
 			continue
 		}
-		path := m.project.CategoryPath(i)
-		label := c.Name
-		if c.ParentID != "" {
-			label = strings.Repeat(" ", nestIndent) + c.Name
-			if c.ParentID == exclude {
-				label = path
-			}
-		}
-		out = append(out, moveTarget{categoryID: c.ID, label: label, path: path})
+		out = append(out, moveTarget{categoryID: c.ID, label: c.Name, path: c.Name})
 	}
 	return out
 }
@@ -314,7 +305,7 @@ func (m *model) moveToCategory(categoryID string) {
 	m.selectItem(stay.Kind, stay.ID)
 	m.ensureVisible()
 	m.storeTaskUpdate()
-	status := strings.TrimSuffix(pastedRowsStatus(rows, true), "!") + " to " + m.project.CategoryPath(dst)
+	status := strings.TrimSuffix(pastedRowsStatus(rows, true), "!") + " to " + m.project.Categories[dst].Name
 	if m.ui.Fold.IsFolded(categoryID) {
 		status += " (folded)"
 	} else if m.ui.Filter.HasActiveFilter() && !m.anyRowShown(rowIDsOf(rows)) {

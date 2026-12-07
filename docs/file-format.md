@@ -75,11 +75,11 @@ Fields marked optional are left out of the file when empty or zero, and a reader
 | Field | Type | Rule |
 | --- | --- | --- |
 | `id` | string | |
-| `name` | string | One line. Unique among its siblings, compared trimmed and case-insensitive: the top-level categories, or the sub-categories of one parent. |
-| `parent_id` | string | Optional. Makes it a sub-category of that category, see [Nesting](#nesting). |
+| `name` | string | One line. Unique in the project, compared trimmed and case-insensitive. |
+| `parent_id` | string | Only in a file from before schema 5, where it made a sub-category. Ordo never writes it, see [Sub-categories](#sub-categories). |
 | `created_at` | timestamp | |
 | `updated_at` | timestamp | Optional. |
-| `pinned` | boolean | Optional. A pinned category comes before its unpinned siblings, see [Pins](#pins). |
+| `pinned` | boolean | Optional. A pinned category comes before the unpinned ones, see [Pins](#pins). |
 | `tasks` | array | In display order, separators and notes included. |
 
 ### Task
@@ -87,7 +87,7 @@ Fields marked optional are left out of the file when empty or zero, and a reader
 | Field | Type | Rule |
 | --- | --- | --- |
 | `id` | string | |
-| `parent_id` | string | Optional. Makes it a subtask of that task, see [Nesting](#nesting). |
+| `parent_id` | string | Optional. Puts the row under that task or note, see [Nesting](#nesting). |
 | `title` | string | One line. On a separator, its label, often empty. On a note, its text, never empty. |
 | `status` | string | `todo`, `in_progress`, `completed` or `cancelled`. Empty on a separator or a note. |
 | `created_at` | timestamp | |
@@ -119,37 +119,48 @@ Images change no field, so they need no schema bump: an older ordo keeps the ref
 
 ## Nesting
 
-A category can hold sub-categories, and a task can hold subtasks, one level deep: category › sub-category › task › subtask. Both use the same rule.
+A task or a note can hold tasks and notes, to any depth. A separator is never a parent or a child, and a category holds no category.
 
-- A child names its parent in `parent_id`. It stays in the same array as its parent, `categories` for a sub-category and its category's `tasks` for a subtask, and nothing marks the parent itself.
-- Children follow their parent directly, in display order, before the parent's next sibling. A parent category's own tasks show before its sub-categories.
-- A parent is top-level: a child has no children. A separator or a note is never a parent or a child.
+- A child names its parent in `parent_id`. It stays in its category's `tasks`, the array its parent is in, and nothing marks the parent itself.
+- A row's children follow it directly, each followed by its own, before the row's next sibling: the array reads top to bottom as the tree shows.
+- A parent task keeps its own status, and nothing completes it when the rows under it are done. Its progress counts the tasks under it at every depth, notes left out.
 
 ```json
 "categories": [
-  { "id": "c1", "name": "v0.2.0", "created_at": "2026-10-01T09:00:00Z", "tasks": [] },
   {
-    "id": "c2",
-    "name": "workout",
-    "parent_id": "c1",
+    "id": "c1",
+    "name": "Meetings",
     "created_at": "2026-10-01T09:00:00Z",
     "tasks": [
-      { "id": "t1", "title": "Rest timer", "status": "todo", "created_at": "2026-10-01T09:05:00Z", "updated_at": "2026-10-01T09:05:00Z" },
-      { "id": "t2", "parent_id": "t1", "title": "Pick a default", "status": "todo", "created_at": "2026-10-01T09:06:00Z", "updated_at": "2026-10-01T09:06:00Z" }
+      { "id": "n1", "kind": "note", "title": "Kickoff", "status": "", "created_at": "2026-10-01T09:05:00Z", "updated_at": "2026-10-01T09:05:00Z" },
+      { "id": "t1", "parent_id": "n1", "title": "Send the notes", "status": "todo", "created_at": "2026-10-01T09:06:00Z", "updated_at": "2026-10-01T09:06:00Z" },
+      { "id": "t2", "parent_id": "t1", "title": "Ask Sam for the slides", "status": "todo", "created_at": "2026-10-01T09:07:00Z", "updated_at": "2026-10-01T09:07:00Z" },
+      { "id": "n2", "parent_id": "n1", "kind": "note", "title": "Budget is frozen until March", "status": "", "created_at": "2026-10-01T09:08:00Z", "updated_at": "2026-10-01T09:08:00Z" }
     ]
   }
 ]
 ```
 
-Ordo repairs a file that breaks these rules when it loads it. A child whose parent is missing, is itself a child or is a separator or a note becomes top-level where it stands, and so does a separator or a note with a `parent_id`. Every other child joins its parent's children, which follow the parent in the order they had in the file. The repair reaches the file on the next save.
+Ordo repairs a file that breaks these rules when it loads it. A child whose parent is missing or is a separator becomes top-level where it stands, and so does a separator with a `parent_id` and a row that sits under itself through its own children. Every other child joins its parent's children, which follow the parent in the order they had in the file. The repair reaches the file on the next save.
+
+### Sub-categories
+
+Before schema 5 a category could hold sub-categories, one level deep, and a task could hold subtasks, one level deep. A sub-category named its parent in the category's `parent_id` and followed it in `categories`. Ordo turns each one into rows when it loads such a file:
+
+- The sub-category becomes a note in its parent category, after the parent's own rows, in the order the sub-categories showed: the pinned ones first. The note keeps the sub-category's `id`, so a view that folded it still folds it, takes its `name` as `title`, and its `created_at` and `updated_at`. Its `pinned` is dropped.
+- Its rows go under that note, one level down, and their subtasks one level further.
+- A separator can't nest. One with a label becomes a note under the sub-category's note, holding the rows of its section; one without a label goes, and the rows after it sit under the sub-category's note.
+- A category whose `parent_id` names no category, or a sub-category, stays a category and loses the field.
+- A category name that another category now has gets a number after it.
+
+The change reaches the file on the next save, which stamps schema 5: a build before it refuses the file from then on, so every device moves to a build that reads schema 5 before one of them saves. A view that filtered on the sub-category keeps its ID in `filter.categories`, where it now names no category and is skipped like any other the project doesn't hold.
 
 ## Pins
 
-Pinned categories come first among their siblings: the top-level categories, or the sub-categories of one parent. `categories` holds them in that order, so a reader shows every list as the array has it, with no sorting of its own.
+Pinned categories come first. `categories` holds them in that order, so a reader shows the list as the array has it, with no sorting of its own.
 
-- A pinned top-level category carries its sub-categories with it. A pinned sub-category goes first under its parent and never leaves it.
-- Pinning a category moves it to the end of its siblings' pinned run; unpinning moves it to the start of the unpinned ones. A writer that adds, moves or nests a category keeps the order: an unpinned category never lands among the pinned ones.
-- Ordo repairs a file that breaks the order when it loads it, moving each pinned category, with its sub-categories, ahead of its unpinned siblings and keeping the order within each run. The repair reaches the file on the next save.
+- Pinning a category moves it to the end of the pinned run; unpinning moves it to the start of the unpinned ones. A writer that adds or moves a category keeps the order: an unpinned category never lands among the pinned ones.
+- Ordo repairs a file that breaks the order when it loads it, moving each pinned category ahead of the unpinned ones and keeping the order within each run. The repair reaches the file on the next save.
 
 Pins need no schema bump: an older ordo that saves the file drops `pinned` but keeps the order, so only the pin itself is lost.
 
@@ -179,12 +190,12 @@ Groups need no schema bump: an older ordo that saves the file drops `group`, so 
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `folds` | array | Optional. IDs of the folded categories and of the folded tasks that have subtasks. |
-| `filter` | object | Optional. A list holds the values to keep, any of which matches, and a task must match every list that isn't empty. Every separator of a category the filter keeps shows. A note shows when a task of its section shows, from a separator to the next or the category's end, or when its own tag is in `tags`; under `categories` alone, every one in a kept category shows. A status, a priority or `none` never matches a note by itself. |
+| `folds` | array | Optional. IDs of the folded categories and of the folded tasks and notes that hold rows. |
+| `filter` | object | Optional. A list holds the values to keep, any of which matches, and a task must match every list that isn't empty. A note has no status or priority, so those lists leave it showing; `tags` keeps it when its own tag is listed, and `categories` when its category is. A row that shows brings the rows it sits under, whatever they match. Every separator of a category the filter keeps shows. |
 | `filter.off` | boolean | Optional. `true` keeps the lists but shows every task, as with no filter. Only written beside a list; older builds ignore it, show the filter on and drop `off` when they write the filter. |
 | `filter.statuses` | array | Optional. Task statuses. |
 | `filter.priorities` | array | Optional. Priorities, with `none` for medium, the task without one. Older builds also wrote `medium`, which a reader folds into `none`. |
-| `filter.categories` | array | Optional. Category IDs. A sub-category shows when its parent is listed. |
+| `filter.categories` | array | Optional. Category IDs. |
 | `filter.tags` | array | Optional. Tag marks, with `none` for a task without one. |
 | `filter.sections` | array | Optional. Separator IDs. A row shows only inside a listed section, from that separator to the next or the category's end; the rows above a category's first separator belong to no section. Every separator still shows, an unlisted one with the count of the rows it hides. |
 | `filter.per_category` | object | Optional. A filter for one category alone, keyed by its ID: `statuses`, `priorities` and `tags`, each as above. A row of that category must match it as well as the lists above; the other categories don't see it. A reader drops an entry left with no value. A `filter` written without `per_category` keeps the file's, so an app that doesn't know it can write the rest of the filter; `{}` clears it. |
@@ -227,10 +238,10 @@ Timestamps are RFC 3339 in UTC to the second: `2026-05-23T16:37:34Z`.
 
 ## Schema
 
-`schema` is the version of this format. A reader accepts up to 4, and a writer stamps 4, 2 or 1.
+`schema` is the version of this format. A reader accepts up to 5, and a writer stamps 5, 4, 2 or 1.
 
-- A reader refuses a file whose `schema` is higher than the one it knows. Loading it and saving it back would drop whatever the newer version added.
-- A writer stamps, on every save, the lowest version that holds everything in the file: 4 while any row is a note, else 2 while any category or task has a `parent_id`, else 1. A project without nesting thus stays open to a ordo that only knows version 1, and gains version 2 with its first sub-category or subtask. A project gains version 4 with its first note and drops back once the last one is deleted.
+- A reader refuses a file whose `schema` is higher than the one it knows, saying `schema version 5, this build reads up to 4: written by a newer ordo; upgrade ordo to open it` with its own numbers. Loading it and saving it back would drop whatever the newer version added.
+- A writer stamps, on every save, the lowest version that holds everything in the file: 5 while a row sits more than one level deep, or a note is a parent or a child, else 4 while any row is a note, else 2 while any task has a `parent_id`, else 1. A project without nesting thus stays open to a ordo that only knows version 1, and gains version 2 with its first subtask. A project gains version 4 with its first note, version 5 with its first row nested beyond what version 2 held, and drops back once the last one is gone.
 - A file without the field reads as version 1.
 
 | Version | Adds |
@@ -239,6 +250,7 @@ Timestamps are RFC 3339 in UTC to the second: `2026-05-23T16:37:34Z`.
 | 2 | `parent_id` on categories and tasks. |
 | 3 | `released_at` on categories, written by 0.10.0 only. Later builds open such a file and drop the field on save. |
 | 4 | `kind: "note"` rows. An older ordo would read a note as a task with no status. |
+| 5 | Rows nested to any depth, under a task or a note, and no sub-categories. An older ordo would flatten the tree to one level on load and save it that way. |
 
 The number goes up when an older ordo would misread a file, or would lose data by saving it without a field it does not know (see below). A new field whose loss is harmless needs no bump.
 

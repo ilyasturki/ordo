@@ -17,12 +17,12 @@ import (
 	"github.com/ilyasturki/ordo/internal/operations"
 )
 
-// kind is a domain row kind, empty for a task; an untitled separator is a bare rule; a subtask joins the nearest non-subtask row above.
+// kind is a domain row kind, empty for a task; an untitled separator is a bare rule; depth counts the rows above it sits under.
 type pastedRow struct {
 	title       string
 	status      string
 	kind        string
-	subtask     bool
+	depth       int
 	description string
 }
 
@@ -50,9 +50,13 @@ func indentOf(line string) int {
 	return len(line) - len(strings.TrimLeft(line, " \t"))
 }
 
-// An indented list item stays a row of its own, never description text.
+// An indented list item stays a row of its own, and so does a quote less than four columns in: a note under the row.
 func continuesDescription(line string, parentIndent int) bool {
-	return indentOf(line) > parentIndent && !isListItem(line)
+	indent := indentOf(line)
+	if notePattern.MatchString(line) && indent < parentIndent+4 {
+		return false
+	}
+	return indent > parentIndent && !isListItem(line)
 }
 
 func parsePastedRows(text string) []pastedRow {
@@ -73,8 +77,15 @@ func parsePastedRows(text string) []pastedRow {
 	var rows []pastedRow
 	var desc []string
 	parentIndent := -1
-	// Last top-level task's indent, -1 after a separator: a deeper item is its subtask.
-	topIndent := -1
+	// Indents of the rows the next one can sit under, emptied by a separator.
+	var open []int
+	depthAt := func(indent int) int {
+		for len(open) > 0 && open[len(open)-1] >= indent {
+			open = open[:len(open)-1]
+		}
+		open = append(open, indent)
+		return len(open) - 1
+	}
 	flush := func() {
 		if len(desc) > 0 {
 			rows[len(rows)-1].description = dedentLines(desc)
@@ -97,19 +108,18 @@ func parsePastedRows(text string) []pastedRow {
 
 		if rulePattern.MatchString(raw) {
 			rows = append(rows, pastedRow{kind: domain.KindSeparator})
-			topIndent = -1
+			open = nil
 			continue
 		}
 		if m := headingPattern.FindString(raw); m != "" {
 			label := strings.Clone(strings.TrimSpace(raw[len(m):]))
 			rows = append(rows, pastedRow{title: label, kind: domain.KindSeparator})
-			topIndent = -1
+			open = nil
 			continue
 		}
 		if m := notePattern.FindString(raw); m != "" {
 			if text := strings.TrimSpace(raw[len(m):]); text != "" {
-				rows = append(rows, pastedRow{title: strings.Clone(text), kind: domain.KindNote})
-				topIndent = -1
+				rows = append(rows, pastedRow{title: strings.Clone(text), kind: domain.KindNote, depth: depthAt(indentOf(raw))})
 			}
 			continue
 		}
@@ -121,15 +131,11 @@ func parsePastedRows(text string) []pastedRow {
 		body = strings.Clone(body)
 		if !marked && hasMarked {
 			rows = append(rows, pastedRow{title: body, kind: domain.KindSeparator})
-			topIndent = -1
+			open = nil
 			continue
 		}
 		indent := indentOf(raw)
-		subtask := topIndent >= 0 && indent > topIndent
-		if !subtask {
-			topIndent = indent
-		}
-		rows = append(rows, pastedRow{title: body, status: status, subtask: subtask})
+		rows = append(rows, pastedRow{title: body, status: status, depth: depthAt(indent)})
 		parentIndent = indent
 	}
 	flush()
@@ -190,17 +196,26 @@ func newTaskForRow(row pastedRow) (domain.Task, error) {
 	return task, nil
 }
 
-// tasks[i] is built from rows[i]; parentID is the parent of any leading subtasks.
-func linkSubtasks(tasks []domain.Task, rows []pastedRow, parentID string) {
+// tasks[i] is built from rows[i]; parentID holds the leading rows that sit under something.
+func linkRows(tasks []domain.Task, rows []pastedRow, parentID string) {
+	var open []string
+	if parentID != "" {
+		open = []string{parentID}
+	}
 	for i := range tasks {
-		switch {
-		case rows[i].subtask:
-			tasks[i].ParentID = parentID
-		case rows[i].line():
-			parentID = ""
-		default:
-			parentID = tasks[i].ID
+		if !tasks[i].Nests() {
+			open = nil
+			continue
 		}
+		depth := rows[i].depth
+		if depth == 0 {
+			open = nil
+		}
+		depth = min(depth, len(open))
+		if depth > 0 {
+			tasks[i].ParentID = open[depth-1]
+		}
+		open = append(open[:depth], tasks[i].ID)
 	}
 }
 
@@ -212,7 +227,7 @@ func describeRows(rows []pastedRow, withDescriptions bool) string {
 			seps++
 		case r.kind == domain.KindNote:
 			notes++
-		case r.subtask:
+		case r.depth > 0:
 			subtasks++
 		default:
 			tasks++
@@ -319,9 +334,9 @@ func (m *model) pasteLinesInEdit(text string) bool {
 	last := editedID
 	at := domain.BlockEnd(cat.Tasks, idx)
 	if fold && edited.IsTask() {
-		linkSubtasks(newRows, rest, editedID)
+		linkRows(newRows, rest, editedID)
 	} else {
-		linkSubtasks(newRows, rest, "")
+		linkRows(newRows, rest, "")
 	}
 	if edited.ParentID != "" || !edited.IsTask() {
 		at = operations.SettleTasks(cat.Tasks, newRows, at, edited.ParentID)
@@ -453,7 +468,7 @@ func (m *model) insertPastedRows(rows []pastedRow, retiresCopy bool) {
 	if retiresCopy {
 		m.ui.Clipboard = ClipboardState{}
 	}
-	linkSubtasks(newRows, rows, "")
+	linkRows(newRows, rows, "")
 	cat := &m.project.Categories[catIndex]
 	taskIndex = operations.SettleTasks(cat.Tasks, newRows, taskIndex, parentID)
 	cat.Tasks = slices.Insert(cat.Tasks, taskIndex, newRows...)

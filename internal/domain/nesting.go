@@ -3,15 +3,13 @@ package domain
 import (
 	"cmp"
 	"errors"
-	"iter"
 	"slices"
 	"strings"
 )
 
-// A child sits right after its parent, among its siblings; one level deep, separators never nest.
+// A row's subtree follows it, children in order, at any depth; a separator stays top-level and holds nothing.
 
 var (
-	ErrNestDepth     = errors.New("nesting goes one level deep")
 	ErrNothingToNest = errors.New("nothing above to nest under")
 	ErrNotNested     = errors.New("not nested")
 	ErrSeparatorNest = errors.New("a separator can't nest")
@@ -19,79 +17,93 @@ var (
 	ErrMixedLevels   = errors.New("mixes levels")
 )
 
-// CategoryPathSep separates parent and name in CLI category paths and markdown headings.
-const CategoryPathSep = "/"
-
-type outline[T any] interface {
-	*T
-	links() (id, parent string)
-	setParent(id string)
-	nests() bool
+// Nests reports whether the row can hold rows or sit under one: a task or a note.
+func (t Task) Nests() bool {
+	return t.IsTask() || t.IsNote()
 }
 
-func (c *Category) links() (string, string) { return c.ID, c.ParentID }
-func (c *Category) setParent(id string)     { c.ParentID = id }
-func (c *Category) nests() bool             { return true }
-
-func (t *Task) links() (string, string) { return t.ID, t.ParentID }
-func (t *Task) setParent(id string)     { t.ParentID = id }
-func (t *Task) nests() bool             { return t.IsTask() }
-
-// BlockEnd is one past items[i]'s last child, or i+1 for a child or an item with none.
-func BlockEnd[T any, P outline[T]](items []T, i int) int {
-	id, parent := P(&items[i]).links()
+// BlockEnd is one past the last row of tasks[i]'s subtree, or i+1 for a row with no children.
+func BlockEnd(tasks []Task, i int) int {
+	id := tasks[i].ID
 	end := i + 1
-	// Every top-level item's parent is "", so an ID-less item would adopt all that follow it.
-	if parent != "" || id == "" {
+	// Every top-level row's parent is "", so an ID-less row would adopt all that follow it.
+	if id == "" || end >= len(tasks) || tasks[end].ParentID != id {
 		return end
 	}
-	for end < len(items) {
-		if _, p := P(&items[end]).links(); p != id {
-			break
-		}
+	in := map[string]bool{id: true}
+	for end < len(tasks) && tasks[end].ParentID != "" && in[tasks[end].ParentID] {
+		in[tasks[end].ID] = true
 		end++
 	}
 	return end
 }
 
-// ParentIndex returns the index of items[i]'s parent, or -1 when it is top-level.
-func ParentIndex[T any, P outline[T]](items []T, i int) int {
-	_, parent := P(&items[i]).links()
+// ParentIndex returns the index of tasks[i]'s parent, or -1 when it is top-level.
+func ParentIndex(tasks []Task, i int) int {
+	parent := tasks[i].ParentID
 	if parent == "" {
 		return -1
 	}
 	for j := i - 1; j >= 0; j-- {
-		if id, _ := P(&items[j]).links(); id == parent {
+		if tasks[j].ID == parent {
 			return j
 		}
 	}
 	return -1
 }
 
-func BlockStart[T any, P outline[T]](items []T, i int) int {
-	if p := ParentIndex[T, P](items, i); p >= 0 {
-		return p
+// RootIndex returns the index of the top-level row whose subtree holds tasks[i].
+func RootIndex(tasks []Task, i int) int {
+	for p := ParentIndex(tasks, i); p >= 0; p = ParentIndex(tasks, i) {
+		i = p
 	}
 	return i
 }
 
-// LastBlockStart expects items[lo:hi] to be a run of whole sibling blocks.
-func LastBlockStart[T any, P outline[T]](items []T, lo, hi int) int {
-	if _, parent := P(&items[lo]).links(); parent != "" {
-		return hi - 1
+// Depth counts tasks[i]'s ancestors.
+func Depth(tasks []Task, i int) int {
+	depth := 0
+	for p := ParentIndex(tasks, i); p >= 0; p = ParentIndex(tasks, p) {
+		depth++
 	}
-	return BlockStart[T, P](items, hi-1)
+	return depth
 }
 
-// CoverBlocks returns the run [lo, hi) idxs cover once each parent brings its children.
-func CoverBlocks[T any, P outline[T]](items []T, idxs []int) (int, int, error) {
+// Depths is Depth for every row.
+func Depths(tasks []Task) []int {
+	depths := make([]int, len(tasks))
+	at := make(map[string]int, len(tasks))
+	for i, t := range tasks {
+		if p, ok := at[t.ParentID]; ok && t.ParentID != "" {
+			depths[i] = depths[p] + 1
+		}
+		at[t.ID] = i
+	}
+	return depths
+}
+
+// LastBlockStart expects tasks[lo:hi] to be a run of whole sibling blocks.
+func LastBlockStart(tasks []Task, lo, hi int) int {
+	i := hi - 1
+	for i > lo && tasks[i].ParentID != tasks[lo].ParentID {
+		p := ParentIndex(tasks, i)
+		if p < 0 {
+			break
+		}
+		i = p
+	}
+	return i
+}
+
+// CoverBlocks returns the run [lo, hi) idxs cover once each row brings its subtree: whole sibling blocks.
+func CoverBlocks(tasks []Task, idxs []int) (int, int, error) {
 	if len(idxs) == 0 {
 		return 0, 0, ErrNotContiguous
 	}
 	covered := make(map[int]bool)
-	lo, hi := len(items), 0
+	lo, hi := len(tasks), 0
 	for _, i := range idxs {
-		end := BlockEnd[T, P](items, i)
+		end := BlockEnd(tasks, i)
 		for j := i; j < end; j++ {
 			covered[j] = true
 		}
@@ -100,149 +112,153 @@ func CoverBlocks[T any, P outline[T]](items []T, idxs []int) (int, int, error) {
 	if len(covered) != hi-lo {
 		return lo, hi, ErrNotContiguous
 	}
-	_, parent := P(&items[lo]).links()
-	if parent == "" {
-		if BlockEnd[T, P](items, BlockStart[T, P](items, hi-1)) != hi {
+	i := lo
+	for i < hi {
+		if tasks[i].ParentID != tasks[lo].ParentID {
 			return lo, hi, ErrMixedLevels
 		}
-		return lo, hi, nil
+		i = BlockEnd(tasks, i)
 	}
-	for i := lo; i < hi; i++ {
-		if _, p := P(&items[i]).links(); p != parent {
-			return lo, hi, ErrMixedLevels
-		}
+	if i != hi {
+		return lo, hi, ErrMixedLevels
 	}
 	return lo, hi, nil
 }
 
-// SettleParents: all rows nest under parentID (true), or each keeps only a parent pasted with it.
-func SettleParents[T any, P outline[T]](rows []T, parentID string) bool {
-	pasted := make(map[string]bool, len(rows))
-	nest := parentID != ""
-	for i := range rows {
-		row := P(&rows[i])
-		if id, _ := row.links(); id != "" {
-			pasted[id] = true
-		}
-		nest = nest && row.nests()
+// SiblingSlot moves index back to the start of the block holding it among parent's children, the
+// top-level rows for parent -1, and keeps it inside the parent's block.
+func SiblingSlot(tasks []Task, parent, index int) int {
+	lo, hi := 0, len(tasks)
+	if parent >= 0 {
+		lo, hi = parent+1, BlockEnd(tasks, parent)
 	}
-	for i := range rows {
-		if _, parent := P(&rows[i]).links(); pasted[parent] {
+	index = max(lo, min(index, hi))
+	for i := lo; i < hi; {
+		end := BlockEnd(tasks, i)
+		if index < end {
+			return i
+		}
+		i = end
+	}
+	return hi
+}
+
+// SettleParents puts the rows that came without their parent under parentID (true), or at the top
+// level when parentID is empty or one of them is a separator; the others keep the parent they came with.
+func SettleParents(rows []Task, parentID string) bool {
+	came := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		if row.ID != "" {
+			came[row.ID] = true
+		}
+	}
+	nest := parentID != ""
+	for _, row := range rows {
+		if !came[row.ParentID] && !row.Nests() {
 			nest = false
 		}
 	}
 	for i := range rows {
-		row := P(&rows[i])
-		_, parent := row.links()
 		switch {
+		case came[rows[i].ParentID]:
 		case nest:
-			row.setParent(parentID)
-		case !pasted[parent]:
-			row.setParent("")
+			rows[i].ParentID = parentID
+		default:
+			rows[i].ParentID = ""
 		}
 	}
 	return nest
 }
 
-// PickBlocks returns the picked items, each parent with its children, in the order items holds them.
-func PickBlocks[T any, P outline[T]](items []T, picked map[string]bool) []T {
-	var out []T
-	for i := 0; i < len(items); {
+// PickBlocks returns the picked rows, each with its subtree, in the order tasks holds them.
+func PickBlocks(tasks []Task, picked map[string]bool) []Task {
+	var out []Task
+	for i := 0; i < len(tasks); {
 		end := i + 1
-		if id, _ := P(&items[i]).links(); picked[id] {
-			end = BlockEnd[T, P](items, i)
-			out = append(out, items[i:end]...)
+		if picked[tasks[i].ID] {
+			end = BlockEnd(tasks, i)
+			out = append(out, tasks[i:end]...)
 		}
 		i = end
 	}
 	return out
 }
 
-func HasChildren[T any, P outline[T]](items []T, i int) bool {
-	return ChildCount[T, P](items, i) > 0
+func HasChildren(tasks []Task, i int) bool {
+	return i+1 < len(tasks) && tasks[i].ID != "" && tasks[i+1].ParentID == tasks[i].ID
 }
 
-func ChildCount[T any, P outline[T]](items []T, i int) int {
-	return BlockEnd[T, P](items, i) - i - 1
+// DescendantCount is the number of rows under tasks[i], at every depth.
+func DescendantCount(tasks []Task, i int) int {
+	return BlockEnd(tasks, i) - i - 1
 }
 
-func nestTarget[T any, P outline[T]](items []T, lo, hi int) (int, error) {
-	if lo <= 0 || hi > len(items) || lo >= hi {
+// NestTarget is the sibling right above the run of sibling blocks tasks[lo:hi], which a nest puts them under.
+func NestTarget(tasks []Task, lo, hi int) (int, error) {
+	if lo <= 0 || hi > len(tasks) || lo >= hi {
 		return -1, ErrNothingToNest
 	}
-	for i := lo; i < hi; i++ {
-		item := P(&items[i])
-		if !item.nests() {
+	for i := lo; i < hi; i = BlockEnd(tasks, i) {
+		if !tasks[i].Nests() {
 			return -1, ErrSeparatorNest
 		}
-		if _, parent := item.links(); parent != "" || HasChildren[T, P](items, i) {
-			return -1, ErrNestDepth
-		}
 	}
-	head := BlockStart[T, P](items, lo-1)
-	if !P(&items[head]).nests() {
+	target, _, ok := SiblingBlock(tasks, lo, -1)
+	if !ok || !tasks[target].Nests() {
 		return -1, ErrNothingToNest
 	}
-	return head, nil
+	return target, nil
 }
 
-// unnest makes items[lo:hi] top-level after their parent's block and returns their new start.
-func unnest[T any, P outline[T]](items []T, lo, hi int) (int, error) {
-	parent := ParentIndex[T, P](items, lo)
+// unnest moves the sibling blocks tasks[lo:hi] one level up, right after their parent's block, and returns their new start.
+func unnest(tasks []Task, lo, hi int) (int, error) {
+	parent := ParentIndex(tasks, lo)
 	if parent < 0 {
 		return lo, ErrNotNested
 	}
-	parentID, _ := P(&items[parent]).links()
-	for i := lo; i < hi; i++ {
-		if _, p := P(&items[i]).links(); p != parentID {
+	end := BlockEnd(tasks, parent)
+	for i := lo; i < hi; i = BlockEnd(tasks, i) {
+		if tasks[i].ParentID != tasks[parent].ID {
 			return lo, ErrMixedLevels
 		}
 	}
-	end := BlockEnd[T, P](items, parent)
-	for i := lo; i < hi; i++ {
-		P(&items[i]).setParent("")
+	for i := lo; i < hi; i = BlockEnd(tasks, i) {
+		tasks[i].ParentID = tasks[parent].ParentID
 	}
-	SwapRanges(items, lo, hi, end)
+	SwapRanges(tasks, lo, hi, end)
 	return lo + end - hi, nil
 }
 
-// SiblingBlock returns the sibling block [lo, hi) next to items[i]'s own in direction dir.
-func SiblingBlock[T any, P outline[T]](items []T, i, dir int) (int, int, bool) {
-	_, parent := P(&items[i]).links()
+// SiblingBlock returns the sibling block [lo, hi) next to tasks[i]'s own in direction dir.
+func SiblingBlock(tasks []Task, i, dir int) (int, int, bool) {
+	parent := tasks[i].ParentID
 	if dir > 0 {
-		next := BlockEnd[T, P](items, i)
-		if next >= len(items) {
+		next := BlockEnd(tasks, i)
+		if next >= len(tasks) || tasks[next].ParentID != parent {
 			return 0, 0, false
 		}
-		if _, p := P(&items[next]).links(); p != parent {
-			return 0, 0, false
+		return next, BlockEnd(tasks, next), true
+	}
+	for prev := i - 1; prev >= 0; prev = ParentIndex(tasks, prev) {
+		if tasks[prev].ParentID == parent {
+			return prev, i, true
 		}
-		return next, BlockEnd[T, P](items, next), true
 	}
-	if i == 0 {
-		return 0, 0, false
-	}
-	prev := i - 1
-	if parent == "" {
-		prev = BlockStart[T, P](items, prev)
-	} else if _, p := P(&items[prev]).links(); p != parent {
-		return 0, 0, false
-	}
-	return prev, i, true
+	return 0, 0, false
 }
 
-// moveBlock swaps items[i]'s block with the next sibling block in dir; returns i's new index.
-func moveBlock[T any, P outline[T]](items []T, i, dir int) (int, bool) {
-	lo, hi, ok := SiblingBlock[T, P](items, i, dir)
+// moveBlock swaps tasks[i]'s block with the next sibling block in dir; returns i's new index.
+func moveBlock(tasks []Task, i, dir int) (int, bool) {
+	lo, hi, ok := SiblingBlock(tasks, i, dir)
 	if !ok {
 		return i, false
 	}
-	end := BlockEnd[T, P](items, i)
+	end := BlockEnd(tasks, i)
 	if dir > 0 {
-		SwapRanges(items, i, lo, hi)
+		SwapRanges(tasks, i, lo, hi)
 		return i + hi - lo, true
 	}
-	SwapRanges(items, lo, i, end)
+	SwapRanges(tasks, lo, i, end)
 	return lo, true
 }
 
@@ -253,81 +269,145 @@ func SwapRanges[T any](items []T, a, b, c int) {
 	slices.Reverse(items[a:c])
 }
 
-// normalizeOutline implements the repair docs/file-format.md promises; change them together.
-func normalizeOutline[T any, P outline[T]](items []T) []T {
-	first := make(map[string]int, len(items))
-	for i := range items {
-		id, _ := P(&items[i]).links()
-		if _, dup := first[id]; !dup {
-			first[id] = i
+// NormalizeRows implements the repair docs/file-format.md promises; change them together.
+func NormalizeRows(tasks []Task) []Task {
+	first := make(map[string]int, len(tasks))
+	for i, t := range tasks {
+		if _, dup := first[t.ID]; !dup {
+			first[t.ID] = i
 		}
 	}
-	parentOf := make([]int, len(items))
-	for i := range items {
+	parentOf := make([]int, len(tasks))
+	for i, t := range tasks {
 		parentOf[i] = -1
-		item := P(&items[i])
-		_, parent := item.links()
-		if parent == "" {
-			continue
-		}
-		if j, ok := first[parent]; ok && j != i && item.nests() && P(&items[j]).nests() {
+		if j, ok := first[t.ParentID]; ok && t.ParentID != "" && j != i && t.Nests() && tasks[j].Nests() {
 			parentOf[i] = j
 		}
 	}
-	valid := slices.Clone(parentOf)
-	for i, j := range parentOf {
-		if j >= 0 && parentOf[j] >= 0 {
-			valid[i] = -1
+	for i := range tasks {
+		for j, steps := parentOf[i], 0; j >= 0 && steps <= len(tasks); j, steps = parentOf[j], steps+1 {
+			if j == i {
+				parentOf[i] = -1
+				break
+			}
 		}
 	}
 
 	children := make(map[int][]int)
-	for i, j := range valid {
+	for i, j := range parentOf {
 		if j >= 0 {
 			children[j] = append(children[j], i)
 		}
 	}
-	out := make([]T, 0, len(items))
-	for i := range items {
-		if valid[i] >= 0 {
-			continue
-		}
-		out = append(out, items[i])
-		P(&out[len(out)-1]).setParent("")
+	out := make([]Task, 0, len(tasks))
+	var emit func(i int)
+	emit = func(i int) {
+		out = append(out, tasks[i])
 		for _, c := range children[i] {
-			out = append(out, items[c])
+			emit(c)
+		}
+	}
+	for i := range tasks {
+		if parentOf[i] < 0 {
+			at := len(out)
+			emit(i)
+			out[at].ParentID = ""
 		}
 	}
 	return out
 }
 
+// NormalizeNesting repairs each category's rows and turns the sub-categories of a file older than
+// schema 5 into note rows; it changes nothing in a project it already settled.
 func NormalizeNesting(p *Project) {
-	p.Categories = normalizeOutline(p.Categories)
+	foldSubCategories(p)
 	SettlePinned(p.Categories)
 	for i := range p.Categories {
-		p.Categories[i].Tasks = normalizeOutline(p.Categories[i].Tasks)
+		p.Categories[i].Tasks = NormalizeRows(p.Categories[i].Tasks)
 	}
 }
 
-// SettlePinned puts pinned categories first among their siblings, each block kept whole, the
-// order otherwise kept: a category pinned last ends the pinned run, one unpinned starts the rest.
-func SettlePinned(cats []Category) {
-	unpinned := func(a, b []Category) int { return cmp.Compare(pinRank(a[0]), pinRank(b[0])) }
-	var blocks [][]Category
-	for i := 0; i < len(cats); {
-		end := BlockEnd(cats, i)
-		block := slices.Clone(cats[i:end])
-		subs := make([][]Category, len(block)-1)
-		for j := range subs {
-			subs[j] = block[j+1 : j+2]
-		}
-		slices.SortStableFunc(subs, unpinned)
-		block = append(block[:1:1], slices.Concat(subs...)...)
-		blocks = append(blocks, block)
-		i = end
+// foldSubCategories gives each sub-category's rows to its parent, under a note that takes the
+// sub-category's ID and name, after the parent's own rows and in the order the list showed them:
+// pinned first. It stamps nothing, so every device folds a file the same way.
+func foldSubCategories(p *Project) {
+	if !slices.ContainsFunc(p.Categories, func(c Category) bool { return c.LegacyParentID != "" }) {
+		return
 	}
-	slices.SortStableFunc(blocks, unpinned)
-	copy(cats, slices.Concat(blocks...))
+	at := make(map[string]int, len(p.Categories))
+	for i, c := range p.Categories {
+		if _, dup := at[c.ID]; !dup {
+			at[c.ID] = i
+		}
+	}
+	parentOf := make([]int, len(p.Categories))
+	for i, c := range p.Categories {
+		parentOf[i] = -1
+		if j, ok := at[c.LegacyParentID]; ok && c.LegacyParentID != "" && j != i {
+			parentOf[i] = j
+		}
+	}
+	subs := make(map[int][]int)
+	for i, parent := range parentOf {
+		if parent >= 0 && parentOf[parent] < 0 {
+			subs[parent] = append(subs[parent], i)
+		}
+	}
+	folded := make(map[int]bool)
+	for parent, list := range subs {
+		slices.SortStableFunc(list, func(a, b int) int {
+			return cmp.Compare(pinRank(p.Categories[a]), pinRank(p.Categories[b]))
+		})
+		for _, i := range list {
+			p.Categories[parent].Tasks = append(p.Categories[parent].Tasks, subCategoryRows(p.Categories[i])...)
+			folded[i] = true
+		}
+	}
+	kept := p.Categories[:0]
+	for i, c := range p.Categories {
+		if !folded[i] {
+			c.LegacyParentID = ""
+			kept = append(kept, c)
+		}
+	}
+	p.Categories = kept
+}
+
+// subCategoryRows is the note a sub-category becomes, then its rows under it. A separator can't
+// nest: a labelled one becomes a note holding its section, an unlabelled one only ends a section.
+func subCategoryRows(sub Category) []Task {
+	head := Task{
+		ID:        sub.ID,
+		Title:     strings.TrimSpace(sub.Name),
+		Kind:      KindNote,
+		CreatedAt: sub.CreatedAt,
+		UpdatedAt: cmp.Or(sub.UpdatedAt, sub.CreatedAt),
+	}
+	if head.Title == "" {
+		head.Title = "Untitled"
+	}
+	rows := []Task{head}
+	section := head.ID
+	for _, t := range NormalizeRows(sub.Tasks) {
+		switch {
+		case t.IsSeparator() && strings.TrimSpace(t.Title) == "":
+			section = head.ID
+			continue
+		case t.IsSeparator():
+			t.Kind, t.ParentID = KindNote, head.ID
+			section = t.ID
+		case t.ParentID == "":
+			t.ParentID = section
+		}
+		rows = append(rows, t)
+	}
+	return rows
+}
+
+// SettlePinned puts pinned categories first, the order otherwise kept: a category pinned last
+// ends the pinned run, one unpinned starts the rest.
+func SettlePinned(cats []Category) {
+	slices.SortStableFunc(cats, func(a, b Category) int { return cmp.Compare(pinRank(a), pinRank(b)) })
 }
 
 func pinRank(c Category) int {
@@ -341,28 +421,37 @@ func pinRank(c Category) int {
 func RequiredSchema(p Project) int {
 	schema := 1
 	for _, c := range p.Categories {
-		if c.ParentID != "" {
-			schema = 2
+		if c.LegacyParentID != "" {
+			schema = max(schema, 2)
+		}
+		byID := make(map[string]Task, len(c.Tasks))
+		for _, t := range c.Tasks {
+			byID[t.ID] = t
 		}
 		for _, t := range c.Tasks {
 			if t.IsNote() {
-				return 4
+				schema = max(schema, 4)
 			}
-			if t.ParentID != "" {
-				schema = 2
+			if t.ParentID == "" {
+				continue
 			}
+			// Builds before schema 5 flatten a row deeper than one level and a note that nests.
+			if parent := byID[t.ParentID]; t.IsNote() || parent.IsNote() || parent.ParentID != "" {
+				return 5
+			}
+			schema = max(schema, 2)
 		}
 	}
 	return schema
 }
 
 func (c *Category) IndentTasks(lo, hi int) error {
-	parent, err := nestTarget(c.Tasks, lo, hi)
+	parent, err := NestTarget(c.Tasks, lo, hi)
 	if err != nil {
 		return err
 	}
 	now := NowTimestamp()
-	for i := lo; i < hi; i++ {
+	for i := lo; i < hi; i = BlockEnd(c.Tasks, i) {
 		c.Tasks[i].ParentID = c.Tasks[parent].ID
 		c.Tasks[i].UpdatedAt = now
 	}
@@ -371,126 +460,41 @@ func (c *Category) IndentTasks(lo, hi int) error {
 }
 
 func (c *Category) OutdentTasks(lo, hi int) (int, error) {
+	heads := make(map[string]bool)
+	for i := lo; i < hi; i = BlockEnd(c.Tasks, i) {
+		heads[c.Tasks[i].ID] = true
+	}
 	at, err := unnest(c.Tasks, lo, hi)
 	if err != nil {
 		return lo, err
 	}
 	now := NowTimestamp()
 	for i := at; i < at+hi-lo; i++ {
-		c.Tasks[i].UpdatedAt = now
+		if heads[c.Tasks[i].ID] {
+			c.Tasks[i].UpdatedAt = now
+		}
 	}
 	c.UpdatedAt = now
 	return at, nil
 }
 
-func (p *Project) IndentCategories(lo, hi int) error {
-	parent, err := nestTarget(p.Categories, lo, hi)
-	if err != nil {
-		return err
-	}
-	parentID := p.Categories[parent].ID
-	for i := lo; i < hi; i++ {
-		if CategoryNameConflict(p.Categories, parentID, p.Categories[i].Name, i) >= 0 {
-			return ErrDuplicateCategoryName
-		}
-	}
-	now := NowTimestamp()
-	for i := lo; i < hi; i++ {
-		p.Categories[i].ParentID = parentID
-		p.Categories[i].UpdatedAt = now
-	}
-	p.UpdatedAt = now
-	SettlePinned(p.Categories)
-	return nil
-}
-
-func (p *Project) OutdentCategories(lo, hi int) (int, error) {
-	if p.Categories[lo].ParentID == "" {
-		return lo, ErrNotNested
-	}
-	for i := lo; i < hi; i++ {
-		if CategoryNameConflict(p.Categories, "", p.Categories[i].Name, i) >= 0 {
-			return lo, ErrDuplicateCategoryName
-		}
-	}
-	at, err := unnest(p.Categories, lo, hi)
-	if err != nil {
-		return lo, err
-	}
-	now := NowTimestamp()
-	for i := at; i < at+hi-lo; i++ {
-		p.Categories[i].UpdatedAt = now
-	}
-	p.UpdatedAt = now
-	first := p.Categories[at].ID
-	SettlePinned(p.Categories)
-	return p.FindCategoryByID(first)
-}
-
-// CategoryNameConflict is the one name rule, unique among siblings: a clash's index, or -1.
-func CategoryNameConflict(cats []Category, parentID, name string, except int) int {
+// CategoryNameConflict is the one name rule, unique in the project: a clash's index, or -1.
+func CategoryNameConflict(cats []Category, name string, except int) int {
 	normalized := NormalizeName(name)
 	for i, cat := range cats {
-		if i != except && cat.ParentID == parentID && NormalizeName(cat.Name) == normalized {
+		if i != except && NormalizeName(cat.Name) == normalized {
 			return i
 		}
 	}
 	return -1
 }
 
-// CategoryPath is the "parent / name" form the TUI shows.
-func (p *Project) CategoryPath(i int) string {
-	if parent := ParentIndex(p.Categories, i); parent >= 0 {
-		return p.Categories[parent].Name + " " + CategoryPathSep + " " + p.Categories[i].Name
-	}
-	return p.Categories[i].Name
-}
-
-// SplitCategoryPath tries every separator: a name may hold one too ("ui/ux").
-func SplitCategoryPath(path string) [][2]string {
-	var out [][2]string
-	for i := 0; i < len(path); i++ {
-		if strings.HasPrefix(path[i:], CategoryPathSep) {
-			parent := strings.TrimSpace(path[:i])
-			child := strings.TrimSpace(path[i+len(CategoryPathSep):])
-			if parent != "" && child != "" {
-				out = append(out, [2]string{parent, child})
-			}
-		}
-	}
-	return out
-}
-
-func (p *Project) treeTasks(i int) iter.Seq[Task] {
-	return func(yield func(Task) bool) {
-		for c := i; c < BlockEnd(p.Categories, i); c++ {
-			for _, t := range p.Categories[c].Tasks {
-				if !yield(t) {
-					return
-				}
-			}
-		}
-	}
-}
-
-func (p *Project) TreeTaskCount(i int) int {
-	n := 0
-	for _, c := range p.Categories[i:BlockEnd(p.Categories, i)] {
-		n += c.TaskCount()
-	}
-	return n
-}
-
-func (p *Project) TreeStatusCounts(i int) StatusCounts {
-	return statusCounts(p.treeTasks(i))
-}
-
-func (p *Project) TreeAggregateStatus(i int) string {
-	return aggregateStatus(p.treeTasks(i))
-}
-
+// ChildProgress counts the tasks under c.Tasks[i], at every depth, and the finished ones among them.
 func (c *Category) ChildProgress(i int) (done, total int) {
 	for _, t := range c.Tasks[i+1 : BlockEnd(c.Tasks, i)] {
+		if !t.IsTask() {
+			continue
+		}
 		total++
 		if t.Status == StatusCompleted || t.Status == StatusCancelled {
 			done++
@@ -507,43 +511,34 @@ func (c *Category) MoveTaskBlock(i, dir int) (int, bool) {
 	return at, ok
 }
 
-func (p *Project) MoveCategoryBlock(i, dir int) (int, bool) {
-	at, ok := moveBlock(p.Categories, i, dir)
-	if ok {
-		p.UpdatedAt = NowTimestamp()
-	}
-	return at, ok
-}
-
 func (c *Category) RemoveTaskBlock(i int) {
 	c.Tasks = slices.Delete(c.Tasks, i, BlockEnd(c.Tasks, i))
 	c.UpdatedAt = NowTimestamp()
 }
 
-func (p *Project) RemoveCategoryBlock(i int) {
-	p.Categories = slices.Delete(p.Categories, i, BlockEnd(p.Categories, i))
-	p.UpdatedAt = NowTimestamp()
-}
-
-func (c *Category) ReleaseSubtasks(i int) {
+// ReleaseChildren hands c.Tasks[i]'s children to its own parent, so the row can go alone.
+func (c *Category) ReleaseChildren(i int) {
 	now := NowTimestamp()
+	id, parent := c.Tasks[i].ID, c.Tasks[i].ParentID
 	for j, end := i+1, BlockEnd(c.Tasks, i); j < end; j++ {
-		c.Tasks[j].ParentID = ""
-		c.Tasks[j].UpdatedAt = now
-	}
-}
-
-func (p *Project) ReleaseSubCategories(i int) error {
-	end := BlockEnd(p.Categories, i)
-	for j := i + 1; j < end; j++ {
-		if CategoryNameConflict(p.Categories, "", p.Categories[j].Name, i) >= 0 {
-			return ErrDuplicateCategoryName
+		if c.Tasks[j].ParentID == id {
+			c.Tasks[j].ParentID = parent
+			c.Tasks[j].UpdatedAt = now
 		}
 	}
-	now := NowTimestamp()
-	for j := i + 1; j < end; j++ {
-		p.Categories[j].ParentID = ""
-		p.Categories[j].UpdatedAt = now
+}
+
+func ShowAncestors(tasks []Task, shown []bool) {
+	at := make(map[string]int, len(tasks))
+	for i, t := range tasks {
+		at[t.ID] = i
 	}
-	return nil
+	for i := len(tasks) - 1; i >= 0; i-- {
+		if !shown[i] || tasks[i].ParentID == "" {
+			continue
+		}
+		if p, ok := at[tasks[i].ParentID]; ok {
+			shown[p] = true
+		}
+	}
 }

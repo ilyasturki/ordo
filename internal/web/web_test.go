@@ -42,12 +42,12 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cat, err := p.AddCategoryUnder("", "Feature")
+	cat, err := p.AddCategoryWithID("", "Feature")
 	if err != nil {
 		t.Fatal(err)
 	}
 	catID := cat.ID
-	other, _ := p.AddCategoryUnder("", "Fix")
+	other, _ := p.AddCategoryWithID("", "Fix")
 	ids := map[string]string{"other": other.ID}
 	for _, title := range []string{"one", "two", "three"} {
 		task, err := operations.CreateTask(&p, catID, operations.TaskFields{Title: title})

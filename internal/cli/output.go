@@ -94,11 +94,10 @@ func writeProjects(w io.Writer, projects []domain.Project) error {
 	return tw.Flush()
 }
 
-// CategoryListItem counts a parent's tasks with its sub-categories' ones.
+// Path repeats Name: it held "parent/name" while categories nested.
 type CategoryListItem struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
-	ParentID  string `json:"parent_id,omitempty"`
 	Path      string `json:"path"`
 	TaskCount int    `json:"task_count"`
 }
@@ -113,13 +112,12 @@ func writeCategories(w io.Writer, project domain.Project) error {
 		output := CategoriesOutput{
 			Categories: make([]CategoryListItem, 0, len(categories)),
 		}
-		for i, c := range categories {
+		for _, c := range categories {
 			output.Categories = append(output.Categories, CategoryListItem{
 				ID:        c.ID,
 				Name:      c.Name,
-				ParentID:  c.ParentID,
-				Path:      cliPath(project, i),
-				TaskCount: project.TreeTaskCount(i),
+				Path:      c.Name,
+				TaskCount: c.TaskCount(),
 			})
 		}
 		return writeJSON(w, output)
@@ -138,13 +136,10 @@ func writeCategories(w io.Writer, project domain.Project) error {
 	} else {
 		fmt.Fprintln(tw, "NAME\tSTATUS\tTASKS")
 	}
-	for i, c := range categories {
+	for _, c := range categories {
 		name := c.Name
-		if c.ParentID != "" {
-			name = "  " + name
-		}
-		status := formatAggregateStatus(project.TreeAggregateStatus(i))
-		tasks := project.TreeTaskCount(i)
+		status := formatAggregateStatus(c.AggregateStatus())
+		tasks := c.TaskCount()
 		if isLong() {
 			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\n", name, c.ID, status, tasks)
 		} else {
@@ -170,6 +165,7 @@ type TaskListItem struct {
 	Priority string `json:"priority,omitempty"`
 	Category string `json:"category"`
 	TagColor string `json:"tag_color,omitempty"`
+	Depth    int    `json:"-"`
 }
 
 func priorityName(priority string) string {
@@ -180,8 +176,8 @@ func priorityName(priority string) string {
 }
 
 func listTitle(t TaskListItem) string {
-	if t.ParentID != "" {
-		return "↳ " + t.Title
+	if t.Depth > 0 {
+		return strings.Repeat("  ", t.Depth-1) + "↳ " + t.Title
 	}
 	return t.Title
 }
@@ -266,7 +262,7 @@ func writeTaskDetail(w io.Writer, project domain.Project, catIdx, taskIdx int, s
 		Title:          task.Title,
 		Status:         task.Status,
 		Priority:       priorityName(task.Priority),
-		Category:       cliPath(project, catIdx),
+		Category:       project.Categories[catIdx].Name,
 		TagColor:       task.TagColor,
 		CreatedAt:      task.CreatedAt,
 		UpdatedAt:      task.UpdatedAt,
@@ -335,9 +331,9 @@ type ProjectDetail struct {
 func writeProjectDetail(w io.Writer, project domain.Project) error {
 	taskCount := 0
 	categories := make([]string, 0, len(project.Categories))
-	for i, c := range project.Categories {
+	for _, c := range project.Categories {
 		taskCount += c.TaskCount()
-		categories = append(categories, cliPath(project, i))
+		categories = append(categories, c.Name)
 	}
 
 	detail := ProjectDetail{
@@ -374,29 +370,24 @@ type CategoryDetailOutput struct {
 	Category CategoryDetail `json:"category"`
 }
 
-// CategoryDetail counts a parent's tasks with its sub-categories' ones.
 type CategoryDetail struct {
-	ID            string `json:"id"`
-	Name          string `json:"name"`
-	ParentID      string `json:"parent_id,omitempty"`
-	Path          string `json:"path"`
-	CreatedAt     string `json:"created_at"`
-	UpdatedAt     string `json:"updated_at"`
-	TaskCount     int    `json:"task_count"`
-	SubCategories int    `json:"sub_categories,omitempty"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Path      string `json:"path"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+	TaskCount int    `json:"task_count"`
 }
 
 func writeCategoryDetail(w io.Writer, project domain.Project, i int) error {
 	cat := project.Categories[i]
 	detail := CategoryDetail{
-		ID:            cat.ID,
-		Name:          cat.Name,
-		ParentID:      cat.ParentID,
-		Path:          cliPath(project, i),
-		CreatedAt:     cat.CreatedAt,
-		UpdatedAt:     cat.UpdatedAt,
-		TaskCount:     project.TreeTaskCount(i),
-		SubCategories: domain.ChildCount(project.Categories, i),
+		ID:        cat.ID,
+		Name:      cat.Name,
+		Path:      cat.Name,
+		CreatedAt: cat.CreatedAt,
+		UpdatedAt: cat.UpdatedAt,
+		TaskCount: cat.TaskCount(),
 	}
 
 	if getOutputFormat() == FormatJSON {
@@ -406,12 +397,6 @@ func writeCategoryDetail(w io.Writer, project domain.Project, i int) error {
 
 	fmt.Fprintf(w, "Name:    %s\n", detail.Name)
 	fmt.Fprintf(w, "ID:      %s\n", detail.ID)
-	if parent := domain.ParentIndex(project.Categories, i); parent >= 0 {
-		fmt.Fprintf(w, "Parent:  %s\n", project.Categories[parent].Name)
-	}
-	if detail.SubCategories > 0 {
-		fmt.Fprintf(w, "Sub-categories: %d\n", detail.SubCategories)
-	}
 	fmt.Fprintf(w, "Tasks:   %d\n", detail.TaskCount)
 	fmt.Fprintf(w, "Created: %s\n", detail.CreatedAt)
 	if detail.UpdatedAt != "" {

@@ -174,7 +174,6 @@ func (m model) renderCommandPrompt() string {
 	return m.promptRow(s.command.Prompt+": ", s.input, ui.MutedStyle.Render(s.command.Label), m.ui.Screen.Width)
 }
 
-// A sub-category's name repeats across parents, so the category goes by its path, which -C resolves.
 func taskCommandEnv(p domain.Project, ci int, t domain.Task, images []string, input string) []string {
 	return append(os.Environ(),
 		"ORDO_PROJECT_ID="+p.ID,
@@ -183,7 +182,7 @@ func taskCommandEnv(p domain.Project, ci int, t domain.Task, images []string, in
 		"ORDO_TASK_TITLE="+t.Title,
 		"ORDO_TASK_DESCRIPTION="+t.Description,
 		"ORDO_TASK_IMAGES="+strings.Join(images, "\n"),
-		"ORDO_CATEGORY="+p.CategoryPath(ci),
+		"ORDO_CATEGORY="+p.Categories[ci].Name,
 		"ORDO_CATEGORY_ID="+p.Categories[ci].ID,
 		"ORDO_INPUT="+input,
 	)

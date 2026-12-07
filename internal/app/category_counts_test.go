@@ -40,17 +40,17 @@ func TestCategoryCountsAreOffByDefault(t *testing.T) {
 	assert.Contains(t, lineWith(t, lines, "Rest timer"), "1/2", "subtask badges are not category counts")
 }
 
-func TestCategoryCountsOnEveryTopLevelCategoryWithTasks(t *testing.T) {
+func TestCategoryCountsOnEveryCategoryWithTasks(t *testing.T) {
 	m := newTestModel(t, countsProject())
 	withStubStateManager(m)
 	setCategoryCounts(t, m, "on")
 	lines := screen(m)
 
-	assert.Contains(t, lineWith(t, lines, "v0.2.0"), "[/] 2/6", "a parent counts its whole tree")
+	assert.Contains(t, lineWith(t, lines, "v0.2.0"), "[ ] 0/1")
+	assert.Contains(t, lineWith(t, lines, "▼ ui"), "[/] 2/4", "nested rows count like the others")
 	assert.Contains(t, lineWith(t, lines, "v0.1.0"), "1/1")
 	assert.Contains(t, lineWith(t, lines, "inbox"), "[/] 1/2", "a plain category counts too, cancelled as done")
 	assert.NotRegexp(t, `\d+/\d+`, lineWith(t, lines, "empty"), "a category without tasks has nothing to count")
-	assert.NotRegexp(t, `\d+/\d+`, lineWith(t, lines, "▼ ui"), "sub-categories stay without counts")
 	assert.NotContains(t, strings.Join(lines, "\n"), "in progress", "the [/] badge already says it")
 
 	setCategoryCounts(t, m, "off")

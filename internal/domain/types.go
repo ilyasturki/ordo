@@ -29,7 +29,7 @@ const (
 	KindSeparator = "separator"
 
 	// KindNote marks a line of free text among the tasks: its Title holds the
-	// text, never empty, and like a separator it has no status and never nests.
+	// text, never empty, and like a separator it has no status. It nests like a task.
 	KindNote = "note"
 
 	// Tag marks are stored as stable names, not ANSI numbers. Each is a hue the
@@ -66,8 +66,9 @@ var (
 // existed carry no schema field and are read as version 1. Bump it when an
 // older binary would misread a file, or would lose data by saving it without
 // a field it does not know; never reuse a number. 3 was 0.10.0's released_at,
-// which later builds read and drop.
-const ProjectSchemaVersion = 4
+// which later builds read and drop. 5 is the row tree: rows nest at any depth,
+// notes too, and sub-categories are gone.
+const ProjectSchemaVersion = 5
 
 // ErrSchemaTooNew is returned when a project file declares a schema version
 // newer than this binary understands. Refusing beats loading: saving through a
@@ -100,13 +101,15 @@ func CheckSchema(p Project) error {
 }
 
 type Category struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	ParentID  string `json:"parent_id,omitempty"`
-	CreatedAt string `json:"created_at"`
-	UpdatedAt string `json:"updated_at,omitempty"`
-	Pinned    bool   `json:"pinned,omitempty"`
-	Tasks     []Task `json:"tasks"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// LegacyParentID is a sub-category's parent in a file older than schema 5; NormalizeNesting
+	// turns the sub-category into a note row and nothing writes the field back.
+	LegacyParentID string `json:"parent_id,omitempty"`
+	CreatedAt      string `json:"created_at"`
+	UpdatedAt      string `json:"updated_at,omitempty"`
+	Pinned         bool   `json:"pinned,omitempty"`
+	Tasks          []Task `json:"tasks"`
 }
 
 type Task struct {
@@ -651,16 +654,16 @@ func (p *Project) RemoveCategory(index int) error {
 }
 
 // UniqueCategoryName returns name, or name with the first free " (n)" suffix
-// from 2 up when a category under parentID in cats already carries it.
-func UniqueCategoryName(cats []Category, parentID, name string) string {
+// from 2 up when a category in cats already carries it.
+func UniqueCategoryName(cats []Category, name string) string {
 	candidate := name
-	for n := 2; CategoryNameConflict(cats, parentID, candidate, -1) >= 0; n++ {
+	for n := 2; CategoryNameConflict(cats, candidate, -1) >= 0; n++ {
 		candidate = fmt.Sprintf("%s (%d)", name, n)
 	}
 	return candidate
 }
 
-// MergeCategory appends src's tasks under a separator named src; its subs join dst's by name.
+// MergeCategory appends src's tasks to dst under a separator named src.
 func (p *Project) MergeCategory(src, dst int) error {
 	if src < 0 || src >= len(p.Categories) || dst < 0 || dst >= len(p.Categories) {
 		return errors.New("category index out of range")
@@ -668,29 +671,10 @@ func (p *Project) MergeCategory(src, dst int) error {
 	if src == dst {
 		return errors.New("cannot merge a category into itself")
 	}
-	end := BlockEnd(p.Categories, src)
-	subs := slices.Clone(p.Categories[src+1 : end])
-	if len(subs) > 0 && p.Categories[dst].ParentID != "" {
-		return ErrNestDepth
-	}
 	if err := mergeTasks(&p.Categories[dst], p.Categories[src]); err != nil {
 		return err
 	}
-	dstID := p.Categories[dst].ID
-	p.RemoveCategoryBlock(src)
-	for _, sub := range subs {
-		if same := CategoryNameConflict(p.Categories, dstID, sub.Name, -1); same >= 0 {
-			if err := mergeTasks(&p.Categories[same], sub); err != nil {
-				return err
-			}
-			continue
-		}
-		parent, _ := p.FindCategoryByID(dstID)
-		sub.ParentID = dstID
-		p.InsertCategory(BlockEnd(p.Categories, parent), sub)
-	}
-	SettlePinned(p.Categories)
-	return nil
+	return p.RemoveCategory(src)
 }
 
 func mergeTasks(dst *Category, from Category) error {
@@ -711,7 +695,7 @@ func (p *Project) RenameCategory(index int, name string) error {
 	if index < 0 || index >= len(p.Categories) {
 		return errors.New("category index out of range")
 	}
-	if CategoryNameConflict(p.Categories, p.Categories[index].ParentID, name, index) >= 0 {
+	if CategoryNameConflict(p.Categories, name, index) >= 0 {
 		return ErrDuplicateCategoryName
 	}
 	p.Categories[index].Name = name
@@ -721,24 +705,9 @@ func (p *Project) RenameCategory(index int, name string) error {
 	return nil
 }
 
-func (p *Project) AddCategoryUnder(parentID, name string) (*Category, error) {
-	return p.AddCategoryWithID("", parentID, name)
-}
-
-// AddCategoryWithID is AddCategoryUnder keeping an ID the caller minted; empty mints one.
-func (p *Project) AddCategoryWithID(id, parentID, name string) (*Category, error) {
-	at := len(p.Categories)
-	if parentID != "" {
-		parent, err := p.FindCategoryByID(parentID)
-		if err != nil {
-			return nil, err
-		}
-		if p.Categories[parent].ParentID != "" {
-			return nil, ErrNestDepth
-		}
-		at = BlockEnd(p.Categories, parent)
-	}
-	if CategoryNameConflict(p.Categories, parentID, name, -1) >= 0 {
+// AddCategoryWithID adds a category last, keeping an ID the caller minted; empty mints one.
+func (p *Project) AddCategoryWithID(id, name string) (*Category, error) {
+	if CategoryNameConflict(p.Categories, name, -1) >= 0 {
 		return nil, ErrDuplicateCategoryName
 	}
 	cat, err := NewCategory(name)
@@ -748,9 +717,8 @@ func (p *Project) AddCategoryWithID(id, parentID, name string) (*Category, error
 	if id != "" {
 		cat.ID = id
 	}
-	cat.ParentID = parentID
-	p.InsertCategory(at, cat)
-	return &p.Categories[at], nil
+	p.AddCategory(cat)
+	return &p.Categories[len(p.Categories)-1], nil
 }
 
 func (p *Project) FindCategoryByID(id string) (int, error) {
@@ -796,19 +764,12 @@ func (p *Project) FindTask(selector string) (catIdx, taskIdx int, err error) {
 	return -1, -1, ErrTaskNotFound
 }
 
-// ReverseCategories reverses the top-level blocks within the pinned and the unpinned run, children kept in order; it is its own inverse.
+// ReverseCategories reverses the pinned and the unpinned run; it is its own inverse.
 func (p *Project) ReverseCategories() {
-	var blocks [][]Category
-	for i := 0; i < len(p.Categories); {
-		end := BlockEnd(p.Categories, i)
-		blocks = append(blocks, p.Categories[i:end])
-		i = end
-	}
-	if len(blocks) < 2 {
+	if len(p.Categories) < 2 {
 		return
 	}
-	slices.Reverse(blocks)
-	p.Categories = slices.Concat(blocks...)
+	slices.Reverse(p.Categories)
 	SettlePinned(p.Categories)
 	p.UpdatedAt = NowTimestamp()
 }

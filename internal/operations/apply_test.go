@@ -60,7 +60,6 @@ func TestReplayingAnOpChangesNothingMore(t *testing.T) {
 			{ID: "r1", Title: "back", Status: domain.StatusTodo}, {ID: "r2", ParentID: "r1", Title: "its child", Status: domain.StatusCompleted},
 		}},
 		{Action: "category.add", New: "k1", Title: "Docs"},
-		{Action: "category.add", New: "k2", Parent: "c1", Title: "Sub"},
 		{Action: "category.rename", Cat: "c1", Title: "Renamed"},
 		{Action: "category.place", Cat: "c2", Before: "c1"},
 		{Action: "category.place", Cat: "c1"},
@@ -186,7 +185,7 @@ func TestQueuedCategoriesAndRestoresOutliveWhatTheyWereMadeBeside(t *testing.T) 
 	p := board(t)
 	row := func(id string) []domain.Task { return []domain.Task{{ID: id, Title: id, Status: domain.StatusTodo}} }
 	for _, op := range []operations.Op{
-		{Action: "category.add", New: "k1", Parent: "gone", Title: "Docs"},
+		{Action: "category.add", New: "k1", Before: "gone", Title: "Docs"},
 		{Action: "task.restore", Cat: "c1", Parent: "gone", Before: "c", Rows: row("r1")},
 		{Action: "task.restore", Cat: "c1", Before: "gone", Rows: row("r2")},
 		{Action: "task.restore", Cat: "c1", Parent: "b", Rows: row("r3")},
@@ -196,7 +195,7 @@ func TestQueuedCategoriesAndRestoresOutliveWhatTheyWereMadeBeside(t *testing.T) 
 			t.Fatalf("%s: %v", op.Action, err)
 		}
 	}
-	if k := p.Categories[len(p.Categories)-1]; k.ID != "k1" || k.ParentID != "" {
+	if k := p.Categories[len(p.Categories)-1]; k.ID != "k1" {
 		t.Fatalf("category = %+v", k)
 	}
 	want := []string{"a", "a>r4", "b", "b>b1", "b>r3", "r1", "c", "r2"}
@@ -234,9 +233,9 @@ func TestRefusedCategoryAndRestoreOps(t *testing.T) {
 		}
 	}
 	p := board(t)
-	p.Categories = append(p.Categories, domain.Category{ID: "s1", Name: "Sub", ParentID: "c2", Tasks: []domain.Task{}})
-	if _, err := operations.Apply(p, operations.Op{Action: "category.add", New: "k1", Parent: "s1", Title: "Deep"}); operations.VerdictOf(err) != operations.Refused {
-		t.Fatalf("a sub-category under a sub-category: %v", err)
+	_, err := operations.Apply(p, operations.Op{Action: "category.add", New: "k1", Parent: "c2", Title: "Deep"})
+	if msg, _ := operations.Explain(err); operations.VerdictOf(err) != operations.Refused || msg != "Sub-categories are gone: nest rows under a note instead" {
+		t.Fatalf("a sub-category: %v", err)
 	}
 }
 

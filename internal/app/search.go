@@ -291,12 +291,9 @@ func (m *model) hidingFolds(r selection.Position) []string {
 	var ids []string
 	if r.Kind != selection.FocusCategory && r.TaskIndex >= 0 && r.TaskIndex < len(cat.Tasks) {
 		ids = append(ids, cat.ID)
-		if parent := domain.ParentIndex(cat.Tasks, r.TaskIndex); parent >= 0 {
+		for parent := domain.ParentIndex(cat.Tasks, r.TaskIndex); parent >= 0; parent = domain.ParentIndex(cat.Tasks, parent) {
 			ids = append(ids, cat.Tasks[parent].ID)
 		}
-	}
-	if cat.ParentID != "" {
-		ids = append(ids, cat.ParentID)
 	}
 	return ids
 }

@@ -37,17 +37,11 @@ func TestNotesAreLeftOutLikeSeparators(t *testing.T) {
 	assert.Equal(t, "", (&Category{Tasks: []Task{{Kind: KindNote}}}).AggregateStatus())
 }
 
-func TestNotesNeverNest(t *testing.T) {
-	c := Category{Tasks: []Task{{ID: "a", Title: "A"}, {ID: "n", Kind: KindNote, Title: "N"}}}
-	assert.ErrorIs(t, c.IndentTasks(1, 2), ErrSeparatorNest)
-
-	c = Category{Tasks: []Task{{ID: "n", Kind: KindNote, Title: "N"}, {ID: "a", Title: "A"}}}
-	assert.ErrorIs(t, c.IndentTasks(1, 2), ErrNothingToNest)
-
-	got := normalizeOutline([]Task{
-		{ID: "a", Title: "A"},
-		{ID: "n", Kind: KindNote, Title: "N", ParentID: "a"},
-		{ID: "b", Title: "B", ParentID: "n"},
-	})
-	assert.Equal(t, []string{"a", "n", "b"}, taskShape(got))
+func TestNotesNest(t *testing.T) {
+	c := Category{Tasks: []Task{{ID: "a", Title: "A"}, {ID: "n", Kind: KindNote, Title: "N"}, {ID: "b", Title: "B"}}}
+	require.NoError(t, c.IndentTasks(1, 2))
+	require.NoError(t, c.IndentTasks(2, 3))
+	require.NoError(t, c.IndentTasks(2, 3))
+	assert.Equal(t, []string{"a", "n<a", "b<n"}, taskShape(c.Tasks))
+	assert.Equal(t, []string{"a", "n<a", "b<n"}, taskShape(NormalizeRows(c.Tasks)))
 }

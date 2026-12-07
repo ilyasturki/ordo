@@ -26,22 +26,22 @@ func TestGPPinsAndUnpinsTheFocusedCategory(t *testing.T) {
 	require.True(t, m.selectItem(selection.FocusCategory, "c"))
 
 	m.togglePin()
-	assert.Equal(t, []string{"c", "a", "b"}, categoryParents(m.project))
+	assert.Equal(t, []string{"c", "a", "b"}, categoryOrder(m.project))
 	assert.True(t, m.project.Categories[0].Pinned)
 	assert.Equal(t, "c", focusedCategory(t, m), "the cursor follows the category")
 	assert.Equal(t, "Pinned “C”", m.ui.Screen.StatusMsg)
 
 	require.True(t, m.selectItem(selection.FocusCategory, "b"))
 	m.togglePin()
-	assert.Equal(t, []string{"c", "b", "a"}, categoryParents(m.project))
+	assert.Equal(t, []string{"c", "b", "a"}, categoryOrder(m.project))
 
 	require.True(t, m.selectItem(selection.FocusCategory, "c"))
 	m.togglePin()
-	assert.Equal(t, []string{"b", "c", "a"}, categoryParents(m.project), "an unpinned one starts the unpinned run")
+	assert.Equal(t, []string{"b", "c", "a"}, categoryOrder(m.project), "an unpinned one starts the unpinned run")
 	assert.Equal(t, "Unpinned “C”", m.ui.Screen.StatusMsg)
 
 	m.undo()
-	assert.Equal(t, []string{"c", "b", "a"}, categoryParents(m.project))
+	assert.Equal(t, []string{"c", "b", "a"}, categoryOrder(m.project))
 	assert.True(t, m.project.Categories[0].Pinned)
 }
 
@@ -91,7 +91,7 @@ func TestPasteKeepsPinsFirst(t *testing.T) {
 		m.visualCut()
 		selectRow(t, m, selection.FocusCategory, "a")
 		m.pasteInternal()
-		assert.Equal(t, []string{"a", "c", "b"}, categoryParents(m.project))
+		assert.Equal(t, []string{"a", "c", "b"}, categoryOrder(m.project))
 		assert.Equal(t, "c", focusedCategory(t, m))
 	})
 	t.Run("a pinned copy pasted among unpinned ones ends the pinned run", func(t *testing.T) {

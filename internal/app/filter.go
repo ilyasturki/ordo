@@ -138,7 +138,7 @@ func (m *model) holdFilteredOut(ids []string) {
 	}
 }
 
-// filterShows is the row's verdict with no peek: a line's follows its section.
+// filterShows is the row's verdict with no peek: a note's counts the rows under it.
 func (m *model) filterShows(cat domain.Category, ti int) bool {
 	if cat.Tasks[ti].IsTask() {
 		return m.ui.Filter.TaskVisible(cat, ti)

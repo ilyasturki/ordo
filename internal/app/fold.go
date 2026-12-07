@@ -16,11 +16,17 @@ func (m *model) toggleFold() {
 	switch pos.Kind {
 	case selection.FocusCategory, selection.FocusHidden:
 		id = pos.ID
-	case selection.FocusTask, selection.FocusDescription:
+	case selection.FocusTask, selection.FocusDescription, selection.FocusSeparator:
 		cat := m.project.Categories[pos.CategoryIndex]
+		if cat.Tasks[pos.TaskIndex].IsSeparator() {
+			return
+		}
 		id = cat.ID
-		if head := domain.BlockStart(cat.Tasks, pos.TaskIndex); domain.HasChildren(cat.Tasks, head) {
-			id = cat.Tasks[head].ID
+		// A row folds itself when it holds rows, else the nearest row that holds it.
+		if domain.HasChildren(cat.Tasks, pos.TaskIndex) {
+			id = cat.Tasks[pos.TaskIndex].ID
+		} else if parent := domain.ParentIndex(cat.Tasks, pos.TaskIndex); parent >= 0 {
+			id = cat.Tasks[parent].ID
 		}
 	default:
 		return

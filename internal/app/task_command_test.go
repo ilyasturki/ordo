@@ -191,9 +191,10 @@ func TestTaskCommand_ListedInHelpAndBarOnlyWhenConfigured(t *testing.T) {
 	assert.True(t, got.ui.Modes.IsCommandPrompt(), "enter on the help row should open the command's prompt")
 }
 
-func TestTaskCommandEnvNamesASubCategoryByPath(t *testing.T) {
-	p := nestedProject()
-	env := taskCommandEnv(p, 1, p.Categories[1].Tasks[0], nil, "")
-	assert.Contains(t, env, "ORDO_CATEGORY=v0.2.0 / ui")
-	assert.Contains(t, env, "ORDO_CATEGORY_ID=ui")
+func TestTaskCommandEnvNamesANestedRowsCategory(t *testing.T) {
+	p := deepProject()
+	env := taskCommandEnv(p, 0, p.Categories[0].Tasks[3], nil, "")
+	assert.Contains(t, env, "ORDO_CATEGORY=Cat")
+	assert.Contains(t, env, "ORDO_CATEGORY_ID=c")
+	assert.Contains(t, env, "ORDO_TASK_ID=leaf")
 }

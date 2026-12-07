@@ -49,8 +49,7 @@ func Undo(before, after domain.Project, op Op) []Op {
 		}
 	case "category.delete":
 		if ci, err := before.FindCategoryByID(op.Cat); err == nil {
-			end := domain.BlockEnd(before.Categories, ci)
-			return []Op{{Action: "category.restore", Cats: slices.Clone(before.Categories[ci:end]), Before: nextCategory(before.Categories, ci)}}
+			return []Op{{Action: "category.restore", Cats: []domain.Category{before.Categories[ci]}, Before: nextCategory(before.Categories, ci)}}
 		}
 	case "project.create":
 		return []Op{{Action: "project.delete"}}
@@ -62,11 +61,10 @@ func Undo(before, after domain.Project, op Op) []Op {
 	return nil
 }
 
-// nextCategory is the sibling right after cats[ci]'s block, empty when the block comes last.
+// nextCategory is the category right after cats[ci], empty when it comes last.
 func nextCategory(cats []domain.Category, ci int) string {
-	end := domain.BlockEnd(cats, ci)
-	if end < len(cats) && cats[end].ParentID == cats[ci].ParentID {
-		return cats[end].ID
+	if ci+1 < len(cats) {
+		return cats[ci+1].ID
 	}
 	return ""
 }
@@ -161,8 +159,8 @@ func valueOf(action string, t domain.Task) string {
 	return t.TagColor
 }
 
-// undoDelete restores each deleted block above the row that now follows its place. A parent deleted
-// with keep comes back alone, then takes back its freed children and any deleted with it, in order.
+// undoDelete restores each deleted block above the row that now follows its place. A row deleted
+// with keep comes back alone, then takes back the rows it freed and any deleted with it, in order.
 func undoDelete(before, after domain.Project) []Op {
 	parentIn := make(map[string]string)
 	for _, c := range after.Categories {
@@ -170,43 +168,54 @@ func undoDelete(before, after domain.Project) []Op {
 			parentIn[t.ID] = t.ParentID
 		}
 	}
-	left := func(id string) bool {
-		_, ok := parentIn[id]
+	left := func(t domain.Task) bool {
+		_, ok := parentIn[t.ID]
 		return ok
 	}
 	var ops []Op
 	for _, c := range before.Categories {
 		tasks := c.Tasks
-		restore := func(parent string, from int, rows []domain.Task) Op {
-			stays := func(t domain.Task) bool {
-				p, ok := parentIn[t.ID]
-				return ok && p == parent
+		deleted := make(map[string]bool)
+		for _, t := range tasks {
+			if !left(t) {
+				deleted[t.ID] = true
 			}
-			return Op{Action: "task.restore", Cat: c.ID, Parent: parent, Before: nextSibling(tasks, from, parent, stays), Rows: rows}
+		}
+		// Above the next row the parent still holds; a parent that comes back takes its rows last, in order.
+		anchor := func(i, from int) string {
+			parent := tasks[i].ParentID
+			if deleted[parent] {
+				return ""
+			}
+			end := len(tasks)
+			if pi := domain.ParentIndex(tasks, i); pi >= 0 {
+				end = domain.BlockEnd(tasks, pi)
+			}
+			for _, t := range tasks[from:end] {
+				if p, ok := parentIn[t.ID]; ok && p == parent {
+					return t.ID
+				}
+			}
+			return ""
 		}
 		for i := 0; i < len(tasks); i++ {
 			t := tasks[i]
-			if left(t.ID) {
-				continue
-			}
-			if t.ParentID != "" {
-				ops = append(ops, restore(t.ParentID, i+1, []domain.Task{t}))
+			if left(t) {
+				if deleted[t.ParentID] {
+					place := Op{Action: "task.place", IDs: []string{t.ID}, Cat: c.ID, Parent: t.ParentID}
+					if next, _, ok := domain.SiblingBlock(tasks, i, 1); ok {
+						place.Before = tasks[next].ID
+					}
+					ops = append(ops, place)
+				}
 				continue
 			}
 			end := domain.BlockEnd(tasks, i)
-			children := tasks[i+1 : end]
-			if !slices.ContainsFunc(children, func(c domain.Task) bool { return left(c.ID) }) {
-				ops = append(ops, restore("", end, slices.Clone(tasks[i:end])))
-			} else {
-				ops = append(ops, restore("", i+1, []domain.Task{t}))
-				for _, child := range children {
-					if left(child.ID) {
-						ops = append(ops, Op{Action: "task.place", IDs: []string{child.ID}, Cat: c.ID, Parent: t.ID})
-					} else {
-						ops = append(ops, Op{Action: "task.restore", Cat: c.ID, Parent: t.ID, Rows: []domain.Task{child}})
-					}
-				}
+			if slices.ContainsFunc(tasks[i+1:end], left) {
+				ops = append(ops, Op{Action: "task.restore", Cat: c.ID, Parent: t.ParentID, Before: anchor(i, i+1), Rows: []domain.Task{t}})
+				continue
 			}
+			ops = append(ops, Op{Action: "task.restore", Cat: c.ID, Parent: t.ParentID, Before: anchor(i, end), Rows: slices.Clone(tasks[i:end])})
 			i = end - 1
 		}
 	}
@@ -232,27 +241,19 @@ func undoMove(before domain.Project, ids []string) []Op {
 			t, end := c.Tasks[i], i+1
 			if picked[t.ID] {
 				end = domain.BlockEnd(c.Tasks, i)
-				stays := func(s domain.Task) bool { return s.ParentID == t.ParentID && !moved[s.ID] }
-				ops = append(ops, Op{Action: "task.place", IDs: []string{t.ID}, Cat: c.ID, Parent: t.ParentID, Before: nextSibling(c.Tasks, end, t.ParentID, stays)})
+				place := Op{Action: "task.place", IDs: []string{t.ID}, Cat: c.ID, Parent: t.ParentID}
+				for next, _, ok := domain.SiblingBlock(c.Tasks, i, 1); ok; next, _, ok = domain.SiblingBlock(c.Tasks, next, 1) {
+					if !moved[c.Tasks[next].ID] {
+						place.Before = c.Tasks[next].ID
+						break
+					}
+				}
+				ops = append(ops, place)
 			}
 			i = end
 		}
 	}
 	return ops
-}
-
-// nextSibling is the first row of tasks[from:] at parent's level that stays. At the top level it
-// looks past children too: deleting their parent with keep frees them there.
-func nextSibling(tasks []domain.Task, from int, parent string, stays func(domain.Task) bool) string {
-	for _, t := range tasks[from:] {
-		if parent != "" && t.ParentID != parent {
-			break
-		}
-		if stays(t) {
-			return t.ID
-		}
-	}
-	return ""
 }
 
 // landing keeps the ops that change something, applied in turn on a copy of after.

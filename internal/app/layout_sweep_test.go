@@ -49,7 +49,7 @@ func asModel(m tea.Model) model {
 	return m.(model)
 }
 
-// sweepProject mixes wrapped titles, descriptions and a sub-category, and can
+// sweepProject mixes wrapped titles, descriptions and rows nested three deep, and can
 // end on an empty category.
 func sweepProject(emptyLast bool) domain.Project {
 	long := "a dictated title long enough to wrap over two rows on an eighty column screen, with a few more words"
@@ -66,12 +66,15 @@ func sweepProject(emptyLast bool) domain.Project {
 			}
 			cat.Tasks = append(cat.Tasks, t)
 		}
-		p.Categories = append(p.Categories, cat)
 		if c == 2 {
-			p.Categories = append(p.Categories, domain.Category{ID: "sub", Name: "area", ParentID: "c2", Tasks: []domain.Task{
-				{ID: "s1", Title: "Sub task", Status: domain.StatusTodo, Description: "sub notes"},
-			}})
+			cat.Tasks = append(cat.Tasks,
+				domain.Task{ID: "area", Kind: domain.KindNote, Title: "area " + long},
+				domain.Task{ID: "s1", ParentID: "area", Title: "Sub task", Status: domain.StatusTodo, Description: "sub notes"},
+				domain.Task{ID: "s2", ParentID: "s1", Title: "Deep task " + long, Status: domain.StatusTodo},
+				domain.Task{ID: "s3", ParentID: "s2", Title: "Deeper task", Status: domain.StatusTodo, Description: "deep notes"},
+			)
 		}
+		p.Categories = append(p.Categories, cat)
 	}
 	last := &p.Categories[len(p.Categories)-1]
 	last.Tasks[len(last.Tasks)-1].Description = "notes under the last task"

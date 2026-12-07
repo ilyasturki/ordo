@@ -26,7 +26,7 @@ func TestDeleteConfirm_OffersDeleteKeepAndCancel(t *testing.T) {
 	m := confirmingParentDelete(t)
 	view := ansi.Strip(m.confirmDeleteView())
 	assert.Contains(t, view, "Delete task")
-	for _, label := range []string{"Delete", "Keep subtasks", "Cancel"} {
+	for _, label := range []string{"Delete", "Keep its rows", "Cancel"} {
 		assert.Contains(t, view, "  "+label)
 	}
 	assert.NotContains(t, view, "y/enter", "no hint footer")
@@ -39,7 +39,7 @@ func TestDeleteConfirm_KMovesAndEnterPicksTheRow(t *testing.T) {
 	assert.True(t, m.ui.Modes.IsConfirmDelete(), "moving never picks")
 	assert.Equal(t, 1, m.ui.ConfirmDelete.Pick)
 	hit(m, "enter")
-	assert.Equal(t, []string{"pick", "sound", "sets"}, shapeOf(catByID(t, m, "ui")), "Keep subtasks")
+	assert.Equal(t, []string{"pick", "sound", "sets"}, shapeOf(catByID(t, m, "ui")), "Keep its rows")
 }
 
 func TestDeleteConfirm_ArrowsReachCancel(t *testing.T) {

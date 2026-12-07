@@ -144,7 +144,7 @@ func (m *model) startAddingNote() {
 	m.ensureVisible()
 }
 
-// insertLineRow puts an empty row of kind after the selection's top-level block.
+// insertLineRow puts an empty row of kind below the selection: a note beside it, a separator after its top-level block.
 func (m *model) insertLineRow(kind string) (domain.Task, bool) {
 	position, ok := m.selectedPosition()
 	if !ok || hiddenRowKind(position.Kind) {
@@ -162,7 +162,11 @@ func (m *model) insertLineRow(kind string) (domain.Task, bool) {
 	taskIndex := 0
 	switch position.Kind {
 	case selection.FocusTask, selection.FocusSeparator, selection.FocusDescription:
-		taskIndex = domain.BlockEnd(cat.Tasks, domain.BlockStart(cat.Tasks, position.TaskIndex))
+		anchor := position.TaskIndex
+		if kind == domain.KindSeparator {
+			anchor = domain.RootIndex(cat.Tasks, anchor)
+		}
+		taskIndex, row.ParentID = domain.BlockEnd(cat.Tasks, anchor), cat.Tasks[anchor].ParentID
 	}
 	m.recordHistory()
 	cat.InsertTask(taskIndex, row)
@@ -189,40 +193,11 @@ func (m *model) startAddingCategory() {
 	}
 	insertIndex := 0
 	if ci := position.CategoryIndex; ci >= 0 && ci < len(m.project.Categories) {
-		insertIndex = domain.BlockEnd(m.project.Categories, ci)
-		newCat.ParentID = m.project.Categories[ci].ParentID
+		insertIndex = ci + 1
 	}
 	m.recordHistory()
 	m.project.InsertCategory(insertIndex, newCat)
 	domain.SettlePinned(m.project.Categories)
-	m.rebuildPositions()
-	m.selectItem(selection.FocusCategory, newCat.ID)
-	m.ui.Modes.ToEdit()
-	m.ui.Edit = newEditState("", true, newCat.ID, selection.FocusCategory)
-	m.ensureVisible()
-}
-
-// startAddingSubCategory opens the editor on a new last sub-category of the cursor's top-level category.
-func (m *model) startAddingSubCategory() {
-	position, ok := m.selectedPosition()
-	if !ok {
-		return
-	}
-	cats := m.project.Categories
-	ci := position.CategoryIndex
-	if position.Kind == selection.FocusProject || ci < 0 || ci >= len(cats) {
-		m.ui.Screen.StatusMsg = "Put the cursor on a category to add a sub-category"
-		return
-	}
-	parent := cats[domain.BlockStart(cats, ci)]
-	newCat, err := domain.NewCategory("")
-	if err != nil {
-		return
-	}
-	newCat.ParentID = parent.ID
-	m.recordHistory()
-	m.project.InsertCategory(domain.BlockEnd(cats, domain.BlockStart(cats, ci)), newCat)
-	m.revealChildrenOf(parent.ID)
 	m.rebuildPositions()
 	m.selectItem(selection.FocusCategory, newCat.ID)
 	m.ui.Modes.ToEdit()
@@ -467,7 +442,7 @@ func (m *model) finishCategoryEditing(position selection.Position, name string) 
 		return true
 	}
 	edited := m.project.Categories[position.CategoryIndex]
-	if i := domain.CategoryNameConflict(m.project.Categories, edited.ParentID, name, position.CategoryIndex); i >= 0 {
+	if i := domain.CategoryNameConflict(m.project.Categories, name, position.CategoryIndex); i >= 0 {
 		target := m.project.Categories[i]
 		m.ui.Edit.err = fmt.Sprintf("A category named %q already exists", target.Name)
 		m.ui.Edit.clash, m.ui.Edit.clashPick = target.ID, 0

@@ -201,7 +201,7 @@ func TestAViewChangeKeepsWhatItLeavesOut(t *testing.T) {
 		t.Fatalf("view = %+v", got)
 	}
 
-	rec := f.api(http.MethodPost, "/api/sync", f.cookie, []byte(`{"protocol":1,"views":{"`+f.pid+`":{"folds":[]}}}`))
+	rec := f.api(http.MethodPost, "/api/sync", f.cookie, []byte(`{"protocol":2,"views":{"`+f.pid+`":{"folds":[]}}}`))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("sync: %d %s", rec.Code, rec.Body)
 	}
@@ -307,9 +307,11 @@ func TestAConflictCopyOfAViewIsNotRead(t *testing.T) {
 
 func TestSyncRefusesAnotherProtocol(t *testing.T) {
 	f := newFixture(t)
-	rec := f.api(http.MethodPost, "/api/sync", f.cookie, syncRequest{Protocol: Protocol + 1})
-	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"protocol":1`) {
-		t.Fatalf("%d %s", rec.Code, rec.Body)
+	for _, theirs := range []int{Protocol - 1, Protocol + 1} {
+		rec := f.api(http.MethodPost, "/api/sync", f.cookie, syncRequest{Protocol: theirs})
+		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"protocol":2`) {
+			t.Fatalf("protocol %d: %d %s", theirs, rec.Code, rec.Body)
+		}
 	}
 }
 

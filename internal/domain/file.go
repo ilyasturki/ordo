@@ -21,10 +21,9 @@ func ParseImport(raw []byte) (Project, error) {
 	if err := CheckSchema(p); err != nil {
 		return Project{}, err
 	}
-	// The repair can move a category to the top level, so siblings are only known after it.
 	NormalizeNesting(&p)
 	for i := range p.Categories {
-		p.Categories[i].Name = UniqueCategoryName(p.Categories[:i], p.Categories[i].ParentID, p.Categories[i].Name)
+		p.Categories[i].Name = UniqueCategoryName(p.Categories[:i], p.Categories[i].Name)
 	}
 	return p, nil
 }

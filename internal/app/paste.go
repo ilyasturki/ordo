@@ -174,26 +174,18 @@ func pastedRowsStatus(rows []domain.Task, moved bool) string {
 	return verb + rowsLabel(rows)
 }
 
-func (m *model) categoryDestination() (index int, parentID string, ok bool) {
+func (m *model) categoryDestination() (index int, ok bool) {
 	pos, found := m.selectedPosition()
 	if !found {
-		return 0, "", false
+		return 0, false
 	}
 	if pos.Kind == selection.FocusProject || pos.CategoryIndex < 0 {
-		return 0, "", true
+		return 0, true
 	}
-	return pos.CategoryIndex, m.project.Categories[pos.CategoryIndex].ParentID, true
+	return pos.CategoryIndex, true
 }
 
-func settleCategories(cats, rows []domain.Category, index int, parentID string) int {
-	if !domain.SettleParents(rows, parentID) && parentID != "" {
-		for i, c := range cats {
-			if c.ID == parentID {
-				index = i
-				break
-			}
-		}
-	}
+func uniqueCategoryNames(cats, rows []domain.Category) {
 	moving := make(map[string]bool, len(rows))
 	for _, r := range rows {
 		moving[r.ID] = true
@@ -205,26 +197,25 @@ func settleCategories(cats, rows []domain.Category, index int, parentID string) 
 		}
 	}
 	for i := range rows {
-		rows[i].Name = domain.UniqueCategoryName(taken, rows[i].ParentID, rows[i].Name)
+		rows[i].Name = domain.UniqueCategoryName(taken, rows[i].Name)
 		taken = append(taken, rows[i])
 	}
-	return index
 }
 
 func (m *model) pasteCategories() {
-	index, parentID, ok := m.categoryDestination()
+	index, ok := m.categoryDestination()
 	if !ok {
 		return
 	}
 	if m.cutElsewhere() {
-		m.pasteCategoriesAway(index, parentID)
+		m.pasteCategoriesAway(index)
 		return
 	}
 	clip := m.ui.Clipboard
 	var cats []domain.Category
 	if clip.IsCut {
 		m.recordHistory()
-		cats = m.moveCategories(clip.CategoryIDs, index, parentID)
+		cats = m.moveCategories(clip.CategoryIDs, index)
 		if len(cats) == 0 {
 			m.discardLastHistory()
 			m.ui.Clipboard = ClipboardState{}
@@ -233,23 +224,16 @@ func (m *model) pasteCategories() {
 		}
 	} else {
 		cats = make([]domain.Category, len(clip.Categories))
-		fresh := make(map[string]string, len(clip.Categories))
 		for i, src := range clip.Categories {
 			cat, err := copyCategory(src)
 			if err != nil {
 				m.ui.Screen.StatusMsg = "Failed to create category ID"
 				return
 			}
-			fresh[src.ID] = cat.ID
 			cats[i] = cat
 		}
-		for i := range cats {
-			if id, ok := fresh[cats[i].ParentID]; ok {
-				cats[i].ParentID = id
-			}
-		}
 		m.recordHistory()
-		index = settleCategories(m.project.Categories, cats, index, parentID)
+		uniqueCategoryNames(m.project.Categories, cats)
 		m.project.Categories = slices.Insert(m.project.Categories, index, cats...)
 		domain.SettlePinned(m.project.Categories)
 		m.project.UpdatedAt = domain.NowTimestamp()
@@ -274,34 +258,22 @@ func (m *model) pasteCategories() {
 }
 
 // moveCategories counts index before the lift and skips an ID no longer in the project.
-func (m *model) moveCategories(ids []string, index int, parentID string) []domain.Category {
+func (m *model) moveCategories(ids []string, index int) []domain.Category {
 	cats := m.project.Categories
-	picked := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		picked[id] = true
-	}
-	moved := domain.PickBlocks(cats, picked)
-	if len(moved) == 0 {
-		return nil
-	}
-	lifted := make(map[string]bool, len(moved))
-	for _, c := range moved {
-		lifted[c.ID] = true
-	}
-	if lifted[parentID] {
-		parentID = ""
-	}
-	index = settleCategories(cats, moved, index, parentID)
-	for _, c := range cats[:min(index, len(cats))] {
-		if lifted[c.ID] {
+	var moved, kept []domain.Category
+	at := index
+	for i, c := range cats {
+		if !slices.Contains(ids, c.ID) {
+			kept = append(kept, c)
+			continue
+		}
+		moved = append(moved, c)
+		if i < at {
 			index--
 		}
 	}
-	var kept []domain.Category
-	for _, c := range cats {
-		if !lifted[c.ID] {
-			kept = append(kept, c)
-		}
+	if len(moved) == 0 {
+		return nil
 	}
 	index = max(0, min(index, len(kept)))
 	m.project.Categories = slices.Insert(kept, index, moved...)

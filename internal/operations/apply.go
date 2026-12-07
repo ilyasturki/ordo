@@ -31,9 +31,9 @@ type Op struct {
 	Reverse bool     `json:"reverse,omitempty"`
 	Up      bool     `json:"up,omitempty"`
 	Lines   []string `json:"lines,omitempty"`
-	// Rows are the rows a task.restore puts back: one top-level row then its children, or one row.
+	// Rows are the rows a task.restore puts back: one row, then every row under it in file order.
 	Rows []domain.Task `json:"rows,omitempty"`
-	// Cats are the categories a category.restore puts back: one category then its sub-categories.
+	// Cats is the category a category.restore puts back, alone.
 	Cats []domain.Category `json:"cats,omitempty"`
 }
 
@@ -83,8 +83,11 @@ var appliers = map[string]applier{
 	"category.pin":     pinCategory,
 	"category.delete":  deleteCategory,
 	"category.restore": restoreCategories,
+	"category.nest":    refuseSubCategories,
 	"project.group":    setGroup,
 }
+
+func refuseSubCategories(*domain.Project, Op) (Outcome, error) { return Outcome{}, ErrSubCategories }
 
 var gestures = map[string]bool{"version.next": true, "status.cycle": true, "task.shift": true, "task.nest": true, "task.unnest": true, "task.swap": true}
 
@@ -153,7 +156,7 @@ func PerformIn(p *domain.Project, op Op, v View) (Outcome, Op, error) {
 			return out, Op{}, err
 		}
 		cat := p.Categories[ci]
-		return out, Op{Action: "category.add", New: cat.ID, Parent: cat.ParentID, Title: cat.Name, Before: nextCategory(p.Categories, ci)}, nil
+		return out, Op{Action: "category.add", New: cat.ID, Title: cat.Name, Before: nextCategory(p.Categories, ci)}, nil
 	case "status.cycle":
 		return out, Op{Action: "status.set", IDs: op.IDs, Value: realTasks(p, op.IDs)[0].Status}, nil
 	case "task.swap":
@@ -169,7 +172,7 @@ func PerformIn(p *domain.Project, op Op, v View) (Outcome, Op, error) {
 		}
 		cat := p.Categories[ci]
 		place := Op{Action: "task.place", IDs: op.IDs, Cat: cat.ID, Parent: cat.Tasks[lo].ParentID}
-		if hi < len(cat.Tasks) {
+		if hi < len(cat.Tasks) && cat.Tasks[hi].ParentID == place.Parent {
 			place.Before = cat.Tasks[hi].ID
 		}
 		return out, place, nil
@@ -513,7 +516,10 @@ func nestRows(in bool) applier {
 		if !in {
 			return Outcome{Msg: "Un-nested", Row: op.IDs[0]}, nil
 		}
-		t, _, _ := oneTask(p, []string{parent})
+		t, _, err := oneTask(p, []string{parent})
+		if err != nil {
+			return Outcome{}, err
+		}
 		return Outcome{Msg: "Nested under " + quote(t.Title), Row: op.IDs[0]}, nil
 	}
 }
@@ -553,7 +559,7 @@ func moveRows(p *domain.Project, op Op) (Outcome, error) {
 	if len(rows) > 1 {
 		what = fmt.Sprintf("Moved %d rows", len(rows))
 	}
-	return Outcome{Msg: what + " to " + p.CategoryPath(dst), Row: rows[0].ID}, nil
+	return Outcome{Msg: what + " to " + p.Categories[dst].Name, Row: rows[0].ID}, nil
 }
 
 // placeRows drops the rows above op.Before, or last in their list without it. A parent that is
@@ -588,8 +594,10 @@ func placeRows(p *domain.Project, op Op) (Outcome, error) {
 	return Outcome{Msg: "Moved", Row: rows[0].ID}, nil
 }
 
-// addCategory falls back to a top-level category when the parent is gone, so an add queued offline survives it.
 func addCategory(p *domain.Project, op Op) (Outcome, error) {
+	if op.Parent != "" {
+		return Outcome{}, ErrSubCategories
+	}
 	if op.New != "" {
 		if err := domain.ValidateID(op.New); err != nil {
 			return Outcome{}, err
@@ -598,13 +606,7 @@ func addCategory(p *domain.Project, op Op) (Outcome, error) {
 			return Outcome{}, ErrNoChange
 		}
 	}
-	parent := op.Parent
-	if pi, err := p.FindCategoryByID(parent); err != nil {
-		parent = ""
-	} else if p.Categories[pi].ParentID != "" {
-		return Outcome{}, refuse("A sub-category can't hold sub-categories: nesting goes one level deep")
-	}
-	cat, err := createCategory(p, op.New, parent, op.Title)
+	cat, err := createCategory(p, op.New, op.Title)
 	if err != nil {
 		return Outcome{}, err
 	}

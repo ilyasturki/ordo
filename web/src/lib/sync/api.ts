@@ -2,7 +2,7 @@ import type { Op, Project, Verdict } from '#lib/core/types.ts';
 import type { FilterFile } from '#lib/model/filter.ts';
 
 /** web.Protocol: docs/sync.md says when it goes up. */
-export const protocol = 1;
+export const protocol = 2;
 
 /** The private build: the cookie, on its own origin (server empty). The site build: a bearer token. */
 export type Session = {

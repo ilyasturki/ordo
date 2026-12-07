@@ -99,7 +99,6 @@ func TestUndoPutsBackWhatAnOpChanged(t *testing.T) {
 		{"nest", operations.Op{Action: "task.nest", IDs: ids("c")}, 1},
 		{"shift", operations.Op{Action: "task.shift", IDs: ids("a")}, 1},
 		{"add a category", operations.Op{Action: "category.add", New: "k1", Title: "Docs"}, 1},
-		{"add a sub-category", operations.Op{Action: "category.add", New: "k1", Parent: "c1", Title: "Sub"}, 1},
 		{"rename a category", operations.Op{Action: "category.rename", Cat: "c2", Title: "Bugs"}, 1},
 		{"delete the first category", operations.Op{Action: "category.delete", Cat: "c1"}, 1},
 		{"delete the last category", operations.Op{Action: "category.delete", Cat: "c2"}, 1},
@@ -148,12 +147,12 @@ func TestUndoKeepsTheRowsTimestamps(t *testing.T) {
 	}
 }
 
-// nestedBoard is c1 [s1, s2] and c2, the sub-categories holding a row each.
+// nestedBoard is undoBoard with s1 and s2 after it, holding a row each.
 func nestedBoard(t *testing.T) *domain.Project {
 	t.Helper()
 	p := undoBoard(t)
 	for _, c := range []struct{ id, name string }{{"s1", "One"}, {"s2", "Two"}} {
-		if _, err := operations.Apply(p, operations.Op{Action: "category.add", New: c.id, Parent: "c1", Title: c.name}); err != nil {
+		if _, err := operations.Apply(p, operations.Op{Action: "category.add", New: c.id, Title: c.name}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := operations.CreateTask(p, c.id, operations.TaskFields{Title: "in " + c.id, ID: "t" + c.id}); err != nil {
@@ -163,7 +162,7 @@ func nestedBoard(t *testing.T) *domain.Project {
 	return p
 }
 
-func TestUndoPutsBackADeletedCategoryWithItsSubCategories(t *testing.T) {
+func TestUndoPutsBackADeletedCategory(t *testing.T) {
 	for _, cat := range []string{"c1", "s1", "s2"} {
 		t.Run(cat, func(t *testing.T) {
 			p := nestedBoard(t)
@@ -217,20 +216,13 @@ func TestUndoPutsADraggedCategoryBack(t *testing.T) {
 }
 
 func TestACategoryRestoreOutlivesWhatItWasMadeBeside(t *testing.T) {
-	sub := domain.Category{ID: "s9", Name: "Nine", ParentID: "gone", Tasks: []domain.Task{}}
+	nine := domain.Category{ID: "s9", Name: "Nine", Tasks: []domain.Task{}}
 	p := nestedBoard(t)
-	if _, err := operations.Apply(p, operations.Op{Action: "category.restore", Before: "gone", Cats: []domain.Category{sub}}); err != nil {
+	if _, err := operations.Apply(p, operations.Op{Action: "category.restore", Before: "gone", Cats: []domain.Category{nine}}); err != nil {
 		t.Fatal(err)
 	}
-	if last := p.Categories[len(p.Categories)-1]; last.ID != "s9" || last.ParentID != "" {
-		t.Fatalf("a sub-category whose parent is gone = %+v", last)
-	}
-	sub.ID, sub.Name, sub.ParentID = "s8", "Eight", "c1"
-	if _, err := operations.Apply(p, operations.Op{Action: "category.restore", Before: "c2", Cats: []domain.Category{sub}}); err != nil {
-		t.Fatal(err)
-	}
-	if got := p.Categories[domain.BlockEnd(p.Categories, 0)-1]; got.ID != "s8" {
-		t.Fatalf("a sub-category lands among its siblings, not above another level: %+v", got)
+	if last := p.Categories[len(p.Categories)-1]; last.ID != "s9" {
+		t.Fatalf("a category whose before is gone lands last: %+v", last)
 	}
 	held := domain.Category{ID: "c9", Name: "Held", Tasks: []domain.Task{{ID: "a", Title: "a", Status: domain.StatusTodo}, {ID: "r1", Title: "r1", Status: domain.StatusTodo}}}
 	if _, err := operations.Apply(p, operations.Op{Action: "category.restore", Cats: []domain.Category{held}}); err != nil {
@@ -251,8 +243,8 @@ func TestRefusedCategoryRestores(t *testing.T) {
 		{"a sibling has the name", []domain.Category{{ID: "c9", Name: " FIX "}}, "A category with that name already exists"},
 		{"no name", []domain.Category{{ID: "c9", Name: " "}}, "A category needs a name"},
 		{"a bad id", []domain.Category{{ID: "c/9", Name: "Nine"}}, "Can't restore that category"},
-		{"a second category not under the first", []domain.Category{{ID: "c9", Name: "Nine"}, {ID: "c8", Name: "Eight"}}, "Can't restore that category"},
-		{"a sub-category holding one", []domain.Category{{ID: "c9", Name: "Nine", ParentID: "c1"}, {ID: "c8", Name: "Eight", ParentID: "c9"}}, "Can't restore that category"},
+		{"two categories", []domain.Category{{ID: "c9", Name: "Nine"}, {ID: "c8", Name: "Eight"}}, "Sub-categories are gone: nest rows under a note instead"},
+		{"a sub-category", []domain.Category{{ID: "c9", Name: "Nine", LegacyParentID: "c1"}}, "Sub-categories are gone: nest rows under a note instead"},
 		{"a row twice", []domain.Category{{ID: "c9", Name: "Nine", Tasks: []domain.Task{task, task}}}, "Can't restore that category"},
 		{"a row without a title", []domain.Category{{ID: "c9", Name: "Nine", Tasks: []domain.Task{{ID: "r1", Title: " ", Status: domain.StatusTodo}}}}, "A task needs a title"},
 		{"a control character", []domain.Category{{ID: "c9", Name: "a\x1bb"}}, ""},

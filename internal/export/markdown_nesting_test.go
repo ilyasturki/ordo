@@ -18,17 +18,17 @@ func nestedFixture() domain.Project {
 			{ID: "v2", Name: "v0.2.0", Tasks: []domain.Task{
 				{ID: "loose", Title: "Loose", Status: domain.StatusTodo},
 			}},
-			{ID: "ui", Name: "ui/ux", ParentID: "v2", Tasks: []domain.Task{
+			{ID: "ui", Name: "ui/ux", Tasks: []domain.Task{
 				{ID: "timer", Title: "Rest timer", Status: domain.StatusInProgress, Priority: domain.PriorityHigh, Description: "why\n  - keep this indent"},
 				{ID: "pick", ParentID: "timer", Title: "Pick a default", Status: domain.StatusCompleted, Description: "first line\n\nafter a gap"},
+				{ID: "five", ParentID: "pick", Title: "Five lengths", Status: domain.StatusTodo, Description: "> a quote\n- [ ] a box"},
+				{ID: "why", ParentID: "pick", Kind: domain.KindNote, Title: "Ninety seconds is the usual"},
 				{ID: "sound", ParentID: "timer", Title: "Add a sound", Status: domain.StatusTodo},
 				{ID: "sep", Kind: domain.KindSeparator, Title: "later"},
-				{ID: "sets", Title: "Fix sets", Status: domain.StatusTodo},
+				{ID: "meeting", Kind: domain.KindNote, Title: "Meeting of the 3rd"},
+				{ID: "said", ParentID: "meeting", Kind: domain.KindNote, Title: "Ship on Friday"},
+				{ID: "sets", ParentID: "meeting", Title: "Fix sets", Status: domain.StatusTodo},
 			}},
-			{ID: "v1", Name: "v0.1.0", Tasks: []domain.Task{
-				{ID: "old", Title: "Old", Status: domain.StatusCompleted},
-			}},
-			{ID: "api", Name: "api", ParentID: "v1"},
 		},
 	}
 }
@@ -36,20 +36,17 @@ func nestedFixture() domain.Project {
 func outline(p domain.Project) []string {
 	var out []string
 	for _, c := range p.Categories {
-		line := "## " + c.Name
-		if c.ParentID != "" {
-			line = "  " + line
-		}
-		out = append(out, line)
-		for _, t := range c.Tasks {
+		out = append(out, "## "+c.Name)
+		depths := domain.Depths(c.Tasks)
+		for i, t := range c.Tasks {
 			line := "- " + t.Status + " " + t.Title + " (" + t.Priority + ") " + strings.ReplaceAll(t.Description, "\n", "|")
-			if t.IsSeparator() {
+			switch {
+			case t.IsSeparator():
 				line = "-- " + t.Title
+			case t.IsNote():
+				line = "> " + t.Title
 			}
-			if t.ParentID != "" {
-				line = "  " + line
-			}
-			out = append(out, line)
+			out = append(out, strings.Repeat("  ", depths[i])+line)
 		}
 	}
 	return out
@@ -60,10 +57,26 @@ func TestExportNesting(t *testing.T) {
 	require.NoError(t, ExportMarkdown(nestedFixture(), &buf, Options{}))
 	out := buf.String()
 
-	assert.Contains(t, out, "## v0.2.0\n")
-	assert.Contains(t, out, "## v0.2.0 / ui\\/ux\n", "a sub-category's heading carries its path, a slash in a name escaped")
-	assert.Contains(t, out, "- [~] Rest timer (high)\n    why\n      - keep this indent\n  - [x] Pick a default\n      first line\n\n      after a gap\n  - [ ] Add a sound\n### later\n")
-	assert.Contains(t, out, "## v0.1.0 / api\n")
+	assert.Contains(t, out, "## ui\\/ux\n", "a slash in a name is escaped")
+	assert.Contains(t, out, strings.Join([]string{
+		"- [~] Rest timer (high)",
+		"    why",
+		"      - keep this indent",
+		"  - [x] Pick a default",
+		"      first line",
+		"",
+		"      after a gap",
+		"    - [ ] Five lengths",
+		"        > a quote",
+		"        - [ ] a box",
+		"    > Ninety seconds is the usual",
+		"  - [ ] Add a sound",
+		"### later",
+		"> Meeting of the 3rd",
+		"  > Ship on Friday",
+		"  - [ ] Fix sets",
+		"",
+	}, "\n"))
 }
 
 func TestNestingRoundTrip(t *testing.T) {
@@ -74,65 +87,67 @@ func TestNestingRoundTrip(t *testing.T) {
 	back, err := ImportMarkdown(&buf, "")
 	require.NoError(t, err)
 	assert.Equal(t, outline(project), outline(back))
-	assert.Equal(t, 2, domain.RequiredSchema(back))
+	assert.Equal(t, 5, domain.RequiredSchema(back))
 }
 
-func TestCategoryMarkdownTakesTheAreas(t *testing.T) {
+func TestCategoryMarkdownIsOneCategory(t *testing.T) {
 	project := nestedFixture()
 	out := CategoryMarkdown(project, 0, Options{})
-	assert.True(t, strings.HasPrefix(out, "## v0.2.0\n"))
-	assert.Contains(t, out, "## v0.2.0 / ui\\/ux")
-	assert.NotContains(t, out, "v0.1.0")
-	assert.True(t, strings.HasPrefix(CategoryMarkdown(project, 1, Options{}), "## v0.2.0 / ui\\/ux\n"))
+	assert.Equal(t, "## v0.2.0\n\n- [ ] Loose\n", out)
+	assert.True(t, strings.HasPrefix(CategoryMarkdown(project, 1, Options{}), "## ui\\/ux\n"))
 }
 
 func TestImportNestingRules(t *testing.T) {
-	t.Run("a path heading names a sub-category only under an earlier category", func(t *testing.T) {
-		md := "# P\n\n## A / B\n\n## A\n\n## A / C\n\n- [ ] in c\n"
+	t.Run("an old export's sub-category heading becomes a note under its category", func(t *testing.T) {
+		md := "# P\n\n## A / B\n\n## A\n\n- [ ] own\n\n## A / C\n\n- [ ] in c\n  - [ ] deeper\n### part\n- [ ] after\n"
 		p, err := ImportMarkdown(strings.NewReader(md), "")
 		require.NoError(t, err)
-		require.Len(t, p.Categories, 3)
+		require.Len(t, p.Categories, 2)
 		assert.Equal(t, "A / B", p.Categories[0].Name, "no A yet, so the whole heading is the name")
-		assert.Equal(t, "C", p.Categories[2].Name)
-		assert.Equal(t, p.Categories[1].ID, p.Categories[2].ParentID)
+		assert.Equal(t, []string{
+			"## A / B",
+			"## A",
+			"- todo own () ",
+			"> C",
+			"  - todo in c () ",
+			"    - todo deeper () ",
+			"  > part",
+			"    - todo after () ",
+		}, outline(p))
 	})
-	t.Run("a sub-category heading later in the file joins its parent's block", func(t *testing.T) {
-		md := "## A\n## B\n## A / x\n## A / x\n- [ ] once\n"
+	t.Run("a repeated heading continues its category", func(t *testing.T) {
+		md := "## A\n- [ ] one\n## B\n## A / x\n- [ ] in x\n## a\n- [ ] two\n## A / X\n- [ ] more x\n"
 		p, err := ImportMarkdown(strings.NewReader(md), "")
 		require.NoError(t, err)
-		var names []string
-		for i := range p.Categories {
-			names = append(names, p.CategoryPath(i))
-		}
-		assert.Equal(t, []string{"A", "A / x", "B"}, names)
+		assert.Equal(t, []string{
+			"## A",
+			"- todo one () ",
+			"- todo two () ",
+			"> x",
+			"  - todo in x () ",
+			"  - todo more x () ",
+			"## B",
+		}, outline(p))
 	})
-	t.Run("a subtask line needs a task above it", func(t *testing.T) {
-		md := "## A\n  - [ ] orphan\n- [ ] parent\n  - [ ] child\n### sep\n  - [ ] after sep\n"
+	t.Run("a row goes at most one level under the row above", func(t *testing.T) {
+		md := "## A\n  - [ ] orphan\n- [ ] parent\n    - [ ] description\n  - [ ] child\n      - [ ] grandchild\n    - [ ] second\n### sep\n  - [ ] after sep\n"
 		p, err := ImportMarkdown(strings.NewReader(md), "")
 		require.NoError(t, err)
-		tasks := p.Categories[0].Tasks
-		require.Len(t, tasks, 5)
-		assert.Empty(t, tasks[0].ParentID)
-		assert.Equal(t, tasks[1].ID, tasks[2].ParentID)
-		assert.Empty(t, tasks[4].ParentID)
-	})
-	t.Run("a slash inside a top-level name is no path", func(t *testing.T) {
-		project := domain.Project{Name: "P", Categories: []domain.Category{
-			{ID: "ci", Name: "CI", Tasks: []domain.Task{{ID: "a", Title: "a", Status: domain.StatusTodo}}},
-			{ID: "cd", Name: "CD", ParentID: "ci", Tasks: []domain.Task{{ID: "b", Title: "b", Status: domain.StatusTodo}}},
-			{ID: "cicd", Name: "CI/CD", Tasks: []domain.Task{{ID: "c", Title: "c", Status: domain.StatusTodo}}},
-		}}
-		var buf bytes.Buffer
-		require.NoError(t, ExportMarkdown(project, &buf, Options{}))
-		back, err := ImportMarkdown(&buf, "")
-		require.NoError(t, err)
-		assert.Equal(t, outline(project), outline(back))
+		assert.Equal(t, []string{
+			"## A",
+			"- todo orphan () ",
+			"- todo parent () - [ ] description",
+			"  - todo child () - [ ] grandchild",
+			"    - todo second () ",
+			"-- sep",
+			"- todo after sep () ",
+		}, outline(p))
 	})
 	t.Run("a name that reads like a path stays one", func(t *testing.T) {
 		project := domain.Project{Name: "P", Categories: []domain.Category{
 			{ID: "a", Name: "A", Tasks: []domain.Task{{ID: "a1", Title: "a", Status: domain.StatusTodo}}},
-			{ID: "b", Name: "B", ParentID: "a", Tasks: []domain.Task{{ID: "b1", Title: "b", Status: domain.StatusTodo}}},
 			{ID: "ab", Name: "A / B", Tasks: []domain.Task{{ID: "c1", Title: "c", Status: domain.StatusTodo}}},
+			{ID: "cicd", Name: "CI/CD", Tasks: []domain.Task{{ID: "c", Title: "c", Status: domain.StatusTodo}}},
 			{ID: "odd", Name: `back\/slash`, Tasks: []domain.Task{{ID: "d1", Title: "d", Status: domain.StatusTodo}}},
 		}}
 		var buf bytes.Buffer
@@ -142,21 +157,11 @@ func TestImportNestingRules(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, outline(project), outline(back))
 	})
-	t.Run("a hand-written path nests only under a known category", func(t *testing.T) {
-		md := "## A\n- [ ] a\n## A / B\n- [ ] b\n## X / Y\n- [ ] c\n"
-		p, err := ImportMarkdown(strings.NewReader(md), "")
-		require.NoError(t, err)
-		require.Len(t, p.Categories, 3)
-		assert.Equal(t, p.Categories[0].ID, p.Categories[1].ParentID)
-		assert.Equal(t, "B", p.Categories[1].Name)
-		assert.Equal(t, "X / Y", p.Categories[2].Name)
-		assert.Empty(t, p.Categories[2].ParentID)
-	})
 	t.Run("a checkbox inside a description stays description", func(t *testing.T) {
-		md := "## A\n- [ ] parent\n    - [ ] not a subtask\n"
+		md := "## A\n- [ ] parent\n    - [ ] not a subtask\n    > nor a note\n"
 		p, err := ImportMarkdown(strings.NewReader(md), "")
 		require.NoError(t, err)
 		require.Len(t, p.Categories[0].Tasks, 1)
-		assert.Equal(t, "- [ ] not a subtask", p.Categories[0].Tasks[0].Description)
+		assert.Equal(t, "- [ ] not a subtask\n> nor a note", p.Categories[0].Tasks[0].Description)
 	})
 }

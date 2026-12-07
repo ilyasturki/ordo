@@ -17,7 +17,7 @@ func (v tuiView) Filtering() bool       { return v.m.ui.Filter.HasActiveFilter()
 func (v tuiView) Folded(id string) bool { return v.m.ui.Fold.IsFolded(id) }
 
 func (v tuiView) CategoryVisible(cat domain.Category) bool {
-	return v.m.ui.Filter.CategoryVisible(cat.ID, cat.ParentID)
+	return v.m.ui.Filter.CategoryVisible(cat.ID)
 }
 
 // applied keeps the history entry recorded for an operation that changed the project, and

@@ -33,7 +33,7 @@ frame left
 
 
 
-enter show 3  ·  ? help  ·  a add  ·  A/gA category/sub  ·  m move
+enter show 3  ·  ? help  ·  a add  ·  A category  ·  m move  ·  f filtered
 -- frame peeked --
   ■ Board [filtered]             Hidden again by esc, or on leaving the category
 
@@ -58,7 +58,7 @@ enter show 3  ·  ? help  ·  a add  ·  A/gA category/sub  ·  m move
 
 
 
-esc hide 3  ·  ? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filtered
+esc hide 3  ·  ? help  ·  a add  ·  A category  ·  m move  ·  f filtered
 -- frame left --
   ■ Board [filtered]
 
@@ -83,4 +83,4 @@ esc hide 3  ·  ? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filt
 
 
 
-enter show 1  ·  ? help  ·  a add  ·  A/gA category/sub  ·  m move
+enter show 1  ·  ? help  ·  a add  ·  A category  ·  m move  ·  f filtered

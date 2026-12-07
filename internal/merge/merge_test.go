@@ -1,6 +1,8 @@
 package merge
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -259,4 +261,58 @@ func TestSameIgnoresStamps(t *testing.T) {
 	b.UpdatedAt, b.Schema = "2030-01-01T00:00:00Z", 2
 	assert.True(t, Same(a, b))
 	assert.False(t, Same(a, edit(a, func(c *domain.Category) { c.Tasks[0].Title = "B" })))
+}
+
+func tree(p domain.Project) []string {
+	var out []string
+	for _, c := range p.Categories {
+		for i, t := range c.Tasks {
+			out = append(out, strings.Repeat(">", domain.Depth(c.Tasks, i))+t.ID)
+		}
+	}
+	return out
+}
+
+func under(parent string, t domain.Task) domain.Task {
+	t.ParentID = parent
+	return t
+}
+
+func TestDeepNestingOnBothSidesMerges(t *testing.T) {
+	note := under("b", row("n", "Notes"))
+	note.Kind, note.Status = domain.KindNote, ""
+	base := project(row("a", "A"), under("a", row("b", "B")), note, row("d", "D"), row("e", "E"))
+	mine := edit(base, func(c *domain.Category) {
+		c.Tasks = []domain.Task{c.Tasks[0], c.Tasks[1], c.Tasks[2], under("n", c.Tasks[3]), c.Tasks[4]}
+	})
+	theirs := edit(base, func(c *domain.Category) {
+		c.Tasks[2].Title = "Meeting"
+		c.Tasks = []domain.Task{c.Tasks[0], c.Tasks[1], c.Tasks[2], under("n", c.Tasks[4]), c.Tasks[3]}
+	})
+
+	res := Three(base, mine, theirs)
+
+	assert.Empty(t, res.Collisions)
+	assert.ElementsMatch(t, []string{"a", ">b", ">>n", ">>>d", ">>>e"}, tree(res.Project))
+	assert.Equal(t, []string{"a", ">b", ">>n"}, tree(res.Project)[:3])
+	assert.Contains(t, titles(res.Project), "Meeting")
+}
+
+func TestTwoRowsNestedUnderEachOtherKeepBothRows(t *testing.T) {
+	base := project(row("a", "A"), row("b", "B"), under("b", row("c", "C")))
+	mine := edit(base, func(c *domain.Category) {
+		c.Tasks = []domain.Task{c.Tasks[1], c.Tasks[2], under("c", c.Tasks[0])}
+	})
+	theirs := edit(base, func(c *domain.Category) {
+		c.Tasks = []domain.Task{c.Tasks[0], under("a", c.Tasks[1]), c.Tasks[2]}
+	})
+
+	got := Three(base, mine, theirs).Project
+
+	assert.ElementsMatch(t, []string{"A", "B", "C"}, titles(got))
+	rows := got.Categories[0].Tasks
+	assert.Equal(t, rows, domain.NormalizeRows(slices.Clone(rows)))
+	for i := range rows {
+		assert.Less(t, domain.Depth(rows, i), len(rows))
+	}
 }

@@ -41,12 +41,13 @@ func newTasksCmd() *cobra.Command {
 					if err != nil {
 						return err
 					}
-					lo, hi = idx, domain.BlockEnd(project.Categories, idx)
+					lo, hi = idx, idx+1
 				}
 				var tasks []TaskListItem
 				for ci := lo; ci < hi; ci++ {
 					cat := project.Categories[ci]
-					for _, task := range cat.Tasks {
+					depths := domain.Depths(cat.Tasks)
+					for ti, task := range cat.Tasks {
 						if !task.IsTask() {
 							continue
 						}
@@ -62,8 +63,9 @@ func newTasksCmd() *cobra.Command {
 							Title:    task.Title,
 							Status:   task.Status,
 							Priority: priorityName(task.Priority),
-							Category: cliPath(project, ci),
+							Category: cat.Name,
 							TagColor: task.TagColor,
+							Depth:    depths[ti],
 						})
 					}
 				}
@@ -74,7 +76,7 @@ func newTasksCmd() *cobra.Command {
 	}
 
 	cmd.Flags().StringVarP(&status, "status", "s", "", "filter by status (todo, in_progress, completed, cancelled)")
-	cmd.Flags().StringVarP(&category, "category", "C", "", "filter by category, its sub-categories included: name, parent/name or ID")
+	cmd.Flags().StringVarP(&category, "category", "C", "", "filter by category: name or ID")
 	cmd.Flags().StringVar(&priority, "priority", "", "filter by priority (critical, high, medium, low, trivial)")
 
 	_ = cmd.RegisterFlagCompletionFunc("status", completeStatuses)
@@ -142,7 +144,7 @@ func newTaskAddCmd() *cobra.Command {
 		Use:     "add <title>",
 		Aliases: []string{"ta"},
 		Short:   "Add a task",
-		Long:    "Add a task to a category, or with --parent a subtask of a top-level task.\n\n" + categoryIdentifierHelp,
+		Long:    "Add a task to a category, or with --parent under another task or a note.\n\n" + categoryIdentifierHelp,
 		Args:    exactArgs("title"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if strings.TrimSpace(categoryName) == "" && strings.TrimSpace(parent) == "" {
@@ -169,9 +171,6 @@ func newTaskAddCmd() *cobra.Command {
 					Description: description,
 					ParentID:    parentID,
 				})
-				if errors.Is(err, domain.ErrNestDepth) {
-					return fmt.Errorf("task %q is a subtask: nesting goes one level deep", parent)
-				}
 				return err
 			})
 			if err != nil {
@@ -182,13 +181,13 @@ func newTaskAddCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVarP(&categoryName, "category", "C", "", "category: name, parent/name or ID (required without --parent)")
-	cmd.Flags().StringVar(&parent, "parent", "", "add it as a subtask of this task: title or ID")
+	cmd.Flags().StringVarP(&categoryName, "category", "C", "", "category: name or ID (required without --parent)")
+	cmd.Flags().StringVar(&parent, "parent", "", "add it under this task or note: title or ID")
 	cmd.Flags().StringVar(&priority, "priority", "", "priority: critical|high|medium|low|trivial")
 	cmd.Flags().StringVar(&description, "description", "", "description, may span several lines")
 
 	_ = cmd.RegisterFlagCompletionFunc("category", completeCategories)
-	_ = cmd.RegisterFlagCompletionFunc("parent", completeParentTasks)
+	_ = cmd.RegisterFlagCompletionFunc("parent", completeParents)
 	_ = cmd.RegisterFlagCompletionFunc("priority", completePriorities)
 
 	return cmd
@@ -208,20 +207,37 @@ func taskDestination(project domain.Project, categoryName, parent string) (catID
 			return "", "", err
 		}
 		scoped := domain.Project{Categories: []domain.Category{*named}}
-		if _, ti, err := scoped.FindTask(parent); err == nil {
+		if _, ti, ok := findParentRow(scoped, parent); ok {
 			return named.ID, named.Tasks[ti].ID, nil
 		}
-		ref, err := resolveTask(project, parent)
-		if err != nil {
+		ci, ti, ok := findParentRow(project, parent)
+		if !ok {
 			return "", "", fmt.Errorf("task %q not found", parent)
 		}
-		return "", "", fmt.Errorf("task %q is in category %q, not %q", ref.Task.Title, cliPath(project, ref.CategoryIndex), categoryName)
+		return "", "", fmt.Errorf("task %q is in category %q, not %q", project.Categories[ci].Tasks[ti].Title, project.Categories[ci].Name, categoryName)
 	}
-	ref, err := resolveTask(project, parent)
-	if err != nil {
+	ci, ti, ok := findParentRow(project, parent)
+	if !ok {
 		return "", "", fmt.Errorf("task %q not found", parent)
 	}
-	return project.Categories[ref.CategoryIndex].ID, ref.Task.ID, nil
+	return project.Categories[ci].ID, project.Categories[ci].Tasks[ti].ID, nil
+}
+
+// findParentRow takes a task as FindTask does, else a note by its ID or its text: FindTask skips notes.
+func findParentRow(project domain.Project, selector string) (catIdx, rowIdx int, ok bool) {
+	if ci, ti, err := project.FindTask(selector); err == nil {
+		return ci, ti, true
+	}
+	selector = strings.TrimSpace(selector)
+	needle := domain.NormalizeName(selector)
+	for ci, c := range project.Categories {
+		for ti, row := range c.Tasks {
+			if row.IsNote() && selector != "" && (row.ID == selector || domain.NormalizeName(row.Title) == needle) {
+				return ci, ti, true
+			}
+		}
+	}
+	return -1, -1, false
 }
 
 func newTaskEditCmd() *cobra.Command {
@@ -305,11 +321,11 @@ func newTaskDeleteCmd() *cobra.Command {
 				return fmt.Errorf("task %q not found", args[0])
 			}
 
-			subtasks := domain.ChildCount(project.Categories[ref.CategoryIndex].Tasks, ref.TaskIndex)
+			subtasks := domain.DescendantCount(project.Categories[ref.CategoryIndex].Tasks, ref.TaskIndex)
 			if !force {
 				what := fmt.Sprintf("task %q", ref.Task.Title)
 				if subtasks > 0 {
-					what += fmt.Sprintf(" and its %d subtask%s", subtasks, plural(subtasks, "", "s"))
+					what += fmt.Sprintf(" and the %d row%s under it", subtasks, plural(subtasks, "", "s"))
 				}
 				fmt.Fprintf(cmd.OutOrStdout(), "Delete %s? [y/N]: ", what)
 				var response string
@@ -331,8 +347,8 @@ func newTaskDeleteCmd() *cobra.Command {
 					return fmt.Errorf("task %q not found", args[0])
 				}
 				cat := &p.Categories[r.CategoryIndex]
-				if !force && domain.ChildCount(cat.Tasks, r.TaskIndex) > subtasks {
-					return fmt.Errorf("task %q gained subtasks since the prompt; re-run with -f to confirm", r.Task.Title)
+				if !force && domain.DescendantCount(cat.Tasks, r.TaskIndex) > subtasks {
+					return fmt.Errorf("task %q gained rows under it since the prompt; re-run with -f to confirm", r.Task.Title)
 				}
 				cat.RemoveTaskBlock(r.TaskIndex)
 				return nil

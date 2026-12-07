@@ -73,9 +73,9 @@ func (l filterLists) matchesTask(task domain.Task) bool {
 		(len(l.tags) == 0 || l.tags[task.TagColor])
 }
 
-// matchesLine is a note's own verdict: no status or priority, and no "untagged" either, matches one.
+// matchesLine is a note's own verdict: it has no status or priority to fail, so only a tag list hides it.
 func (l filterLists) matchesLine(line domain.Task) bool {
-	return l.empty() || (line.TagColor != "" && l.tags[line.TagColor])
+	return len(l.tags) == 0 || l.tags[line.TagColor]
 }
 
 func (l filterLists) equal(o filterLists) bool {
@@ -356,12 +356,11 @@ func (f *FilterState) toggleOff() bool {
 	return true
 }
 
-func (f *FilterState) CategoryVisible(categoryID, parentCategoryID string) bool {
-	return f.off || len(f.categories) == 0 || f.categories[categoryID] ||
-		(parentCategoryID != "" && f.categories[parentCategoryID])
+func (f *FilterState) CategoryVisible(categoryID string) bool {
+	return f.off || len(f.categories) == 0 || f.categories[categoryID]
 }
 
-// TaskVisible is the filter's own verdict on the row at ti, before a note follows its section.
+// TaskVisible is the filter's own verdict on the row at ti, before the rows under it bring it back.
 func (f *FilterState) TaskVisible(cat domain.Category, ti int) bool {
 	return f.rowVisible(cat, cat.Tasks[ti], sectionOf(cat.Tasks, ti))
 }
@@ -377,12 +376,12 @@ func sectionOf(tasks []domain.Task, ti int) string {
 }
 
 // rowVisible judges row of cat, inside the section of separator section: a separator always shows
-// in a category the filter keeps, and a note matches only by its tag or under no list.
+// in a category the filter keeps, and only a tag list hides a note.
 func (f *FilterState) rowVisible(cat domain.Category, row domain.Task, section string) bool {
 	if !f.HasActiveFilter() {
 		return true
 	}
-	if !f.CategoryVisible(cat.ID, cat.ParentID) {
+	if !f.CategoryVisible(cat.ID) {
 		return false
 	}
 	if row.IsSeparator() {

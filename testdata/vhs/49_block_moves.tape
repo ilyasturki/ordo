@@ -34,7 +34,7 @@ Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/49_subtask_edge.png"
 Sleep 300ms
 
-# J on a version moves it with its areas past the next version.
+# J on a category moves it with its rows past the next category.
 Type "gg"
 Type "j"
 Sleep 200ms

@@ -74,7 +74,7 @@ func TestSteppedCategoryNames(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			up, down := SteppedCategoryNames(c.cats, "", c.typed)
+			up, down := SteppedCategoryNames(c.cats, c.typed)
 			assert.Equal(t, c.up, up)
 			assert.Equal(t, c.down, down)
 		})

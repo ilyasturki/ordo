@@ -36,7 +36,7 @@ frame foxtrot down
 
 
 
-? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filter  ·  / search
+? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
 -- saved echo up --
 # Inbox
   [ ] Alpha
@@ -75,7 +75,7 @@ frame foxtrot down
 
 
 
-? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filter  ·  / search
+? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
 -- saved echo back --
 # Inbox
   [ ] Alpha
@@ -128,4 +128,4 @@ frame foxtrot down
 
 
 
-? help  ·  a add  ·  A/gA category/sub  ·  m move  ·  f filter  ·  / search
+? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search

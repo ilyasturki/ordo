@@ -22,7 +22,7 @@ func argHint(name string) string {
 	case "task":
 		return "task title or ID (full or 4+ char prefix)"
 	case "category":
-		return "category name, parent/name or ID (full or 4+ char prefix)"
+		return "category name or ID (full or 4+ char prefix)"
 	case "project":
 		return "project name or ID"
 	case "file":
@@ -147,13 +147,13 @@ func resolveTask(project domain.Project, selector string) (TaskRef, error) {
 	}
 	return TaskRef{
 		Task:          &project.Categories[cIdx].Tasks[tIdx],
-		CategoryName:  cliPath(project, cIdx),
+		CategoryName:  project.Categories[cIdx].Name,
 		CategoryIndex: cIdx,
 		TaskIndex:     tIdx,
 	}, nil
 }
 
-// resolveCategory tries an ID, the path cliPath prints, a sub-category's own name, then an ID prefix; a tie at one step is refused.
+// resolveCategory tries an ID, a name, then an ID prefix; a name two categories hold is refused.
 func resolveCategory(project domain.Project, selector string) (*domain.Category, int, error) {
 	trimmed := strings.TrimSpace(selector)
 	notFound := fmt.Errorf("category %q not found", selector)
@@ -167,18 +167,16 @@ func resolveCategory(project domain.Project, selector string) (*domain.Category,
 		}
 	}
 
-	for _, named := range [][]int{pathMatches(project, trimmed), nameMatches(project, trimmed, true)} {
-		switch len(named) {
-		case 0:
-			continue
-		case 1:
-			return &cats[named[0]], named[0], nil
-		}
+	switch named := nameMatches(project, trimmed); len(named) {
+	case 0:
+	case 1:
+		return &cats[named[0]], named[0], nil
+	default:
 		ids := make([]string, len(named))
 		for j, i := range named {
-			ids[j] = fmt.Sprintf("%s (%s)", cats[i].ID, cliPath(project, i))
+			ids[j] = cats[i].ID
 		}
-		return nil, -1, fmt.Errorf("%d categories are named %q; pass a path or an ID instead: %s",
+		return nil, -1, fmt.Errorf("%d categories are named %q; pass an ID instead: %s",
 			len(named), trimmed, strings.Join(ids, ", "))
 	}
 
@@ -193,37 +191,13 @@ func resolveCategory(project domain.Project, selector string) (*domain.Category,
 	return nil, -1, notFound
 }
 
-// nameMatches lists the categories named name: the sub-categories with sub, else the top-level ones.
-func nameMatches(project domain.Project, name string, sub bool) []int {
+func nameMatches(project domain.Project, name string) []int {
 	needle := domain.NormalizeName(name)
 	var out []int
 	for i, c := range project.Categories {
-		if (c.ParentID != "") == sub && domain.NormalizeName(c.Name) == needle {
+		if domain.NormalizeName(c.Name) == needle {
 			out = append(out, i)
 		}
 	}
 	return out
-}
-
-// pathMatches tries every "/" as the parent/name split, since a name may hold one too.
-func pathMatches(project domain.Project, path string) []int {
-	out := nameMatches(project, path, false)
-	for _, split := range domain.SplitCategoryPath(path) {
-		parent, name := domain.NormalizeName(split[0]), domain.NormalizeName(split[1])
-		for i, c := range project.Categories {
-			p := domain.ParentIndex(project.Categories, i)
-			if p >= 0 && domain.NormalizeName(project.Categories[p].Name) == parent && domain.NormalizeName(c.Name) == name {
-				out = append(out, i)
-			}
-		}
-	}
-	return out
-}
-
-// cliPath is the path the CLI resolves back to the category at i.
-func cliPath(project domain.Project, i int) string {
-	if p := domain.ParentIndex(project.Categories, i); p >= 0 {
-		return project.Categories[p].Name + domain.CategoryPathSep + project.Categories[i].Name
-	}
-	return project.Categories[i].Name
 }

@@ -63,38 +63,6 @@ func TestNextVersionWithoutAVersionIsRefused(t *testing.T) {
 	}
 }
 
-func TestNextVersionOnASubCategoryWorksFromItsParent(t *testing.T) {
-	p := projectWithCategories("v1.0.0", "v0.9.0")
-	sub, err := operations.CreateCategory(p, p.Categories[0].ID, "ui")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := operations.Apply(p, operations.Op{Action: "version.next", Cat: sub.ID}); err != nil {
-		t.Fatal(err)
-	}
-	if got := categoryOrder(p); !slices.Equal(got, []string{"v1.1.0", "v1.0.0", "ui", "v0.9.0"}) {
-		t.Fatalf("order = %v", got)
-	}
-}
-
-func TestNextVersionAmongSubCategoriesStaysUnderTheirParent(t *testing.T) {
-	p := projectWithCategories("Releases", "Other")
-	for _, name := range []string{"v1.1.0", "v1.0.0"} {
-		if _, err := operations.CreateCategory(p, p.Categories[0].ID, name); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := operations.Apply(p, operations.Op{Action: "version.next", Cat: focusOn(p, "v1.1.0")}); err != nil {
-		t.Fatal(err)
-	}
-	if got := categoryOrder(p); !slices.Equal(got, []string{"Releases", "v1.2.0", "v1.1.0", "v1.0.0", "Other"}) {
-		t.Fatalf("order = %v", got)
-	}
-	if p.Categories[1].ParentID != p.Categories[0].ID {
-		t.Fatal("the new version left its parent")
-	}
-}
-
 func TestPerformNextVersionQueuesAReplayableAddAndUndoDeletesIt(t *testing.T) {
 	for _, cats := range [][]string{{"v1.2.0", "v1.1.0"}, {"v1.1.0", "v1.2.0"}} {
 		p := projectWithCategories(cats...)

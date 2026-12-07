@@ -1,13 +1,16 @@
 package cli
 
 import (
+	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 )
 
+// nestedStoreProject is v0.2.0 [Loose], ui [note Workout [Rest timer [Pick a default, note Ask Sam]], Fix sets], v0.1.0 [].
 func nestedStoreProject(t *testing.T, dataDir string) domain.Project {
 	t.Helper()
 	p := domain.Project{
@@ -15,9 +18,11 @@ func nestedStoreProject(t *testing.T, dataDir string) domain.Project {
 		Name: "Nested",
 		Categories: []domain.Category{
 			{ID: "cat-v2", Name: "v0.2.0", Tasks: []domain.Task{{ID: "loose", Title: "Loose", Status: domain.StatusTodo}}},
-			{ID: "cat-ui", Name: "ui", ParentID: "cat-v2", Tasks: []domain.Task{
-				{ID: "timer", Title: "Rest timer", Status: domain.StatusInProgress},
+			{ID: "cat-ui", Name: "ui", Tasks: []domain.Task{
+				{ID: "area", Kind: domain.KindNote, Title: "Workout"},
+				{ID: "timer", ParentID: "area", Title: "Rest timer", Status: domain.StatusInProgress},
 				{ID: "pick", ParentID: "timer", Title: "Pick a default", Status: domain.StatusCompleted},
+				{ID: "why", ParentID: "timer", Kind: domain.KindNote, Title: "Ask Sam"},
 				{ID: "sets", Title: "Fix sets", Status: domain.StatusTodo},
 			}},
 			{ID: "cat-v1", Name: "v0.1.0"},
@@ -32,18 +37,11 @@ func nestedStoreProject(t *testing.T, dataDir string) domain.Project {
 
 func structure(p domain.Project) []string {
 	var out []string
-	for ci, c := range p.Categories {
-		line := c.Name
-		if parent := domain.ParentIndex(p.Categories, ci); parent >= 0 {
-			line = p.Categories[parent].Name + " > " + c.Name
-		}
-		out = append(out, line)
+	for _, c := range p.Categories {
+		out = append(out, c.Name)
+		depths := domain.Depths(c.Tasks)
 		for ti, task := range c.Tasks {
-			line := "  " + task.Title + " " + task.Status
-			if parent := domain.ParentIndex(c.Tasks, ti); parent >= 0 {
-				line = "    " + c.Tasks[parent].Title + " > " + task.Title + " " + task.Status
-			}
-			out = append(out, line)
+			out = append(out, fmt.Sprintf("%s%s %s %s", strings.Repeat("  ", depths[ti]+1), task.Kind, task.Title, task.Status))
 		}
 	}
 	return out
@@ -66,13 +64,11 @@ func TestExportImportRoundTripsNesting(t *testing.T) {
 				t.Fatalf("load: %v", err)
 			}
 			a, b := structure(want), structure(got)
-			if len(a) != len(b) {
-				t.Fatalf("structure = %q, want %q", b, a)
+			if strings.Join(a, "\n") != strings.Join(b, "\n") {
+				t.Fatalf("structure =\n%s\nwant\n%s", strings.Join(b, "\n"), strings.Join(a, "\n"))
 			}
-			for i := range a {
-				if a[i] != b[i] {
-					t.Fatalf("structure = %q, want %q", b, a)
-				}
+			if depths := domain.Depths(got.Categories[1].Tasks); depths[2] != 2 || depths[3] != 2 {
+				t.Fatalf("depths = %v, want the rows under Rest timer two levels down", depths)
 			}
 		})
 	}

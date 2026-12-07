@@ -68,7 +68,7 @@ func TestUndo_DeleteTask(t *testing.T) {
 func TestUndo_DeleteCategory(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(1) // Cat A
-	m.deleteCategory(selection.Position{Kind: selection.FocusCategory, CategoryIndex: 0}, false)
+	m.deleteCategory(selection.Position{Kind: selection.FocusCategory, CategoryIndex: 0})
 	require.Len(t, m.project.Categories, 1)
 	assert.Equal(t, "c2", m.project.Categories[0].ID)
 

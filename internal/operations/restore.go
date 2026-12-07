@@ -13,58 +13,74 @@ var (
 )
 
 // restoreRows puts back rows a delete removed, as they were. A row the project holds again stays
-// where it is, and the children it had go back last under it.
+// where it is, and the rows it held go back last under it.
 func restoreRows(p *domain.Project, op Op) (Outcome, error) {
 	if err := checkRows(op.Rows); err != nil {
 		return Outcome{}, err
 	}
-	rows := slices.DeleteFunc(slices.Clone(op.Rows), func(t domain.Task) bool {
-		_, _, err := LocateTask(p, t.ID)
-		return err == nil
-	})
-	if len(rows) == 0 {
+	missing := make(map[string]bool, len(op.Rows))
+	for _, t := range op.Rows {
+		if _, _, err := LocateTask(p, t.ID); err != nil {
+			missing[t.ID] = true
+		}
+	}
+	if len(missing) == 0 {
 		return Outcome{}, ErrNoChange
 	}
-	for i := range rows {
-		rows[i].TagColor = domain.CanonicalTagColor(rows[i].TagColor)
-		rows[i].Priority = domain.CanonicalPriority(rows[i].Priority)
+	var blocks [][]domain.Task
+	at := make(map[string]int)
+	for i, t := range op.Rows {
+		if !missing[t.ID] {
+			continue
+		}
+		t.TagColor = domain.CanonicalTagColor(t.TagColor)
+		t.Priority = domain.CanonicalPriority(t.Priority)
+		b, joins := at[t.ParentID]
+		if i == 0 || !joins {
+			b = len(blocks)
+			blocks = append(blocks, nil)
+		}
+		at[t.ID] = b
+		blocks[b] = append(blocks[b], t)
 	}
-	cat, parent, before := op.Cat, op.Parent, op.Before
-	if head := op.Rows[0].ID; rows[0].ID != head {
-		ci, _, _ := LocateTask(p, head)
-		cat, parent, before = p.Categories[ci].ID, head, ""
+	first := ""
+	for _, rows := range blocks {
+		cat, parent, before := op.Cat, op.Parent, op.Before
+		if rows[0].ID != op.Rows[0].ID {
+			ci, _, err := LocateTask(p, rows[0].ParentID)
+			if err != nil {
+				return Outcome{}, errBadRows
+			}
+			cat, parent, before = p.Categories[ci].ID, rows[0].ParentID, ""
+		}
+		ci, err := p.FindCategoryByID(cat)
+		if err != nil {
+			return Outcome{}, err
+		}
+		c := &p.Categories[ci]
+		index := len(c.Tasks)
+		pi := slices.IndexFunc(c.Tasks, func(t domain.Task) bool { return t.ID == parent })
+		if parent == "" || pi < 0 || !c.Tasks[pi].Nests() || !rows[0].Nests() {
+			parent, pi = "", -1
+		} else {
+			index = domain.BlockEnd(c.Tasks, pi)
+		}
+		if bi := slices.IndexFunc(c.Tasks, func(t domain.Task) bool { return t.ID == before }); before != "" && bi >= 0 {
+			index = bi
+		}
+		rows[0].ParentID = parent
+		c.Tasks = slices.Insert(c.Tasks, domain.SiblingSlot(c.Tasks, pi, index), rows...)
+		c.UpdatedAt = domain.NowTimestamp()
+		if first == "" {
+			first = rows[0].ID
+		}
 	}
-	ci, err := p.FindCategoryByID(cat)
-	if err != nil {
-		return Outcome{}, err
-	}
-	tasks := p.Categories[ci].Tasks
-	index := len(tasks)
-	pi := slices.IndexFunc(tasks, func(t domain.Task) bool { return t.ID == parent })
-	if parent == "" || pi < 0 || tasks[pi].ParentID != "" || !tasks[pi].IsTask() {
-		parent, pi = "", -1
-	} else {
-		index = domain.BlockEnd(tasks, pi)
-	}
-	if bi := slices.IndexFunc(tasks, func(t domain.Task) bool { return t.ID == before }); before != "" && bi >= 0 {
-		index = bi
-	}
-	if pi >= 0 {
-		index = max(pi+1, min(index, domain.BlockEnd(tasks, pi)))
-	} else if index < len(tasks) && tasks[index].ParentID != "" {
-		index = domain.BlockStart(tasks, index)
-	}
-	rows[0].ParentID = ""
-	index = SettleTasks(tasks, rows, index, parent)
-	c := &p.Categories[ci]
-	c.Tasks = slices.Insert(c.Tasks, index, rows...)
-	now := domain.NowTimestamp()
-	c.UpdatedAt, p.UpdatedAt = now, now
-	return Outcome{Msg: plural(len(rows), "1 row restored", "%d rows restored"), Row: rows[0].ID}, nil
+	p.UpdatedAt = domain.NowTimestamp()
+	return Outcome{Msg: plural(len(missing), "1 row restored", "%d rows restored"), Row: first}, nil
 }
 
 // checkRows takes the rows of a restore as untrusted, like an imported file: each one well formed,
-// and every row after the first one of its children.
+// and every row after the first under one that comes before it, in file order.
 func checkRows(rows []domain.Task) error {
 	if len(rows) == 0 {
 		return ErrNoChange
@@ -77,93 +93,84 @@ func checkRows(rows []domain.Task) error {
 		if domain.ValidateID(t.ID) != nil || seen[t.ID] {
 			return errBadRows
 		}
-		seen[t.ID] = true
-		if i > 0 && (t.ParentID != rows[0].ID || !t.IsTask() || !rows[0].IsTask()) {
+		if i > 0 && (!seen[t.ParentID] || !t.Nests()) {
 			return errBadRows
 		}
+		seen[t.ID] = true
 		if err := checkRow(t); err != nil {
 			return err
+		}
+	}
+	if len(rows) > 1 && !rows[0].Nests() {
+		return errBadRows
+	}
+	settled := slices.Clone(rows)
+	settled[0].ParentID = ""
+	for i, t := range domain.NormalizeRows(settled) {
+		if t.ID != rows[i].ID {
+			return errBadRows
 		}
 	}
 	return nil
 }
 
-// restoreCategories puts back a category a delete removed, with its sub-categories and their tasks,
-// as they were: above op.Before when that sibling is still there, else last among its siblings. A
-// category or a row the project holds again stays where it is.
+// restoreCategories puts back a category a delete removed, with its rows, as they were: above
+// op.Before when that category is still there, else last. A category or a row the project holds
+// again stays where it is.
 func restoreCategories(p *domain.Project, op Op) (Outcome, error) {
 	if err := checkCategories(op.Cats); err != nil {
 		return Outcome{}, err
 	}
-	var cats []domain.Category
-	for _, c := range op.Cats {
-		if _, err := p.FindCategoryByID(c.ID); err == nil {
-			continue
-		}
-		c.Tasks = slices.DeleteFunc(slices.Clone(c.Tasks), func(t domain.Task) bool {
-			_, _, err := LocateTask(p, t.ID)
-			return err == nil
-		})
-		holder := domain.Project{Categories: []domain.Category{{Tasks: c.Tasks}}}
-		domain.NormalizeNesting(&holder)
-		domain.NormalizeTags(&holder)
-		c.Tasks = holder.Categories[0].Tasks
-		cats = append(cats, c)
-	}
-	if len(cats) == 0 {
+	c := op.Cats[0]
+	if _, err := p.FindCategoryByID(c.ID); err == nil {
 		return Outcome{}, ErrNoChange
 	}
-	parent := cats[0].ParentID
-	index := len(p.Categories)
-	if pi, err := p.FindCategoryByID(parent); err != nil || p.Categories[pi].ParentID != "" {
-		parent = ""
-	} else {
-		index = domain.BlockEnd(p.Categories, pi)
+	c.Tasks = slices.DeleteFunc(slices.Clone(c.Tasks), func(t domain.Task) bool {
+		_, _, err := LocateTask(p, t.ID)
+		return err == nil
+	})
+	holder := domain.Project{Categories: []domain.Category{{Tasks: c.Tasks}}}
+	domain.NormalizeNesting(&holder)
+	domain.NormalizeTags(&holder)
+	c.Tasks = holder.Categories[0].Tasks
+	if domain.CategoryNameConflict(p.Categories, c.Name, -1) >= 0 {
+		return Outcome{}, domain.ErrDuplicateCategoryName
 	}
-	if bi, err := p.FindCategoryByID(op.Before); err == nil && p.Categories[bi].ParentID == parent {
+	index := len(p.Categories)
+	if bi, err := p.FindCategoryByID(op.Before); err == nil {
 		index = bi
 	}
-	cats[0].ParentID = parent
-	for i, c := range cats {
-		if domain.CategoryNameConflict(p.Categories, c.ParentID, c.Name, -1) >= 0 {
-			return Outcome{}, domain.ErrDuplicateCategoryName
-		}
-		p.InsertCategory(index+i, c)
-	}
+	p.InsertCategory(index, c)
 	domain.SettlePinned(p.Categories)
-	return Outcome{Msg: "Restored " + quote(cats[0].Name), Row: cats[0].ID}, nil
+	return Outcome{Msg: "Restored " + quote(c.Name), Row: c.ID}, nil
 }
 
-// checkCategories takes the categories of a restore as untrusted, like an imported file: each one
-// well formed, and every one after the first a sub-category of it.
+// checkCategories takes the category of a restore as untrusted, like an imported file.
 func checkCategories(cats []domain.Category) error {
 	if len(cats) == 0 {
 		return ErrNoChange
 	}
+	if len(cats) > 1 || cats[0].LegacyParentID != "" {
+		return ErrSubCategories
+	}
 	if err := domain.ValidateProjectText(domain.Project{Categories: cats}); err != nil {
 		return err
 	}
-	seenCats := make(map[string]bool, len(cats))
+	c := cats[0]
+	if domain.ValidateID(c.ID) != nil {
+		return errBadCategories
+	}
+	if strings.TrimSpace(c.Name) == "" {
+		return ErrNameRequired
+	}
 	seenRows := make(map[string]bool)
-	for i, c := range cats {
-		if domain.ValidateID(c.ID) != nil || seenCats[c.ID] {
+	for _, t := range c.Tasks {
+		if domain.ValidateID(t.ID) != nil || seenRows[t.ID] {
 			return errBadCategories
 		}
-		seenCats[c.ID] = true
-		if i > 0 && (c.ParentID != cats[0].ID || cats[0].ParentID != "") {
-			return errBadCategories
-		}
-		if strings.TrimSpace(c.Name) == "" {
-			return ErrNameRequired
-		}
-		for _, t := range c.Tasks {
-			if domain.ValidateID(t.ID) != nil || seenRows[t.ID] {
-				return errBadCategories
-			}
-			seenRows[t.ID] = true
-			if err := checkRow(t); err != nil {
-				return err
-			}
+		seenRows[t.ID] = true
+		if err := checkRow(t); err != nil {
+			return err
 		}
 	}
 	return nil

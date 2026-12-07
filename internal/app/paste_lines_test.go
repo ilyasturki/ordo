@@ -24,7 +24,7 @@ func note(text string) pastedRow {
 }
 
 func subtask(title, status string) pastedRow {
-	return pastedRow{title: title, status: status, subtask: true}
+	return pastedRow{title: title, status: status, depth: 1}
 }
 
 func TestParsePastedRows(t *testing.T) {
@@ -67,11 +67,18 @@ func TestParsePastedRows(t *testing.T) {
 			task("auth", domain.StatusCompleted),
 			sep(""),
 		}},
-		{"indented list items under a task are its subtasks, however deep", "- parent\n  - child\n    - grandchild\n- next", []pastedRow{
+		{"an indented list item sits under the nearest row less indented", "- parent\n  - child\n    - grandchild\n  - second\n- next", []pastedRow{
 			task("parent", domain.StatusTodo),
 			subtask("child", domain.StatusTodo),
-			subtask("grandchild", domain.StatusTodo),
+			{title: "grandchild", status: domain.StatusTodo, depth: 2},
+			subtask("second", domain.StatusTodo),
 			task("next", domain.StatusTodo),
+		}},
+		{"a quote just under a row is a note it holds, and holds rows itself", "> meeting\n  - [x] call\n  > decided\n    - follow up", []pastedRow{
+			note("meeting"),
+			{title: "call", status: domain.StatusCompleted, depth: 1},
+			{title: "decided", kind: domain.KindNote, depth: 1},
+			{title: "follow up", status: domain.StatusTodo, depth: 2},
 		}},
 		{"a separator ends the task subtasks join", "- a\n## Group\n  - b", []pastedRow{
 			task("a", domain.StatusTodo),
@@ -80,7 +87,7 @@ func TestParsePastedRows(t *testing.T) {
 		}},
 		{"a subtask takes a description", "- a\n  - b\n      about b\n  - c", []pastedRow{
 			task("a", domain.StatusTodo),
-			{title: "b", status: domain.StatusTodo, subtask: true, description: "about b"},
+			{title: "b", status: domain.StatusTodo, depth: 1, description: "about b"},
 			subtask("c", domain.StatusTodo),
 		}},
 		{"indented lines under a task are its description", "- [x] parent\n    first\n\n      deeper\n    ---\n\n- next", []pastedRow{
@@ -99,10 +106,10 @@ func TestParsePastedRows(t *testing.T) {
 			sep("note"),
 			task("a", domain.StatusTodo),
 		}},
-		{"a quote line is a note, and parents nothing", "- a\n> ask Sam\n  - b\n>\n>no space", []pastedRow{
+		{"a quote line is a note, and holds the row indented under it", "- a\n> ask Sam\n  - b\n>\n>no space", []pastedRow{
 			task("a", domain.StatusTodo),
 			note("ask Sam"),
-			task("b", domain.StatusTodo),
+			subtask("b", domain.StatusTodo),
 			note("no space"),
 		}},
 		{"a quote under a task stays in its description", "- a\n    > quoted", []pastedRow{
@@ -136,6 +143,21 @@ func TestParsePastedRows_TheAppsOwnCopiesComeBackWhole(t *testing.T) {
 		{title: "Ship", status: domain.StatusTodo, description: "on friday\n---\nafter review"},
 	}, parsePastedRows(export.CategoryMarkdown(domain.Project{Categories: []domain.Category{cat}}, 0, export.Options{})),
 		"Y: descriptions fold back, a list inside one splits off as subtasks")
+
+	deep := domain.Category{Name: "Meetings", Tasks: []domain.Task{
+		{ID: "m", Kind: domain.KindNote, Title: "Monday"},
+		{ID: "t", ParentID: "m", Title: "Send the quote", Status: domain.StatusTodo, Description: "to both"},
+		{ID: "r", ParentID: "t", Title: "Proofread", Status: domain.StatusCompleted},
+		{ID: "d", ParentID: "m", Kind: domain.KindNote, Title: "next on the 17th"},
+	}}
+	assert.Equal(t, []pastedRow{
+		sep("Meetings"),
+		note("Monday"),
+		{title: "Send the quote", status: domain.StatusTodo, depth: 1, description: "to both"},
+		{title: "Proofread", status: domain.StatusCompleted, depth: 2},
+		{title: "next on the 17th", kind: domain.KindNote, depth: 1},
+	}, parsePastedRows(export.CategoryMarkdown(domain.Project{Categories: []domain.Category{deep}}, 0, export.Options{})),
+		"Y: every level comes back")
 
 	m := newTestModelWithDescription(t)
 	require.True(t, m.selectTaskIdx(0, 0))

@@ -149,7 +149,7 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 			seenCategory = true
 			item.Kind, item.Height = LayoutCategory, b.rowHeight(posIndex, b.countCategoryLines(&project, pos.CategoryIndex))
 			add(item)
-			if !folded && !rowOfCategory(positions, posIndex+1, pos.CategoryIndex) && !subCategoryOf(project, positions, posIndex+1, category.ID) {
+			if !folded && !rowOfCategory(positions, posIndex+1, pos.CategoryIndex) {
 				placeholder(LayoutEmptyCategory, pos.CategoryIndex)
 			}
 
@@ -175,11 +175,6 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 		}
 	}
 	return layout
-}
-
-func subCategoryOf(project domain.Project, positions []selection.Position, i int, parentID string) bool {
-	return i < len(positions) && positions[i].Kind == selection.FocusCategory &&
-		project.Categories[positions[i].CategoryIndex].ParentID == parentID
 }
 
 func rowOfCategory(positions []selection.Position, i, catIdx int) bool {

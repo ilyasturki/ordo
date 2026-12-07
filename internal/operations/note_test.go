@@ -23,8 +23,8 @@ func TestNoteAddLandsBelowTheBlock(t *testing.T) {
 		t.Fatalf("outcome %+v", out)
 	}
 	note := p.Categories[0].Tasks[2]
-	if !note.IsNote() || note.Title != "ask Sam" || note.ParentID != "" || note.Status != "" {
-		t.Fatalf("a note below a subtask goes after its parent's block, top-level and statusless: %+v", note)
+	if !note.IsNote() || note.Title != "ask Sam" || note.ParentID != parent || note.Status != "" {
+		t.Fatalf("a note below a subtask is its sibling, statusless: %+v", note)
 	}
 }
 
@@ -63,21 +63,24 @@ func TestNoteRefusesTaskFields(t *testing.T) {
 	}
 }
 
-func TestNoteDoesntNest(t *testing.T) {
+func TestNoteNests(t *testing.T) {
 	p, cid := projectWithTasks(t, "first")
 	note, err := CreateTask(p, cid, TaskFields{Kind: domain.KindNote, Title: "n"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NestTasks(p, []string{note.ID}, true, AllShown); err == nil || err.Error() != "A note doesn't nest" {
-		t.Fatalf("nesting a note = %v", err)
+	if parent, err := NestTasks(p, []string{note.ID}, true, AllShown); err != nil || parent != p.Categories[0].Tasks[0].ID {
+		t.Fatalf("nesting a note = %q, %v", parent, err)
 	}
 	task, err := CreateTask(p, cid, TaskFields{Title: "below"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := MoveRows(p, []string{task.ID}, cid, 0, note.ID); err == nil || err.Error() != "A note doesn't nest" {
+	if _, err := MoveRows(p, []string{task.ID}, cid, 2, note.ID); err != nil {
 		t.Fatalf("placing under a note = %v", err)
+	}
+	if got := p.Categories[0].Tasks[2]; got.ID != task.ID || got.ParentID != note.ID {
+		t.Fatalf("a task under a note under a task: %+v", p.Categories[0].Tasks)
 	}
 }
 
@@ -152,20 +155,6 @@ func TestTaskKindTurnsTasksIntoNotesAndBack(t *testing.T) {
 	}
 	if got := p.Categories[0].Tasks[1]; !got.IsTask() || got.Status != domain.StatusTodo {
 		t.Fatalf("a note turns into a todo task: %+v", got)
-	}
-}
-
-func TestTaskKindRefusesWhatANoteCantHold(t *testing.T) {
-	p := outline(t, "cat:a", "plain", "parent", ">child")
-	for id, want := range map[string]string{
-		"parent": "“parent” has subtasks, and a note doesn't nest",
-		"child":  "“child” is a subtask, and a note doesn't nest: un-nest it first",
-	} {
-		_, err := Apply(p, Op{Action: "task.kind", IDs: []string{"plain", id}, Value: domain.KindNote})
-		wantRefusal(t, err, want)
-		if !p.Categories[0].Tasks[0].IsTask() {
-			t.Fatalf("%s: a refusal turned the batch's other task", id)
-		}
 	}
 }
 

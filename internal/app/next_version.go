@@ -23,7 +23,6 @@ func (m *model) startNextVersion() {
 		return
 	}
 	created := m.project.Categories[ci]
-	m.revealChildrenOf(created.ParentID)
 	m.rebuildPositions()
 	m.selectItem(selection.FocusCategory, created.ID)
 	m.ui.Modes.ToEdit()
@@ -31,17 +30,11 @@ func (m *model) startNextVersion() {
 	m.ensureVisible()
 }
 
-// onVersion tells whether the cursor's category, or its parent, holds a version gn can go from.
+// onVersion tells whether the cursor's category holds a version gn can go from.
 func (m model) onVersion() bool {
 	pos, ok := m.selectedPosition()
 	if !ok || pos.Kind == selection.FocusProject {
 		return false
 	}
-	cats := m.project.Categories
-	ci := pos.CategoryIndex
-	if domain.HasVersion(cats[ci].Name) {
-		return true
-	}
-	parent := domain.ParentIndex(cats, ci)
-	return parent >= 0 && domain.HasVersion(cats[parent].Name)
+	return domain.HasVersion(m.project.Categories[pos.CategoryIndex].Name)
 }

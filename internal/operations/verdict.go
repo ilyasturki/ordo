@@ -53,8 +53,6 @@ func Explain(err error) (msg string, ok bool) {
 		return "A category with that name already exists", true
 	case errors.Is(err, domain.ErrSeparatorNest):
 		return "A separator doesn't nest", true
-	case errors.Is(err, domain.ErrNestDepth):
-		return "A subtask can't have subtasks: nesting goes one level deep", true
 	}
 	return "", false
 }

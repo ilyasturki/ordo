@@ -21,7 +21,7 @@ type TaskFields struct {
 	// Either carries only a Title (a separator's label may be empty, a note's
 	// text may not); every other field must be unset.
 	Kind string
-	// ParentID makes the task the last subtask of that top-level task.
+	// ParentID puts the row last under that task or note.
 	ParentID string
 	// ID is the row's ID when the caller minted it, so ops queued after the add can name the row.
 	// An ID already in the project returns ErrNoChange: the add was replayed.
@@ -34,9 +34,12 @@ func (f TaskFields) isLineKind() bool { return f.Kind != "" }
 // validateLineFields rejects the fields a separator or a note does not have,
 // so a client can't smuggle a status or a priority onto one.
 func validateLineFields(f TaskFields) error {
-	if f.Status != "" || f.Priority != "" || f.TagColor != "" || f.ParentID != "" ||
+	if f.Status != "" || f.Priority != "" || f.TagColor != "" ||
 		(f.Description != "" && f.Kind != domain.KindNote) {
 		return ErrSeparatorFieldNotAllowed
+	}
+	if f.Kind == domain.KindSeparator && f.ParentID != "" {
+		return domain.ErrSeparatorNest
 	}
 	return nil
 }
@@ -124,11 +127,8 @@ func createTask(p *domain.Project, categoryID string, f TaskFields, afterTaskID 
 		if err != nil {
 			return domain.Task{}, err
 		}
-		if !cat.Tasks[parent].IsTask() {
+		if !cat.Tasks[parent].Nests() {
 			return domain.Task{}, domain.ErrSeparatorNest
-		}
-		if cat.Tasks[parent].ParentID != "" {
-			return domain.Task{}, domain.ErrNestDepth
 		}
 		insertAt, parentID = domain.BlockEnd(cat.Tasks, parent), f.ParentID
 	case afterTaskID != "":
@@ -137,8 +137,8 @@ func createTask(p *domain.Project, categoryID string, f TaskFields, afterTaskID 
 			return domain.Task{}, err
 		}
 		insertAt, parentID = domain.BlockEnd(cat.Tasks, anchor), cat.Tasks[anchor].ParentID
-		if f.isLineKind() && parentID != "" {
-			insertAt, parentID = domain.BlockEnd(cat.Tasks, domain.BlockStart(cat.Tasks, anchor)), ""
+		if f.Kind == domain.KindSeparator && parentID != "" {
+			insertAt, parentID = domain.BlockEnd(cat.Tasks, domain.RootIndex(cat.Tasks, anchor)), ""
 		}
 	}
 
@@ -151,6 +151,7 @@ func createTask(p *domain.Project, categoryID string, f TaskFields, afterTaskID 
 			line.ID = f.ID
 		}
 		line.Description = strings.TrimRight(f.Description, "\n")
+		line.ParentID = parentID
 		cat.InsertTask(insertAt, line)
 		return line, nil
 	}
@@ -343,7 +344,7 @@ func updateLine(line *domain.Task, u TaskUpdate) (domain.Task, error) {
 	return *line, nil
 }
 
-// DeleteTask removes the identified task, with its subtasks, from its category
+// DeleteTask removes the identified task, with the rows under it, from its category
 // and returns the task as it was, so callers can report or undo the deletion.
 func DeleteTask(p *domain.Project, categoryID, taskID string) (domain.Task, error) {
 	cidx, err := p.FindCategoryByID(categoryID)

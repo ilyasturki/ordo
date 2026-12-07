@@ -131,7 +131,7 @@ func StripControl(s string, allowNewlines bool) string {
 func ValidateProjectText(p Project) error {
 	lines := []string{p.ID, p.Name, p.Group, p.CreatedAt, p.UpdatedAt}
 	for _, c := range p.Categories {
-		lines = append(lines, c.ID, c.Name, c.ParentID, c.CreatedAt, c.UpdatedAt)
+		lines = append(lines, c.ID, c.Name, c.LegacyParentID, c.CreatedAt, c.UpdatedAt)
 		for _, t := range c.Tasks {
 			lines = append(lines,
 				t.ID, t.ParentID, t.Title, t.Status, t.CreatedAt, t.UpdatedAt,
@@ -166,7 +166,7 @@ func StripProjectText(p *Project) {
 		c := &p.Categories[i]
 		c.ID = StripControl(c.ID, false)
 		c.Name = StripControl(c.Name, false)
-		c.ParentID = StripControl(c.ParentID, false)
+		c.LegacyParentID = StripControl(c.LegacyParentID, false)
 		c.CreatedAt = StripControl(c.CreatedAt, false)
 		c.UpdatedAt = StripControl(c.UpdatedAt, false)
 		for j := range c.Tasks {

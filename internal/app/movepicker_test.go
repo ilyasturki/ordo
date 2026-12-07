@@ -29,7 +29,7 @@ func moveProject() domain.Project {
 			{ID: "v91", Name: "v0.9.1", Tasks: []domain.Task{
 				{ID: "a1", Title: "Menu", Status: domain.StatusTodo},
 			}},
-			{ID: "v91ui", Name: "ui", ParentID: "v91", Tasks: []domain.Task{}},
+			{ID: "v91ui", Name: "ui", Tasks: []domain.Task{}},
 			{ID: "v90", Name: "v0.9.0", Tasks: []domain.Task{
 				{ID: "b1", Title: "Left over", Status: domain.StatusTodo},
 			}},
@@ -75,19 +75,9 @@ func TestMovePickerListsEveryOtherCategory(t *testing.T) {
 	m.startMove()
 
 	require.True(t, m.ui.Modes.IsMovePicker())
-	assert.Equal(t, []string{"v0.10.0", "v0.9.1", "  ui", "v0.9.0", "MARKETING + SEO"}, targetLabels(m), "every category but the source, in project order")
+	assert.Equal(t, []string{"v0.10.0", "v0.9.1", "ui", "v0.9.0", "MARKETING + SEO"}, targetLabels(m), "every category but the source, in project order")
 	assert.Equal(t, "v10", selectedTarget(m), "the category right after the source")
 	assert.Equal(t, "Move 2 task(s) to", m.ui.MovePicker.title, "a parent brings its subtask")
-}
-
-func TestMovePickerFromAParentNamesItsSubCategoriesByPath(t *testing.T) {
-	m := newMoveModel(t)
-	require.True(t, m.selectItem(selection.FocusTask, "a1"))
-
-	m.startMove()
-
-	assert.Equal(t, []string{"next", "v0.10.0", "v0.9.1 / ui", "v0.9.0", "MARKETING + SEO"}, targetLabels(m))
-	assert.Equal(t, "v91ui", selectedTarget(m))
 }
 
 func TestMovePickerFromTheLastCategoryPreselectsTheOneBefore(t *testing.T) {
@@ -184,7 +174,6 @@ func TestMovePickerFilter(t *testing.T) {
 	assert.Equal(t, "v91ui", selectedTarget(m))
 	view := ansi.Strip(m.movePickerView())
 	assert.Contains(t, view, "/ui")
-	assert.Contains(t, view, "  v0.9.1 / ui", "a filtered sub-category shows its path")
 
 	m = movePickerKeys(m, "esc")
 	assert.False(t, m.ui.MovePicker.filtering)

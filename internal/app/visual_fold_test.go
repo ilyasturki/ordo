@@ -11,7 +11,7 @@ import (
 )
 
 // foldedRunProject is open Alpha/Beta, then folded B (with a separator) and
-// folded C (with a sub-category), then open D.
+// folded C (with a nested row), then open D.
 func foldedRunProject(withOpenBelow bool) domain.Project {
 	p := domain.Project{
 		ID:   "p1",
@@ -28,9 +28,7 @@ func foldedRunProject(withOpenBelow bool) domain.Project {
 			}},
 			{ID: "cc", Name: "C", Tasks: []domain.Task{
 				{ID: "c1", Title: "C1", Status: domain.StatusTodo},
-			}},
-			{ID: "cc1", Name: "C sub", ParentID: "cc", Tasks: []domain.Task{
-				{ID: "c11", Title: "C11", Status: domain.StatusTodo},
+				{ID: "c11", ParentID: "c1", Title: "C11", Status: domain.StatusTodo},
 			}},
 		},
 	}
@@ -79,7 +77,7 @@ func TestVisualFold_JStepsOntoAFoldedHeader(t *testing.T) {
 	send(t, m, key("j"))
 	assert.Equal(t, "cc", m.selectedRow().ID)
 	assert.Equal(t, "-- VISUAL -- 1 task + 2 folded categories (4 tasks) selected", m.statusText(),
-		"a folded top-level category stands for its sub-categories too")
+		"a folded category stands for its nested rows too")
 
 	before := m.selected()
 	send(t, m, key("j"))
@@ -124,10 +122,10 @@ func TestVisualFold_CutMovesTheFoldedRows(t *testing.T) {
 	send(t, m, key("x"))
 	landWrite(m)
 
-	require.True(t, m.selectTaskIdx(4, 0)) // Delta
+	require.True(t, m.selectTaskIdx(3, 0)) // Delta
 	m.resolvePaste(clipboardLinesMsg{text: m.ui.Clipboard.Text})
 
-	assert.Equal(t, []string{"d1", "t2", "b1", "bs", "b2"}, taskIDs(m.project.Categories[4]))
+	assert.Equal(t, []string{"d1", "t2", "b1", "bs", "b2"}, taskIDs(m.project.Categories[3]))
 	assert.Empty(t, m.project.Categories[1].Tasks, "folded B is left empty")
 	assert.True(t, m.ui.Fold.IsFolded("cb"))
 }
@@ -207,19 +205,6 @@ func TestVisualFold_SwapAnchorsOnTheHeader(t *testing.T) {
 	send(t, m, key("o"))
 	assert.Equal(t, header, m.selected())
 	assert.Equal(t, "t2", m.ui.Visual.AnchorTaskID)
-}
-
-func TestVisualFold_FoldedSubCategoryStandsForItselfOnly(t *testing.T) {
-	m := newTestModel(t, foldedRunProject(false))
-	withStubStateManager(m)
-	m.ui.Fold = NewFoldStateFrom([]string{"cb", "cc1"})
-	m.rebuildPositions()
-	require.True(t, m.selectTaskIdx(2, 0)) // C1, inside open C
-	send(t, m, key("v"))
-	send(t, m, key("j"))
-
-	assert.Equal(t, "cc1", m.selectedRow().ID)
-	assert.Equal(t, []string{"c1", "c11"}, m.visualRowIDs())
 }
 
 func TestVisualFold_FilterHiddenRowsStayOut(t *testing.T) {

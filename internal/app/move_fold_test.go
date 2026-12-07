@@ -5,8 +5,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/ilyasturki/ordo/internal/domain"
 )
 
 // foldedBelow puts the cursor on t3, Cat A's last task, above the folded Cat B.
@@ -88,27 +86,6 @@ func TestKIntoAFoldedCategoryAbove(t *testing.T) {
 	m = pressAll(m, "J")
 	assert.Equal(t, []string{"t4", "t5"}, taskIDs(m.project.Categories[1]))
 	assert.True(t, m.ui.Fold.IsFolded("c1"))
-}
-
-func TestMovingUpIntoAFoldedParentOpensItAndItsLastSubCategory(t *testing.T) {
-	p := domain.Project{ID: "p1", Categories: []domain.Category{
-		{ID: "top", Name: "Top", Tasks: []domain.Task{{ID: "a", Title: "a", Status: domain.StatusTodo}}},
-		{ID: "sub", Name: "Sub", ParentID: "top", Tasks: []domain.Task{{ID: "b", Title: "b", Status: domain.StatusTodo}}},
-		{ID: "next", Name: "Next", Tasks: []domain.Task{{ID: "c", Title: "c", Status: domain.StatusTodo}}},
-	}}
-	m := newTestModel(t, p)
-	withStubStateManager(m)
-	m.ui.Fold.Toggle("top")
-	m.ui.Fold.Toggle("sub")
-	m.rebuildPositions()
-	require.True(t, m.selectTaskIdx(2, 0))
-	m = pressAll(m, "K")
-	assert.Equal(t, []string{"b", "c"}, taskIDs(m.project.Categories[1]))
-	assert.False(t, m.ui.Fold.IsFolded("top"))
-	assert.False(t, m.ui.Fold.IsFolded("sub"))
-	m = pressAll(m, "J")
-	assert.True(t, m.ui.Fold.IsFolded("top"))
-	assert.True(t, m.ui.Fold.IsFolded("sub"))
 }
 
 func TestAVisualSelectionMovesIntoAFoldedCategoryAndBack(t *testing.T) {

@@ -30,7 +30,7 @@ saved after d
 
 
 
-? help  ·  a add  ·  A/gA category/sub  ·  m move
+? help  ·  a add  ·  A category  ·  m move  ·  f filter
 -- frame filtered --
   ■ Board [filtered]
 
@@ -43,7 +43,7 @@ saved after d
 
 
 
-? help  ·  a add  ·  A/gA category/sub  ·  m move
+? help  ·  a add  ·  A category  ·  m move  ·  f filtered
 -- frame on first separator --
   ■ Board [filtered]
 
@@ -56,7 +56,7 @@ saved after d
 
 
 
-? help  ·  a add  ·  A/gA category/sub  ·  m move
+? help  ·  a add  ·  A category  ·  m move  ·  f filtered
 -- saved after d --
 # Inbox
   [ ] Alpha

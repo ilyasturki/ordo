@@ -41,12 +41,13 @@ func TestNoteIsALineRow(t *testing.T) {
 	assert.Equal(t, selection.FocusSeparator, pos.Kind, "a note takes the separator's handling")
 
 	m, _ = pressKeys(m, ">")
-	assert.Equal(t, "A note doesn't nest", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "t1", m.project.Categories[0].Tasks[2].ParentID, "a note nests like a task")
+	pos, _ = m.selectedPosition()
 	assert.Equal(t, "> ask Sam before merging", m.copyTextForPosition(pos))
 	assert.Contains(t, ansi.Strip(strings.Join(m.infoLines(), "\n")), "Note Info")
 }
 
-func TestAddNoteBelowTheBlock(t *testing.T) {
+func TestAddNoteAtTheCursorsDepth(t *testing.T) {
 	m := newTestModel(t, noteProject())
 	require.True(t, m.selectRow("t1a"))
 	depth := m.ui.History.UndoDepth()
@@ -58,9 +59,9 @@ func TestAddNoteBelowTheBlock(t *testing.T) {
 
 	tasks := m.project.Categories[0].Tasks
 	require.Len(t, tasks, 5)
-	assert.True(t, tasks[2].IsNote(), "a note below a subtask lands after its parent's block")
+	assert.True(t, tasks[2].IsNote())
 	assert.Equal(t, "call", tasks[2].Title)
-	assert.Empty(t, tasks[2].ParentID)
+	assert.Equal(t, "t1", tasks[2].ParentID, "a note below a subtask joins it under their parent")
 	assert.True(t, m.ui.Modes.IsNormal())
 	assert.Equal(t, depth+1, m.ui.History.UndoDepth(), "adding a note is one undo step")
 

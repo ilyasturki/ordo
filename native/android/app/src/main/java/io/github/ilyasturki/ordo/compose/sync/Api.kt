@@ -33,7 +33,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-const val PROTOCOL = 1
+const val PROTOCOL = 2
 
 // The server answered, with its HTTP status and a message for the user.
 class ServerError(val status: Int, message: String) : Exception(message)

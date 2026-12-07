@@ -77,7 +77,7 @@ func TestAFilterOffHidesNothingAndRefusesNoRow(t *testing.T) {
 	m.startAddingTask()
 
 	assert.True(t, m.ui.Modes.IsEdit(), "an add the filter would refuse goes through while it is off")
-	assert.True(t, m.ui.Filter.CategoryVisible("other", ""))
+	assert.True(t, m.ui.Filter.CategoryVisible("other"))
 	assert.False(t, tuiView{m}.Filtering())
 }
 

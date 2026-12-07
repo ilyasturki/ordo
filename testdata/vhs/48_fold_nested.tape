@@ -20,15 +20,15 @@ Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/48_parent_folded.png"
 Sleep 300ms
 
-# tab on an area's header folds the area alone.
+# tab on a note that holds rows folds them, as on a parent task.
 Type "k"
 Sleep 200ms
 Tab
 Sleep 400ms
-Screenshot "/tmp/ordo-vt/vhs-out/48_area_folded.png"
+Screenshot "/tmp/ordo-vt/vhs-out/48_note_folded.png"
 Sleep 300ms
 
-# tab on a version folds it with its areas.
+# tab on a category folds it whole.
 Type "{"
 Sleep 200ms
 Tab
@@ -36,7 +36,7 @@ Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/48_version_folded.png"
 Sleep 300ms
 
-# Search reaches into every fold: the version, the area and the parent open.
+# Search reaches into every fold: the category, the note and the parent open.
 Type "/"
 Sleep 200ms
 Type "sound"

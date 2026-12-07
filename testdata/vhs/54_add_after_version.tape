@@ -12,8 +12,8 @@ Enter
 Sleep 800ms
 Show
 
-# A on a task of a version opens an empty category right after that version's
-# block, its areas included, like on any other category.
+# A on a task of a version opens an empty category right after that version,
+# like on any other category.
 Type "gg}}}j"
 Sleep 200ms
 Type "A"

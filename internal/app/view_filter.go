@@ -185,9 +185,6 @@ func (m model) filterCategoryView() string {
 	} else {
 		for i, cat := range m.project.Categories {
 			label := cat.Name
-			if cat.ParentID != "" {
-				label = strings.Repeat(" ", nestIndent) + label
-			}
 			lines = append(lines, renderCheckboxLine(
 				label,
 				m.ui.Filter.IsCategoryEnabled(cat.ID),

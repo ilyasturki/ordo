@@ -100,9 +100,9 @@ func (m model) withEditError(rows string, overhead int) string {
 
 func renderCategoryLine(h categoryHeader, selected bool, width, maxRows int, focused bool, visualMode bool, isCursor bool, searchQuery string, searchMatch lipgloss.Style) string {
 	name, aggregateStatus, cut := h.name, h.status, h.cut
-	prefix := "  " + strings.Repeat(" ", h.indent)
+	prefix := "  "
 	if selected {
-		prefix = "> " + strings.Repeat(" ", h.indent)
+		prefix = "> "
 	}
 	style := ui.CategoryStyle
 	if selected {
@@ -202,7 +202,7 @@ func renderCategoryLine(h categoryHeader, selected bool, width, maxRows int, foc
 
 	available := categoryNameWidth(width, h)
 	lines := ui.WrapClamped(name, available, components.MaxRows(maxRows, name), ui.FirstMatchIndex(name, searchQuery))
-	indent := strings.Repeat(" ", prefixWidth+h.indent+categoryFoldWidth)
+	indent := strings.Repeat(" ", prefixWidth+categoryFoldWidth)
 
 	var result []string
 	for i, line := range lines {
@@ -243,7 +243,7 @@ func categoryNameWidth(width int, h categoryHeader) int {
 	if h.filtered {
 		badges += ansi.StringWidth(categoryFilterBadge)
 	}
-	return safeWidth(width, prefixWidth+h.indent+categoryFoldWidth+badges)
+	return safeWidth(width, prefixWidth+categoryFoldWidth+badges)
 }
 
 func (m model) renderTaskLine(catIdx, taskIdx int, selected bool, width int, focused bool, visualMode bool, isCursor bool, cut bool) string {

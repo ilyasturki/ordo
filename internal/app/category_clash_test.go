@@ -7,8 +7,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/ilyasturki/ordo/internal/app/selection"
 )
 
 func addCategoryNamed(t *testing.T, m *model, name string) {
@@ -92,22 +90,11 @@ func TestClashChooserEscKeepsEditing(t *testing.T) {
 	assert.Equal(t, "Cat B", m.ui.Edit.input.Value())
 }
 
-func TestClashChooserCountsOnlySiblings(t *testing.T) {
-	m := newNestedModel(t)
-	require.True(t, m.selectItem(selection.FocusCategory, "v1"))
-	m.startAddingSubCategory()
-	typeText(m, "ui")
-	pressKey(m, tea.KeyEnter)
-	assert.True(t, m.ui.Modes.IsNormal(), "ui under v0.2.0 is no sibling of one under v0.1.0")
-
-	require.True(t, m.selectItem(selection.FocusCategory, "v2"))
-	m.startAddingSubCategory()
-	typeText(m, "UI")
-	pressKey(m, tea.KeyEnter)
-	require.Equal(t, "ui", m.ui.Edit.clash)
-	pressKey(m, 't')
-	assert.Equal(t, "UI (2)", m.project.Categories[focusIndex(t, m)].Name)
-	assert.Equal(t, "v2", m.project.Categories[focusIndex(t, m)].ParentID)
+func focusIndex(t *testing.T, m *model) int {
+	t.Helper()
+	pos, ok := m.selectedPosition()
+	require.True(t, ok)
+	return pos.CategoryIndex
 }
 
 func TestClashChooserStepsTheTrailingNumber(t *testing.T) {

@@ -959,12 +959,12 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 			if m.editorOpen() && isCursor {
 				return m.renderEditNoteLine(sep, indent)
 			}
-			return m.renderNoteLine(sep, indent, isSelected, focused, visualMode, isCursor, m.isTaskCut(sep.ID))
+			return m.renderNoteLine(sep, indent, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep))
 		}
 		if m.editorOpen() && isCursor {
 			return m.renderEditSeparatorLine(sep, indent)
 		}
-		return m.renderSeparatorLine(sep, sectionHidden(m.project.Categories[item.CategoryIndex], &m.ui.Filter, item.TaskIndex), indent, isSelected, focused, visualMode, isCursor, m.isTaskCut(sep.ID), m.ui.Screen.Width, m.searchQuery(), m.searchMatchStyle(isCursor))
+		return m.renderSeparatorLine(sep, sectionHidden(m.project.Categories[item.CategoryIndex], &m.ui.Filter, item.TaskIndex), indent, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep), m.ui.Screen.Width, m.searchQuery(), m.searchMatchStyle(isCursor))
 
 	case LayoutDescription:
 		task := m.project.Categories[item.CategoryIndex].Tasks[item.TaskIndex]

@@ -3,6 +3,7 @@ package data
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -228,9 +229,57 @@ func TestSchemaFollowsNesting(t *testing.T) {
 	require.NoError(t, store.SaveProjectLocked(project))
 	assert.Equal(t, 1, schemaOnDisk(), "without nesting the file drops back to 1")
 
-	require.NoError(t, project.IndentCategories(1, 2))
+	third, err := domain.NewTask("Feature three")
+	require.NoError(t, err)
+	cat.AddTask(third)
+	require.NoError(t, cat.IndentTasks(1, 2))
+	require.NoError(t, cat.IndentTasks(2, 3))
+	require.NoError(t, cat.IndentTasks(2, 3))
+	require.Equal(t, cat.Tasks[1].ID, cat.Tasks[2].ParentID)
 	require.NoError(t, store.SaveProjectLocked(project))
-	assert.Equal(t, 2, schemaOnDisk(), "a sub-category needs schema 2")
+	assert.Equal(t, 5, schemaOnDisk(), "a row two levels down needs schema 5")
+
+	_, err = cat.OutdentTasks(2, 3)
+	require.NoError(t, err)
+	require.NoError(t, store.SaveProjectLocked(project))
+	assert.Equal(t, 2, schemaOnDisk(), "one level of subtasks drops back to 2")
+
+	note, err := domain.NewLine(domain.KindNote, "ask first")
+	require.NoError(t, err)
+	note.ParentID = cat.Tasks[0].ID
+	cat.InsertTask(1, note)
+	require.NoError(t, store.SaveProjectLocked(project))
+	assert.Equal(t, 5, schemaOnDisk(), "a note under a task needs schema 5")
+}
+
+func TestAFileWithASubCategoryLoadsItAsANote(t *testing.T) {
+	store := NewStore(t.TempDir())
+	require.NoError(t, store.Ensure())
+	old := `{"id":"old-1","name":"Old","schema":2,"categories":[
+		{"id":"v2","name":"v0.2.0","tasks":[{"id":"loose","title":"Loose","status":"todo"}]},
+		{"id":"ui","name":"ui","parent_id":"v2","tasks":[
+			{"id":"timer","title":"Rest timer","status":"todo"},
+			{"id":"pick","parent_id":"timer","title":"Pick a default","status":"todo"}]}]}`
+	require.NoError(t, os.WriteFile(filepath.Join(store.Dir, "old-1.json"), []byte(old), 0o644))
+
+	p, err := store.LoadProjectByID("old-1")
+	require.NoError(t, err)
+	require.Len(t, p.Categories, 1)
+	rows := p.Categories[0].Tasks
+	require.Len(t, rows, 4)
+	assert.True(t, rows[1].IsNote())
+	assert.Equal(t, "ui", rows[1].ID, "the note keeps the sub-category's ID")
+	assert.Equal(t, "ui", rows[1].Title)
+	assert.Equal(t, "ui", rows[2].ParentID)
+	assert.Equal(t, "timer", rows[3].ParentID)
+
+	require.NoError(t, store.SaveProjectLocked(p))
+	raw, err := os.ReadFile(filepath.Join(store.Dir, "old-1.json"))
+	require.NoError(t, err)
+	assert.Equal(t, 2, strings.Count(string(raw), `"parent_id"`), "the two rows under a row keep theirs, the category's is gone")
+	reloaded, err := store.LoadProjectByID("old-1")
+	require.NoError(t, err)
+	assert.Equal(t, 5, reloaded.Schema, "the save stamps schema 5")
 }
 
 func TestSchemaFollowsNotes(t *testing.T) {

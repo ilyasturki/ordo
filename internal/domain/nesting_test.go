@@ -45,7 +45,7 @@ func nestedCategories(specs ...string) []Category {
 	cats := make([]Category, len(specs))
 	for i, s := range specs {
 		id, parent, _ := cutParent(s)
-		cats[i] = Category{ID: id, Name: id, ParentID: parent}
+		cats[i] = Category{ID: id, Name: id, LegacyParentID: parent}
 	}
 	return cats
 }
@@ -54,8 +54,8 @@ func categoryShape(cats []Category) []string {
 	out := make([]string, len(cats))
 	for i, c := range cats {
 		out[i] = c.ID
-		if c.ParentID != "" {
-			out[i] += "<" + c.ParentID
+		if c.LegacyParentID != "" {
+			out[i] += "<" + c.LegacyParentID
 		}
 	}
 	return out
@@ -71,10 +71,38 @@ func TestBlockEndAndParentIndex(t *testing.T) {
 	assert.Equal(t, -1, ParentIndex(tasks, 0))
 	assert.Equal(t, 0, ParentIndex(tasks, 2))
 	assert.Equal(t, 5, ParentIndex(tasks, 6))
-	assert.Equal(t, 0, BlockStart(tasks, 2))
-	assert.Equal(t, 3, BlockStart(tasks, 3))
 	assert.True(t, HasChildren(tasks, 0))
 	assert.False(t, HasChildren(tasks, 3))
+}
+
+func TestBlocksAtAnyDepth(t *testing.T) {
+	tasks := nestedTasks("a", "b<a", "c<b", "d<c", "e<b", "f<a", "g", "-")
+	assert.Equal(t, 6, BlockEnd(tasks, 0), "a block holds every descendant")
+	assert.Equal(t, 5, BlockEnd(tasks, 1))
+	assert.Equal(t, 4, BlockEnd(tasks, 2))
+	assert.Equal(t, 2, ParentIndex(tasks, 3))
+	assert.Equal(t, 1, ParentIndex(tasks, 4))
+	assert.Equal(t, 0, RootIndex(tasks, 3))
+	assert.Equal(t, 6, RootIndex(tasks, 6))
+	assert.Equal(t, []int{0, 1, 2, 3, 2, 1, 0, 0}, Depths(tasks))
+	assert.Equal(t, 3, Depth(tasks, 3))
+	assert.Equal(t, 5, DescendantCount(tasks, 0))
+	assert.Equal(t, 5, LastBlockStart(tasks, 1, 6), "the last sibling block of a run")
+	assert.Equal(t, 1, LastBlockStart(tasks, 1, 5))
+
+	lo, hi, ok := SiblingBlock(tasks, 5, -1)
+	require.True(t, ok)
+	assert.Equal(t, [2]int{1, 5}, [2]int{lo, hi}, "the sibling above is a whole subtree")
+	_, _, ok = SiblingBlock(tasks, 3, 1)
+	assert.False(t, ok, "an only child has no sibling")
+	lo, hi, ok = SiblingBlock(tasks, 0, 1)
+	require.True(t, ok)
+	assert.Equal(t, [2]int{6, 7}, [2]int{lo, hi})
+
+	assert.Equal(t, 1, SiblingSlot(tasks, 0, 3), "an index inside a child's block falls back to its start")
+	assert.Equal(t, 6, SiblingSlot(tasks, 0, 9), "past the parent's block is its end")
+	assert.Equal(t, 0, SiblingSlot(tasks, -1, 4))
+	assert.Equal(t, 8, SiblingSlot(tasks, -1, 99))
 }
 
 func TestIndentTask(t *testing.T) {
@@ -87,13 +115,32 @@ func TestIndentTask(t *testing.T) {
 		c := Category{Tasks: nestedTasks("a", "b")}
 		assert.ErrorIs(t, c.IndentTasks(0, 1), ErrNothingToNest)
 	})
-	t.Run("refuses a subtask", func(t *testing.T) {
+	t.Run("a subtask nests under the sibling above it", func(t *testing.T) {
 		c := Category{Tasks: nestedTasks("a", "a1<a", "a2<a")}
-		assert.ErrorIs(t, c.IndentTasks(2, 3), ErrNestDepth)
+		require.NoError(t, c.IndentTasks(2, 3))
+		assert.Equal(t, []string{"a", "a1<a", "a2<a1"}, taskShape(c.Tasks))
 	})
-	t.Run("refuses a parent", func(t *testing.T) {
+	t.Run("the first subtask has nothing above to nest under", func(t *testing.T) {
+		c := Category{Tasks: nestedTasks("a", "a1<a")}
+		assert.ErrorIs(t, c.IndentTasks(1, 2), ErrNothingToNest)
+	})
+	t.Run("a parent nests with its subtree", func(t *testing.T) {
 		c := Category{Tasks: nestedTasks("a", "b", "b1<b")}
-		assert.ErrorIs(t, c.IndentTasks(1, 2), ErrNestDepth)
+		require.NoError(t, c.IndentTasks(1, 3))
+		assert.Equal(t, []string{"a", "b<a", "b1<b"}, taskShape(c.Tasks))
+	})
+	t.Run("nests under the sibling above, past its subtree", func(t *testing.T) {
+		c := Category{Tasks: nestedTasks("a", "a1<a", "a2<a1", "b")}
+		require.NoError(t, c.IndentTasks(3, 4))
+		assert.Equal(t, []string{"a", "a1<a", "a2<a1", "b<a"}, taskShape(c.Tasks))
+	})
+	t.Run("a note nests and holds rows", func(t *testing.T) {
+		c := Category{Tasks: nestedTasks("a", "b", "c")}
+		c.Tasks[1].Kind = KindNote
+		require.NoError(t, c.IndentTasks(1, 2))
+		c.Tasks[0].Kind = KindNote
+		require.NoError(t, c.IndentTasks(2, 3))
+		assert.Equal(t, []string{"a", "b<a", "c<a"}, taskShape(c.Tasks))
 	})
 	t.Run("refuses under a separator", func(t *testing.T) {
 		c := Category{Tasks: nestedTasks("a", "-", "b")}
@@ -112,6 +159,13 @@ func TestOutdentTask(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, 3, at)
 		assert.Equal(t, []string{"a", "a2<a", "a3<a", "a1", "b"}, taskShape(c.Tasks))
+	})
+	t.Run("comes out one level, with its subtree", func(t *testing.T) {
+		c := Category{Tasks: nestedTasks("a", "b<a", "c<b", "d<c", "e<b", "f")}
+		at, err := c.OutdentTasks(2, 4)
+		require.NoError(t, err)
+		assert.Equal(t, 3, at)
+		assert.Equal(t, []string{"a", "b<a", "e<b", "c<a", "d<c", "f"}, taskShape(c.Tasks))
 	})
 	t.Run("refuses a top-level task", func(t *testing.T) {
 		c := Category{Tasks: nestedTasks("a", "b")}
@@ -133,9 +187,10 @@ func TestNestingRuns(t *testing.T) {
 		assert.Equal(t, 2, at)
 		assert.Equal(t, []string{"a", "a3<a", "a1", "a2", "b"}, taskShape(c.Tasks))
 	})
-	t.Run("a run with a parent in it refuses to nest", func(t *testing.T) {
+	t.Run("a run with a parent in it nests whole", func(t *testing.T) {
 		c := Category{Tasks: nestedTasks("a", "b", "c", "c1<c")}
-		assert.ErrorIs(t, c.IndentTasks(1, 4), ErrNestDepth)
+		require.NoError(t, c.IndentTasks(1, 4))
+		assert.Equal(t, []string{"a", "b<a", "c<a", "c1<c"}, taskShape(c.Tasks))
 	})
 	t.Run("a run across two parents refuses to come out", func(t *testing.T) {
 		c := Category{Tasks: nestedTasks("a", "a1<a", "b", "b1<b")}
@@ -158,6 +213,13 @@ func TestCoverBlocks(t *testing.T) {
 
 	_, _, err = CoverBlocks(tasks, []int{0, 4})
 	assert.ErrorIs(t, err, ErrNotContiguous)
+
+	deep := nestedTasks("a", "b<a", "c<b", "d<a", "e")
+	lo, hi, err = CoverBlocks(deep, []int{1, 3})
+	require.NoError(t, err)
+	assert.Equal(t, [2]int{1, 4}, [2]int{lo, hi}, "a nested parent brings its subtree")
+	_, _, err = CoverBlocks(deep, []int{2, 3})
+	assert.ErrorIs(t, err, ErrMixedLevels)
 }
 
 func TestMoveTaskBlock(t *testing.T) {
@@ -194,130 +256,92 @@ func TestMoveTaskBlock(t *testing.T) {
 	})
 }
 
-func TestNormalizeNesting(t *testing.T) {
+func TestNormalizeRows(t *testing.T) {
 	t.Run("regroups a stray child after its parent", func(t *testing.T) {
-		got := normalizeOutline(nestedTasks("a1<a", "b", "a", "b1<b"))
+		got := NormalizeRows(nestedTasks("a1<a", "b", "a", "b1<b"))
 		assert.Equal(t, []string{"b", "b1<b", "a", "a1<a"}, taskShape(got))
 	})
 	t.Run("an orphan becomes top-level in place", func(t *testing.T) {
-		got := normalizeOutline(nestedTasks("a", "x<gone", "b"))
+		got := NormalizeRows(nestedTasks("a", "x<gone", "b"))
 		assert.Equal(t, []string{"a", "x", "b"}, taskShape(got))
 	})
-	t.Run("a grandchild becomes top-level", func(t *testing.T) {
-		got := normalizeOutline(nestedTasks("a", "b<a", "c<b"))
-		assert.Equal(t, []string{"a", "b<a", "c"}, taskShape(got))
+	t.Run("a grandchild stays under its parent", func(t *testing.T) {
+		got := NormalizeRows(nestedTasks("c<b", "a", "b<a"))
+		assert.Equal(t, []string{"a", "b<a", "c<b"}, taskShape(got))
 	})
-	t.Run("a cycle unwinds to top-level", func(t *testing.T) {
-		got := normalizeOutline(nestedTasks("a<b", "b<a"))
-		assert.Equal(t, []string{"a", "b"}, taskShape(got))
+	t.Run("a cycle opens at its first row", func(t *testing.T) {
+		got := NormalizeRows(nestedTasks("x", "a<c", "b<a", "c<b"))
+		assert.Equal(t, []string{"x", "a", "b<a", "c<b"}, taskShape(got))
+	})
+	t.Run("a row can't hold itself", func(t *testing.T) {
+		got := NormalizeRows(nestedTasks("a<a", "b<a"))
+		assert.Equal(t, []string{"a", "b<a"}, taskShape(got))
 	})
 	t.Run("separators never nest", func(t *testing.T) {
 		tasks := nestedTasks("-", "a<sep", "b")
 		tasks[2].ParentID = "a"
 		tasks = append(tasks, Task{ID: "s2", Kind: KindSeparator, ParentID: "b"})
-		got := normalizeOutline(tasks)
+		got := NormalizeRows(tasks)
 		assert.Equal(t, []string{"sep", "a", "b<a", "s2"}, taskShape(got))
 	})
 	t.Run("a valid outline is unchanged", func(t *testing.T) {
-		tasks := nestedTasks("a", "a1<a", "-", "b", "b1<b")
-		assert.Equal(t, taskShape(tasks), taskShape(normalizeOutline(tasks)))
-	})
-	t.Run("categories follow the same rules", func(t *testing.T) {
-		p := Project{Categories: nestedCategories("s<v", "v", "w", "t<s")}
-		p.Categories[1].Tasks = nestedTasks("a1<a", "a")
-		NormalizeNesting(&p)
-		assert.Equal(t, []string{"v", "s<v", "w", "t"}, categoryShape(p.Categories))
-		assert.Equal(t, []string{"a", "a1<a"}, taskShape(p.Categories[0].Tasks))
+		tasks := nestedTasks("a", "a1<a", "a2<a1", "-", "b", "b1<b")
+		assert.Equal(t, taskShape(tasks), taskShape(NormalizeRows(tasks)))
 	})
 }
 
 func TestRequiredSchema(t *testing.T) {
 	p := Project{Categories: nestedCategories("v", "w")}
-	p.Categories[0].Tasks = nestedTasks("a", "b")
+	p.Categories[0].Tasks = nestedTasks("a", "b", "c")
 	assert.Equal(t, 1, RequiredSchema(p))
 
 	p.Categories[0].Tasks[1].ParentID = "a"
-	assert.Equal(t, 2, RequiredSchema(p))
-
-	p.Categories[0].Tasks[1].ParentID = ""
-	p.Categories[1].ParentID = "v"
-	assert.Equal(t, 2, RequiredSchema(p))
+	assert.Equal(t, 2, RequiredSchema(p), "one level of subtasks is schema 2")
 
 	p.Categories[1].Tasks = []Task{{ID: "n", Kind: KindNote, Title: "N"}}
 	assert.Equal(t, 4, RequiredSchema(p), "a note needs schema 4")
 
-	p.Categories[1].Tasks[0].Kind = KindSeparator
-	assert.Equal(t, 2, RequiredSchema(p))
+	p.Categories[0].Tasks[2].ParentID = "b"
+	assert.Equal(t, 5, RequiredSchema(p), "a second level needs schema 5")
+
+	p.Categories[0].Tasks[2].ParentID = ""
+	p.Categories[0].Tasks[1].Kind = KindNote
+	assert.Equal(t, 5, RequiredSchema(p), "a note under a task needs schema 5")
+
+	p.Categories[0].Tasks[1].Kind = ""
+	p.Categories[0].Tasks[0].Kind = KindNote
+	assert.Equal(t, 5, RequiredSchema(p), "a note holding a task needs schema 5")
 }
 
-func TestCheckSchemaReadsVersionFour(t *testing.T) {
-	assert.NoError(t, CheckSchema(Project{Schema: 3}))
+func TestCheckSchemaReadsUpToVersionFive(t *testing.T) {
+	assert.NoError(t, CheckSchema(Project{Schema: 0}))
 	assert.NoError(t, CheckSchema(Project{Schema: 4}))
-	assert.ErrorIs(t, CheckSchema(Project{Schema: 5}), ErrSchemaTooNew)
+	assert.NoError(t, CheckSchema(Project{Schema: 5}))
+
+	err := CheckSchema(Project{Schema: 6})
+	assert.ErrorIs(t, err, ErrSchemaTooNew)
+	assert.EqualError(t, err, "schema version 6, this build reads up to 5: written by a newer ordo; upgrade ordo to open it")
 }
 
-func TestCategoryNamesAreUniqueAmongSiblings(t *testing.T) {
-	p := Project{Categories: nestedCategories("v1", "ui<v1", "v2", "ui<v2", "ui")}
-	assert.Equal(t, -1, CategoryNameConflict(p.Categories, "v2", "api", -1))
-	assert.Equal(t, 3, CategoryNameConflict(p.Categories, "v2", " UI ", -1))
-	assert.Equal(t, -1, CategoryNameConflict(p.Categories, "v2", "ui", 3), "a category doesn't clash with itself")
-	assert.Equal(t, 4, CategoryNameConflict(p.Categories, "", "ui", -1))
+func TestCategoryNamesAreUniqueInTheProject(t *testing.T) {
+	p := Project{Categories: nestedCategories("v1", "ui", "v2")}
+	assert.Equal(t, -1, CategoryNameConflict(p.Categories, "api", -1))
+	assert.Equal(t, 1, CategoryNameConflict(p.Categories, " UI ", -1))
+	assert.Equal(t, -1, CategoryNameConflict(p.Categories, "ui", 1), "a category doesn't clash with itself")
 
 	assert.NoError(t, p.RenameCategory(1, "UI"), "renaming to its own name in another case")
 	assert.ErrorIs(t, p.RenameCategory(0, "V2"), ErrDuplicateCategoryName)
-	assert.NoError(t, p.RenameCategory(1, "v2"), "a sub-category may share a top-level name")
 }
 
-func TestAddCategoryUnder(t *testing.T) {
-	p := Project{Categories: nestedCategories("v1", "ui<v1", "v2")}
-	cat, err := p.AddCategoryUnder("v1", "api")
+func TestAddCategoryWithID(t *testing.T) {
+	p := Project{Categories: nestedCategories("v1")}
+	cat, err := p.AddCategoryWithID("mine", "api")
 	require.NoError(t, err)
-	assert.Equal(t, "v1", cat.ParentID)
-	assert.Equal(t, []string{"v1", "ui<v1", cat.ID + "<v1", "v2"}, categoryShape(p.Categories))
+	assert.Equal(t, "mine", cat.ID)
+	assert.Equal(t, []string{"v1", "mine"}, categoryShape(p.Categories))
 
-	_, err = p.AddCategoryUnder("v1", "UI")
+	_, err = p.AddCategoryWithID("", "API")
 	assert.ErrorIs(t, err, ErrDuplicateCategoryName)
-	_, err = p.AddCategoryUnder("ui", "deeper")
-	assert.ErrorIs(t, err, ErrNestDepth)
-	_, err = p.AddCategoryUnder("v2", "ui")
-	assert.NoError(t, err, "the same name is fine under another parent")
-}
-
-func TestIndentOutdentCategory(t *testing.T) {
-	t.Run("nests under the top-level category above", func(t *testing.T) {
-		p := Project{Categories: nestedCategories("v1", "ui<v1", "v2", "ui")}
-		require.NoError(t, p.IndentCategories(3, 4))
-		assert.Equal(t, []string{"v1", "ui<v1", "v2", "ui<v2"}, categoryShape(p.Categories))
-	})
-	t.Run("refuses a name its new siblings carry", func(t *testing.T) {
-		p := Project{Categories: nestedCategories("v1", "ui<v1", "ui")}
-		assert.ErrorIs(t, p.IndentCategories(2, 3), ErrDuplicateCategoryName)
-		assert.Equal(t, []string{"v1", "ui<v1", "ui"}, categoryShape(p.Categories))
-	})
-	t.Run("refuses a category with sub-categories", func(t *testing.T) {
-		p := Project{Categories: nestedCategories("v1", "v2", "a<v2")}
-		assert.ErrorIs(t, p.IndentCategories(1, 2), ErrNestDepth)
-	})
-	t.Run("outdent lands after the parent's block", func(t *testing.T) {
-		p := Project{Categories: nestedCategories("v1", "a<v1", "b<v1", "v2")}
-		at, err := p.OutdentCategories(1, 2)
-		require.NoError(t, err)
-		assert.Equal(t, 2, at)
-		assert.Equal(t, []string{"v1", "b<v1", "a", "v2"}, categoryShape(p.Categories))
-	})
-	t.Run("outdent refuses a taken top-level name", func(t *testing.T) {
-		p := Project{Categories: nestedCategories("v1", "v2<v1", "v2")}
-		_, err := p.OutdentCategories(1, 2)
-		assert.ErrorIs(t, err, ErrDuplicateCategoryName)
-	})
-}
-
-func TestReverseCategoriesKeepsBlocks(t *testing.T) {
-	p := Project{Categories: nestedCategories("v1", "a<v1", "b<v1", "v2", "v3", "c<v3")}
-	p.ReverseCategories()
-	assert.Equal(t, []string{"v3", "c<v3", "v2", "v1", "a<v1", "b<v1"}, categoryShape(p.Categories))
-	p.ReverseCategories()
-	assert.Equal(t, []string{"v1", "a<v1", "b<v1", "v2", "v3", "c<v3"}, categoryShape(p.Categories))
 }
 
 func TestMoveTaskAcrossCategoriesTakesSubtasks(t *testing.T) {
@@ -344,44 +368,29 @@ func TestProgressAndTreeCounts(t *testing.T) {
 	assert.Zero(t, done)
 	assert.Zero(t, total)
 
-	p := Project{Categories: nestedCategories("v", "s<v", "w")}
-	p.Categories[1].Tasks = nestedTasks("x")
-	p.Categories[1].Tasks[0].Status = StatusInProgress
-	assert.Equal(t, 1, p.TreeStatusCounts(0).InProgress)
-	assert.Equal(t, StatusInProgress, p.TreeAggregateStatus(0))
-	assert.Equal(t, "", p.Categories[0].AggregateStatus(), "the parent's own list is empty")
-	assert.Equal(t, "", p.TreeAggregateStatus(2))
+	deep := Category{Tasks: nestedTasks("a", "n<a", "b<n", "c<b", "d")}
+	deep.Tasks[1].Kind = KindNote
+	deep.Tasks[3].Status = StatusCompleted
+	done, total = deep.ChildProgress(0)
+	assert.Equal(t, [2]int{1, 2}, [2]int{done, total}, "every task below counts, a note doesn't")
+	done, total = deep.ChildProgress(1)
+	assert.Equal(t, [2]int{1, 2}, [2]int{done, total}, "a note counts the tasks it holds")
 }
 
 func TestReleaseAndRemoveBlocks(t *testing.T) {
 	c := Category{Tasks: nestedTasks("a", "a1<a", "a2<a", "b")}
-	c.ReleaseSubtasks(0)
+	c.ReleaseChildren(0)
 	require.NoError(t, c.RemoveTask(0))
 	assert.Equal(t, []string{"a1", "a2", "b"}, taskShape(c.Tasks))
+
+	c = Category{Tasks: nestedTasks("a", "b<a", "c<b", "d<c", "e<b")}
+	c.ReleaseChildren(1)
+	require.NoError(t, c.RemoveTask(1))
+	assert.Equal(t, []string{"a", "c<a", "d<c", "e<a"}, taskShape(c.Tasks), "children go to the row's own parent")
 
 	c = Category{Tasks: nestedTasks("a", "a1<a", "b")}
 	c.RemoveTaskBlock(0)
 	assert.Equal(t, []string{"b"}, taskShape(c.Tasks))
-
-	p := Project{Categories: nestedCategories("v", "ui<v", "w", "ui")}
-	assert.ErrorIs(t, p.ReleaseSubCategories(0), ErrDuplicateCategoryName)
-	p.Categories[3].Name = "other"
-	require.NoError(t, p.ReleaseSubCategories(0))
-	assert.Equal(t, []string{"v", "ui", "w", "ui"}, categoryShape(p.Categories))
-
-	p = Project{Categories: nestedCategories("v", "ui<v", "w")}
-	p.RemoveCategoryBlock(0)
-	assert.Equal(t, []string{"w"}, categoryShape(p.Categories))
-}
-
-func TestCategoryPath(t *testing.T) {
-	p := Project{Categories: nestedCategories("v0.2", "ui/ux<v0.2")}
-	assert.Equal(t, "v0.2", p.CategoryPath(0))
-	assert.Equal(t, "v0.2 / ui/ux", p.CategoryPath(1))
-
-	assert.Equal(t, [][2]string{{"v0.2", "ui/ux"}, {"v0.2 / ui", "ux"}}, SplitCategoryPath("v0.2 / ui/ux"))
-	assert.Empty(t, SplitCategoryPath("plain"))
-	assert.Empty(t, SplitCategoryPath("/edge/"))
 }
 
 func TestAnIDLessItemHasNoChildren(t *testing.T) {
@@ -406,12 +415,4 @@ func TestMoveTaskRestampsASubtaskItUnnests(t *testing.T) {
 	p.Categories[0].Tasks = nestedTasks("a", "a1<a")
 	require.NoError(t, p.MoveTask(0, 1, 1))
 	assert.NotEmpty(t, p.Categories[1].Tasks[0].UpdatedAt)
-}
-
-func TestTreeTaskCountTakesEveryStatus(t *testing.T) {
-	p := Project{Categories: nestedCategories("v", "s<v")}
-	p.Categories[0].Tasks = nestedTasks("a", "-")
-	p.Categories[1].Tasks = nestedTasks("b")
-	p.Categories[1].Tasks[0].Status = "blocked"
-	assert.Equal(t, 2, p.TreeTaskCount(0))
 }

@@ -9,16 +9,13 @@ import (
 	"github.com/ilyasturki/ordo/internal/operations"
 )
 
-// pinShape is each category's ID, "*" first when pinned, "<parent" after when nested.
+// pinShape is each category's ID, "*" first when pinned.
 func pinShape(p *domain.Project) []string {
 	out := make([]string, len(p.Categories))
 	for i, c := range p.Categories {
 		out[i] = c.ID
 		if c.Pinned {
 			out[i] = "*" + out[i]
-		}
-		if c.ParentID != "" {
-			out[i] += "<" + c.ParentID
 		}
 	}
 	return out
@@ -47,10 +44,9 @@ func TestPinCategory(t *testing.T) {
 		ops  []operations.Op
 		want []string
 	}{
-		{"pinning takes the block first", []operations.Op{pin("b")}, []string{"*b", "b1<b", "a", "a1<a", "a2<a", "a3<a", "c"}},
-		{"a second pin ends the pinned run", []operations.Op{pin("c"), pin("b")}, []string{"*c", "*b", "b1<b", "a", "a1<a", "a2<a", "a3<a"}},
-		{"unpinning starts the unpinned run", []operations.Op{pin("c"), pin("b"), unpin("c")}, []string{"*b", "b1<b", "c", "a", "a1<a", "a2<a", "a3<a"}},
-		{"a pinned sub-category goes first under its parent", []operations.Op{pin("a3")}, []string{"a", "*a3<a", "a1<a", "a2<a", "b", "b1<b", "c"}},
+		{"pinning takes it first", []operations.Op{pin("b")}, []string{"*b", "a", "c"}},
+		{"a second pin ends the pinned run", []operations.Op{pin("c"), pin("b")}, []string{"*c", "*b", "a"}},
+		{"unpinning starts the unpinned run", []operations.Op{pin("c"), pin("b"), unpin("c")}, []string{"*b", "c", "a"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := placeBoard(t)
@@ -92,7 +88,6 @@ func TestUndoPutsAPinnedCategoryBack(t *testing.T) {
 		{"a pin of the last one", nil, pin("c")},
 		{"an unpin", []operations.Op{pin("c"), pin("a")}, unpin("c")},
 		{"an unpin of the last pinned one", []operations.Op{pin("c"), pin("a")}, unpin("a")},
-		{"a sub-category's pin", nil, pin("a2")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := placeBoard(t)
@@ -112,9 +107,9 @@ func TestPlaceCategoryKeepsItsPinnedRun(t *testing.T) {
 		name, cat, dest string
 		want            []string
 	}{
-		{"an unpinned one above a pinned one lands after the pinned run", "a", "c", []string{"*c", "*b", "b1<b", "a", "a1<a", "a2<a", "a3<a"}},
-		{"a pinned one placed last lands at the end of the pinned run", "c", "", []string{"*b", "b1<b", "*c", "a", "a1<a", "a2<a", "a3<a"}},
-		{"within the pinned run", "b", "c", []string{"*b", "b1<b", "*c", "a", "a1<a", "a2<a", "a3<a"}},
+		{"an unpinned one above a pinned one lands after the pinned run", "a", "c", []string{"*c", "*b", "a"}},
+		{"a pinned one placed last lands at the end of the pinned run", "c", "", []string{"*b", "*c", "a"}},
+		{"within the pinned run", "b", "c", []string{"*b", "*c", "a"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := placeBoard(t)
@@ -137,7 +132,7 @@ func TestRestoreKeepsPinsFirst(t *testing.T) {
 	del := operations.Op{Action: "category.delete", Cat: "c"}
 	apply(t, p, del, operations.Op{Action: "category.place", Cat: "b", Before: "a"})
 	apply(t, p, operations.Undo(before, before, del)...)
-	if got, want := pinShape(p), []string{"*c", "b", "b1<b", "a", "a1<a", "a2<a", "a3<a"}; !slices.Equal(got, want) {
+	if got, want := pinShape(p), []string{"*c", "b", "a"}; !slices.Equal(got, want) {
 		t.Fatalf("order = %v, want %v", got, want)
 	}
 }
@@ -151,22 +146,14 @@ func TestShiftCategories(t *testing.T) {
 		want  []string
 		err   string
 	}{
-		{name: "a block down", ids: []string{"a"}, dir: 1, want: []string{"b", "b1<b", "a", "a1<a", "a2<a", "a3<a", "c"}},
-		{name: "the last top-level one refuses", ids: []string{"c"}, dir: 1, err: "Already at the bottom"},
-		{name: "the first top-level one refuses", ids: []string{"a"}, dir: -1, err: "Already at the top"},
-		{name: "a sub-category among its siblings", ids: []string{"a2"}, dir: 1, want: []string{"a", "a1<a", "a3<a", "a2<a", "b", "b1<b", "c"}},
-		{name: "K on the first sub-category goes last under the parent above", ids: []string{"b1"}, dir: -1, want: []string{"a", "a1<a", "a2<a", "a3<a", "b1<a", "b", "c"}},
-		{name: "J on the last sub-category goes first under the parent below", ids: []string{"a3"}, dir: 1, want: []string{"a", "a1<a", "a2<a", "b", "a3<b", "b1<b", "c"}},
-		{name: "J into a parent with no sub-categories", ids: []string{"b1"}, dir: 1, want: []string{"a", "a1<a", "a2<a", "a3<a", "b", "c", "b1<c"}},
-		{name: "a run of sub-categories passes together", ids: []string{"a2", "a3"}, dir: 1, want: []string{"a", "a1<a", "b", "a2<b", "a3<b", "b1<b", "c"}},
-		{name: "K under the first top-level one refuses", ids: []string{"a1"}, dir: -1, err: "Already at the top of its parent"},
-		{name: "J under the last top-level one refuses", setup: []operations.Op{{Action: "category.add", New: "c1", Parent: "c", Title: "c1"}}, ids: []string{"c1"}, dir: 1, err: "Already at the bottom of its parent"},
-		{name: "a sibling of the same name there refuses", setup: []operations.Op{{Action: "category.rename", Cat: "b1", Title: "a1"}}, ids: []string{"b1"}, dir: -1, err: `"a" already has a "a1"`},
+		{name: "down", ids: []string{"a"}, dir: 1, want: []string{"b", "a", "c"}},
+		{name: "the last one refuses", ids: []string{"c"}, dir: 1, err: "Already at the bottom"},
+		{name: "the first one refuses", ids: []string{"a"}, dir: -1, err: "Already at the top"},
+		{name: "a run passes together", ids: []string{"a", "b"}, dir: 1, want: []string{"c", "a", "b"}},
+		{name: "a run with a gap refuses", ids: []string{"a", "c"}, dir: 1, err: "Can't: selection isn't contiguous"},
 		{name: "J on the last pinned one refuses", setup: []operations.Op{pin("b")}, ids: []string{"b"}, dir: 1, err: "Already at the bottom of the pinned ones"},
 		{name: "K on the first unpinned one refuses", setup: []operations.Op{pin("b")}, ids: []string{"a"}, dir: -1, err: "Already at the top of the unpinned ones"},
-		{name: "pinned ones move among themselves", setup: []operations.Op{pin("c"), pin("b")}, ids: []string{"b"}, dir: -1, want: []string{"*b", "b1<b", "*c", "a", "a1<a", "a2<a", "a3<a"}},
-		{name: "a pinned sub-category across parents ends the pinned run there", setup: []operations.Op{pin("a3"), pin("b1")}, ids: []string{"b1"}, dir: -1, want: []string{"a", "*a3<a", "*b1<a", "a1<a", "a2<a", "b", "c"}},
-		{name: "an unpinned sub-category across parents lands after the pinned run there", setup: []operations.Op{pin("b1"), {Action: "category.add", New: "b2", Parent: "b", Title: "b2"}}, ids: []string{"a3"}, dir: 1, want: []string{"a", "a1<a", "a2<a", "b", "*b1<b", "a3<b", "b2<b", "c"}},
+		{name: "pinned ones move among themselves", setup: []operations.Op{pin("c"), pin("b")}, ids: []string{"b"}, dir: -1, want: []string{"*b", "*c", "a"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := placeBoard(t)

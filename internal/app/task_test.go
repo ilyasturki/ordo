@@ -438,7 +438,7 @@ func TestDeleteCategory_RemovesEntireCategory(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	pos := selection.Position{Kind: selection.FocusCategory, CategoryIndex: 0}
 	m.ui.Selection.MoveTo(1)
-	m.deleteCategory(pos, false)
+	m.deleteCategory(pos)
 	require.Len(t, m.project.Categories, 1)
 	assert.Equal(t, "c2", m.project.Categories[0].ID)
 }

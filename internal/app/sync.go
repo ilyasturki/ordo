@@ -87,25 +87,6 @@ func (m *model) restoreSelection(kind selection.FocusKind, catID, taskID string)
 		(catID != "" && m.selectItem(selection.FocusCategory, catID))
 }
 
-// showSections shows a note whose section, from a separator to the next or the
-// category's end, has a task the filter shows.
-func showSections(cat domain.Category, shown []bool) {
-	for start := 0; start < len(cat.Tasks); {
-		end := start + 1
-		for end < len(cat.Tasks) && !cat.Tasks[end].IsSeparator() {
-			end++
-		}
-		visible := false
-		for i := start; i < end; i++ {
-			visible = visible || (cat.Tasks[i].IsTask() && shown[i])
-		}
-		for i := start; i < end; i++ {
-			shown[i] = shown[i] || (visible && !cat.Tasks[i].IsTask())
-		}
-		start = end
-	}
-}
-
 // filterRows is what the filter shows of the category, held rows included, before any peek or fold.
 func filterRows(cat domain.Category, filter *FilterState) []bool {
 	shown := make([]bool, len(cat.Tasks))
@@ -116,14 +97,7 @@ func filterRows(cat domain.Category, filter *FilterState) []bool {
 		}
 		shown[i] = filter == nil || filter.holds(task.ID) || filter.rowVisible(cat, task, section)
 	}
-	showSections(cat, shown)
-	for i := 0; i < len(cat.Tasks); {
-		end := domain.BlockEnd(cat.Tasks, i)
-		for j := i + 1; j < end; j++ {
-			shown[i] = shown[i] || shown[j]
-		}
-		i = end
-	}
+	domain.ShowAncestors(cat.Tasks, shown)
 	return shown
 }
 
@@ -135,12 +109,11 @@ func shownRows(cat domain.Category, filter *FilterState, fold *FoldState) []bool
 		}
 	}
 	if fold != nil {
-		for i := 0; i < len(cat.Tasks); {
-			end := domain.BlockEnd(cat.Tasks, i)
-			if fold.IsFolded(cat.Tasks[i].ID) {
+		for i := 0; i < len(cat.Tasks); i++ {
+			if end := domain.BlockEnd(cat.Tasks, i); end > i+1 && fold.IsFolded(cat.Tasks[i].ID) {
 				clear(shown[i+1 : end])
+				i = end - 1
 			}
-			i = end
 		}
 	}
 	return shown
@@ -184,13 +157,7 @@ func rebuildPositions(categories []domain.Category, filter *FilterState, fold *F
 		CategoryIndex: -1,
 		TaskIndex:     -1,
 	})
-	foldedParent := ""
 	for cIndex, category := range categories {
-		if category.ParentID == "" {
-			foldedParent = ""
-		} else if category.ParentID == foldedParent {
-			continue
-		}
 		positions = append(positions, selection.Position{
 			Kind:          selection.FocusCategory,
 			CategoryIndex: cIndex,
@@ -198,9 +165,6 @@ func rebuildPositions(categories []domain.Category, filter *FilterState, fold *F
 			ID:            category.ID,
 		})
 		if fold != nil && fold.IsFolded(category.ID) {
-			if category.ParentID == "" {
-				foldedParent = category.ID
-			}
 			continue
 		}
 		shown := shownRows(category, filter, fold)

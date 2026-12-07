@@ -15,7 +15,7 @@ import (
 var normalShortcuts = []ui.Hint{
 	{Key: "?", Label: "help"},
 	{Key: "a", Label: "add"},
-	{Key: "A/gA", Label: "category/sub"},
+	{Key: "A", Label: "category"},
 	{Key: "m", Label: "move"},
 	{Key: "f", Label: "filter"},
 	{Key: "/", Label: "search"},
@@ -95,7 +95,7 @@ func (m model) renderShortcutBar() string {
 func (m model) normalHints() []ui.Hint {
 	hints := slices.Clone(normalShortcuts)
 	if m.onVersion() {
-		a := slices.IndexFunc(hints, func(h ui.Hint) bool { return h.Key == "A/gA" })
+		a := slices.IndexFunc(hints, func(h ui.Hint) bool { return h.Key == "A" })
 		hints = slices.Insert(hints, a+1, ui.Hint{Key: "gn", Label: "next version"})
 	}
 	if !m.ui.Filter.HasValues() {

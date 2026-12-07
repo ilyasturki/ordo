@@ -25,9 +25,8 @@ func (m *model) deleteSelected() {
 		m.clearDescription(pos)
 		return
 	}
-	// Separators and notes delete instantly (no confirm dialog): undo covers an
-	// accidental removal.
-	if pos.Kind == selection.FocusSeparator {
+	// A separator or a note holding no rows deletes without a confirm dialog: undo covers it.
+	if pos.Kind == selection.FocusSeparator && m.deletedChildren(pos) == 0 {
 		m.deleteTask(pos, false)
 		return
 	}
@@ -72,21 +71,18 @@ func (m *model) confirmDelete(keepChildren bool) {
 		return
 	}
 	switch position.Kind {
-	case selection.FocusTask:
+	case selection.FocusTask, selection.FocusSeparator:
 		m.deleteTask(position, keepChildren)
 	case selection.FocusCategory:
-		m.deleteCategory(position, keepChildren)
+		m.deleteCategory(position)
 	}
 }
 
 func (m model) deletedChildren(pos selection.Position) int {
-	switch pos.Kind {
-	case selection.FocusTask:
-		return domain.ChildCount(m.project.Categories[pos.CategoryIndex].Tasks, pos.TaskIndex)
-	case selection.FocusCategory:
-		return domain.ChildCount(m.project.Categories, pos.CategoryIndex)
+	if pos.Kind != selection.FocusTask && pos.Kind != selection.FocusSeparator {
+		return 0
 	}
-	return 0
+	return domain.DescendantCount(m.project.Categories[pos.CategoryIndex].Tasks, pos.TaskIndex)
 }
 
 func (m *model) deleteTask(position selection.Position, keepChildren bool) {
@@ -110,17 +106,9 @@ func (m *model) deleteTask(position selection.Position, keepChildren bool) {
 	m.storeTaskUpdate()
 }
 
-func (m *model) deleteCategory(position selection.Position, keepChildren bool) {
-	catIndex := position.CategoryIndex
+func (m *model) deleteCategory(position selection.Position) {
 	m.recordHistory()
-	if keepChildren {
-		if err := m.project.ReleaseSubCategories(catIndex); err != nil {
-			m.discardLastHistory()
-			m.ui.Screen.StatusMsg = "Can't keep the sub-categories: a top-level category has one of their names"
-			return
-		}
-	}
-	m.project.RemoveCategoryBlock(catIndex)
+	m.project.RemoveCategory(position.CategoryIndex)
 	m.rebuildAndClamp()
 	m.storeTaskUpdate()
 }
@@ -194,7 +182,7 @@ func (m *model) reverseCategories() {
 		return
 	}
 	cats := m.project.Categories
-	if len(cats) == 0 || domain.BlockEnd(cats, 0) == len(cats) {
+	if len(cats) < 2 {
 		return
 	}
 	m.recordHistory()
@@ -232,7 +220,7 @@ func (m *model) cutSelectedTask() tea.Cmd {
 	}
 	status := "Cut: " + what + ", p moves it here, esc cancels"
 	if n := len(tasks) - 1; n > 0 {
-		status = fmt.Sprintf("Cut: %s and %d subtask%s, p moves them here, esc cancels", what, n, plural(n, "", "s"))
+		status = fmt.Sprintf("Cut: %s and the %d row%s under it, p moves them here, esc cancels", what, n, plural(n, "", "s"))
 	}
 	m.ui.Screen.StatusMsg = status
 	return m.writeClipboard(clipboardResultMsg{text: text, status: status})

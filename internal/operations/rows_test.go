@@ -129,7 +129,7 @@ func TestMoveRowsNestsUnderAParent(t *testing.T) {
 func TestMoveRowsRefusesATaskUnderItself(t *testing.T) {
 	p := outline(t, "cat:a", "p", "x")
 	_, err := MoveRows(p, []string{"p"}, "a", 1, "p")
-	wantRefusal(t, err, "Can't nest a task under itself")
+	wantRefusal(t, err, "Can't nest a row under itself")
 	wantLayout(t, p, "cat:a", "p", "x")
 }
 
@@ -157,7 +157,7 @@ func TestNestTasksPhrasesItsRefusals(t *testing.T) {
 	_, err := NestTasks(p, []string{"p"}, true, AllShown)
 	wantRefusal(t, err, "Nothing above to nest under")
 	_, err = NestTasks(p, []string{"c"}, true, AllShown)
-	wantRefusal(t, err, "Already a subtask: nesting goes one level deep")
+	wantRefusal(t, err, "Nothing above to nest under")
 	_, err = NestTasks(p, []string{"x"}, false, AllShown)
 	wantRefusal(t, err, "Already at the top level")
 	_, err = NestTasks(p, []string{"s"}, true, AllShown)
@@ -397,8 +397,8 @@ func TestEveryActionHasASurface(t *testing.T) {
 
 func TestMoveRowsKeepsTheOutlineValid(t *testing.T) {
 	p := outline(t, "cat:a", "x", ">c", "y", "--s", "z")
-	wantRefusal(t, func() error { _, err := MoveRows(p, []string{"y"}, "a", 2, "c"); return err }(), "Already a subtask: nesting goes one level deep")
-	wantRefusal(t, func() error { _, err := MoveRows(p, []string{"z"}, "a", 4, "s"); return err }(), "A separator doesn't nest")
+	wantRefusal(t, func() error { _, err := MoveRows(p, []string{"x"}, "a", 2, "c"); return err }(), "Can't nest a row under itself")
+	wantRefusal(t, func() error { _, err := MoveRows(p, []string{"z"}, "a", 4, "s"); return err }(), "A separator holds no rows")
 	if _, err := MoveRows(p, []string{"y"}, "a", 1, ""); err != nil {
 		t.Fatal(err)
 	}

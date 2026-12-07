@@ -278,7 +278,6 @@ func mergeCategories(base, mine, theirs domain.Project, tasks map[string]placedT
 			old = tc
 		}
 		merged, fields := mergeFields(categoryFields, old, cat, tc)
-		merged.ParentID = pick(old.ParentID, cat.ParentID, tc.ParentID)
 		merged.UpdatedAt = max(cat.UpdatedAt, tc.UpdatedAt)
 		out[id] = merged
 		for _, f := range fields {
@@ -299,7 +298,7 @@ func mergeCategories(base, mine, theirs domain.Project, tasks map[string]placedT
 	return out, clashes
 }
 
-// foldTwinCategories keeps names unique among siblings when both sides added the same one.
+// foldTwinCategories keeps names unique when both sides added the same one.
 func foldTwinCategories(cats map[string]domain.Category, base, mine, theirs domain.Project, tasks map[string]placedTask) {
 	b, t := categoriesOf(base), categoriesOf(theirs)
 	for _, added := range mine.Categories {
@@ -310,7 +309,7 @@ func foldTwinCategories(cats map[string]domain.Category, base, mine, theirs doma
 		}
 		i := slices.IndexFunc(theirs.Categories, func(c domain.Category) bool {
 			_, kept := cats[c.ID]
-			return kept && c.ParentID == added.ParentID && domain.NormalizeName(c.Name) == domain.NormalizeName(added.Name)
+			return kept && domain.NormalizeName(c.Name) == domain.NormalizeName(added.Name)
 		})
 		if i < 0 {
 			continue
@@ -320,12 +319,6 @@ func foldTwinCategories(cats map[string]domain.Category, base, mine, theirs doma
 			if row.cat == added.ID {
 				row.cat = twin
 				tasks[id] = row
-			}
-		}
-		for id, cat := range cats {
-			if cat.ParentID == added.ID {
-				cat.ParentID = twin
-				cats[id] = cat
 			}
 		}
 		delete(cats, added.ID)
@@ -518,7 +511,7 @@ func Same(a, b domain.Project) bool {
 }
 
 func sameCategory(a, b domain.Category) bool {
-	return a.ID == b.ID && a.ParentID == b.ParentID && a.Name == b.Name &&
+	return a.ID == b.ID && a.Name == b.Name &&
 		a.Pinned == b.Pinned && a.CreatedAt == b.CreatedAt
 }
 

@@ -136,24 +136,26 @@ func (m *model) pasteTasksAway(catIndex, index int, parentID string) {
 	m.ui.Screen.StatusMsg = movedFrom(pastedRowsStatus(rows, true), away.name)
 }
 
-func (m *model) pasteCategoriesAway(index int, parentID string) {
+func (m *model) pasteCategoriesAway(index int) {
 	clip := m.ui.Clipboard
 	var cats []domain.Category
 	away, ok := m.takeAway(func(p *domain.Project) ([]operations.Op, error) {
-		now := domain.PickBlocks(p.Categories, idSet(clip.CategoryIDs))
+		picked := idSet(clip.CategoryIDs)
+		var now []domain.Category
+		for _, c := range p.Categories {
+			if picked[c.ID] {
+				now = append(now, c)
+			}
+		}
 		if len(now) == 0 {
 			return nil, errCutGone
 		}
 		if !sameCategories(now, clip.Categories) {
 			return nil, errCutChanged
 		}
-		var take []operations.Op
-		in := make(map[string]bool, len(now))
-		for _, c := range now {
-			if !in[c.ParentID] {
-				take = append(take, operations.Op{Action: "category.delete", Cat: c.ID})
-			}
-			in[c.ID] = true
+		take := make([]operations.Op, len(now))
+		for i, c := range now {
+			take[i] = operations.Op{Action: "category.delete", Cat: c.ID}
 		}
 		var err error
 		if cats, err = m.freeCategoryIDs(now); err != nil {
@@ -166,7 +168,7 @@ func (m *model) pasteCategoriesAway(index int, parentID string) {
 	}
 	m.recordHistory()
 	m.ui.History.markAway(away)
-	index = settleCategories(m.project.Categories, cats, index, parentID)
+	uniqueCategoryNames(m.project.Categories, cats)
 	m.project.Categories = slices.Insert(m.project.Categories, index, cats...)
 	domain.SettlePinned(m.project.Categories)
 	m.project.UpdatedAt = domain.NowTimestamp()
@@ -213,7 +215,6 @@ func (m *model) freeTaskIDs(rows []domain.Task) ([]domain.Task, error) {
 
 func (m *model) freeCategoryIDs(cats []domain.Category) ([]domain.Category, error) {
 	cats = slices.Clone(cats)
-	fresh := make(map[string]string)
 	for i := range cats {
 		tasks, err := m.freeTaskIDs(cats[i].Tasks)
 		if err != nil {
@@ -227,12 +228,7 @@ func (m *model) freeCategoryIDs(cats []domain.Category) ([]domain.Category, erro
 		if err != nil {
 			return nil, err
 		}
-		fresh[cats[i].ID], cats[i].ID = id, id
-	}
-	for i := range cats {
-		if id, ok := fresh[cats[i].ParentID]; ok {
-			cats[i].ParentID = id
-		}
+		cats[i].ID = id
 	}
 	return cats, nil
 }
@@ -263,7 +259,7 @@ func sameCategories(a, b []domain.Category) bool {
 		out := make(map[string]any, len(cats))
 		for _, c := range cats {
 			c.UpdatedAt = ""
-			out[c.ID] = []any{c.Name, c.ParentID, c.Pinned, unstampedRows(c.Tasks)}
+			out[c.ID] = []any{c.Name, c.Pinned, unstampedRows(c.Tasks)}
 		}
 		return out
 	}

@@ -28,7 +28,7 @@ func TestCutPasteMovesAParentWithItsSubtasks(t *testing.T) {
 	m := newNestedModel(t)
 	selectRow(t, m, selection.FocusTask, "timer")
 	m.cutSelectedTask()
-	assert.Contains(t, m.ui.Screen.StatusMsg, "2 subtasks")
+	assert.Contains(t, m.ui.Screen.StatusMsg, "the 2 rows under it")
 	selectRow(t, m, selection.FocusTask, "auth")
 	m.pasteInternal()
 
@@ -70,7 +70,7 @@ func TestPasteLandsAtTheCursorsDepth(t *testing.T) {
 		m.pasteInternal()
 		assert.Equal(t, []string{"timer", "sound<timer", "sets", "pick"}, shapeOf(catByID(t, m, "ui")))
 	})
-	t.Run("a parent pasted among subtasks lands after their parent", func(t *testing.T) {
+	t.Run("a parent pasted among subtasks joins them with its own a level deeper", func(t *testing.T) {
 		m := newNestedModel(t)
 		selectRow(t, m, selection.FocusTask, "timer")
 		m.copySelected()
@@ -78,14 +78,15 @@ func TestPasteLandsAtTheCursorsDepth(t *testing.T) {
 		m.pasteInternal()
 		ui := catByID(t, m, "ui")
 		require.Len(t, ui.Tasks, 7)
-		assert.Equal(t, []string{"timer", "pick<timer", "sound<timer"}, shapeOf(ui)[:3])
-		copied := ui.Tasks[3:6]
+		assert.Equal(t, []string{"timer", "pick<timer"}, shapeOf(ui)[:2])
+		copied := ui.Tasks[2:5]
 		assert.Equal(t, "Rest timer", copied[0].Title)
 		assert.NotEqual(t, "timer", copied[0].ID, "a copy gets fresh IDs")
-		assert.Empty(t, copied[0].ParentID)
+		assert.Equal(t, "timer", copied[0].ParentID)
 		assert.Equal(t, copied[0].ID, copied[1].ParentID, "the copied subtasks follow the copied parent")
 		assert.Equal(t, copied[0].ID, copied[2].ParentID)
-		assert.Equal(t, "sets", ui.Tasks[6].ID)
+		assert.Equal(t, 2, domain.Depth(ui.Tasks, 3))
+		assert.Equal(t, []string{"sound<timer", "sets"}, shapeOf(ui)[5:])
 		assertNestingValid(t, m.project)
 	})
 	t.Run("pasting a cut onto itself keeps it in place", func(t *testing.T) {
@@ -121,15 +122,17 @@ func TestPastedBulletsBecomeSubtasks(t *testing.T) {
 		assert.Equal(t, "timer", catByID(t, m, "ui").Tasks[3].ParentID)
 		assertNestingValid(t, m.project)
 	})
-	t.Run("a pasted parent among subtasks lands after their parent", func(t *testing.T) {
+	t.Run("a pasted parent among subtasks joins them with its own a level deeper", func(t *testing.T) {
 		m := newNestedModel(t)
 		selectRow(t, m, selection.FocusTask, "pick")
 		m.insertPastedRows(parsePastedRows("- one\n  - one a"), false)
 		ui := catByID(t, m, "ui")
-		assert.Equal(t, []string{"timer", "pick<timer", "sound<timer"}, shapeOf(ui)[:3])
-		assert.Equal(t, "one", ui.Tasks[3].Title)
-		assert.Empty(t, ui.Tasks[3].ParentID)
-		assert.Equal(t, ui.Tasks[3].ID, ui.Tasks[4].ParentID)
+		require.Len(t, ui.Tasks, 6)
+		assert.Equal(t, "one", ui.Tasks[2].Title)
+		assert.Equal(t, "timer", ui.Tasks[2].ParentID)
+		assert.Equal(t, ui.Tasks[2].ID, ui.Tasks[3].ParentID)
+		assert.Equal(t, 2, domain.Depth(ui.Tasks, 3))
+		assert.Equal(t, []string{"sound<timer", "sets"}, shapeOf(ui)[4:])
 		assertNestingValid(t, m.project)
 	})
 	t.Run("in the title editor, indented lines nest under the edited task", func(t *testing.T) {
@@ -177,89 +180,91 @@ func TestVisualDeleteTakesSubtasks(t *testing.T) {
 	selectRow(t, m, selection.FocusTask, "timer")
 	m.enterVisualMode()
 	m.visualDelete()
-	assert.Contains(t, m.confirmDeleteView(), "1 task(s) and 2 subtask(s)")
+	assert.Contains(t, m.confirmDeleteView(), "1 task(s) and the 2 under them")
 	m.confirmDeleteVisualRange()
 	assert.Equal(t, []string{"sets"}, shapeOf(catByID(t, m, "ui")))
 }
 
-func TestCategoryClipboardCarriesAreas(t *testing.T) {
-	t.Run("a copied parent pastes with fresh, linked areas", func(t *testing.T) {
+func TestCategoryClipboardCarriesNestedRows(t *testing.T) {
+	t.Run("a copied category pastes its rows relinked under fresh IDs", func(t *testing.T) {
 		m := newNestedModel(t)
-		selectRow(t, m, selection.FocusCategory, "v2")
+		selectRow(t, m, selection.FocusCategory, "ui")
 		m.enterVisualMode()
 		m.visualCopyBullets()
-		assert.Equal(t, []string{"v2", "ui", "api"}, m.ui.Clipboard.CategoryIDs)
+		assert.Equal(t, []string{"ui"}, m.ui.Clipboard.CategoryIDs)
 
 		selectRow(t, m, selection.FocusCategory, "v1")
 		m.pasteInternal()
-		require.Len(t, m.project.Categories, 7)
+		require.Len(t, m.project.Categories, 5)
 		copied := m.project.Categories[3]
-		assert.Equal(t, "v0.2.0 (2)", copied.Name)
-		assert.Equal(t, copied.ID, m.project.Categories[4].ParentID)
-		assert.Equal(t, "ui", m.project.Categories[4].Name, "an area keeps its name under a new parent")
-		sub := m.project.Categories[4]
-		require.Len(t, sub.Tasks, 4)
-		assert.Equal(t, sub.Tasks[0].ID, sub.Tasks[1].ParentID, "subtasks follow their copied parent")
+		assert.Equal(t, "ui (2)", copied.Name, "a name is unique in the project")
+		require.Len(t, copied.Tasks, 4)
+		assert.NotEqual(t, "timer", copied.Tasks[0].ID)
+		assert.Equal(t, copied.Tasks[0].ID, copied.Tasks[1].ParentID, "subtasks follow their copied parent")
+		assert.Equal(t, copied.Tasks[0].ID, copied.Tasks[2].ParentID)
+		assert.Empty(t, copied.Tasks[3].ParentID)
 		assertNestingValid(t, m.project)
 	})
-	t.Run("a cut area pasted at the top level becomes top-level", func(t *testing.T) {
+	t.Run("a cut category lands at the cursor with its rows", func(t *testing.T) {
 		m := newNestedModel(t)
 		selectRow(t, m, selection.FocusCategory, "ui")
 		m.enterVisualMode()
 		m.visualCut()
 		selectRow(t, m, selection.FocusCategory, "v1")
 		m.pasteInternal()
-		assert.Equal(t, []string{"v2", "api<v2", "ui", "v1"}, categoryOrder(m.project))
-	})
-	t.Run("a cut area pasted among another parent's areas joins them", func(t *testing.T) {
-		p := nestedProject()
-		p.Categories = append(p.Categories, domain.Category{ID: "web", Name: "web", ParentID: "v1"})
-		m := newTestModel(t, p)
-		withStubStateManager(m)
-		selectRow(t, m, selection.FocusCategory, "api")
-		m.enterVisualMode()
-		m.visualCut()
-		selectRow(t, m, selection.FocusCategory, "web")
-		m.pasteInternal()
-		assert.Equal(t, []string{"v2", "ui<v2", "v1", "api<v1", "web<v1"}, categoryOrder(m.project))
+		assert.Equal(t, []string{"v2", "api", "ui", "v1"}, categoryOrder(m.project))
+		assert.Equal(t, []string{"timer", "pick<timer", "sound<timer", "sets"}, shapeOf(catByID(t, m, "ui")))
 	})
 }
 
+func TestCutPasteMovesADeepSubtreeWhole(t *testing.T) {
+	m := newDeepModel(t)
+	selectRow(t, m, selection.FocusTask, "epic")
+	m.cutSelectedTask()
+	assert.True(t, m.taskRowCut(m.project.Categories[0].Tasks[3]), "a row two levels under the cut one is cut too")
+	selectRow(t, m, selection.FocusTask, "solo")
+	m.pasteInternal()
+
+	assert.Equal(t, []string{"area", "memo<area", "chore<area", "solo", "epic", "story<epic", "leaf<story", "twig<story"},
+		shapeOf(m.project.Categories[0]))
+	assert.Equal(t, "task:epic", cursorItem(t, m))
+	assertNestingValid(t, m.project)
+}
+
+func TestCopyPasteRelinksADeepSubtree(t *testing.T) {
+	m := newDeepModel(t)
+	selectRow(t, m, selection.FocusTask, "epic")
+	m.copySelected()
+	selectRow(t, m, selection.FocusTask, "solo")
+	m.pasteInternal()
+
+	rows := m.project.Categories[0].Tasks
+	require.Len(t, rows, 12)
+	copied := rows[8:]
+	assert.Equal(t, []string{"Epic", "Story", "Leaf", "Twig"}, []string{copied[0].Title, copied[1].Title, copied[2].Title, copied[3].Title})
+	assert.NotEqual(t, "epic", copied[0].ID, "a copy gets fresh IDs")
+	assert.Empty(t, copied[0].ParentID, "it lands at the cursor's depth")
+	assert.Equal(t, copied[0].ID, copied[1].ParentID)
+	assert.Equal(t, copied[1].ID, copied[2].ParentID, "every level follows its copied parent")
+	assert.Equal(t, copied[1].ID, copied[3].ParentID)
+	assertNestingValid(t, m.project)
+}
+
 func TestCutRowsNestedSinceTheCutPasteParentFirst(t *testing.T) {
-	t.Run("tasks", func(t *testing.T) {
-		m := newTestModel(t, sampleProject())
-		withStubStateManager(m)
-		selectRow(t, m, selection.FocusTask, "t1")
-		m.enterVisualMode()
-		m.visualMoveCursor(1)
-		m.visualCut()
-		selectRow(t, m, selection.FocusTask, "t2")
-		m.moveSelectedRow(-1)
-		selectRow(t, m, selection.FocusTask, "t1")
-		m.nestSelected(true)
-		selectRow(t, m, selection.FocusTask, "t4")
-		m.pasteInternal()
-		assert.Equal(t, []string{"t4", "t2", "t1<t2", "t5"}, shapeOf(m.project.Categories[1]))
-		assertNestingValid(t, m.project)
-	})
-	t.Run("categories", func(t *testing.T) {
-		m := newTestModel(t, domain.Project{ID: "p1", Name: "P", Categories: []domain.Category{
-			{ID: "x", Name: "X"}, {ID: "y", Name: "Y"}, {ID: "z", Name: "Z"},
-		}})
-		withStubStateManager(m)
-		selectRow(t, m, selection.FocusCategory, "x")
-		m.enterVisualMode()
-		m.visualMoveCursor(1)
-		m.visualCut()
-		selectRow(t, m, selection.FocusCategory, "y")
-		m.moveSelectedRow(-1)
-		selectRow(t, m, selection.FocusCategory, "x")
-		m.nestSelected(true)
-		selectRow(t, m, selection.FocusCategory, "z")
-		m.pasteInternal()
-		assert.Equal(t, []string{"y", "x<y", "z"}, categoryOrder(m.project))
-		assertNestingValid(t, m.project)
-	})
+	m := newTestModel(t, sampleProject())
+	withStubStateManager(m)
+	selectRow(t, m, selection.FocusTask, "t1")
+	m.enterVisualMode()
+	m.visualMoveCursor(1)
+	m.visualCut()
+	selectRow(t, m, selection.FocusTask, "t2")
+	m.moveSelectedRow(-1)
+	selectRow(t, m, selection.FocusTask, "t1")
+	m.nestSelected(true)
+	selectRow(t, m, selection.FocusTask, "t4")
+	m.pasteInternal()
+	assert.Equal(t, []string{"t4", "t2", "t1<t2", "t5"}, shapeOf(m.project.Categories[1]))
+	assertNestingValid(t, m.project)
 }
 
 func TestCutPasteStampsWhatItChanges(t *testing.T) {
@@ -292,9 +297,9 @@ func TestVisualCutCountsTheRowsItCarries(t *testing.T) {
 	m.visualCut()
 	assert.Contains(t, m.ui.Screen.StatusMsg, "Cut: 3 task(s)")
 
-	m = newNestedModel(t)
-	selectRow(t, m, selection.FocusCategory, "v2")
+	m = newDeepModel(t)
+	selectRow(t, m, selection.FocusTask, "epic")
 	m.enterVisualMode()
 	m.visualCut()
-	assert.Contains(t, m.ui.Screen.StatusMsg, "Cut: 3 categories")
+	assert.Contains(t, m.ui.Screen.StatusMsg, "Cut: 4 task(s)", "the rows two levels down count")
 }

@@ -10,21 +10,13 @@ import (
 	"github.com/ilyasturki/ordo/internal/domain"
 )
 
-// bumpSelected acts on the row's category, or on its parent when the row sits in a sub-category without a version.
 func (m *model) bumpSelected(part domain.VersionPart, delta int) {
 	pos, ok := m.selectedPosition()
 	if !ok || pos.Kind == selection.FocusProject {
 		m.ui.Screen.StatusMsg = "Put the cursor on a category to bump its version"
 		return
 	}
-	ci := pos.CategoryIndex
-	cats := m.project.Categories
-	if pos.Kind != selection.FocusCategory && !domain.HasVersion(cats[ci].Name) {
-		if parent := domain.ParentIndex(cats, ci); parent >= 0 {
-			ci = parent
-		}
-	}
-	m.bumpCategories([]int{ci}, part, delta)
+	m.bumpCategories([]int{pos.CategoryIndex}, part, delta)
 }
 
 func (m *model) visualBump(delta int) {
@@ -71,7 +63,7 @@ func (m *model) bumpCategories(idxs []int, part domain.VersionPart, delta int) {
 		return
 	}
 	for _, i := range bumped {
-		if domain.CategoryNameConflict(final, final[i].ParentID, final[i].Name, i) >= 0 {
+		if domain.CategoryNameConflict(final, final[i].Name, i) >= 0 {
 			m.ui.Screen.StatusMsg = final[i].Name + " already exists"
 			return
 		}

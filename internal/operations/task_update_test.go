@@ -15,7 +15,7 @@ func projectWithTask(t *testing.T, title string) (*domain.Project, string, strin
 	if err != nil {
 		t.Fatalf("new project: %v", err)
 	}
-	cat, err := p.AddCategoryUnder("", "Work")
+	cat, err := p.AddCategoryWithID("", "Work")
 	if err != nil {
 		t.Fatalf("add category: %v", err)
 	}

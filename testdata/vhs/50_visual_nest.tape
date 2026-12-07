@@ -32,7 +32,7 @@ Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/50_unnested.png"
 Sleep 300ms
 
-# A selected sub-category refuses >, since nesting goes one level deep.
+# A note that holds rows nests with them, one level deeper, under the note above.
 Escape
 Sleep 200ms
 Type "gg"
@@ -41,7 +41,7 @@ Type "v"
 Sleep 200ms
 Type ">"
 Sleep 400ms
-Screenshot "/tmp/ordo-vt/vhs-out/50_refused.png"
+Screenshot "/tmp/ordo-vt/vhs-out/50_note_nested.png"
 # Let the final capture land before quitting (see run.sh).
 Sleep 500ms
 Escape

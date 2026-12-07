@@ -48,16 +48,15 @@ func TestGNOpensTheNextVersionInTheEditorOnTheNewestSide(t *testing.T) {
 	}
 }
 
-func TestGNFromATaskOrASubCategoryActsOnItsVersion(t *testing.T) {
+func TestGNFromATaskActsOnItsCategorysVersion(t *testing.T) {
 	m := newBumpModel(t)
-	require.True(t, m.selectTaskByID("u"))
+	require.True(t, m.selectTaskByID("a"))
 
 	m = pressSweep(m, "g", "n")
 
 	require.True(t, m.ui.Modes.IsEdit())
-	assert.Equal(t, "v1.1.0", m.ui.Edit.input.Value())
-	assert.Equal(t, "v1.1.0", m.project.Categories[focusIndex(t, m)].Name)
-	assert.Empty(t, m.project.Categories[focusIndex(t, m)].ParentID)
+	assert.Equal(t, "v0.2.0", m.ui.Edit.input.Value(), "v0.1.0 is taken")
+	assert.Equal(t, "v0.2.0", m.project.Categories[focusIndex(t, m)].Name)
 }
 
 func TestGNLandsBeforeWhatFollowsTheVersions(t *testing.T) {
@@ -68,7 +67,7 @@ func TestGNLandsBeforeWhatFollowsTheVersions(t *testing.T) {
 
 	assert.Equal(t, "v0.2.0", m.ui.Edit.input.Value())
 	got := categoryNames(m)
-	assert.Equal(t, []string{"v1.0.0", "ui", "v0.2.0", "FUTURE"}, got[len(got)-5:len(got)-1])
+	assert.Equal(t, []string{"v1.0.0", "v0.2.0", "FUTURE"}, got[len(got)-3:])
 }
 
 func TestGNIsOneUndoStep(t *testing.T) {
@@ -150,8 +149,10 @@ func TestTheShortcutBarOffersGNOnAVersionOnly(t *testing.T) {
 	m := newBumpModel(t)
 	require.True(t, m.selectItem(selection.FocusCategory, "v012"))
 	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "gn next version")
-	require.True(t, m.selectTaskByID("u"))
+	require.True(t, m.selectTaskByID("a"))
 	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "gn next version")
+	require.True(t, m.selectTaskByID("nix"))
+	assert.NotContains(t, ansi.Strip(m.renderShortcutBar()), "gn next version")
 	require.True(t, m.selectItem(selection.FocusCategory, "mkt"))
 	assert.NotContains(t, ansi.Strip(m.renderShortcutBar()), "gn next version")
 }

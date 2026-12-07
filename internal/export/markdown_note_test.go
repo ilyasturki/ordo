@@ -31,7 +31,7 @@ func TestImportNotes(t *testing.T) {
 		"- [ ] before",
 		"    > quoted in the details",
 		">ask Sam first",
-		"  - [ ] not a subtask of the note",
+		"  - [ ] under the note",
 		">",
 		"> second",
 	}, "\n")
@@ -44,7 +44,7 @@ func TestImportNotes(t *testing.T) {
 	assert.True(t, tasks[1].IsNote())
 	assert.Equal(t, "ask Sam first", tasks[1].Title)
 	assert.Empty(t, tasks[1].Status)
-	assert.Empty(t, tasks[2].ParentID, "a note parents nothing")
+	assert.Equal(t, tasks[1].ID, tasks[2].ParentID, "a note holds the rows indented under it")
 	assert.True(t, tasks[3].IsNote(), "an empty quote line is dropped")
 	assert.Equal(t, "second", tasks[3].Title)
 }

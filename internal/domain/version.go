@@ -117,8 +117,8 @@ func formatLike(orig string, n int) string {
 }
 
 // SteppedCategoryNames step a name's trailing number up and down to the first one no category
-// under parentID in cats carries; down stops at 0, and either is empty when there is none.
-func SteppedCategoryNames(cats []Category, parentID, name string) (up, down string) {
+// in cats carries; down stops at 0, and either is empty when there is none.
+func SteppedCategoryNames(cats []Category, name string) (up, down string) {
 	digits := trailingNumber.FindString(name)
 	if digits == "" {
 		return "", ""
@@ -130,7 +130,7 @@ func SteppedCategoryNames(cats []Category, parentID, name string) (up, down stri
 	stem := name[:len(name)-len(digits)]
 	free := func(k int) (string, bool) {
 		candidate := stem + formatLike(digits, k)
-		return candidate, CategoryNameConflict(cats, parentID, candidate, -1) < 0
+		return candidate, CategoryNameConflict(cats, candidate, -1) < 0
 	}
 	for k := n + 1; up == ""; k++ {
 		if c, ok := free(k); ok {

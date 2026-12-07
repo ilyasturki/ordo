@@ -100,7 +100,7 @@ func (m model) taskInfoLines(catIdx, taskIdx int) []string {
 		fmt.Sprintf("Status:   %s", formatStatusLabel(task.Status)),
 		fmt.Sprintf("Priority: %s", formatPriorityLabel(task.Priority)),
 		fmt.Sprintf("Tag:      %s", formatTagInfo(task)),
-		fmt.Sprintf("Category: %s", m.infoValue(m.project.CategoryPath(catIdx))),
+		fmt.Sprintf("Category: %s", m.infoValue(m.project.Categories[catIdx].Name)),
 	)
 	if parent := domain.ParentIndex(category.Tasks, taskIdx); parent >= 0 {
 		lines = append(lines, fmt.Sprintf("Parent:   %s", m.infoValue(category.Tasks[parent].Title)))
@@ -184,7 +184,7 @@ func (m model) noteInfoLines(catIdx, taskIdx int) []string {
 		lines = append(lines, line)
 	}
 	return append(lines,
-		fmt.Sprintf("Category: %s", m.infoValue(m.project.CategoryPath(catIdx))),
+		fmt.Sprintf("Category: %s", m.infoValue(m.project.Categories[catIdx].Name)),
 		fmt.Sprintf("Tag:      %s", formatTagInfo(note)),
 		"",
 		fmt.Sprintf("Created:  %s", FormatDateWithRelative(note.CreatedAt)),
@@ -207,7 +207,7 @@ func (m model) separatorInfoLines(catIdx, taskIdx int) []string {
 		ui.DialogTitleStyle.Render("Separator Info"),
 		"",
 		fmt.Sprintf("Label:    %s", label),
-		fmt.Sprintf("Category: %s", m.infoValue(m.project.CategoryPath(catIdx))),
+		fmt.Sprintf("Category: %s", m.infoValue(m.project.Categories[catIdx].Name)),
 		fmt.Sprintf("Tag:      %s", formatTagInfo(sep)),
 		"",
 		fmt.Sprintf("Created:  %s", FormatDateWithRelative(sep.CreatedAt)),
@@ -217,18 +217,12 @@ func (m model) separatorInfoLines(catIdx, taskIdx int) []string {
 
 func (m model) categoryInfoLines(catIdx int) []string {
 	category := m.project.Categories[catIdx]
-	counts := m.project.TreeStatusCounts(catIdx)
+	counts := category.StatusCounts()
 
 	lines := []string{
 		ui.DialogTitleStyle.Render("Category Info"),
 		"",
 		fmt.Sprintf("Name:     %s", category.Name),
-	}
-	if parent := domain.ParentIndex(m.project.Categories, catIdx); parent >= 0 {
-		lines = append(lines, fmt.Sprintf("Parent:   %s", m.infoValue(m.project.Categories[parent].Name)))
-	}
-	if subs := domain.ChildCount(m.project.Categories, catIdx); subs > 0 {
-		lines = append(lines, fmt.Sprintf("Sub-categories: %d", subs))
 	}
 	lines = append(lines,
 		fmt.Sprintf("Created:  %s", FormatDateWithRelative(category.CreatedAt)),
@@ -240,7 +234,7 @@ func (m model) categoryInfoLines(catIdx int) []string {
 
 	lines = append(lines,
 		"",
-		fmt.Sprintf("Total Tasks: %d", m.project.TreeTaskCount(catIdx)),
+		fmt.Sprintf("Total Tasks: %d", category.TaskCount()),
 		"",
 	)
 	lines = append(lines, statusBreakdownLines(counts)...)

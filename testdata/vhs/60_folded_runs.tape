@@ -51,10 +51,10 @@ Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/60_shelf_unfold_one.png"
 Sleep 300ms
 
-# Folded sub-categories stack at their indent under an open parent.
+# The fixture's sub-categories open as notes holding their rows, under the open version.
 Type "G"
 Sleep 400ms
-Screenshot "/tmp/ordo-vt/vhs-out/60_shelf_subcategories.png"
+Screenshot "/tmp/ordo-vt/vhs-out/60_shelf_notes.png"
 Sleep 300ms
 
 Hide

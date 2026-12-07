@@ -22,9 +22,7 @@ func bumpProject() domain.Project {
 			{ID: "v012", Name: "v0.1.2"},
 			{ID: "mkt", Name: "MARKETING + SEO", Tasks: []domain.Task{{ID: "nix", Title: "update nixpkgs to 26.05", Status: domain.StatusTodo}}},
 			{ID: "v100", Name: "v1.0.0"},
-			{ID: "ui", Name: "ui", ParentID: "v100", Tasks: []domain.Task{{ID: "u", Title: "Theme", Status: domain.StatusTodo}}},
 			{ID: "fut", Name: "FUTURE"},
-			{ID: "v020", Name: "v0.2.0", ParentID: "fut", Tasks: []domain.Task{{ID: "f", Title: "Later", Status: domain.StatusTodo}}},
 		},
 	}
 }
@@ -100,27 +98,6 @@ func TestBumpFromATaskActsOnItsCategory(t *testing.T) {
 	m = pressSweep(m, "ctrl+x")
 	assert.Equal(t, "v0.0.0", categoryName(m, "v001"))
 	assert.Equal(t, "Old", m.project.Categories[0].Tasks[0].Title)
-}
-
-func TestBumpFromASubCategoryWithoutAVersionActsOnItsParent(t *testing.T) {
-	m := newBumpModel(t)
-	selectRow(t, m, selection.FocusTask, "u")
-	m = pressSweep(m, "g", "m")
-	assert.Equal(t, "v1.1.0", categoryName(m, "v100"))
-	assert.Equal(t, "ui", categoryName(m, "ui"))
-
-	selectRow(t, m, selection.FocusCategory, "ui")
-	m = pressSweep(m, "ctrl+a")
-	assert.Equal(t, "No version in this name", m.ui.Screen.StatusMsg, "a header is its own target")
-	assert.Equal(t, "v1.1.0", categoryName(m, "v100"))
-}
-
-func TestBumpASubCategoryVersion(t *testing.T) {
-	m := newBumpModel(t)
-	selectRow(t, m, selection.FocusTask, "f")
-	m = pressSweep(m, "ctrl+a")
-	assert.Equal(t, "v0.2.1", categoryName(m, "v020"))
-	assert.Equal(t, "FUTURE", categoryName(m, "fut"))
 }
 
 func TestBumpWithoutAVersionLeavesTaskTitlesAlone(t *testing.T) {

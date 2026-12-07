@@ -45,18 +45,20 @@ func shownIDs(p domain.Project, f FilterState) []string {
 	return out
 }
 
-func TestLinesFollowTheirSectionUnderTheFilter(t *testing.T) {
+func TestNotesStayAndSeparatorsAlwaysShowUnderTheFilter(t *testing.T) {
 	cases := []struct {
 		name  string
 		set   func(p *domain.Project, f *FilterState)
 		shown []string
 	}{
-		{"status", func(_ *domain.Project, f *FilterState) { f.statuses[domain.StatusTodo] = true },
-			[]string{"t1", "s1", "s2", "t3", "n2", "s4", "s3", "t4"}},
+		{"a status keeps the notes", func(_ *domain.Project, f *FilterState) { f.statuses[domain.StatusTodo] = true },
+			[]string{"t1", "s1", "n1", "s2", "t3", "n2", "s4", "s3", "t4"}},
 		{"another status", func(_ *domain.Project, f *FilterState) { f.statuses[domain.StatusCompleted] = true },
-			[]string{"s1", "n1", "t2", "s2", "s4", "s3"}},
-		{"priority matches no line by itself", func(_ *domain.Project, f *FilterState) { f.priorities[domain.PriorityHigh] = true },
-			[]string{"s1", "s2", "s4", "s3"}},
+			[]string{"s1", "n1", "t2", "s2", "n2", "s4", "s3"}},
+		{"a priority no task has leaves the notes", func(_ *domain.Project, f *FilterState) { f.priorities[domain.PriorityHigh] = true },
+			[]string{"s1", "n1", "s2", "n2", "s4", "s3"}},
+		{"a tag hides a note without it", func(_ *domain.Project, f *FilterState) { f.tags[domain.TagBlue] = true },
+			[]string{"s1", "t2", "s2", "s4", "s3"}},
 		{"a line's own tag", func(p *domain.Project, f *FilterState) {
 			f.tags[domain.TagGreen] = true
 			p.Categories[0].Tasks[7].TagColor = domain.TagGreen
@@ -67,8 +69,8 @@ func TestLinesFollowTheirSectionUnderTheFilter(t *testing.T) {
 			f.tags[domain.TagGreen] = true
 			p.Categories[0].Tasks[7].TagColor = domain.TagGreen
 		}, []string{"s1", "s2", "s4", "s3"}},
-		{"untagged matches no line by itself", func(_ *domain.Project, f *FilterState) { f.tags[""] = true },
-			[]string{"t1", "s1", "s2", "t3", "n2", "s4", "s3", "t4"}},
+		{"untagged takes the untagged notes", func(_ *domain.Project, f *FilterState) { f.tags[""] = true },
+			[]string{"t1", "s1", "n1", "s2", "t3", "n2", "s4", "s3", "t4"}},
 		{"a category alone keeps all its lines", func(_ *domain.Project, f *FilterState) { f.categories["c1"] = true },
 			[]string{"t1", "s1", "n1", "t2", "s2", "t3", "n2", "s4"}},
 		{"a tagged line outside the kept category", func(p *domain.Project, f *FilterState) {
@@ -81,7 +83,7 @@ func TestLinesFollowTheirSectionUnderTheFilter(t *testing.T) {
 		{"a section and a status", func(_ *domain.Project, f *FilterState) {
 			f.sections["s1"] = true
 			f.statuses[domain.StatusTodo] = true
-		}, []string{"s1", "s2", "s4", "s3"}},
+		}, []string{"s1", "n1", "s2", "s4", "s3"}},
 		{"a category's own filter leaves the others whole", func(_ *domain.Project, f *FilterState) {
 			f.own = map[string]filterLists{"c2": {statuses: map[string]bool{domain.StatusCompleted: true}}}
 		}, []string{"t1", "s1", "n1", "t2", "s2", "t3", "n2", "s4", "s3"}},
@@ -115,9 +117,9 @@ func TestASeparatorCountsWhatItsSectionHides(t *testing.T) {
 	m := newTestModel(t, sectionsProject())
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.rebuildPositions()
-	assert.Equal(t, []string{"project:", "category:c1", "task:t1", "separator:s1", "separator:s2", "task:t3", "separator:n2", "separator:s4", "hidden:c1", "category:c2", "separator:s3", "task:t4"}, rowIDs(m))
+	assert.Equal(t, []string{"project:", "category:c1", "task:t1", "separator:s1", "separator:n1", "separator:s2", "task:t3", "separator:n2", "separator:s4", "hidden:c1", "category:c2", "separator:s3", "task:t4"}, rowIDs(m))
 	cat := m.project.Categories[0]
-	assert.Equal(t, 1, sectionHidden(cat, &m.ui.Filter, 1), "a task, not its note")
+	assert.Equal(t, 1, sectionHidden(cat, &m.ui.Filter, 1), "the task its note stays beside")
 	assert.Equal(t, 0, sectionHidden(cat, &m.ui.Filter, 7), "an empty section")
 	assert.Equal(t, 1, hiddenByFilter(cat, &m.ui.Filter))
 	lines := screen(m)

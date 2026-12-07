@@ -341,6 +341,6 @@ class ImagesTest {
         .protocol(Protocol.HTTP_1_1)
         .code(code)
         .message(message)
-        .body("""{"error":"$message","protocol":1}""".toResponseBody("application/json".toMediaType()))
+        .body("""{"error":"$message","protocol":2}""".toResponseBody("application/json".toMediaType()))
         .build()
 }

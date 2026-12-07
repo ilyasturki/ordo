@@ -30,7 +30,7 @@ func categoryOrder(p *domain.Project) []string {
 func TestCreateCategory(t *testing.T) {
 	p := projectWithCategories()
 
-	got, err := operations.CreateCategory(p, "", "Feature")
+	got, err := operations.CreateCategory(p, "Feature")
 	if err != nil {
 		t.Fatalf("CreateCategory: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestCreateCategory(t *testing.T) {
 func TestCreateCategory_DuplicateCaseInsensitive(t *testing.T) {
 	p := projectWithCategories("Feature")
 
-	_, err := operations.CreateCategory(p, "", "feature")
+	_, err := operations.CreateCategory(p, "feature")
 	if !errors.Is(err, domain.ErrDuplicateCategoryName) {
 		t.Fatalf("err = %v, want ErrDuplicateCategoryName", err)
 	}
@@ -54,7 +54,7 @@ func TestCreateCategory_DuplicateCaseInsensitive(t *testing.T) {
 func TestCreateCategory_EmptyRejected(t *testing.T) {
 	p := projectWithCategories()
 
-	_, err := operations.CreateCategory(p, "", "   ")
+	_, err := operations.CreateCategory(p, "   ")
 	if !errors.Is(err, operations.ErrNameRequired) {
 		t.Fatalf("err = %v, want ErrNameRequired", err)
 	}
@@ -126,14 +126,12 @@ func categoryIDs(p *domain.Project) []string {
 	return ids
 }
 
-// placeBoard is a [a1, a2, a3], b [b1], c, with a sub-category under each of a and b.
+// placeBoard is a, b, c.
 func placeBoard(t *testing.T) *domain.Project {
 	t.Helper()
 	p := &domain.Project{ID: "p1", Name: "Test"}
-	for _, c := range []struct{ id, parent string }{
-		{"a", ""}, {"a1", "a"}, {"a2", "a"}, {"a3", "a"}, {"b", ""}, {"b1", "b"}, {"c", ""},
-	} {
-		if _, err := operations.Apply(p, operations.Op{Action: "category.add", New: c.id, Parent: c.parent, Title: c.id}); err != nil {
+	for _, id := range []string{"a", "b", "c"} {
+		if _, err := operations.Apply(p, operations.Op{Action: "category.add", New: id, Title: id}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -146,17 +144,10 @@ func TestPlaceCategory(t *testing.T) {
 		cat, dest string
 		want      []string
 	}{
-		{"a block up, its sub-categories along", "b", "a", []string{"b", "b1", "a", "a1", "a2", "a3", "c"}},
-		{"a block down", "a", "c", []string{"b", "b1", "a", "a1", "a2", "a3", "c"}},
-		{"a block last", "a", "", []string{"b", "b1", "c", "a", "a1", "a2", "a3"}},
-		{"a sub-category up", "a3", "a1", []string{"a", "a3", "a1", "a2", "b", "b1", "c"}},
-		{"a sub-category down", "a1", "a3", []string{"a", "a2", "a1", "a3", "b", "b1", "c"}},
-		{"a sub-category last among its siblings", "a1", "", []string{"a", "a2", "a3", "a1", "b", "b1", "c"}},
-		{"a before that is gone lands it last", "a", "gone", []string{"b", "b1", "c", "a", "a1", "a2", "a3"}},
-		{"a before one level down lands it last", "b", "a2", []string{"a", "a1", "a2", "a3", "c", "b", "b1"}},
-		{"a sub-category's before under another parent", "a1", "b1", []string{"a", "a2", "a3", "a1", "b", "b1", "c"}},
-		{"a sub-category's before one level up", "a1", "c", []string{"a", "a2", "a3", "a1", "b", "b1", "c"}},
-		{"a before among its own sub-categories", "a", "a1", []string{"b", "b1", "c", "a", "a1", "a2", "a3"}},
+		{"up", "b", "a", []string{"b", "a", "c"}},
+		{"down", "a", "c", []string{"b", "a", "c"}},
+		{"last", "a", "", []string{"b", "c", "a"}},
+		{"a before that is gone lands it last", "a", "gone", []string{"b", "c", "a"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := placeBoard(t)
@@ -170,18 +161,13 @@ func TestPlaceCategory(t *testing.T) {
 			if got := categoryIDs(p); !slices.Equal(got, tc.want) {
 				t.Fatalf("order = %v, want %v", got, tc.want)
 			}
-			for _, c := range p.Categories {
-				if want := map[string]string{"a1": "a", "a2": "a", "a3": "a", "b1": "b"}[c.ID]; c.ParentID != want {
-					t.Fatalf("%s now sits under %q, want %q", c.ID, c.ParentID, want)
-				}
-			}
 		})
 	}
 }
 
 func TestPlaceCategoryWhereItAlreadyIsChangesNothing(t *testing.T) {
 	for _, tc := range []struct{ cat, dest string }{
-		{"a", "b"}, {"a1", "a2"}, {"c", ""}, {"a3", ""}, {"b1", "gone"}, {"b", "b"},
+		{"a", "b"}, {"c", ""}, {"c", "gone"}, {"b", "b"},
 	} {
 		p := placeBoard(t)
 		before := operations.Clone(*p)
@@ -207,7 +193,7 @@ func TestPlacingACategoryOnAChangedFile(t *testing.T) {
 	if _, err := operations.Apply(p, place); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := categoryIDs(p), []string{"c", "a", "a1", "a2", "a3"}; !slices.Equal(got, want) {
+	if got, want := categoryIDs(p), []string{"c", "a"}; !slices.Equal(got, want) {
 		t.Fatalf("order = %v, want %v", got, want)
 	}
 	if _, err := operations.Apply(p, operations.Op{Action: "category.add", New: "n", Title: "n"}); err != nil {
@@ -216,7 +202,7 @@ func TestPlacingACategoryOnAChangedFile(t *testing.T) {
 	if _, err := operations.Apply(p, operations.Op{Action: "category.place", Cat: "c", Before: "n"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := categoryIDs(p), []string{"a", "a1", "a2", "a3", "c", "n"}; !slices.Equal(got, want) {
+	if got, want := categoryIDs(p), []string{"a", "c", "n"}; !slices.Equal(got, want) {
 		t.Fatalf("beside a category added since: order = %v, want %v", got, want)
 	}
 	_, err := operations.Apply(p, operations.Op{Action: "category.place", Cat: "b", Before: "c"})

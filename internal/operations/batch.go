@@ -162,7 +162,7 @@ func SetTags(p *domain.Project, ids []string, color string) (int, error) {
 }
 
 // SetKinds turns every task among ids into a note (kind "note") or every note into a todo task
-// (kind ""), refusing them all when one task nests; separators stay and descriptions carry over.
+// (kind ""); separators stay, and descriptions and the rows under each carry over.
 func SetKinds(p *domain.Project, ids []string, kind string) (int, error) {
 	if kind != "" && kind != domain.KindNote {
 		return 0, ErrInvalidKind
@@ -176,13 +176,6 @@ func SetKinds(p *domain.Project, ids []string, kind string) (int, error) {
 	if len(rows) == 0 {
 		return 0, ErrNoChange
 	}
-	if kind == domain.KindNote {
-		for _, t := range rows {
-			if err := noteRefusal(p, *t); err != nil {
-				return 0, err
-			}
-		}
-	}
 	for _, t := range rows {
 		t.Kind, t.Status, t.Priority, t.CompletionDate = kind, "", "", ""
 		if kind == "" {
@@ -191,20 +184,6 @@ func SetKinds(p *domain.Project, ids []string, kind string) (int, error) {
 		t.UpdatedAt = domain.NowTimestamp()
 	}
 	return len(rows), nil
-}
-
-func noteRefusal(p *domain.Project, t domain.Task) error {
-	switch {
-	case t.ParentID != "":
-		return refuse("%s is a subtask, and a note doesn't nest: un-nest it first", quote(t.Title))
-	}
-	ci, _, _ := LocateTask(p, t.ID)
-	for _, c := range p.Categories[ci].Tasks {
-		if c.ParentID == t.ID {
-			return refuse("%s has subtasks, and a note doesn't nest", quote(t.Title))
-		}
-	}
-	return nil
 }
 
 // JoinDescription appends text as a new line of a description.

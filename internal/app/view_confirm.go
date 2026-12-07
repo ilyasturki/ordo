@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/ilyasturki/ordo/internal/app/selection"
-	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/ui"
 )
 
@@ -56,19 +55,19 @@ func (m model) confirmDeleteSelectionTitle() (title, keep string) {
 		return "", ""
 	}
 	children := m.deletedChildren(position)
-	if position.Kind == selection.FocusTask {
+	if position.Kind == selection.FocusTask || position.Kind == selection.FocusSeparator {
 		task := m.project.Categories[position.CategoryIndex].Tasks[position.TaskIndex]
 		if children > 0 {
-			return fmt.Sprintf("Delete task %q and its %d subtask%s?", truncateText(task.Title, 30), children, plural(children, "", "s")), "Keep subtasks"
+			kind := "task"
+			if task.IsNote() {
+				kind = "note"
+			}
+			return fmt.Sprintf("Delete %s %q and the %d row%s under it?", kind, truncateText(task.Title, 30), children, plural(children, "", "s")), "Keep its rows"
 		}
 		return fmt.Sprintf("Delete task %q?", truncateText(task.Title, 30)), ""
 	}
 	cat := m.project.Categories[position.CategoryIndex]
-	tasks := m.project.TreeTaskCount(position.CategoryIndex)
-	if children > 0 {
-		return fmt.Sprintf("Delete category %q, its %d sub-categor%s and %d tasks?", truncateText(cat.Name, 30), children, plural(children, "y", "ies"), tasks), "Keep sub-categories"
-	}
-	return fmt.Sprintf("Delete category %q and %d tasks?", truncateText(cat.Name, 30), tasks), ""
+	return fmt.Sprintf("Delete category %q and %d tasks?", truncateText(cat.Name, 30), cat.TaskCount()), ""
 }
 
 func (m model) confirmDeleteVisualRangeTitle() string {
@@ -78,22 +77,14 @@ func (m model) confirmDeleteVisualRangeTitle() string {
 		for _, id := range m.ui.ConfirmDelete.CategoryIDs {
 			drop[id] = true
 		}
-		cats, subs, tasks := 0, 0, 0
+		cats, tasks := 0, 0
 		for _, c := range m.project.Categories {
-			if !drop[c.ID] {
-				continue
-			}
-			if drop[c.ParentID] {
-				subs++
-			} else {
+			if drop[c.ID] {
 				cats++
+				tasks += c.TaskCount()
 			}
-			tasks += c.TaskCount()
 		}
 		message = fmt.Sprintf("Delete %d categor%s and %d task(s)?", cats, plural(cats, "y", "ies"), tasks)
-		if subs > 0 {
-			message = fmt.Sprintf("Delete %d categor%s, %d sub-categor%s and %d task(s)?", cats, plural(cats, "y", "ies"), subs, plural(subs, "y", "ies"), tasks)
-		}
 	} else {
 		drop := make(map[string]bool)
 		for _, id := range m.ui.ConfirmDelete.TaskIDs {
@@ -115,7 +106,7 @@ func (m model) confirmDeleteVisualRangeTitle() string {
 		}
 		message = "Delete " + rowCountLabel(tasks, separators, notes) + "?"
 		if subtasks > 0 {
-			message = fmt.Sprintf("Delete %d task(s) and %d subtask(s)?", tasks, subtasks)
+			message = fmt.Sprintf("Delete %d task(s) and the %d under them?", tasks, subtasks)
 		}
 	}
 	return message
@@ -131,24 +122,16 @@ func (m model) mergeLines() []string {
 	src := m.project.Categories[srcIdx]
 	srcName := truncateText(src.Name, 30)
 	moved := "Its " + rowsLabel(src.Tasks) + " move"
-	subs := domain.ChildCount(m.project.Categories, srcIdx)
 	switch {
 	case m.ui.Edit.isAdding:
 		return []string{fmt.Sprintf("The new category is dropped and the cursor moves to %q.", target)}
-	case len(src.Tasks) == 0 && subs == 0:
+	case len(src.Tasks) == 0:
 		return []string{fmt.Sprintf("%q is empty, so it is deleted.", srcName)}
 	}
-	var lines []string
-	its := "Its"
-	if len(src.Tasks) > 0 {
-		lines = append(lines, fmt.Sprintf("%s to the end of %q under a %q separator,", moved, target, srcName))
-		its = "its"
+	return []string{
+		fmt.Sprintf("%s to the end of %q under a %q separator,", moved, target, srcName),
+		"then the category is deleted. u undoes it.",
 	}
-	if subs > 0 {
-		lines = append(lines, fmt.Sprintf("%s %d sub-categor%s %s %q's, same names merging,",
-			its, subs, plural(subs, "y", "ies"), plural(subs, "joins", "join"), target))
-	}
-	return append(lines, "then the category is deleted. u undoes it.")
 }
 
 func (m model) confirmDeleteProjectTitle() string {

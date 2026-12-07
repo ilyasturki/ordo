@@ -153,11 +153,6 @@ func (m *model) itemAnchors(kind selection.FocusKind, id string) []itemRef {
 	case selection.FocusHidden:
 		return append(refs, m.itemAnchors(selection.FocusCategory, id)...)
 	case selection.FocusCategory:
-		if ci, err := m.project.FindCategoryByID(id); err == nil {
-			if parent := domain.ParentIndex(m.project.Categories, ci); parent >= 0 {
-				refs = append(refs, itemRef{selection.FocusCategory, m.project.Categories[parent].ID})
-			}
-		}
 		return refs
 	case selection.FocusDescription:
 		refs = append(refs, itemRef{selection.FocusTask, id}, itemRef{selection.FocusSeparator, id})
@@ -167,8 +162,12 @@ func (m *model) itemAnchors(kind selection.FocusKind, id string) []itemRef {
 		return refs
 	}
 	cat := m.project.Categories[ci]
-	if parent := domain.ParentIndex(cat.Tasks, ti); parent >= 0 {
-		refs = append(refs, itemRef{selection.FocusTask, cat.Tasks[parent].ID})
+	for parent := domain.ParentIndex(cat.Tasks, ti); parent >= 0; parent = domain.ParentIndex(cat.Tasks, parent) {
+		parentKind := selection.FocusTask
+		if !cat.Tasks[parent].IsTask() {
+			parentKind = selection.FocusSeparator
+		}
+		refs = append(refs, itemRef{parentKind, cat.Tasks[parent].ID})
 	}
 	return append(refs, m.itemAnchors(selection.FocusCategory, cat.ID)...)
 }

@@ -78,14 +78,6 @@ func completeProjectThenGroup(cmd *cobra.Command, args []string, toComplete stri
 }
 
 func completeTasks(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-	return completeTaskIDs(false)
-}
-
-func completeParentTasks(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-	return completeTaskIDs(true)
-}
-
-func completeTaskIDs(topLevel bool) ([]string, cobra.ShellCompDirective) {
 	project, err := completionProject()
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveError
@@ -93,7 +85,7 @@ func completeTaskIDs(topLevel bool) ([]string, cobra.ShellCompDirective) {
 	var completions []string
 	for _, cat := range project.Categories {
 		for _, task := range cat.Tasks {
-			if !task.IsTask() || (topLevel && task.ParentID != "") {
+			if !task.IsTask() {
 				continue
 			}
 			completions = append(completions, task.ID)
@@ -102,25 +94,30 @@ func completeTaskIDs(topLevel bool) ([]string, cobra.ShellCompDirective) {
 	return completions, cobra.ShellCompDirectiveNoFileComp
 }
 
-func completeCategories(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-	return completeCategoryPaths(false)
-}
-
-func completeParentCategories(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-	return completeCategoryPaths(true)
-}
-
-func completeCategoryPaths(topLevel bool) ([]string, cobra.ShellCompDirective) {
+func completeParents(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	project, err := completionProject()
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveError
 	}
 	var completions []string
-	for i, cat := range project.Categories {
-		if topLevel && cat.ParentID != "" {
-			continue
+	for _, cat := range project.Categories {
+		for _, row := range cat.Tasks {
+			if row.Nests() {
+				completions = append(completions, row.ID)
+			}
 		}
-		completions = append(completions, cliPath(project, i))
+	}
+	return completions, cobra.ShellCompDirectiveNoFileComp
+}
+
+func completeCategories(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	project, err := completionProject()
+	if err != nil {
+		return nil, cobra.ShellCompDirectiveError
+	}
+	var completions []string
+	for _, cat := range project.Categories {
+		completions = append(completions, cat.Name)
 	}
 	return completions, cobra.ShellCompDirectiveNoFileComp
 }
