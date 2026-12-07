@@ -153,7 +153,7 @@ class Store(
         earlier?.let { throw IOException("The phone's copy didn't save", it) }
     }
 
-    private fun settle() {
+    internal fun settle() {
         writer.submit {}.get()
         raise()
     }

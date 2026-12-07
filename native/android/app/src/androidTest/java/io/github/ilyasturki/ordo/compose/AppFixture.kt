@@ -49,6 +49,7 @@ abstract class AppFixture(private val names: List<String> = listOf("Ordo"), comp
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private lateinit var scenario: ActivityScenario<MainActivity>
+    private lateinit var store: Store
     protected lateinit var engine: SyncEngine
 
     // Made on the engine's lane at boot.
@@ -60,8 +61,11 @@ abstract class AppFixture(private val names: List<String> = listOf("Ordo"), comp
     fun setUp() {
         val ins = InstrumentationRegistry.getInstrumentation()
         val raw = ins.context.assets.open(seed).bufferedReader().use { it.readText() }
-        ins.targetContext.cacheDir.listFiles { f -> f.name.startsWith("ui-") }?.forEach { it.deleteRecursively() }
-        val store = Store(File(ins.targetContext.cacheDir, "ui-${System.nanoTime()}"))
+        // The last test's files stay: an edit it started on the app's scope can still be saving them.
+        ins.targetContext.filesDir.listFiles { f -> f.name.startsWith("ui-") && f != last }?.forEach { it.deleteRecursively() }
+        val dir = File(ins.targetContext.filesDir, "ui-${System.nanoTime()}")
+        last = dir
+        store = Store(dir)
         store.saveSession(Session("http://127.0.0.1:9", "token"))
         names.forEachIndexed { i, name ->
             val id = if (i == 0) PID else "$PID-$i"
@@ -76,7 +80,6 @@ abstract class AppFixture(private val names: List<String> = listOf("Ordo"), comp
         scenario = ActivityScenario.launch(MainActivity::class.java)
     }
 
-    // The next test's setUp deletes the files: this one's screens may still be writing until they are gone.
     @After
     fun tearDown() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -85,6 +88,11 @@ abstract class AppFixture(private val names: List<String> = listOf("Ordo"), comp
         }
         scenario.close()
         runBlocking { scope.coroutineContext.job.cancelAndJoin() }
+        store.settle()
+    }
+
+    private companion object {
+        var last: File? = null
     }
 
     // A rotation: the activity goes and comes back with what it saved.
