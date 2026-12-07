@@ -12,7 +12,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/ilyasturki/ordo/internal/app/components"
-	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/attachments"
 	"github.com/ilyasturki/ordo/internal/domain"
 )
@@ -66,7 +65,7 @@ func openURL(link components.Link) tea.Cmd {
 
 func (m *model) openLinksForSelected() tea.Cmd {
 	pos, ok := m.selectedPosition()
-	if !ok || (pos.Kind != selection.FocusTask && pos.Kind != selection.FocusDescription) {
+	if !ok || !m.holdsDescription(pos) {
 		return nil
 	}
 	links := m.taskLinks(m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex])

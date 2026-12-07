@@ -171,13 +171,7 @@ func (m *model) cancelDescriptionEdit() {
 	// If we opened the editor for a task that had no description, the
 	// FocusDescription row may not exist; restore selection to the parent task.
 	if wasCreating && taskID != "" {
-		m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-			if p.Kind != selection.FocusTask || p.CategoryIndex < 0 || p.CategoryIndex >= len(m.project.Categories) {
-				return false
-			}
-			c := m.project.Categories[p.CategoryIndex]
-			return p.TaskIndex >= 0 && p.TaskIndex < len(c.Tasks) && c.Tasks[p.TaskIndex].ID == taskID
-		})
+		m.selectRowOf(taskID)
 	}
 }
 
@@ -231,15 +225,16 @@ func (m *model) finishDescriptionEdit() {
 			return p.TaskIndex >= 0 && p.TaskIndex < len(c.Tasks) && c.Tasks[p.TaskIndex].ID == taskID
 		})
 	} else {
-		m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-			if p.Kind != selection.FocusTask || p.CategoryIndex < 0 || p.CategoryIndex >= len(m.project.Categories) {
-				return false
-			}
-			c := m.project.Categories[p.CategoryIndex]
-			return p.TaskIndex >= 0 && p.TaskIndex < len(c.Tasks) && c.Tasks[p.TaskIndex].ID == taskID
-		})
+		m.selectRowOf(taskID)
 	}
 	m.ensureVisible()
+}
+
+// selectRowOf puts the cursor on the row of the task or note id, not on its description.
+func (m *model) selectRowOf(id string) {
+	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
+		return (p.Kind == selection.FocusTask || p.Kind == selection.FocusSeparator) && p.ID == id
+	})
 }
 
 func (m model) descriptionEditView() string {

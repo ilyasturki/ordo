@@ -16,9 +16,9 @@ import (
 	"github.com/ilyasturki/ordo/internal/operations"
 )
 
-// editOrFocusDescription is the shift+enter handler. From a task with a
-// description, it jumps the selection to the description row. From a task
-// without one, it opens the external editor to create the description. From
+// editOrFocusDescription is the shift+enter handler. From a task or a note with a
+// description, it jumps the selection to the description row. From one
+// without, it opens the editor to create the description. From
 // the description row itself it just opens the editor.
 func (m *model) editOrFocusDescription() tea.Cmd {
 	pos, ok := m.selectedPosition()
@@ -28,8 +28,11 @@ func (m *model) editOrFocusDescription() tea.Cmd {
 	switch pos.Kind {
 	case selection.FocusDescription:
 		return m.startDescriptionInlineEdit(pos.CategoryIndex, pos.TaskIndex)
-	case selection.FocusTask:
+	case selection.FocusTask, selection.FocusSeparator:
 		task := m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex]
+		if task.IsSeparator() {
+			return nil
+		}
 		if task.Description == "" {
 			return m.startDescriptionInlineEdit(pos.CategoryIndex, pos.TaskIndex)
 		}

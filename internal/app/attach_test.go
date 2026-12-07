@@ -14,6 +14,7 @@ import (
 	"github.com/ilyasturki/ordo/internal/app/modes"
 	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/attachments"
+	"github.com/ilyasturki/ordo/internal/domain"
 )
 
 var screenshotRef = regexp.MustCompile(`^!\[Screenshot \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\]\(attachments/[0-9a-f]{32}\.png\)$`)
@@ -71,6 +72,20 @@ func TestPaste_AttachesTheClipboardImageToTheFocusedTask(t *testing.T) {
 	assert.Len(t, storedFiles(t, store), 1, "undo never deletes the file")
 }
 
+func TestPaste_AttachesTheImageToAFocusedNote(t *testing.T) {
+	m, _ := newAttachModel(t)
+	m.project.Categories[0].Tasks = append(m.project.Categories[0].Tasks, domain.Task{ID: "n1", Kind: domain.KindNote, Title: "ask Sam"})
+	m.rebuildPositions()
+	selectRow(t, m, selection.FocusSeparator, "n1")
+	clipboardHolds(t, pngBytes(t, 8, 8))
+
+	runAll(t, m, m.paste())
+
+	note := m.project.Categories[0].Tasks[3]
+	assert.True(t, note.IsNote())
+	assert.Regexp(t, screenshotRef, note.Description)
+}
+
 func TestPaste_AppendsTheImageBelowTheDescription(t *testing.T) {
 	m, _ := newAttachModel(t)
 	m.project.Categories[0].Tasks[0].Description = "the overflow here:\n"
@@ -94,7 +109,7 @@ func TestPaste_AnImageNeedsATask(t *testing.T) {
 
 	runAll(t, m, m.paste())
 
-	assert.Equal(t, "Focus a task to attach an image", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Focus a task or a note to attach an image", m.ui.Screen.StatusMsg)
 	assert.Empty(t, storedFiles(t, store), "nothing stored for a refused image")
 	for _, task := range m.project.Categories[0].Tasks {
 		assert.Empty(t, task.Description)

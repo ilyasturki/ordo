@@ -70,7 +70,7 @@ func (m *model) appendTarget(fromEdit bool) (string, bool) {
 		return strings.TrimSpace(m.ui.Edit.input.Value()), true
 	}
 	pos, ok := m.selectedPosition()
-	if !ok || (pos.Kind != selection.FocusTask && pos.Kind != selection.FocusDescription) {
+	if !ok || !m.holdsDescription(pos) {
 		return "", false
 	}
 	return m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].Title, true
@@ -150,7 +150,7 @@ func (m *model) applyPasteInEditor(mode pasteMode, st PasteChooserState) {
 
 func (m *model) appendToFocusedDescription(text string, retiresCopy bool) {
 	pos, ok := m.selectedPosition()
-	if !ok || (pos.Kind != selection.FocusTask && pos.Kind != selection.FocusDescription) {
+	if !ok || !m.holdsDescription(pos) {
 		return
 	}
 	m.recordHistory()

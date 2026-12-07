@@ -647,6 +647,18 @@ func imageBadgeText(task domain.Task) string {
 	}
 }
 
+// NoteBadgesText is the plain text of the badges a note's last row carries, which every row of its text leaves room for.
+func NoteBadgesText(note domain.Task, descriptionExpanded bool) string {
+	r := TaskLineRenderer{descriptionExpanded: descriptionExpanded}
+	return imageBadgeText(note) + r.descriptionBadgeText(note.Description)
+}
+
+// RenderNoteBadges draws a note's badges behind its last row, rendered, then its description's first line where room is left.
+func (r *TaskLineRenderer) RenderNoteBadges(note domain.Task, rendered string, selected bool) string {
+	suffix := r.formatImageBadge(note, selected) + r.formatDescriptionBadge(note.Description, selected)
+	return suffix + r.descriptionPreview(note.Description, rendered+suffix, selected)
+}
+
 func (r *TaskLineRenderer) descriptionBadgeText(description string) string {
 	if description == "" || r.descriptionExpanded {
 		return ""

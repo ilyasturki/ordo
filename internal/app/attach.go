@@ -11,7 +11,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/attachments"
 	"github.com/ilyasturki/ordo/internal/clipboard"
 	"github.com/ilyasturki/ordo/internal/domain"
@@ -51,8 +50,8 @@ type imagesStoredMsg struct {
 // references them.
 func (m *model) attachImages(images []pendingImage, retiresCopy bool) tea.Cmd {
 	pos, ok := m.selectedPosition()
-	if !ok || (pos.Kind != selection.FocusTask && pos.Kind != selection.FocusDescription) {
-		m.ui.Screen.StatusMsg = "Focus a task to attach an image"
+	if !ok || !m.holdsDescription(pos) {
+		m.ui.Screen.StatusMsg = "Focus a task or a note to attach an image"
 		return nil
 	}
 	taskID := m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].ID

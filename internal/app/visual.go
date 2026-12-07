@@ -40,12 +40,12 @@ func matchesVisualDomain(k, visualKind selection.FocusKind) bool {
 // tags) act on whole tasks, so the pair counts once. A description whose
 // parent sits above the range still pulls that task in ("round up").
 // Separators pass through untouched.
-func visualRoundUpPositions(positions []selection.Position) []selection.Position {
+func visualRoundUpPositions(cats []domain.Category, positions []selection.Position) []selection.Position {
 	out := make([]selection.Position, 0, len(positions))
 	seen := make(map[[2]int]struct{}, len(positions))
 	for _, p := range positions {
 		if p.Kind == selection.FocusDescription {
-			p.Kind = selection.FocusTask
+			p.Kind = rowFocus(cats[p.CategoryIndex].Tasks[p.TaskIndex])
 		}
 		key := [2]int{p.CategoryIndex, p.TaskIndex}
 		if _, dup := seen[key]; dup {
@@ -392,6 +392,9 @@ func (m model) visualMarkdownText(selPositions []selection.Position, checkboxes 
 	for _, task := range m.visualTaskRows(selPositions) {
 		if !task.IsTask() {
 			lines = append(lines, export.LineMarkdown(task))
+			if described[task.ID] {
+				lines = append(lines, "  "+strings.ReplaceAll(absolute(task.Description), "\n", "\n  "))
+			}
 			continue
 		}
 		indent := ""
@@ -465,7 +468,7 @@ func (m model) visualCategoryText(selPositions []selection.Position, checkboxes 
 func (m model) visualTaskRows(selPositions []selection.Position) []domain.Task {
 	seen := make(map[string]bool)
 	var rows []domain.Task
-	for _, pos := range visualRoundUpPositions(selPositions) {
+	for _, pos := range visualRoundUpPositions(m.project.Categories, selPositions) {
 		var block []domain.Task
 		if pos.Kind == selection.FocusCategory {
 			block = m.foldedCategoryRows(pos.CategoryIndex)
@@ -533,7 +536,7 @@ func (m *model) visualCycleStatus(reverse bool) {
 	if m.ui.Visual.Kind != selection.FocusTask {
 		return
 	}
-	selPositions := visualTaskPositions(m.visualSelectedPositions())
+	selPositions := visualTaskPositions(m.project.Categories, m.visualSelectedPositions())
 	if len(selPositions) == 0 {
 		return
 	}
@@ -654,7 +657,7 @@ func (m *model) visualShift(dir int) {
 // for its task, for J/K and >/<; a folded category in range refuses on the status line.
 func (m *model) visualTaskIDs() []string {
 	var ids []string
-	for _, p := range visualRoundUpPositions(m.visualSelectedPositions()) {
+	for _, p := range visualRoundUpPositions(m.project.Categories, m.visualSelectedPositions()) {
 		if p.Kind == selection.FocusCategory {
 			m.ui.Screen.StatusMsg = "Can't: the selection holds a folded category"
 			return nil
@@ -700,7 +703,7 @@ func (m *model) selectTaskLevelRow(id string) {
 
 func (m *model) visualCut() tea.Cmd {
 	raw := m.visualSelectedPositions()
-	selPositions := visualRoundUpPositions(raw)
+	selPositions := visualRoundUpPositions(m.project.Categories, raw)
 	if len(selPositions) == 0 {
 		m.exitVisualMode()
 		return nil

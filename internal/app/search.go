@@ -198,12 +198,7 @@ func (m model) rowMatches(r selection.Position, query string) bool {
 	switch r.Kind {
 	case selection.FocusCategory:
 		return ui.Contains(cat.Name, query)
-	case selection.FocusSeparator:
-		if r.TaskIndex < 0 || r.TaskIndex >= len(cat.Tasks) {
-			return false
-		}
-		return ui.Contains(cat.Tasks[r.TaskIndex].Title, query)
-	case selection.FocusTask:
+	case selection.FocusTask, selection.FocusSeparator:
 		if r.TaskIndex < 0 || r.TaskIndex >= len(cat.Tasks) {
 			return false
 		}
@@ -233,7 +228,7 @@ func (m model) currentLogicalIndex(rows []selection.Position) int {
 	}
 	// An expanded task's description row exists only in the main list.
 	if pos.Kind == selection.FocusDescription {
-		pos.Kind = selection.FocusTask
+		pos.Kind = rowFocus(m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex])
 		return slices.Index(rows, pos)
 	}
 	return -1

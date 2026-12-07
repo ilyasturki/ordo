@@ -274,17 +274,8 @@ func rebuildPositions(categories []domain.Category, filter *FilterState, fold *F
 			if !shown[tIndex] {
 				continue
 			}
-			if !task.IsTask() {
-				positions = append(positions, selection.Position{
-					Kind:          selection.FocusSeparator,
-					CategoryIndex: cIndex,
-					TaskIndex:     tIndex,
-					ID:            task.ID,
-				})
-				continue
-			}
 			positions = append(positions, selection.Position{
-				Kind:          selection.FocusTask,
+				Kind:          rowFocus(task),
 				CategoryIndex: cIndex,
 				TaskIndex:     tIndex,
 				ID:            task.ID,
@@ -308,6 +299,25 @@ func rebuildPositions(categories []domain.Category, filter *FilterState, fold *F
 		}
 	}
 	return positions
+}
+
+// rowFocus is the kind of t's own row: a separator and a note draw as line rows.
+func rowFocus(t domain.Task) selection.FocusKind {
+	if t.IsTask() {
+		return selection.FocusTask
+	}
+	return selection.FocusSeparator
+}
+
+// holdsDescription reports whether pos is a task's or a note's row, or its description row.
+func (m *model) holdsDescription(pos selection.Position) bool {
+	switch pos.Kind {
+	case selection.FocusTask, selection.FocusDescription:
+		return true
+	case selection.FocusSeparator:
+		return m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].IsNote()
+	}
+	return false
 }
 
 func (m *model) rebuildPositions() {

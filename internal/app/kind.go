@@ -24,7 +24,7 @@ func (m *model) visualConvert() {
 		m.ui.Screen.StatusMsg = "c turns tasks into notes, not categories"
 		return
 	}
-	m.convertRows(positionIDs(m.project, visualTaskPositions(m.visualSelectedPositions())))
+	m.convertRows(positionIDs(m.project, visualTaskPositions(m.project.Categories, m.visualSelectedPositions())))
 }
 
 // convertRows turns ids into notes, or into tasks when the first row that isn't a separator is a note.

@@ -220,7 +220,8 @@ func (b *LayoutBuilder) countNoteLines(cat domain.Category, taskIdx int) int {
 	}
 	cut := b.taskCut != nil && b.taskCut(note)
 	column := noteTextColumn(note, b.statusDisplay, taskIndent(cat, taskIdx))
-	return ui.CountClamped(note.Title, noteTextWidth(b.width, column, cut), noteRows(b.limits, note))
+	badges := components.NoteBadgesText(note, b.expandDescriptions || b.limits.expands(note.ID))
+	return ui.CountClamped(note.Title, noteTextWidth(b.width, column, cut, badges), noteRows(b.limits, note))
 }
 
 func (b *LayoutBuilder) countCategoryLines(project *domain.Project, catIdx int) int {

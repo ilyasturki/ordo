@@ -93,7 +93,7 @@ func (m *model) startExternalEdit() tea.Cmd {
 		return nil
 	}
 	// Separators and the hidden row carry no editable body; the external editor is a no-op on them.
-	if pos.Kind == selection.FocusSeparator || hiddenRowKind(pos.Kind) {
+	if (pos.Kind == selection.FocusSeparator && !m.holdsDescription(pos)) || hiddenRowKind(pos.Kind) {
 		return nil
 	}
 
@@ -106,7 +106,7 @@ func (m *model) startExternalEdit() tea.Cmd {
 		content = formatCategoryForEdit(m.project.Categories[pos.CategoryIndex])
 	case selection.FocusTask:
 		content = formatTaskForEdit(m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex])
-	case selection.FocusDescription:
+	case selection.FocusDescription, selection.FocusSeparator:
 		// `e` from a description row edits the whole task externally
 		// (title + description), matching the user-facing intent.
 		content = formatTaskForEdit(m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex])
@@ -308,13 +308,17 @@ func (m *model) applyTaskEdit(content string) {
 		return
 	}
 
+	task := &m.project.Categories[catIdx].Tasks[taskIdx]
+	noun := "Task"
+	if task.IsNote() {
+		noun = "Note"
+	}
 	title, description := parseTaskEdit(content)
 	if title == "" {
-		m.ui.Screen.StatusMsg = "Task title cannot be empty"
+		m.ui.Screen.StatusMsg = noun + " title cannot be empty"
 		return
 	}
 
-	task := &m.project.Categories[catIdx].Tasks[taskIdx]
 	if title == task.Title && description == task.Description {
 		return
 	}
@@ -325,6 +329,6 @@ func (m *model) applyTaskEdit(content string) {
 	task.UpdatedAt = domain.NowTimestamp()
 	m.storeTaskUpdate()
 	if m.ui.Screen.StatusMsg == "" {
-		m.ui.Screen.StatusMsg = "Task updated"
+		m.ui.Screen.StatusMsg = noun + " updated"
 	}
 }

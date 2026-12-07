@@ -238,9 +238,9 @@ func (m *model) pasteTagOntoSelected() {
 // visualTaskPositions keeps the rows a tag marks. Description rows round up to
 // their parent task (deduped), so a task touched via both its row and its
 // description is tagged exactly once.
-func visualTaskPositions(positions []selection.Position) []selection.Position {
+func visualTaskPositions(cats []domain.Category, positions []selection.Position) []selection.Position {
 	var out []selection.Position
-	for _, p := range visualRoundUpPositions(positions) {
+	for _, p := range visualRoundUpPositions(cats, positions) {
 		if taggable(p.Kind) {
 			out = append(out, p)
 		}
@@ -259,7 +259,7 @@ func (m *model) visualPasteTag() {
 		m.exitVisualMode()
 		return
 	}
-	selPositions := visualTaskPositions(m.visualSelectedPositions())
+	selPositions := visualTaskPositions(m.project.Categories, m.visualSelectedPositions())
 	if len(selPositions) == 0 {
 		m.exitVisualMode()
 		return
@@ -293,7 +293,7 @@ func (m *model) visualCycleTag() {
 	if m.ui.Visual.Kind != selection.FocusTask {
 		return
 	}
-	selPositions := visualTaskPositions(m.visualSelectedPositions())
+	selPositions := visualTaskPositions(m.project.Categories, m.visualSelectedPositions())
 	if len(selPositions) == 0 {
 		return
 	}
@@ -352,7 +352,7 @@ func (m *model) visualStartTagEdit() {
 		m.exitVisualMode()
 		return
 	}
-	selPositions := visualTaskPositions(m.visualSelectedPositions())
+	selPositions := visualTaskPositions(m.project.Categories, m.visualSelectedPositions())
 	ids := make([]string, 0, len(selPositions))
 	color := ""
 	if len(selPositions) > 0 {

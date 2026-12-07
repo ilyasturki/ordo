@@ -53,6 +53,9 @@ func (m model) infoLines() []string {
 	case selection.FocusSeparator, selection.FocusSection:
 		return m.separatorInfoLines(pos.CategoryIndex, pos.TaskIndex)
 	case selection.FocusTask, selection.FocusDescription:
+		if m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].IsNote() {
+			return m.noteInfoLines(pos.CategoryIndex, pos.TaskIndex)
+		}
 		return m.taskInfoLines(pos.CategoryIndex, pos.TaskIndex)
 	}
 	return nil

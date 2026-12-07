@@ -537,8 +537,8 @@ func noteTextColumn(note domain.Task, statusDisplay string, indent int) int {
 }
 
 // noteTextWidth is shared by the renderer and the layout so both count the same rows.
-func noteTextWidth(width, column int, cut bool) int {
-	overhead := column
+func noteTextWidth(width, column int, cut bool, badges string) int {
+	overhead := column + ansi.StringWidth(badges)
 	if cut {
 		overhead += ansi.StringWidth(ui.CutMark)
 	}
@@ -576,12 +576,23 @@ func (m model) renderNoteLine(note domain.Task, indent int, selected, focused, v
 		}
 	}
 	query, match := m.searchQuery(), m.searchMatchStyle(isCursor)
+	limits := m.rowLimits()
+	expanded := m.ui.Screen.ExpandDescriptions || limits.expands(note.ID)
+	badges := components.NewTaskLineRenderer(width, statusDisplay, "", focused).
+		WithVisualMode(visualMode).
+		WithCursor(isCursor).
+		WithCut(cut).
+		WithDescriptionExpanded(expanded)
+	if query != "" {
+		badges = badges.WithSearch(query, match)
+	}
 	dot := lineTagSegment(note, ui.TagSegmentText(note.TagColor), selected, cut)
 	if width <= 0 {
-		return style.Render(prefix) + dot + ui.HighlightMatches(note.Title, query, style, match) + cutBadge
+		line := style.Render(prefix) + dot + ui.HighlightMatches(note.Title, query, style, match) + cutBadge
+		return line + badges.RenderNoteBadges(note, line, selected)
 	}
 	column := noteTextColumn(note, statusDisplay, indent)
-	lines := ui.WrapClamped(note.Title, noteTextWidth(width, column, cut), noteRows(m.rowLimits(), note), ui.FirstMatchIndex(note.Title, query))
+	lines := ui.WrapClamped(note.Title, noteTextWidth(width, column, cut, components.NoteBadgesText(note, expanded)), noteRows(limits, note), ui.FirstMatchIndex(note.Title, query))
 	continuation := strings.Repeat(" ", column)
 	out := make([]string, len(lines))
 	for i, line := range lines {
@@ -592,6 +603,7 @@ func (m model) renderNoteLine(note domain.Task, indent int, selected, focused, v
 		out[i] = lead + ui.HighlightMatches(line, query, style, match)
 	}
 	out[len(out)-1] += cutBadge
+	out[len(out)-1] += badges.RenderNoteBadges(note, out[len(out)-1], selected)
 	if selected && visualMode {
 		for i := range out {
 			out[i] = ui.PadToStyle(out[i], width, style)
@@ -631,7 +643,7 @@ func (m model) statusText() string {
 // visualRowsLabel counts a task-level selection by kind, a description standing for its task.
 func (m model) visualRowsLabel(positions []selection.Position) string {
 	tasks, seps, notes, folded, hidden := 0, 0, 0, 0, 0
-	for _, p := range visualRoundUpPositions(positions) {
+	for _, p := range visualRoundUpPositions(m.project.Categories, positions) {
 		switch p.Kind {
 		case selection.FocusTask:
 			tasks++

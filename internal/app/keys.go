@@ -168,7 +168,7 @@ var normalBindings = []keyBinding{
 		action: func(m *model) tea.Cmd { return m.copyCategoryContent() }},
 	{keys: []string{"x"}, desc: "cut (p moves it, esc cancels)", section: sectionClipboard,
 		action: func(m *model) tea.Cmd { return m.cutSelectedTask() }},
-	{keys: []string{"p"}, desc: "paste (an image attaches to the task)", section: sectionClipboard,
+	{keys: []string{"p"}, desc: "paste (an image attaches to the row)", section: sectionClipboard,
 		action: func(m *model) tea.Cmd { return m.paste() }},
 	{keys: []string{"y"}, prefix: 'g', display: "gy", desc: "copy id, url, path…", section: sectionClipboard,
 		action: func(m *model) tea.Cmd { return m.yankPartForSelected() }},

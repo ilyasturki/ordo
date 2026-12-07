@@ -157,7 +157,7 @@ func (m *model) itemAnchors(kind selection.FocusKind, id string) []itemRef {
 		}
 		return refs
 	case selection.FocusDescription:
-		refs = append(refs, itemRef{selection.FocusTask, id})
+		refs = append(refs, itemRef{selection.FocusTask, id}, itemRef{selection.FocusSeparator, id})
 	case selection.FocusSeparator:
 		refs = append(refs, itemRef{selection.FocusSection, id})
 	case selection.FocusSection:

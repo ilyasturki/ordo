@@ -32,17 +32,24 @@ func TestCTurnsATaskIntoANoteAndBack(t *testing.T) {
 	assert.Equal(t, domain.StatusInProgress, m.project.Categories[0].Tasks[1].Status, "undo brings the status back")
 }
 
-func TestCRefusesATaskWithADescription(t *testing.T) {
+func TestCKeepsTheDescription(t *testing.T) {
 	p := sampleProject()
 	p.Categories[0].Tasks[0].Description = "why"
 	m := newTestModel(t, p)
-	selectRow(t, m, selection.FocusTask, "t1")
-	depth := m.ui.History.UndoDepth()
+	m.ui.Screen.ExpandDescriptions = true
+	m.rebuildPositions()
+	selectRow(t, m, selection.FocusDescription, "t1")
 
 	m, _ = pressKeys(m, "c")
-	assert.True(t, m.project.Categories[0].Tasks[0].IsTask())
-	assert.Equal(t, "“Alpha” has a description, and a note holds one line of text", m.ui.Screen.StatusMsg)
-	assert.Equal(t, depth, m.ui.History.UndoDepth())
+	note := m.project.Categories[0].Tasks[0]
+	assert.True(t, note.IsNote())
+	assert.Equal(t, "why", note.Description)
+	assert.Equal(t, "description:t1", cursorItem(t, m), "the cursor stays on the description")
+
+	m, _ = pressKeys(m, "c")
+	task := m.project.Categories[0].Tasks[0]
+	assert.True(t, task.IsTask())
+	assert.Equal(t, "why", task.Description)
 }
 
 func TestVisualCTurnsTheSelectionFromItsFirstRow(t *testing.T) {

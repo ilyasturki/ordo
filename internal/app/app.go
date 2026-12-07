@@ -696,9 +696,9 @@ func (m model) handleNormalKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 // copyTextForPosition returns the plain text that `y` copies for the item at
-// pos: the name for a project/category, the exporter's line for a separator,
+// pos: the name for a project/category, the exporter's line for a separator or a note,
 // which paste reads back as one, the title plus description (blank-line
-// separated) for a task, and the body alone for a description row. Empty when
+// separated) for a task or a note, and the body alone for a description row. Empty when
 // there is nothing to copy.
 func (m *model) copyTextForPosition(pos selection.Position) string {
 	switch pos.Kind {
@@ -707,7 +707,12 @@ func (m *model) copyTextForPosition(pos selection.Position) string {
 	case selection.FocusCategory:
 		return m.project.Categories[pos.CategoryIndex].Name
 	case selection.FocusSeparator:
-		return export.LineMarkdown(m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex])
+		line := m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex]
+		text := export.LineMarkdown(line)
+		if line.Description != "" {
+			text += "\n\n" + line.Description
+		}
+		return m.deps.Attachments.Absolute(text)
 	case selection.FocusTask:
 		task := m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex]
 		text := task.Title
