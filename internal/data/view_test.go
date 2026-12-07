@@ -171,6 +171,23 @@ func TestAViewKeepsSectionsAsSortedIDs(t *testing.T) {
 	}
 }
 
+func TestAViewKeepsEachCategorysOwnFilter(t *testing.T) {
+	store, _ := viewStore(t)
+	writeFile(t, store.viewPath("p1"), `{"filter":{"per_category":{"c1":{"statuses":["todo","levitating"],"tags":["teal"]},"c2":{"priorities":["medium"]},"c3":{"statuses":["nope"]},"../x":{"statuses":["todo"]}}}}`)
+	got, _ := store.View("p1")
+	none := []string{}
+	want := map[string]CategoryFilter{
+		"c1": {Statuses: []string{"todo"}, Priorities: none, Tags: none},
+		"c2": {Statuses: none, Priorities: []string{"none"}, Tags: none},
+	}
+	if !reflect.DeepEqual(got.Filter.PerCategory, want) {
+		t.Fatalf("per_category = %+v", got.Filter.PerCategory)
+	}
+	if (Filter{PerCategory: want}).IsZero() {
+		t.Fatal("a category's own filter alone reads as no filter")
+	}
+}
+
 func TestAViewFoldsTheMediumBucketIntoNone(t *testing.T) {
 	store, _ := viewStore(t)
 	writeFile(t, store.viewPath("p1"), `{"filter":{"priorities":["medium","none","high"]}}`)

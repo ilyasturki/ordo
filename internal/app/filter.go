@@ -38,28 +38,18 @@ func (m *model) onHiddenRow() bool {
 	return ok && hiddenRowKind(pos.Kind)
 }
 
-// hiddenRowKind is a line counting rows the filter hides, which no edit reaches.
+// hiddenRowKind is the line counting rows the filter hides, which no edit reaches.
 func hiddenRowKind(kind selection.FocusKind) bool {
-	return kind == selection.FocusHidden || kind == selection.FocusSection
+	return kind == selection.FocusHidden
 }
 
-// toggleHiddenTasks peeks at what the hidden row or a section's line hides or ends the peek, reporting whether the cursor was on one.
+// toggleHiddenTasks peeks at what the hidden row hides or ends the peek, reporting whether the cursor was on one.
 func (m *model) toggleHiddenTasks() bool {
 	pos, ok := m.selectedPosition()
 	if !ok || !hiddenRowKind(pos.Kind) {
 		return false
 	}
 	cat := m.project.Categories[pos.CategoryIndex]
-	if pos.Kind == selection.FocusSection {
-		if m.ui.Filter.peeksSection(pos.ID) {
-			m.hidePeek()
-		} else if sectionHidden(cat, &m.ui.Filter, pos.TaskIndex) == 0 {
-			m.ui.Screen.StatusMsg = "Nothing hidden there"
-		} else {
-			m.startPeek(pos, func() { m.ui.Filter.startSectionPeek(cat.ID, pos.ID) })
-		}
-		return true
-	}
 	if m.ui.Filter.peeksRows(cat.ID) {
 		m.hidePeek()
 		return true
@@ -88,9 +78,6 @@ func (m *model) startPeek(pos selection.Position, start func()) {
 // hidePeek leaves the cursor where it is, or on the line the peek came from when its own row goes with it.
 func (m *model) hidePeek() {
 	from := itemRef{selection.FocusHidden, m.ui.Filter.peek}
-	if m.ui.Filter.peekSection != "" {
-		from = itemRef{selection.FocusSection, m.ui.Filter.peekSection}
-	}
 	was, _ := m.selectedPosition()
 	m.ui.Filter.endPeek()
 	m.rebuildPositions()
@@ -154,7 +141,7 @@ func (m *model) holdFilteredOut(ids []string) {
 // filterShows is the row's verdict with no peek: a line's follows its section.
 func (m *model) filterShows(cat domain.Category, ti int) bool {
 	if cat.Tasks[ti].IsTask() {
-		return m.ui.Filter.TaskVisible(cat.Tasks[ti], cat.ID, cat.ParentID)
+		return m.ui.Filter.TaskVisible(cat, ti)
 	}
 	unpeeked := m.ui.Filter
 	unpeeked.endPeek()

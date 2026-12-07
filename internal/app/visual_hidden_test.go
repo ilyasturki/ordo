@@ -131,44 +131,44 @@ func hiddenSectionModel(t *testing.T) *model {
 	withStubStateManager(m)
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.rebuildPositions()
-	require.Equal(t, []string{"project:", "category:c1", "task:p", "section:done", "separator:next", "task:c", "task:r"}, rowIDs(m))
+	require.Equal(t, []string{"project:", "category:c1", "task:p", "separator:done", "separator:next", "task:c", "task:r", "hidden:c1"}, rowIDs(m))
 	return m
 }
 
-func TestShiftStepsOverAHiddenSectionsLine(t *testing.T) {
+func TestShiftMovesPastASeparatorWhoseRowsTheFilterHides(t *testing.T) {
 	m := hiddenSectionModel(t)
 	selectRow(t, m, selection.FocusTask, "c")
 	m, _ = pressKeys(m, "K")
-	assert.Equal(t, []string{"p", "done", "b", "k", "c", "next", "r"}, taskIDs(m.project.Categories[0]), "between the line and next: the section's end")
+	assert.Equal(t, []string{"p", "done", "b", "k", "c", "next", "r"}, taskIDs(m.project.Categories[0]), "K lands at the end of the section above")
 	assert.Equal(t, []string{"project:", "category:c1", "task:p", "separator:done", "task:c", "separator:next", "task:r", "hidden:c1"}, rowIDs(m))
-	assert.Equal(t, "task:c", cursorItem(t, m))
+	assert.Contains(t, lineWith(t, screen(m), "done"), "done · 2 hidden")
 
 	m, _ = pressKeys(m, "K")
-	assert.Equal(t, []string{"p", "c", "done", "b", "k", "next", "r"}, taskIDs(m.project.Categories[0]), "above the line")
-	assert.Equal(t, []string{"project:", "category:c1", "task:p", "task:c", "section:done", "separator:next", "task:r"}, rowIDs(m))
+	assert.Equal(t, []string{"p", "c", "done", "b", "k", "next", "r"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, "task:c", cursorItem(t, m))
 
 	m, _ = pressKeys(m, "J")
-	assert.Equal(t, []string{"p", "done", "b", "k", "c", "next", "r"}, taskIDs(m.project.Categories[0]), "J steps over it the same way")
+	assert.Equal(t, []string{"p", "done", "c", "b", "k", "next", "r"}, taskIDs(m.project.Categories[0]), "J lands at the start of the section below")
 }
 
-func TestVisualShiftStepsOverAHiddenSectionsLine(t *testing.T) {
+func TestVisualShiftMovesPastASeparatorWhoseRowsTheFilterHides(t *testing.T) {
 	m := hiddenSectionModel(t)
 	selectRow(t, m, selection.FocusTask, "c")
 	m, _ = pressKeys(m, "v", "j", "K", "K")
 	assert.Equal(t, []string{"p", "c", "r", "done", "b", "k", "next"}, taskIDs(m.project.Categories[0]))
 	assert.True(t, m.ui.Modes.IsVisual())
-	assert.Equal(t, []string{"project:", "category:c1", "task:p", "task:c", "task:r", "section:done", "section:next"}, rowIDs(m))
+	assert.Equal(t, []string{"project:", "category:c1", "task:p", "task:c", "task:r", "separator:done", "separator:next", "hidden:c1"}, rowIDs(m))
 }
 
-func TestAHiddenSectionsLineMovesItsSeparatorAlone(t *testing.T) {
+func TestASeparatorWhoseRowsTheFilterHidesMovesAlone(t *testing.T) {
 	m := hiddenSectionModel(t)
-	selectRow(t, m, selection.FocusSection, "done")
+	selectRow(t, m, selection.FocusSeparator, "done")
 	m, _ = pressKeys(m, "K")
 	assert.Equal(t, []string{"done", "p", "b", "k", "next", "c", "r"}, taskIDs(m.project.Categories[0]))
-	assert.Equal(t, "separator:done", cursorItem(t, m), "the section shows p now")
+	assert.Equal(t, "separator:done", cursorItem(t, m))
 
 	m = hiddenSectionModel(t)
-	selectRow(t, m, selection.FocusSection, "done")
+	selectRow(t, m, selection.FocusSeparator, "done")
 	m, _ = pressKeys(m, "J")
 	assert.Equal(t, []string{"p", "b", "k", "next", "done", "c", "r"}, taskIDs(m.project.Categories[0]))
 	assert.Equal(t, "separator:done", cursorItem(t, m))

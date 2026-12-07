@@ -20,7 +20,6 @@ const (
 	LayoutEmptyCategory // "(no tasks)" placeholder
 	LayoutHidden        // "(N hidden by the filter)" row (own focusable row)
 	LayoutSpacing       // Blank lines between elements
-	LayoutSection       // A separator the filter hides, as one line for its hidden rows
 )
 
 type LayoutItem struct {
@@ -162,10 +161,6 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 			item.Kind, item.Height = LayoutHidden, 1
 			add(item)
 
-		case selection.FocusSection:
-			item.Kind, item.Height = LayoutSection, 1
-			add(item)
-
 		case selection.FocusTask:
 			item.Kind, item.Height = LayoutTask, b.rowHeight(posIndex, b.countTaskLines(project.Categories[pos.CategoryIndex], pos.TaskIndex))
 			add(item)
@@ -198,7 +193,7 @@ func (b *LayoutBuilder) countTaskLines(cat domain.Category, taskIdx int) int {
 		WithNesting(taskIndent(cat, taskIdx), taskProgress(cat, taskIdx, b.fold)).
 		WithDescriptionExpanded(b.expandDescriptions || b.limits.expands(task.ID)).
 		WithCut(b.taskCut != nil && b.taskCut(task)).
-		WithFilteredOut(b.filter != nil && b.filter.FilteredOut(task, cat.ID, cat.ParentID)).
+		WithFilteredOut(b.filter != nil && b.filter.FilteredOut(cat, taskIdx)).
 		WithRowLimits(b.limits.titleRows(task.ID), components.DescriptionPreviewLines).
 		TitleRows(task)
 }
@@ -221,7 +216,9 @@ func (b *LayoutBuilder) countCategoryLines(project *domain.Project, catIdx int) 
 	}
 	category := project.Categories[catIdx]
 	cut := b.categoryCut != nil && b.categoryCut(category)
-	available := categoryNameWidth(b.width, headerOf(project, catIdx, b.fold, cut, b.categoryCounts))
+	header := headerOf(project, catIdx, b.fold, cut, b.categoryCounts)
+	header.filtered = b.filter != nil && b.filter.HasOwn(category.ID)
+	available := categoryNameWidth(b.width, header)
 	return ui.CountClamped(category.Name, available, b.limits.categoryRows(category.Name))
 }
 

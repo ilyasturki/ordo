@@ -14,7 +14,6 @@ saved undone
   ■ Board
 
   ▼ Inbox [/]
-
   [ ] Alpha
   [/] ▲ Beta
 > ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -24,13 +23,14 @@ saved undone
     [x] Delta child
 
   ▼ Later [/]
-
   [ ] Echo
   [x] Foxtrot
 
   ▼ Done [x]
-
   [x] Golf
+
+
+
 
 
 
@@ -39,7 +39,6 @@ saved undone
   ■ Board                                                                 Moved!
 
   ▼ Inbox [/]
-
   [ ] Alpha
   [/] ▲ Beta
   [x] Gamma
@@ -48,14 +47,15 @@ saved undone
     [x] Delta child
 
   ▼ Later [/]
-
   [ ] Echo
 > ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   [x] Foxtrot
 
   ▼ Done [x]
-
   [x] Golf
+
+
+
 
 
 

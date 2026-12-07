@@ -1,9 +1,9 @@
 package app
 
 import (
-	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -52,30 +52,43 @@ func TestLinesFollowTheirSectionUnderTheFilter(t *testing.T) {
 		shown []string
 	}{
 		{"status", func(_ *domain.Project, f *FilterState) { f.statuses[domain.StatusTodo] = true },
-			[]string{"t1", "s2", "t3", "n2", "s3", "t4"}},
+			[]string{"t1", "s1", "s2", "t3", "n2", "s4", "s3", "t4"}},
 		{"another status", func(_ *domain.Project, f *FilterState) { f.statuses[domain.StatusCompleted] = true },
-			[]string{"s1", "n1", "t2"}},
+			[]string{"s1", "n1", "t2", "s2", "s4", "s3"}},
 		{"priority matches no line by itself", func(_ *domain.Project, f *FilterState) { f.priorities[domain.PriorityHigh] = true },
-			nil},
+			[]string{"s1", "s2", "s4", "s3"}},
 		{"a line's own tag", func(p *domain.Project, f *FilterState) {
 			f.tags[domain.TagGreen] = true
 			p.Categories[0].Tasks[7].TagColor = domain.TagGreen
 			p.Categories[0].Tasks[6].TagColor = domain.TagGreen
-		}, []string{"n2", "s4"}},
+		}, []string{"s1", "s2", "n2", "s4", "s3"}},
 		{"its own tag under a status too", func(p *domain.Project, f *FilterState) {
 			f.statuses[domain.StatusTodo] = true
 			f.tags[domain.TagGreen] = true
 			p.Categories[0].Tasks[7].TagColor = domain.TagGreen
-		}, []string{"s4"}},
+		}, []string{"s1", "s2", "s4", "s3"}},
 		{"untagged matches no line by itself", func(_ *domain.Project, f *FilterState) { f.tags[""] = true },
-			[]string{"t1", "s2", "t3", "n2", "s3", "t4"}},
+			[]string{"t1", "s1", "s2", "t3", "n2", "s4", "s3", "t4"}},
 		{"a category alone keeps all its lines", func(_ *domain.Project, f *FilterState) { f.categories["c1"] = true },
 			[]string{"t1", "s1", "n1", "t2", "s2", "t3", "n2", "s4"}},
 		{"a tagged line outside the kept category", func(p *domain.Project, f *FilterState) {
 			f.categories["c1"] = true
 			f.tags[domain.TagGreen] = true
 			p.Categories[1].Tasks[0].TagColor = domain.TagGreen
-		}, nil},
+		}, []string{"s1", "s2", "s4"}},
+		{"only a section", func(_ *domain.Project, f *FilterState) { f.sections["s2"] = true },
+			[]string{"s1", "s2", "t3", "n2", "s4", "s3"}},
+		{"a section and a status", func(_ *domain.Project, f *FilterState) {
+			f.sections["s1"] = true
+			f.statuses[domain.StatusTodo] = true
+		}, []string{"s1", "s2", "s4", "s3"}},
+		{"a category's own filter leaves the others whole", func(_ *domain.Project, f *FilterState) {
+			f.own = map[string]filterLists{"c2": {statuses: map[string]bool{domain.StatusCompleted: true}}}
+		}, []string{"t1", "s1", "n1", "t2", "s2", "t3", "n2", "s4", "s3"}},
+		{"a category's own filter ANDs with the global one", func(_ *domain.Project, f *FilterState) {
+			f.statuses[domain.StatusTodo] = true
+			f.own = map[string]filterLists{"c1": {tags: map[string]bool{domain.TagBlue: true}}}
+		}, []string{"s1", "s2", "s4", "s3", "t4"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -92,68 +105,47 @@ func TestLinesShowWithNoFilterOrDuringAPeek(t *testing.T) {
 	f := NewFilterState()
 	f.statuses[domain.StatusTodo] = true
 	f.startPeek("c1")
-	assert.Equal(t, []string{"t1", "s2", "t3", "n2", "s3", "t4"}, shownIDs(p, f), "the category's peek leaves its sections' lines closed")
-	f.startSectionPeek("c1", "s1")
-	assert.Equal(t, []string{"t1", "n1", "t2", "s2", "t3", "n2", "s3", "t4"}, shownIDs(p, f), "a section's peek shows its rows under its line")
+	assert.Equal(t, []string{"t1", "s1", "n1", "t2", "s2", "t3", "n2", "s4", "s3", "t4"}, shownIDs(p, f), "the peek shows the whole category")
 	f.endPeek()
 	f.off = true
 	assert.Len(t, shownIDs(p, f), 10)
 }
 
-func TestASectionTheFilterHidesIsOneLine(t *testing.T) {
+func TestASeparatorCountsWhatItsSectionHides(t *testing.T) {
 	m := newTestModel(t, sectionsProject())
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.rebuildPositions()
-	assert.Equal(t, []string{"project:", "category:c1", "task:t1", "section:s1", "separator:s2", "task:t3", "separator:n2", "section:s4", "category:c2", "separator:s3", "task:t4"}, rowIDs(m))
+	assert.Equal(t, []string{"project:", "category:c1", "task:t1", "separator:s1", "separator:s2", "task:t3", "separator:n2", "separator:s4", "hidden:c1", "category:c2", "separator:s3", "task:t4"}, rowIDs(m))
 	cat := m.project.Categories[0]
-	assert.Equal(t, 2, sectionHidden(cat, &m.ui.Filter, 1), "a note and a task")
+	assert.Equal(t, 1, sectionHidden(cat, &m.ui.Filter, 1), "a task, not its note")
 	assert.Equal(t, 0, sectionHidden(cat, &m.ui.Filter, 7), "an empty section")
-	assert.Equal(t, 0, hiddenByFilter(cat, &m.ui.Filter), "t2 counts on its section's line")
+	assert.Equal(t, 1, hiddenByFilter(cat, &m.ui.Filter))
 	lines := screen(m)
-	assert.Contains(t, lineWith(t, lines, "done ones · 2 hidden"), "── done ones · 2 hidden ─")
-	assert.Contains(t, lineWith(t, lines, "later"), "── later ─")
-	assert.NotContains(t, strings.Join(lines, "\n"), "hidden by the filter")
+	assert.Contains(t, ansi.Strip(lineWith(t, lines, "done ones")), "━━ done ones · 1 hidden ━")
+	assert.NotContains(t, lineWith(t, lines, "later"), "hidden")
 }
 
-func TestEveryHiddenTaskCountsOnce(t *testing.T) {
-	p := sectionsProject()
-	p.Categories[0].Tasks = append(p.Categories[0].Tasks[:6], append([]domain.Task{{ID: "t5", Title: "five", Status: domain.StatusCompleted}}, p.Categories[0].Tasks[6:]...)...)
-	f := NewFilterState()
-	f.statuses[domain.StatusTodo] = true
-	cat := p.Categories[0]
-	shown := filterRows(cat, &f)
-	inLines := 0
-	for sep, end := range hiddenSections(cat, &f, shown) {
-		for _, task := range cat.Tasks[sep+1 : end] {
-			if task.IsTask() {
-				inLines++
-			}
-		}
-	}
-	assert.Equal(t, 1, inLines, "t2 behind its section's line")
-	assert.Equal(t, 1, hiddenByFilter(cat, &f), "t5 among shown rows")
-
-	f.startPeek("c1")
-	assert.Equal(t, []string{"t1", "s2", "t3", "t5", "n2"}, shownIDs(domain.Project{Categories: []domain.Category{cat}}, f), "the category's peek shows t5 alone")
+func TestASectionFilterHidesRowsAboveTheFirstSeparator(t *testing.T) {
+	m := newTestModel(t, sectionsProject())
+	m.ui.Filter.sections["s1"] = true
+	m.rebuildPositions()
+	assert.Equal(t, []string{"project:", "category:c1", "separator:s1", "separator:n1", "task:t2", "separator:s2", "separator:s4", "hidden:c1", "category:c2", "separator:s3", "hidden:c2"}, rowIDs(m))
+	assert.Contains(t, ansi.Strip(lineWith(t, screen(m), "open ones")), "open ones · 1 hidden")
 }
 
-func TestAddLineUnderAFilterWhenItWouldShow(t *testing.T) {
+func TestAddLineUnderAFilter(t *testing.T) {
 	m := newTestModel(t, sectionsProject())
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.rebuildPositions()
-
-	require.True(t, m.selectRow("t1"))
-	m, _ = pressKeys(m, "_")
-	assert.Equal(t, "Clear the filter to add a separator here", m.ui.Screen.StatusMsg, "no shown task would follow it")
-	assert.Len(t, m.project.Categories[0].Tasks, 8)
 
 	depth := m.ui.History.UndoDepth()
-	require.True(t, m.selectRow("s2"))
+	require.True(t, m.selectRow("t1"))
 	m, _ = pressKeys(m, "_")
-	require.Len(t, m.project.Categories[0].Tasks, 9, "t3 follows it")
-	assert.True(t, m.project.Categories[0].Tasks[5].IsSeparator())
+	require.Len(t, m.project.Categories[0].Tasks, 9, "no shown task follows it, it shows all the same")
+	assert.True(t, m.project.Categories[0].Tasks[1].IsSeparator())
 	assert.Equal(t, depth+1, m.ui.History.UndoDepth())
-	assert.Equal(t, "separator:"+m.project.Categories[0].Tasks[5].ID, cursorItem(t, m))
+	assert.Equal(t, "separator:"+m.project.Categories[0].Tasks[1].ID, cursorItem(t, m))
+	assert.Empty(t, m.ui.Screen.StatusMsg)
 
 	require.True(t, m.selectRow("t3"))
 	m, _ = pressKeys(m, "-", "o", "k", "enter")
@@ -167,19 +159,19 @@ func TestAddLineUnderAFilterWhenItWouldShow(t *testing.T) {
 
 func TestUntaggingAMatchedLineHoldsItUntilTheCursorLeaves(t *testing.T) {
 	p := sectionsProject()
-	p.Categories[0].Tasks[7].TagColor = domain.TagGreen
+	p.Categories[0].Tasks[6].TagColor = domain.TagGreen
 	m := newTestModel(t, p)
 	m.ui.Filter.tags[domain.TagGreen] = true
 	m.rebuildPositions()
-	require.True(t, m.selectRow("s4"))
+	require.True(t, m.selectRow("n2"))
 
 	m, _ = pressKeys(m, "t")
-	require.NotEqual(t, domain.TagGreen, m.taskByID("s4").TagColor)
-	assert.Contains(t, rowIDs(m), "separator:s4", "held where the edit left it")
+	require.NotEqual(t, domain.TagGreen, m.taskByID("n2").TagColor)
+	assert.Contains(t, rowIDs(m), "separator:n2", "held where the edit left it")
 	assert.Equal(t, "Hidden by the filter once you move off it", m.ui.Screen.StatusMsg)
 
 	m, _ = pressKeys(m, "k")
-	assert.NotContains(t, rowIDs(m), "separator:s4")
+	assert.NotContains(t, rowIDs(m), "separator:n2")
 }
 
 func TestAHeldTaskStaysWhileTheCursorIsOnItsDescription(t *testing.T) {

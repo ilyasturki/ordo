@@ -16,10 +16,13 @@ var cursorKindNames = map[selection.FocusKind]string{
 	selection.FocusSeparator:   "separator",
 	selection.FocusDescription: "description",
 	selection.FocusHidden:      "hidden",
-	selection.FocusSection:     "section",
 }
 
 func cursorKindFromName(name string) (selection.FocusKind, bool) {
+	if name == "section" {
+		// Older builds saved a separator the filter hid under this name.
+		return selection.FocusSeparator, true
+	}
 	for kind, n := range cursorKindNames {
 		if n == name {
 			return kind, true
@@ -158,10 +161,6 @@ func (m *model) itemAnchors(kind selection.FocusKind, id string) []itemRef {
 		return refs
 	case selection.FocusDescription:
 		refs = append(refs, itemRef{selection.FocusTask, id}, itemRef{selection.FocusSeparator, id})
-	case selection.FocusSeparator:
-		refs = append(refs, itemRef{selection.FocusSection, id})
-	case selection.FocusSection:
-		refs = append(refs, itemRef{selection.FocusSeparator, id})
 	}
 	ci, ti := m.findTaskByID(id)
 	if ci < 0 {
@@ -171,21 +170,5 @@ func (m *model) itemAnchors(kind selection.FocusKind, id string) []itemRef {
 	if parent := domain.ParentIndex(cat.Tasks, ti); parent >= 0 {
 		refs = append(refs, itemRef{selection.FocusTask, cat.Tasks[parent].ID})
 	}
-	if sep := m.sectionHiding(cat, ti); sep != "" {
-		refs = append(refs, itemRef{selection.FocusSection, sep})
-	}
 	return append(refs, m.itemAnchors(selection.FocusCategory, cat.ID)...)
-}
-
-// sectionHiding is the separator whose line stands for the row at ti, or "".
-func (m *model) sectionHiding(cat domain.Category, ti int) string {
-	if !m.ui.Filter.HasActiveFilter() {
-		return ""
-	}
-	for sep, end := range hiddenSections(cat, &m.ui.Filter, filterRows(cat, &m.ui.Filter)) {
-		if ti > sep && ti < end {
-			return cat.Tasks[sep].ID
-		}
-	}
-	return ""
 }

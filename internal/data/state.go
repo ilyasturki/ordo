@@ -37,10 +37,24 @@ type Filter struct {
 	Categories []string `json:"categories,omitempty"`
 	Tags       []string `json:"tags,omitempty"`
 	Sections   []string `json:"sections,omitempty"`
+	// PerCategory narrows one category's rows further, keyed by its ID.
+	PerCategory map[string]CategoryFilter `json:"per_category,omitempty"`
+}
+
+// CategoryFilter is a filter that applies to one category only.
+type CategoryFilter struct {
+	Statuses   []string `json:"statuses,omitempty"`
+	Priorities []string `json:"priorities,omitempty"`
+	Tags       []string `json:"tags,omitempty"`
+}
+
+func (f CategoryFilter) IsZero() bool {
+	return len(f.Statuses) == 0 && len(f.Priorities) == 0 && len(f.Tags) == 0
 }
 
 func (f Filter) IsZero() bool {
-	return len(f.Statuses) == 0 && len(f.Priorities) == 0 && len(f.Categories) == 0 && len(f.Tags) == 0 && len(f.Sections) == 0
+	return len(f.Statuses) == 0 && len(f.Priorities) == 0 && len(f.Categories) == 0 && len(f.Tags) == 0 && len(f.Sections) == 0 &&
+		len(f.PerCategory) == 0
 }
 
 type State struct {

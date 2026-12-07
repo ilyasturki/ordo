@@ -22,21 +22,20 @@ saved down
   ■ Sprints
 
   ▼ Sprint 3 [ ]
-
   [ ] Alpha
 
+  ▼ Sprint 4 [ ]
   ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
   │  “Sprint 3” is taken                                                     │
   │                                                                          │
   │    Name this one “Sprint 3 (2)”                                          │
-  │    Up to “Sprint 5”                                                      │
+> │    Up to “Sprint 5”                                                      │
   │    Down to “Sprint 1”                                                    │
   │    Rename the other to “Sprint 3 (2)”                                    │
-> │    Merge into “Sprint 3”                                                 │
+  │    Merge into “Sprint 3”                                                 │
   │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  [ ] Delta
 -- saved down --
 # Sprint 3
   [ ] Alpha

@@ -18,6 +18,16 @@
         {"id": "t-vet", "title": "Book the cat's vet visit", "status": "todo", "created_at": "2026-11-01T09:06:00Z", "updated_at": "2026-11-01T09:06:00Z"},
         {"id": "t-drill", "title": "Return the drill", "status": "todo", "created_at": "2026-11-01T09:07:00Z", "updated_at": "2026-11-01T09:07:00Z"}
       ]
+    },
+    {
+      "id": "c-garden",
+      "name": "Garden",
+      "created_at": "2026-11-01T09:00:00Z",
+      "tasks": [
+        {"id": "t-seeds", "title": "Order tomato seeds", "status": "todo", "created_at": "2026-11-01T09:08:00Z", "updated_at": "2026-11-01T09:08:00Z"},
+        {"id": "t-hose", "title": "Fix the hose", "status": "completed", "created_at": "2026-11-01T09:09:00Z", "updated_at": "2026-11-07T10:00:00Z", "completion_date": "2026-11-07T10:00:00Z"},
+        {"id": "t-shed", "title": "Paint the shed", "status": "todo", "created_at": "2026-11-01T09:10:00Z", "updated_at": "2026-11-01T09:10:00Z"}
+      ]
     }
   ]
 }

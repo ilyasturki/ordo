@@ -15,10 +15,13 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the TUI, every category header has one blank line above it and none under it, folded or open, so folded categories no longer stack one per row and an open category's rows start right under its name
 - ordo.ilyasturki.com counts its visits with Umami, without cookies. The private build that `ordo serve` answers with sends nothing
 - In the web app, a separator whose section the filter leaves empty draws as the separator itself, and one whose rows the filter hides reads like a separator too, with `· 2 hidden` beside its label
+- In the TUI, a separator stays a real separator under a filter, even when the filter hides every row of its section: it adds, deletes, relabels, moves and takes a note or a separator under it as without a filter, with a faint `· 2 hidden` after its label. A new row the filter would hide stays in view, marked `(filtered out)`, until the cursor leaves it, instead of being refused. This replaces 0.15.2's one-line `── Done · 2 hidden` section
 
 ### Added
 
 - In the web app, the filter sheet has a Section row: pick separators to see only the rows under them. Every separator still shows, the others with the count of rows they hide
+- In the TUI, the filter has a Section row: pick separators to see only the rows under them
+- In the TUI, a category can have a filter of its own, by status, priority or tag, that leaves the other categories whole: the filter's `Only in <category>` row, or `gf` on any row of it, opens it, and the category's header reads `[filtered]`. It is kept in the project's view file as `filter.per_category`
 
 ### Fixed
 
@@ -26,6 +29,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the web app, a second separator added in a row under a filter is no longer refused with "Clear the filter to add a separator here"
 - A note takes a description and images, as a task does: in the TUI with the same keys, the `¶` mark and the description row, on a note's page in the app and the web, and in a markdown export or import. `c` and the app's ⋮ keep the description when a task becomes a note and back, so only a task with subtasks, or a subtask, stays a task. A server from before 0.16 refuses a note's description
 - `-` adds a note and `_` a separator, in the TUI and on the web's keyboard, the other way round from before; `o` still adds a note
+- In the TUI, a second separator added in a row under a filter is no longer refused with "Clear the filter to add a separator here"
 
 ## [0.15.2] - 2026-11-22
 

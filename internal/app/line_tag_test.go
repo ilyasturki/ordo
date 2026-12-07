@@ -114,14 +114,14 @@ func TestTaggedLinesDrawTheDot(t *testing.T) {
 	m := newTestModel(t, p)
 	m.ui.Screen.Width = 60
 
-	sep := ansi.Strip(m.renderSeparatorLine(p.Categories[0].Tasks[1], 0, false, true, false, false, false, 60, "", ui.HeaderStyle))
+	sep := ansi.Strip(m.renderSeparatorLine(p.Categories[0].Tasks[1], 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle))
 	assert.True(t, strings.HasPrefix(sep, "  ━━ "+ui.TagGlyph+" mid ━"), sep)
 	assert.Equal(t, 2+sepContentCap, ansi.StringWidth(sep), "the dot takes room from the rule")
 
 	bare := p.Categories[0].Tasks[1]
 	bare.Title = ""
-	assert.True(t, strings.HasPrefix(ansi.Strip(m.renderSeparatorLine(bare, 0, false, true, false, false, false, 60, "", ui.HeaderStyle)), "  ━━ "+ui.TagGlyph+" ━"))
-	assert.NotContains(t, ansi.Strip(m.renderSeparatorLine(bare, 0, true, true, false, false, false, 60, "", ui.HeaderStyle)), "mid")
+	assert.True(t, strings.HasPrefix(ansi.Strip(m.renderSeparatorLine(bare, 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle)), "  ━━ "+ui.TagGlyph+" ━"))
+	assert.NotContains(t, ansi.Strip(m.renderSeparatorLine(bare, 0, 0, true, true, false, false, false, 60, "", ui.HeaderStyle)), "mid")
 
 	note := ansi.Strip(m.renderNoteLine(p.Categories[0].Tasks[2], 0, false, true, false, false, false))
 	assert.Equal(t, "   -  "+ui.TagGlyph+" ask Sam", note)

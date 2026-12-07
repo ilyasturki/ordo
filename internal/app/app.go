@@ -556,23 +556,20 @@ func (m model) handleOptionsKey(msg tea.KeyPressMsg) model {
 }
 
 func (m model) handleFilterKey(msg tea.KeyPressMsg) model {
-	catCount := len(m.project.Categories)
 	switch msg.String() {
 	case "q", "f":
-		m.ui.Filter.ResetToHub()
-		m.ui.Modes.ToNormal()
-		m.rebuildPositions()
-		m.ensureVisible()
+		m.closeFilter()
 	case "esc":
-		if m.ui.Filter.View() == FilterViewHub {
-			m.ui.Modes.ToNormal()
-			m.rebuildPositions()
-			m.ensureVisible()
-		} else {
+		switch {
+		case m.ui.Filter.View() != FilterViewHub:
 			m.ui.Filter.SetView(FilterViewHub)
+		case m.ui.Filter.Scope() != "":
+			m.ui.Filter.leaveScope()
+		default:
+			m.closeFilter()
 		}
 	case "j", "down":
-		m.ui.Filter.MoveDown(catCount)
+		m.ui.Filter.MoveDown(m.project.Categories)
 	case "k", "up":
 		m.ui.Filter.MoveUp()
 	case "enter", "space":
@@ -588,6 +585,27 @@ func (m model) handleFilterKey(msg tea.KeyPressMsg) model {
 	return m
 }
 
+func (m *model) closeFilter() {
+	if m.ui.Filter.Scope() != "" {
+		m.ui.Filter.leaveScope()
+	}
+	m.ui.Filter.ResetToHub()
+	m.ui.Modes.ToNormal()
+	m.rebuildPositions()
+	m.ensureVisible()
+}
+
+// openOwnFilter opens the filter of the cursor's category alone.
+func (m *model) openOwnFilter() {
+	cat, ok := m.filterOwnCategory()
+	if !ok {
+		m.ui.Screen.StatusMsg = "No category to filter"
+		return
+	}
+	m.ui.Filter.enterScope(cat.ID)
+	m.ui.Modes.ToFilter()
+}
+
 func (m *model) openFilterHubSelection() {
 	switch m.ui.Filter.HubSelected() {
 	case FilterHubStatus:
@@ -596,8 +614,14 @@ func (m *model) openFilterHubSelection() {
 		m.ui.Filter.SetView(FilterViewPriority)
 	case FilterHubCategory:
 		m.ui.Filter.SetView(FilterViewCategory)
+	case FilterHubSection:
+		m.ui.Filter.SetView(FilterViewSection)
 	case FilterHubTag:
 		m.ui.Filter.SetView(FilterViewTag)
+	case FilterHubOwn:
+		if cat, ok := m.filterOwnCategory(); ok {
+			m.ui.Filter.enterScope(cat.ID)
+		}
 	case FilterHubClearAll:
 		if m.ui.Filter.HasValues() {
 			m.ui.Filter.ClearAll()
@@ -912,6 +936,7 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 		}
 		cut := m.categoryRowCut(m.project.Categories[item.CategoryIndex])
 		header := headerOf(&m.project, item.CategoryIndex, &m.ui.Fold, cut, m.deps.CfgManager.Get().ShowCategoryCounts)
+		header.filtered = m.ui.Filter.HasOwn(m.project.Categories[item.CategoryIndex].ID)
 		return renderCategoryLine(header, isSelected, m.ui.Screen.Width, m.rowLimits().lineCap, focused, inVisualRange, isCursor, m.searchQuery(), m.searchMatchStyle(isCursor))
 
 	case LayoutTask:
@@ -934,7 +959,7 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 		if m.editorOpen() && isCursor {
 			return m.renderEditSeparatorLine(sep, indent)
 		}
-		return m.renderSeparatorLine(sep, indent, isSelected, focused, visualMode, isCursor, m.isTaskCut(sep.ID), m.ui.Screen.Width, m.searchQuery(), m.searchMatchStyle(isCursor))
+		return m.renderSeparatorLine(sep, sectionHidden(m.project.Categories[item.CategoryIndex], &m.ui.Filter, item.TaskIndex), indent, isSelected, focused, visualMode, isCursor, m.isTaskCut(sep.ID), m.ui.Screen.Width, m.searchQuery(), m.searchMatchStyle(isCursor))
 
 	case LayoutDescription:
 		task := m.project.Categories[item.CategoryIndex].Tasks[item.TaskIndex]
@@ -949,12 +974,6 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 		cat := m.project.Categories[item.CategoryIndex]
 		hidden := hiddenByFilter(cat, &m.ui.Filter)
 		return renderHiddenLine(hidden, m.ui.Filter.peeksRows(cat.ID), m.rowIndent(item.CategoryIndex, -1), isSelected, focused, m.ui.Screen.Width)
-
-	case LayoutSection:
-		cat := m.project.Categories[item.CategoryIndex]
-		sep := cat.Tasks[item.TaskIndex]
-		hidden := sectionHidden(cat, &m.ui.Filter, item.TaskIndex)
-		return renderSectionLine(sep, hidden, m.ui.Filter.peeksSection(sep.ID), m.rowIndent(item.CategoryIndex, item.TaskIndex), isSelected, focused, m.ui.Screen.Width)
 
 	case LayoutSpacing:
 		return strings.Repeat("\n", item.Height-1)

@@ -31,17 +31,56 @@ const (
 	FilterViewPriority
 	FilterViewCategory
 	FilterViewTag
+	FilterViewSection
 )
 
+// The hub's rows, in the order the whole project's hub lists them.
 const (
 	FilterHubStatus int = iota
 	FilterHubPriority
 	FilterHubCategory
+	FilterHubSection
 	FilterHubTag
+	FilterHubOwn
 	FilterHubClearAll
 )
 
-const filterHubCount = 5
+var (
+	filterHubRows = []int{FilterHubStatus, FilterHubPriority, FilterHubCategory, FilterHubSection, FilterHubTag, FilterHubOwn, FilterHubClearAll}
+	filterOwnRows = []int{FilterHubStatus, FilterHubPriority, FilterHubTag, FilterHubClearAll}
+)
+
+// filterLists holds the values a filter keeps: a row must match every list that isn't empty.
+type filterLists struct {
+	statuses   map[string]bool
+	priorities map[string]bool
+	tags       map[string]bool
+}
+
+func newFilterLists() filterLists {
+	return filterLists{statuses: make(map[string]bool), priorities: make(map[string]bool), tags: make(map[string]bool)}
+}
+
+func (l filterLists) empty() bool {
+	return len(l.statuses) == 0 && len(l.priorities) == 0 && len(l.tags) == 0
+}
+
+func (l filterLists) count() int { return len(l.statuses) + len(l.priorities) + len(l.tags) }
+
+func (l filterLists) matchesTask(task domain.Task) bool {
+	return (len(l.statuses) == 0 || l.statuses[task.Status]) &&
+		(len(l.priorities) == 0 || l.priorities[task.Priority]) &&
+		(len(l.tags) == 0 || l.tags[task.TagColor])
+}
+
+// matchesLine is a note's own verdict: no status or priority, and no "untagged" either, matches one.
+func (l filterLists) matchesLine(line domain.Task) bool {
+	return l.empty() || (line.TagColor != "" && l.tags[line.TagColor])
+}
+
+func (l filterLists) equal(o filterLists) bool {
+	return maps.Equal(l.statuses, o.statuses) && maps.Equal(l.priorities, o.priorities) && maps.Equal(l.tags, o.tags)
+}
 
 type FilterState struct {
 	view             FilterView
@@ -49,19 +88,23 @@ type FilterState struct {
 	statusSelected   int
 	prioritySelected int
 	categorySelected int
+	sectionSelected  int
 	tagSelected      int
 	statuses         map[string]bool
 	priorities       map[string]bool
 	categories       map[string]bool
 	tags             map[string]bool
+	sections         map[string]bool
+	// own holds each category's own lists, which apply to its rows only.
+	own map[string]filterLists
+	// scope is the category whose own lists the dialog edits, "" for the whole project's.
+	scope string
 	// off keeps the values but shows every task.
 	off bool
 	// held stays shown until the cursor leaves it: tasks an edit took out of the filter.
 	held map[string]bool
 	// peek is the category whose hidden rows show until the cursor leaves it.
 	peek string
-	// peekSection narrows peek to the rows of one hidden section's line, keyed by its separator.
-	peekSection string
 }
 
 func NewFilterState() FilterState {
@@ -71,6 +114,8 @@ func NewFilterState() FilterState {
 		priorities: make(map[string]bool),
 		categories: make(map[string]bool),
 		tags:       make(map[string]bool),
+		sections:   make(map[string]bool),
+		own:        make(map[string]filterLists),
 	}
 }
 
@@ -86,8 +131,30 @@ func (f *FilterState) ResetToHub() {
 	f.view = FilterViewHub
 }
 
+func (f *FilterState) hubRows() []int {
+	if f.scope != "" {
+		return filterOwnRows
+	}
+	return filterHubRows
+}
+
+// HubSelected is the hub row the cursor is on, as a FilterHub value.
 func (f *FilterState) HubSelected() int {
-	return f.hubSelected
+	rows := f.hubRows()
+	return rows[min(f.hubSelected, len(rows)-1)]
+}
+
+// Scope is the category whose own filter the dialog edits, "" for the whole project's.
+func (f *FilterState) Scope() string { return f.scope }
+
+// enterScope edits the category's own filter, from its hub's first row.
+func (f *FilterState) enterScope(categoryID string) {
+	f.scope, f.view, f.hubSelected = categoryID, FilterViewHub, 0
+}
+
+// leaveScope goes back to the whole project's hub, on the category's own row.
+func (f *FilterState) leaveScope() {
+	f.scope, f.view, f.hubSelected = "", FilterViewHub, slices.Index(filterHubRows, FilterHubOwn)
 }
 
 func (f *FilterState) Selected() int {
@@ -98,6 +165,8 @@ func (f *FilterState) Selected() int {
 		return f.prioritySelected
 	case FilterViewCategory:
 		return f.categorySelected
+	case FilterViewSection:
+		return f.sectionSelected
 	case FilterViewTag:
 		return f.tagSelected
 	default:
@@ -123,6 +192,10 @@ func (f *FilterState) MoveUp() {
 		if f.categorySelected > 0 {
 			f.categorySelected--
 		}
+	case FilterViewSection:
+		if f.sectionSelected > 0 {
+			f.sectionSelected--
+		}
 	case FilterViewTag:
 		if f.tagSelected > 0 {
 			f.tagSelected--
@@ -130,10 +203,10 @@ func (f *FilterState) MoveUp() {
 	}
 }
 
-func (f *FilterState) MoveDown(catCount int) {
+func (f *FilterState) MoveDown(categories []domain.Category) {
 	switch f.view {
 	case FilterViewHub:
-		if f.hubSelected < filterHubCount-1 {
+		if f.hubSelected < len(f.hubRows())-1 {
 			f.hubSelected++
 		}
 	case FilterViewStatus:
@@ -145,8 +218,12 @@ func (f *FilterState) MoveDown(catCount int) {
 			f.prioritySelected++
 		}
 	case FilterViewCategory:
-		if catCount > 0 && f.categorySelected < catCount-1 {
+		if f.categorySelected < len(categories)-1 {
 			f.categorySelected++
+		}
+	case FilterViewSection:
+		if f.sectionSelected < len(filterSections(categories))-1 {
+			f.sectionSelected++
 		}
 	case FilterViewTag:
 		if f.tagSelected < len(filterTagColors)-1 {
@@ -155,27 +232,52 @@ func (f *FilterState) MoveDown(catCount int) {
 	}
 }
 
+// sectionRef is a separator the section filter lists: CategoryIndex and TaskIndex address it.
+type sectionRef struct{ CategoryIndex, TaskIndex int }
+
+// filterSections lists the project's separators in the order they show.
+func filterSections(categories []domain.Category) []sectionRef {
+	var refs []sectionRef
+	for ci, cat := range categories {
+		for ti, task := range cat.Tasks {
+			if task.IsSeparator() {
+				refs = append(refs, sectionRef{ci, ti})
+			}
+		}
+	}
+	return refs
+}
+
 func (f *FilterState) ToggleSelected(categories []domain.Category) {
 	f.releaseHeld()
 	f.endPeek()
 	f.off = false
+	lists := f.editedLists()
 	switch f.view {
 	case FilterViewStatus:
 		if f.statusSelected >= 0 && f.statusSelected < len(filterStatuses) {
-			toggleSetMember(f.statuses, filterStatuses[f.statusSelected])
+			toggleSetMember(lists.statuses, filterStatuses[f.statusSelected])
 		}
 	case FilterViewPriority:
 		if f.prioritySelected >= 0 && f.prioritySelected < len(filterPriorities) {
-			toggleSetMember(f.priorities, filterPriorities[f.prioritySelected])
+			toggleSetMember(lists.priorities, filterPriorities[f.prioritySelected])
 		}
 	case FilterViewCategory:
 		if f.categorySelected >= 0 && f.categorySelected < len(categories) {
 			toggleSetMember(f.categories, categories[f.categorySelected].ID)
 		}
+	case FilterViewSection:
+		if refs := filterSections(categories); f.sectionSelected >= 0 && f.sectionSelected < len(refs) {
+			ref := refs[f.sectionSelected]
+			toggleSetMember(f.sections, categories[ref.CategoryIndex].Tasks[ref.TaskIndex].ID)
+		}
 	case FilterViewTag:
 		if f.tagSelected >= 0 && f.tagSelected < len(filterTagColors) {
-			toggleSetMember(f.tags, filterTagColors[f.tagSelected])
+			toggleSetMember(lists.tags, filterTagColors[f.tagSelected])
 		}
+	}
+	if f.scope != "" && lists.empty() {
+		delete(f.own, f.scope)
 	}
 }
 
@@ -187,18 +289,56 @@ func toggleSetMember(set map[string]bool, key string) {
 	}
 }
 
-func (f *FilterState) IsStatusEnabled(status string) bool       { return f.statuses[status] }
-func (f *FilterState) IsPriorityEnabled(priority string) bool   { return f.priorities[priority] }
-func (f *FilterState) IsCategoryEnabled(categoryID string) bool { return f.categories[categoryID] }
-func (f *FilterState) IsTagEnabled(color string) bool           { return f.tags[color] }
+func (f *FilterState) globalLists() filterLists {
+	return filterLists{statuses: f.statuses, priorities: f.priorities, tags: f.tags}
+}
 
-func (f *FilterState) StatusCount() int   { return len(f.statuses) }
-func (f *FilterState) PriorityCount() int { return len(f.priorities) }
+// shownLists are the lists the dialog shows: the whole project's, or its scope's own.
+func (f *FilterState) shownLists() filterLists {
+	if f.scope == "" {
+		return f.globalLists()
+	}
+	return f.own[f.scope]
+}
+
+// editedLists is shownLists, made ready to take a value.
+func (f *FilterState) editedLists() filterLists {
+	if f.scope == "" {
+		return f.globalLists()
+	}
+	lists, ok := f.own[f.scope]
+	if !ok {
+		lists = newFilterLists()
+		f.own[f.scope] = lists
+	}
+	return lists
+}
+
+func (f *FilterState) IsStatusEnabled(status string) bool { return f.shownLists().statuses[status] }
+func (f *FilterState) IsPriorityEnabled(priority string) bool {
+	return f.shownLists().priorities[priority]
+}
+func (f *FilterState) IsCategoryEnabled(categoryID string) bool { return f.categories[categoryID] }
+func (f *FilterState) IsSectionEnabled(separatorID string) bool { return f.sections[separatorID] }
+func (f *FilterState) IsTagEnabled(color string) bool           { return f.shownLists().tags[color] }
+
+func (f *FilterState) StatusCount() int   { return len(f.shownLists().statuses) }
+func (f *FilterState) PriorityCount() int { return len(f.shownLists().priorities) }
 func (f *FilterState) CategoryCount() int { return len(f.categories) }
-func (f *FilterState) TagCount() int      { return len(f.tags) }
+func (f *FilterState) SectionCount() int  { return len(f.sections) }
+func (f *FilterState) TagCount() int      { return len(f.shownLists().tags) }
+
+// OwnCount counts the values of the category's own filter.
+func (f *FilterState) OwnCount(categoryID string) int { return f.own[categoryID].count() }
+
+// HasOwn is true while the category's own filter narrows its rows.
+func (f *FilterState) HasOwn(categoryID string) bool {
+	return !f.off && f.own[categoryID].count() > 0
+}
 
 func (f *FilterState) HasValues() bool {
-	return len(f.statuses) > 0 || len(f.priorities) > 0 || len(f.categories) > 0 || len(f.tags) > 0
+	return len(f.statuses) > 0 || len(f.priorities) > 0 || len(f.categories) > 0 || len(f.tags) > 0 ||
+		len(f.sections) > 0 || len(f.own) > 0
 }
 
 func (f *FilterState) HasActiveFilter() bool { return f.HasValues() && !f.off }
@@ -221,40 +361,41 @@ func (f *FilterState) CategoryVisible(categoryID, parentCategoryID string) bool 
 		(parentCategoryID != "" && f.categories[parentCategoryID])
 }
 
-func (f *FilterState) TaskVisible(task domain.Task, categoryID, parentCategoryID string) bool {
-	if !f.HasActiveFilter() {
-		return true
-	}
-	if len(f.statuses) > 0 && !f.statuses[task.Status] {
-		return false
-	}
-	if len(f.priorities) > 0 && !f.priorities[task.Priority] {
-		return false
-	}
-	if !f.CategoryVisible(categoryID, parentCategoryID) {
-		return false
-	}
-	// The "untagged" row is keyed by "", which an untagged task's empty TagColor
-	// matches directly.
-	if len(f.tags) > 0 && !f.tags[task.TagColor] {
-		return false
-	}
-	return true
+// TaskVisible is the filter's own verdict on the row at ti, before a note follows its section.
+func (f *FilterState) TaskVisible(cat domain.Category, ti int) bool {
+	return f.rowVisible(cat, cat.Tasks[ti], sectionOf(cat.Tasks, ti))
 }
 
-// LineMatches is a separator's or a note's own verdict: no status or priority, and
-// no "untagged" either, matches one; its tag does, and a category list alone keeps it.
-func (f *FilterState) LineMatches(line domain.Task, categoryID, parentCategoryID string) bool {
+// sectionOf is the ID of the separator whose section holds the row at ti, "" above the first.
+func sectionOf(tasks []domain.Task, ti int) string {
+	for i := ti; i >= 0; i-- {
+		if tasks[i].IsSeparator() {
+			return tasks[i].ID
+		}
+	}
+	return ""
+}
+
+// rowVisible judges row of cat, inside the section of separator section: a separator always shows
+// in a category the filter keeps, and a note matches only by its tag or under no list.
+func (f *FilterState) rowVisible(cat domain.Category, row domain.Task, section string) bool {
 	if !f.HasActiveFilter() {
 		return true
 	}
-	if !f.CategoryVisible(categoryID, parentCategoryID) {
+	if !f.CategoryVisible(cat.ID, cat.ParentID) {
 		return false
 	}
-	if len(f.statuses) == 0 && len(f.priorities) == 0 && len(f.tags) == 0 {
+	if row.IsSeparator() {
 		return true
 	}
-	return line.TagColor != "" && f.tags[line.TagColor]
+	if len(f.sections) > 0 && !f.sections[section] {
+		return false
+	}
+	own := f.own[cat.ID]
+	if row.IsTask() {
+		return f.globalLists().matchesTask(row) && own.matchesTask(row)
+	}
+	return f.globalLists().matchesLine(row) && own.matchesLine(row)
 }
 
 func (f *FilterState) hold(taskID string) {
@@ -269,40 +410,44 @@ func (f *FilterState) holds(taskID string) bool { return f.held[taskID] }
 func (f *FilterState) holding() bool            { return len(f.held) > 0 }
 func (f *FilterState) releaseHeld()             { f.held = nil }
 
-func (f *FilterState) startPeek(categoryID string) { f.peek, f.peekSection = categoryID, "" }
+func (f *FilterState) startPeek(categoryID string) { f.peek = categoryID }
 
-// startSectionPeek reveals the rows the line of separator sepID hides, and ends as a peek at its category does.
-func (f *FilterState) startSectionPeek(categoryID, sepID string) {
-	f.peek, f.peekSection = categoryID, sepID
-}
-
-// peeks is true for a peek at the category's rows or at one of its sections.
+// peeks is true for a peek at the category's hidden rows.
 func (f *FilterState) peeks(categoryID string) bool { return f.peek != "" && f.peek == categoryID }
 
 // peeksRows is a peek at the rows the category's "N hidden by the filter" row counts.
-func (f *FilterState) peeksRows(categoryID string) bool {
-	return f.peeks(categoryID) && f.peekSection == ""
-}
+func (f *FilterState) peeksRows(categoryID string) bool { return f.peeks(categoryID) }
 
-func (f *FilterState) peeksSection(sepID string) bool {
-	return f.peek != "" && f.peekSection == sepID
-}
-
-func (f *FilterState) endPeek() { f.peek, f.peekSection = "", "" }
+func (f *FilterState) endPeek() { f.peek = "" }
 
 // FilteredOut is false for a held task an edit brought back into the filter.
-func (f *FilterState) FilteredOut(task domain.Task, categoryID, parentCategoryID string) bool {
-	return (f.holds(task.ID) || f.peeks(categoryID)) && !f.TaskVisible(task, categoryID, parentCategoryID)
+func (f *FilterState) FilteredOut(cat domain.Category, ti int) bool {
+	return (f.holds(cat.Tasks[ti].ID) || f.peeks(cat.ID)) && !f.TaskVisible(cat, ti)
 }
 
 func (f *FilterState) saved() data.Filter {
-	return data.Filter{
+	out := data.Filter{
 		Off:        f.off,
 		Statuses:   savedValues(f.statuses),
 		Priorities: savedValues(f.priorities),
 		Categories: savedValues(f.categories),
 		Tags:       savedValues(f.tags),
+		Sections:   savedValues(f.sections),
 	}
+	for id, lists := range f.own {
+		if lists.empty() {
+			continue
+		}
+		if out.PerCategory == nil {
+			out.PerCategory = make(map[string]data.CategoryFilter)
+		}
+		out.PerCategory[id] = data.CategoryFilter{
+			Statuses:   savedValues(lists.statuses),
+			Priorities: savedValues(lists.priorities),
+			Tags:       savedValues(lists.tags),
+		}
+	}
+	return out
 }
 
 func savedValues(set map[string]bool) []string {
@@ -320,21 +465,35 @@ func savedValues(set map[string]bool) []string {
 func filterStateFrom(saved data.Filter) FilterState {
 	f := NewFilterState()
 	f.off = saved.Off
-	restoreValues(f.statuses, saved.Statuses, filterStatuses)
-	priorities := make([]string, len(saved.Priorities))
-	for i, v := range saved.Priorities {
-		priorities[i] = domain.CanonicalPriority(v)
-	}
-	restoreValues(f.priorities, priorities, filterPriorities)
-	tags := make([]string, len(saved.Tags))
-	for i, v := range saved.Tags {
-		tags[i] = domain.CanonicalTagColor(v)
-	}
-	restoreValues(f.tags, tags, filterTagColors)
+	restoreLists(f.globalLists(), saved.Statuses, saved.Priorities, saved.Tags)
 	for _, id := range saved.Categories {
 		f.categories[id] = true
 	}
+	for _, id := range saved.Sections {
+		f.sections[id] = true
+	}
+	for id, own := range saved.PerCategory {
+		lists := newFilterLists()
+		restoreLists(lists, own.Statuses, own.Priorities, own.Tags)
+		if !lists.empty() {
+			f.own[id] = lists
+		}
+	}
 	return f
+}
+
+func restoreLists(lists filterLists, statuses, savedPriorities, savedTags []string) {
+	restoreValues(lists.statuses, statuses, filterStatuses)
+	priorities := make([]string, len(savedPriorities))
+	for i, v := range savedPriorities {
+		priorities[i] = domain.CanonicalPriority(v)
+	}
+	restoreValues(lists.priorities, priorities, filterPriorities)
+	tags := make([]string, len(savedTags))
+	for i, v := range savedTags {
+		tags[i] = domain.CanonicalTagColor(v)
+	}
+	restoreValues(lists.tags, tags, filterTagColors)
 }
 
 func restoreValues(set map[string]bool, saved, offered []string) {
@@ -348,19 +507,42 @@ func restoreValues(set map[string]bool, saved, offered []string) {
 	}
 }
 
-// pruneCategories drops categories the project doesn't hold, which would otherwise
+// pruneCategories drops categories and separators the project doesn't hold, which would otherwise
 // hide every task. In memory only: a view can arrive before the project holding its categories.
 func (f *FilterState) pruneCategories(categories []domain.Category) {
+	held := func(id string) bool {
+		return slices.ContainsFunc(categories, func(c domain.Category) bool { return c.ID == id })
+	}
 	for id := range f.categories {
-		if !slices.ContainsFunc(categories, func(c domain.Category) bool { return c.ID == id }) {
+		if !held(id) {
 			delete(f.categories, id)
+		}
+	}
+	for id := range f.own {
+		if !held(id) {
+			delete(f.own, id)
+		}
+	}
+	if f.scope != "" && !held(f.scope) {
+		f.leaveScope()
+	}
+	if len(f.sections) == 0 {
+		return
+	}
+	separators := make(map[string]bool)
+	for _, ref := range filterSections(categories) {
+		separators[categories[ref.CategoryIndex].Tasks[ref.TaskIndex].ID] = true
+	}
+	for id := range f.sections {
+		if !separators[id] {
+			delete(f.sections, id)
 		}
 	}
 }
 
 func (f *FilterState) sameValues(o FilterState) bool {
-	return f.off == o.off && maps.Equal(f.statuses, o.statuses) && maps.Equal(f.priorities, o.priorities) &&
-		maps.Equal(f.categories, o.categories) && maps.Equal(f.tags, o.tags)
+	return f.off == o.off && f.globalLists().equal(o.globalLists()) && maps.Equal(f.categories, o.categories) &&
+		maps.Equal(f.sections, o.sections) && maps.EqualFunc(f.own, o.own, filterLists.equal)
 }
 
 // takeValues takes a filter set elsewhere; rows held or peeked at go with the old one.
@@ -368,20 +550,29 @@ func (f *FilterState) takeValues(o FilterState) {
 	f.releaseHeld()
 	f.endPeek()
 	f.statuses, f.priorities, f.categories, f.tags = o.statuses, o.priorities, o.categories, o.tags
+	f.sections, f.own = o.sections, o.own
 	f.off = o.off
 }
 
+// ClearAll clears the whole filter, or only the category's own one while the dialog edits it.
 func (f *FilterState) ClearAll() {
 	f.releaseHeld()
 	f.endPeek()
+	if f.scope != "" {
+		delete(f.own, f.scope)
+		return
+	}
 	f.off = false
 	f.statuses = make(map[string]bool)
 	f.priorities = make(map[string]bool)
 	f.categories = make(map[string]bool)
 	f.tags = make(map[string]bool)
+	f.sections = make(map[string]bool)
+	f.own = make(map[string]filterLists)
 	f.statusSelected = 0
 	f.prioritySelected = 0
 	f.categorySelected = 0
+	f.sectionSelected = 0
 	f.tagSelected = 0
 }
 

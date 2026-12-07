@@ -2,11 +2,14 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ilyasturki/ordo/internal/config"
+	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/ui"
 )
 
@@ -24,6 +27,8 @@ func (m model) filterView() string {
 		return m.filterPriorityView()
 	case FilterViewCategory:
 		return m.filterCategoryView()
+	case FilterViewSection:
+		return m.filterSectionView()
 	case FilterViewTag:
 		return m.filterTagView()
 	default:
@@ -31,58 +36,122 @@ func (m model) filterView() string {
 	}
 }
 
-func (m model) filterHubView() string {
-	rows := []struct {
-		label string
-		count int
-	}{
-		{"Status", m.ui.Filter.StatusCount()},
-		{"Priority", m.ui.Filter.PriorityCount()},
-		{"Category", m.ui.Filter.CategoryCount()},
-		{"Tag", m.ui.Filter.TagCount()},
+// filterOwnCategory is the category whose own filter the hub offers: the cursor's, else the first.
+func (m model) filterOwnCategory() (domain.Category, bool) {
+	if id := m.cursorCategoryID(); id != "" {
+		if ci, err := m.project.FindCategoryByID(id); err == nil {
+			return m.project.Categories[ci], true
+		}
 	}
+	if len(m.project.Categories) == 0 {
+		return domain.Category{}, false
+	}
+	return m.project.Categories[0], true
+}
 
+// filterTitle names the dialog, and the category whose own filter it edits.
+func (m model) filterTitle(part string) string {
+	title := "Filter"
+	if scope := m.ui.Filter.Scope(); scope != "" {
+		if ci, err := m.project.FindCategoryByID(scope); err == nil {
+			title += " · only in " + m.project.Categories[ci].Name
+		}
+	}
+	if part != "" {
+		title += " · " + part
+	}
+	return ui.DialogTitleStyle.Render(title)
+}
+
+func (m model) filterHubView() string {
+	f := &m.ui.Filter
 	title := ui.DialogTitleStyle.Render("Filter Tasks")
-	if m.ui.Filter.IsOff() && m.ui.Filter.HasValues() {
+	if f.Scope() != "" {
+		title = m.filterTitle("")
+	}
+	if f.IsOff() && f.HasValues() {
 		title += ui.MutedStyle.Render(" · off, a change turns it on")
 	}
 	lines := []string{title, ""}
-	selected := m.ui.Filter.HubSelected()
-	for i, row := range rows {
+	selected := f.HubSelected()
+	row := func(kind int, label string, count int) {
 		marker := "  "
-		if i == selected {
+		if kind == selected {
 			marker = "> "
 		}
 		summary := ui.MutedStyle.Render("[—]")
-		if row.count > 0 {
-			summary = fmt.Sprintf("[%d active]", row.count)
+		if count > 0 {
+			summary = fmt.Sprintf("[%d active]", count)
 		}
-		line := fmt.Sprintf("%s%-10s %s", marker, row.label, summary)
-		if i == selected {
+		line := fmt.Sprintf("%s%-10s %s", marker, label, summary)
+		if kind == selected {
 			line = ui.SelectedStyle.Render(line)
 		}
 		lines = append(lines, line)
 	}
-
-	lines = append(lines, "")
-	const clearAllLabel = "Clear all filters"
-	var clearLine string
-	switch {
-	case selected == FilterHubClearAll:
-		clearLine = ui.SelectedStyle.Render("> " + clearAllLabel)
-	case !m.ui.Filter.HasValues():
-		clearLine = "  " + ui.MutedStyle.Render(clearAllLabel)
-	default:
-		clearLine = "  " + clearAllLabel
+	for _, kind := range f.hubRows() {
+		switch kind {
+		case FilterHubStatus:
+			row(kind, "Status", f.StatusCount())
+		case FilterHubPriority:
+			row(kind, "Priority", f.PriorityCount())
+		case FilterHubCategory:
+			row(kind, "Category", f.CategoryCount())
+		case FilterHubSection:
+			row(kind, "Section", f.SectionCount())
+		case FilterHubTag:
+			row(kind, "Tag", f.TagCount())
+		case FilterHubOwn:
+			lines = append(lines, "", m.filterOwnLine(kind == selected))
+		case FilterHubClearAll:
+			lines = append(lines, m.filterClearLine(kind == selected))
+		}
 	}
-	lines = append(lines, clearLine)
-
-	lines = append(lines, "", ui.RenderHints([]ui.Hint{{Key: "enter", Label: "open"}, {Key: "q/esc/f", Label: "close"}}))
+	if f.Scope() != "" {
+		lines = slices.Insert(lines, len(lines)-1, "")
+	}
+	hints := []ui.Hint{{Key: "enter", Label: "open"}, {Key: "q/esc/f", Label: "close"}}
+	if f.Scope() != "" {
+		hints = []ui.Hint{{Key: "enter", Label: "open"}, {Key: "esc", Label: "back"}, {Key: "f", Label: "close"}}
+	}
+	lines = append(lines, "", ui.RenderHints(hints))
 	return m.dialogStyle().Render(strings.Join(lines, "\n"))
 }
 
+// filterOwnLine offers the filter that applies to one category only, the cursor's.
+func (m model) filterOwnLine(selected bool) string {
+	cat, ok := m.filterOwnCategory()
+	if !ok {
+		return "  " + ui.MutedStyle.Render("Only in a category (no categories)")
+	}
+	summary := ui.MutedStyle.Render("[—]")
+	if n := m.ui.Filter.OwnCount(cat.ID); n > 0 {
+		summary = fmt.Sprintf("[%d active]", n)
+	}
+	label := "Only in " + truncateText(cat.Name, 24)
+	if selected {
+		return ui.SelectedStyle.Render("> " + label + " " + ansi.Strip(summary))
+	}
+	return "  " + label + " " + summary
+}
+
+func (m model) filterClearLine(selected bool) string {
+	label, has := "Clear all filters", m.ui.Filter.HasValues()
+	if scope := m.ui.Filter.Scope(); scope != "" {
+		label, has = "Clear this category's filter", m.ui.Filter.OwnCount(scope) > 0
+	}
+	switch {
+	case selected:
+		return ui.SelectedStyle.Render("> " + label)
+	case !has:
+		return "  " + ui.MutedStyle.Render(label)
+	default:
+		return "  " + label
+	}
+}
+
 func (m model) filterStatusView() string {
-	lines := []string{ui.DialogTitleStyle.Render("Filter · Status"), ""}
+	lines := []string{m.filterTitle("Status"), ""}
 	for i, status := range filterStatuses {
 		selected := i == m.ui.Filter.Selected()
 		lines = append(lines, renderCheckboxLine(
@@ -96,7 +165,7 @@ func (m model) filterStatusView() string {
 }
 
 func (m model) filterPriorityView() string {
-	lines := []string{ui.DialogTitleStyle.Render("Filter · Priority"), ""}
+	lines := []string{m.filterTitle("Priority"), ""}
 	for i, p := range filterPriorities {
 		selected := i == m.ui.Filter.Selected()
 		lines = append(lines, renderCheckboxLine(
@@ -130,8 +199,32 @@ func (m model) filterCategoryView() string {
 	return m.dialogStyle().Render(strings.Join(lines, "\n"))
 }
 
+func (m model) filterSectionView() string {
+	lines := []string{m.filterTitle("Section"), ""}
+	refs := filterSections(m.project.Categories)
+	if len(refs) == 0 {
+		lines = append(lines, ui.MutedStyle.Render("  (no separators)"))
+	}
+	for i, ref := range refs {
+		cat := m.project.Categories[ref.CategoryIndex]
+		sep := cat.Tasks[ref.TaskIndex]
+		selected := i == m.ui.Filter.Selected()
+		label := strings.TrimSpace(sep.Title)
+		if label == "" {
+			label = ui.MutedStyle.Render("unnamed")
+		}
+		place := " · " + cat.Name
+		if !selected {
+			place = ui.MutedStyle.Render(place)
+		}
+		lines = append(lines, renderCheckboxLine(label+place, m.ui.Filter.IsSectionEnabled(sep.ID), selected))
+	}
+	lines = append(lines, "", ui.RenderHints(filterSubHints))
+	return m.dialogStyle().Render(strings.Join(lines, "\n"))
+}
+
 func (m model) filterTagView() string {
-	lines := []string{ui.DialogTitleStyle.Render("Filter · Tag"), ""}
+	lines := []string{m.filterTitle("Tag"), ""}
 	for i, color := range filterTagColors {
 		lines = append(lines, renderCheckboxLine(
 			formatTagFilterLabel(color),

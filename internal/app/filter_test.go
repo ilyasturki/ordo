@@ -89,7 +89,7 @@ func TestHiddenRowCountsNoSeparatorAndNoContextParent(t *testing.T) {
 	m.rebuildPositions()
 
 	lineWith(t, screen(m), "(1 hidden by the filter)")
-	assert.Contains(t, rowIDs(m), "section:sep")
+	assert.Contains(t, rowIDs(m), "separator:sep")
 }
 
 func TestEnterOnHiddenRowShowsItsCategorysTasks(t *testing.T) {
@@ -160,88 +160,85 @@ func hiddenSectionsModel(t *testing.T) *model {
 	return m
 }
 
-func TestPeekLeavesASectionsLineClosed(t *testing.T) {
+func TestSeparatorsStayRealUnderAFilter(t *testing.T) {
 	m := hiddenSectionsModel(t)
+	assert.Equal(t, []string{"project:", "category:c1", "task:todo", "separator:sep", "hidden:c1"}, rowIDs(m))
+	lines := screen(m)
+	assert.Contains(t, ansi.Strip(lineWith(t, lines, "Done")), "━━ Done · 2 hidden ━")
+	lineWith(t, lines, "(3 hidden by the filter)")
+
 	selectRow(t, m, selection.FocusHidden, "c1")
-	lineWith(t, screen(m), "(1 hidden by the filter)")
-
 	m, _ = pressKeys(m, "enter")
-
-	assert.Equal(t, []string{"project:", "category:c1", "task:todo", "task:old", "section:sep", "hidden:c1"}, rowIDs(m))
-	assert.Equal(t, "task:old", cursorItem(t, m))
-	lineWith(t, screen(m), "Done · 2 hidden")
+	assert.Equal(t, []string{"project:", "category:c1", "task:todo", "task:old", "separator:sep", "task:done", "task:gone", "hidden:c1"}, rowIDs(m), "the peek shows every row")
+	assert.Contains(t, ansi.Strip(lineWith(t, screen(m), "Done")), "Done · 2 hidden", "the count stays during a peek")
 }
 
-func TestEnterOnASectionsLineShowsItsRows(t *testing.T) {
-	for _, key := range []string{"enter", "space"} {
-		t.Run(key, func(t *testing.T) {
-			m := hiddenSectionsModel(t)
-			selectRow(t, m, selection.FocusSection, "sep")
-			assert.True(t, strings.HasPrefix(ansi.Strip(m.renderShortcutBar()), "enter show 2"))
-
-			m, _ = pressKeys(m, key)
-
-			assert.Equal(t, []string{"project:", "category:c1", "task:todo", "section:sep", "task:done", "task:gone", "hidden:c1"}, rowIDs(m))
-			assert.Equal(t, "task:done", cursorItem(t, m), "the cursor lands on the first row it shows")
-			lines := screen(m)
-			lineWith(t, lines, "Done · hide 2")
-			lineWith(t, lines, "(1 hidden by the filter)")
-			assert.Contains(t, lineWith(t, lines, "Shipped"), "(filtered out)")
-			assert.True(t, strings.HasPrefix(ansi.Strip(m.renderShortcutBar()), "esc hide 2"))
-
-			m, _ = pressKeys(m, "k", key)
-			assert.Equal(t, "section:sep", cursorItem(t, m))
-			assert.Equal(t, []string{"project:", "category:c1", "task:todo", "section:sep", "hidden:c1"}, rowIDs(m))
-			lineWith(t, screen(m), "Done · 2 hidden")
-		})
+func TestEveryKeyWorksOnASeparatorUnderAFilter(t *testing.T) {
+	onSep := func(t *testing.T) *model {
+		m := hiddenSectionsModel(t)
+		withStubStateManager(m)
+		selectRow(t, m, selection.FocusSeparator, "sep")
+		return m
 	}
-	t.Run("esc on a row it shows", func(t *testing.T) {
-		m := hiddenSectionsModel(t)
-		selectRow(t, m, selection.FocusSection, "sep")
-		m, _ = pressKeys(m, "enter", "j", "esc")
-		assert.Equal(t, "section:sep", cursorItem(t, m), "the cursor goes back to the line")
-		assert.NotContains(t, rowIDs(m), "task:gone")
+	t.Run("two separators in a row", func(t *testing.T) {
+		m := onSep(t)
+		m, _ = pressKeys(m, "_")
+		tasks := m.project.Categories[0].Tasks
+		require.Len(t, tasks, 6)
+		next := tasks[3]
+		require.True(t, next.IsSeparator())
+		assert.Equal(t, []string{"project:", "category:c1", "task:todo", "separator:sep", "separator:" + next.ID, "hidden:c1"}, rowIDs(m))
+		assert.Equal(t, "separator:"+next.ID, cursorItem(t, m))
+
+		m, _ = pressKeys(m, "_")
+		require.Len(t, m.project.Categories[0].Tasks, 7)
+		third := m.project.Categories[0].Tasks[4]
+		assert.Equal(t, "separator:"+third.ID, cursorItem(t, m), "a second one lands under the first")
+
+		m, _ = pressKeys(m, "d")
+		assert.Len(t, m.project.Categories[0].Tasks, 6)
+		m, _ = pressKeys(m, "k", "d")
+		assert.Equal(t, []string{"todo", "old", "sep", "done", "gone"}, taskIDs(m.project.Categories[0]), "both new separators deleted")
 	})
-	t.Run("leaving the category", func(t *testing.T) {
-		m := hiddenSectionsModel(t)
-		selectRow(t, m, selection.FocusSection, "sep")
-		m, _ = pressKeys(m, "enter", "k", "k", "k", "k")
-		assert.Equal(t, "project:", cursorItem(t, m))
-		assert.NotContains(t, rowIDs(m), "task:done")
-	})
-	t.Run("an empty section", func(t *testing.T) {
-		m := newTestModel(t, domain.Project{ID: "p1", Categories: []domain.Category{{ID: "c1", Name: "Cat", Tasks: []domain.Task{
-			{ID: "todo", Title: "Todo", Status: domain.StatusTodo},
-			{ID: "sep", Title: "Later", Kind: domain.KindSeparator},
-		}}}})
-		m.ui.Filter.statuses[domain.StatusTodo] = true
-		m.rebuildPositions()
-		selectRow(t, m, selection.FocusSection, "sep")
+	t.Run("relabel", func(t *testing.T) {
+		m := onSep(t)
 		m, _ = pressKeys(m, "enter")
-		assert.Equal(t, "Nothing hidden there", m.ui.Screen.StatusMsg)
-		assert.Contains(t, ansi.Strip(lineWith(t, screen(m), "Later")), "── Later ─")
+		assert.True(t, m.ui.Modes.IsEdit())
+		m, _ = pressKeys(m, "!", "enter")
+		assert.Equal(t, "Done!", m.project.Categories[0].Tasks[2].Title)
 	})
-}
-
-func TestASectionsLineRefusesWhatTheHiddenRowRefuses(t *testing.T) {
-	m := hiddenSectionsModel(t)
-	selectRow(t, m, selection.FocusSection, "sep")
-	before := taskIDs(m.project.Categories[0])
-	m, _ = pressKeys(m, "d", "x", "t", ">", "c", "p")
-	assert.Equal(t, before, taskIDs(m.project.Categories[0]))
-	assert.Equal(t, "section:sep", cursorItem(t, m))
-	m, _ = pressKeys(m, "v")
-	assert.Equal(t, "Visual mode starts on a task or a category", m.ui.Screen.StatusMsg)
-}
-
-func TestAddOnASectionsLineLandsAtItsEnd(t *testing.T) {
-	m := hiddenSectionsModel(t)
-	selectRow(t, m, selection.FocusSection, "sep")
-	m, _ = pressKeys(m, "a", "n", "e", "w", "enter")
-	cat := m.project.Categories[0]
-	require.Len(t, cat.Tasks, 6)
-	assert.Equal(t, "new", cat.Tasks[5].Title)
-	assert.Contains(t, rowIDs(m), "separator:sep", "the section shows a task now")
+	t.Run("move", func(t *testing.T) {
+		m := onSep(t)
+		m, _ = pressKeys(m, "K")
+		assert.Equal(t, "sep", m.project.Categories[0].Tasks[0].ID, "up over the shown task")
+		assert.Equal(t, "separator:sep", cursorItem(t, m))
+		m, _ = pressKeys(m, "J")
+		assert.Equal(t, "todo", m.project.Categories[0].Tasks[0].ID)
+		assert.Equal(t, "separator:sep", cursorItem(t, m))
+	})
+	t.Run("a note below", func(t *testing.T) {
+		for _, key := range []string{"o", "-"} {
+			m := onSep(t)
+			m, _ = pressKeys(m, key, "h", "i", "enter")
+			note := m.project.Categories[0].Tasks[3]
+			assert.True(t, note.IsNote(), key)
+			assert.Equal(t, "hi", note.Title, key)
+			assert.Equal(t, "separator:"+note.ID, cursorItem(t, m), "%s: the note stays in view while the cursor is on it", key)
+		}
+	})
+	t.Run("a task below", func(t *testing.T) {
+		m := onSep(t)
+		m.ui.Filter.statuses = map[string]bool{domain.StatusCompleted: true}
+		m.rebuildPositions()
+		selectRow(t, m, selection.FocusSeparator, "sep")
+		m, _ = pressKeys(m, "a", "n", "e", "w", "enter")
+		task := m.project.Categories[0].Tasks[3]
+		assert.Equal(t, "new", task.Title)
+		assert.Equal(t, "task:"+task.ID, cursorItem(t, m), "held in view though the filter hides a todo")
+		assert.Contains(t, lineWith(t, screen(m), "new"), "(filtered out)")
+		m, _ = pressKeys(m, "esc", "k")
+		assert.NotContains(t, rowIDs(m), "task:"+task.ID, "gone once the cursor leaves it")
+	})
 }
 
 func TestEnterOnTheRowHidesThePeekAgain(t *testing.T) {

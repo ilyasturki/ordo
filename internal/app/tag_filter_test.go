@@ -17,7 +17,7 @@ func enableTagFilter(f *FilterState, colors ...string) {
 		for i := range filterTagColors {
 			if filterTagColors[i] == want {
 				for f.Selected() < i {
-					f.MoveDown(0)
+					f.MoveDown(nil)
 				}
 				for f.Selected() > i {
 					f.MoveUp()
@@ -36,31 +36,31 @@ func TestFilterState_TagVisibility(t *testing.T) {
 
 	t.Run("no tag filter shows everything", func(t *testing.T) {
 		f := NewFilterState()
-		assert.True(t, f.TaskVisible(green, "c", ""))
-		assert.True(t, f.TaskVisible(untagged, "c", ""))
+		assert.True(t, f.TaskVisible(domain.Category{ID: "c", Tasks: []domain.Task{green}}, 0))
+		assert.True(t, f.TaskVisible(domain.Category{ID: "c", Tasks: []domain.Task{untagged}}, 0))
 	})
 
 	t.Run("color filter shows only that color", func(t *testing.T) {
 		f := NewFilterState()
 		enableTagFilter(&f, domain.TagGreen)
-		assert.True(t, f.TaskVisible(green, "c", ""))
-		assert.False(t, f.TaskVisible(cyan, "c", ""))
-		assert.False(t, f.TaskVisible(untagged, "c", ""))
+		assert.True(t, f.TaskVisible(domain.Category{ID: "c", Tasks: []domain.Task{green}}, 0))
+		assert.False(t, f.TaskVisible(domain.Category{ID: "c", Tasks: []domain.Task{cyan}}, 0))
+		assert.False(t, f.TaskVisible(domain.Category{ID: "c", Tasks: []domain.Task{untagged}}, 0))
 	})
 
 	t.Run("untagged bucket matches tasks with no color", func(t *testing.T) {
 		f := NewFilterState()
 		enableTagFilter(&f, "")
-		assert.True(t, f.TaskVisible(untagged, "c", ""))
-		assert.False(t, f.TaskVisible(green, "c", ""))
+		assert.True(t, f.TaskVisible(domain.Category{ID: "c", Tasks: []domain.Task{untagged}}, 0))
+		assert.False(t, f.TaskVisible(domain.Category{ID: "c", Tasks: []domain.Task{green}}, 0))
 	})
 
 	t.Run("multiple rows union together", func(t *testing.T) {
 		f := NewFilterState()
 		enableTagFilter(&f, domain.TagGreen, "")
-		assert.True(t, f.TaskVisible(green, "c", ""))
-		assert.True(t, f.TaskVisible(untagged, "c", ""))
-		assert.False(t, f.TaskVisible(cyan, "c", ""))
+		assert.True(t, f.TaskVisible(domain.Category{ID: "c", Tasks: []domain.Task{green}}, 0))
+		assert.True(t, f.TaskVisible(domain.Category{ID: "c", Tasks: []domain.Task{untagged}}, 0))
+		assert.False(t, f.TaskVisible(domain.Category{ID: "c", Tasks: []domain.Task{cyan}}, 0))
 	})
 
 	t.Run("clear all drops the tag filter", func(t *testing.T) {
@@ -68,6 +68,6 @@ func TestFilterState_TagVisibility(t *testing.T) {
 		enableTagFilter(&f, domain.TagGreen)
 		f.ClearAll()
 		assert.False(t, f.HasActiveFilter())
-		assert.True(t, f.TaskVisible(cyan, "c", ""))
+		assert.True(t, f.TaskVisible(domain.Category{ID: "c", Tasks: []domain.Task{cyan}}, 0))
 	})
 }

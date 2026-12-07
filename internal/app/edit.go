@@ -3,7 +3,6 @@ package app
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -105,20 +104,10 @@ func (m *model) startAddingTask() {
 		newTask.ParentID = cat.Tasks[position.TaskIndex].ParentID
 	case selection.FocusHidden:
 		taskIndex = len(cat.Tasks)
-	case selection.FocusSection:
-		taskIndex = operations.HiddenSectionEnd(cat.Tasks, filterRows(*cat, &m.ui.Filter), position.TaskIndex)
-	}
-	// The editor writes to the cursor's row, which falls back to an ancestor when the new row is hidden.
-	if m.ui.Filter.HasActiveFilter() {
-		after := *cat
-		after.Tasks = slices.Insert(slices.Clone(cat.Tasks), taskIndex, newTask)
-		if !shownRows(after, &m.ui.Filter, nil)[taskIndex] {
-			m.ui.Screen.StatusMsg = "Clear the filter to add a task here"
-			return
-		}
 	}
 	m.recordHistory()
 	cat.InsertTask(taskIndex, newTask)
+	m.holdNewRow(*cat, taskIndex)
 	m.revealChildrenOf(cat.ID)
 
 	m.rebuildPositions()
@@ -155,8 +144,7 @@ func (m *model) startAddingNote() {
 	m.ensureVisible()
 }
 
-// insertLineRow puts an empty row of kind after the selection's top-level block,
-// refused when the filter would hide it out of reach.
+// insertLineRow puts an empty row of kind after the selection's top-level block.
 func (m *model) insertLineRow(kind string) (domain.Task, bool) {
 	position, ok := m.selectedPosition()
 	if !ok || hiddenRowKind(position.Kind) {
@@ -176,18 +164,18 @@ func (m *model) insertLineRow(kind string) (domain.Task, bool) {
 	case selection.FocusTask, selection.FocusSeparator, selection.FocusDescription:
 		taskIndex = domain.BlockEnd(cat.Tasks, domain.BlockStart(cat.Tasks, position.TaskIndex))
 	}
-	if m.ui.Filter.HasActiveFilter() {
-		after := *cat
-		after.Tasks = append(append(append([]domain.Task(nil), cat.Tasks[:taskIndex]...), row), cat.Tasks[taskIndex:]...)
-		if !shownRows(after, &m.ui.Filter, nil)[taskIndex] {
-			m.ui.Screen.StatusMsg = "Clear the filter to add a " + kind + " here"
-			return domain.Task{}, false
-		}
-	}
 	m.recordHistory()
 	cat.InsertTask(taskIndex, row)
+	m.holdNewRow(*cat, taskIndex)
 	m.revealChildrenOf(cat.ID)
 	return row, true
+}
+
+// holdNewRow keeps a new row the filter would hide in view until the cursor leaves it.
+func (m *model) holdNewRow(cat domain.Category, ti int) {
+	if m.ui.Filter.HasActiveFilter() && !filterRows(cat, &m.ui.Filter)[ti] {
+		m.ui.Filter.hold(cat.Tasks[ti].ID)
+	}
 }
 
 func (m *model) startAddingCategory() {

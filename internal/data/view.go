@@ -77,6 +77,17 @@ func (f Filter) cleaned() Filter {
 	if len(f.Sections) > 0 {
 		out.Sections = cleanIDs(f.Sections)
 	}
+	for id, own := range f.PerCategory {
+		lists := Filter{Statuses: own.Statuses, Priorities: own.Priorities, Tags: own.Tags}.cleaned()
+		own = CategoryFilter{Statuses: lists.Statuses, Priorities: lists.Priorities, Tags: lists.Tags}
+		if domain.ValidateID(id) != nil || own.IsZero() {
+			continue
+		}
+		if out.PerCategory == nil {
+			out.PerCategory = make(map[string]CategoryFilter)
+		}
+		out.PerCategory[id] = own
+	}
 	out.Off = f.Off && !out.IsZero()
 	return out
 }

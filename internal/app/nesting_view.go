@@ -41,6 +41,8 @@ type categoryHeader struct {
 	folded   bool
 	cut      bool
 	pinned   bool
+	// filtered marks a category whose own filter narrows its rows.
+	filtered bool
 }
 
 func headerOf(p *domain.Project, ci int, fold *FoldState, cut, showCounts bool) categoryHeader {

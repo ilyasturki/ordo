@@ -17,8 +17,8 @@ saved theirs
   ■ Board
 
   ▼ Inbox [/]
-
 > [ ] Typed
+  [/] ▲ Beta
   ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
   │  Changed on disk: 1 conflict                                             │
@@ -33,7 +33,6 @@ saved theirs
   │    Both                                   theirs, then mine as a copy    │
   │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  [x] Golf
 -- saved mine --
 # Inbox
   [ ] Typed

@@ -235,8 +235,8 @@ func TestVisualFold_FilterHiddenRowsStayOut(t *testing.T) {
 	send(t, m, key("v"))
 	send(t, m, key("j"))
 
-	assert.Equal(t, []string{"t2", "b1"}, m.visualRowIDs(),
-		"the done task and the separator the filter hides don't travel")
+	assert.Equal(t, []string{"t2", "b1", "bs"}, m.visualRowIDs(),
+		"the done task stays out, the separator always shows and travels")
 }
 
 func TestVisualFold_OpenHeadersStaySkippedAndHeaderAnchorsStayCategoryLevel(t *testing.T) {

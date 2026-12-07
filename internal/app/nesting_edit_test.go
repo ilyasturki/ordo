@@ -282,18 +282,20 @@ func TestDeleteHandlesChildren(t *testing.T) {
 }
 
 func TestAddNeverEditsAnotherRow(t *testing.T) {
-	t.Run("a filter that would hide the new task refuses it", func(t *testing.T) {
+	t.Run("a new task the filter would hide stays in view while it is edited", func(t *testing.T) {
 		for _, anchor := range []string{"sets", "pick"} {
 			m := newNestedModel(t)
 			m.ui.Filter.statuses[domain.StatusCompleted] = true
 			m.rebuildPositions()
 			selectRow(t, m, selection.FocusTask, anchor)
-			before := shapeOf(catByID(t, m, "ui"))
+			withStubStateManager(m)
 			m.startAddingTask()
-			assert.False(t, m.ui.Modes.IsEdit(), anchor)
-			assert.Equal(t, "Clear the filter to add a task here", m.ui.Screen.StatusMsg, anchor)
-			assert.Equal(t, before, shapeOf(catByID(t, m, "ui")), anchor)
+			require.True(t, m.ui.Modes.IsEdit(), anchor)
+			id := m.ui.Edit.newItemID
+			assert.Equal(t, "task:"+id, cursorItem(t, m), anchor)
+			m, _ = pressKeys(m, "n", "e", "w", "enter")
 			assert.Equal(t, "ui", catByID(t, m, "ui").Name, anchor)
+			assert.Equal(t, "new", m.taskByID(id).Title, anchor)
 		}
 	})
 	t.Run("a folded category unfolds for the new task", func(t *testing.T) {

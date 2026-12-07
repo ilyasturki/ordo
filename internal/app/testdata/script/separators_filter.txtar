@@ -22,7 +22,6 @@ saved after d
   ■ Board
 
   ▼ Inbox [/]
-
 > [ ] Alpha
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   ━━ Later ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -30,17 +29,18 @@ saved after d
   [x] Gamma
 
 
+
 ? help  ·  a add  ·  A/gA category/sub  ·  m move
 -- frame filtered --
   ■ Board [filtered]
 
   ▼ Inbox [/]
-
 > [ ] Alpha
-  ────────────────────────────────────────────
-  ━━ Later ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ━━ Later · 1 hidden ━━━━━━━━━━━━━━━━━━━━━━━━
   [ ] Beta
   (1 hidden by the filter)
+
 
 
 ? help  ·  a add  ·  A/gA category/sub  ·  m move
@@ -48,19 +48,18 @@ saved after d
   ■ Board [filtered]
 
   ▼ Inbox [/]
-
   [ ] Alpha
-> ────────────────────────────────────────────
-  ━━ Later ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+> ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ━━ Later · 1 hidden ━━━━━━━━━━━━━━━━━━━━━━━━
   [ ] Beta
   (1 hidden by the filter)
+
 
 
 ? help  ·  a add  ·  A/gA category/sub  ·  m move
 -- saved after d --
 # Inbox
   [ ] Alpha
-  ---
   --- Later
   [ ] Beta
   [x] Gamma

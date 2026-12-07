@@ -60,44 +60,6 @@ func renderHiddenLine(hidden int, peeking bool, indent int, selected, focused bo
 	return line
 }
 
-// sectionLabel names what a hidden section's line stands for: "Done · 2 hidden", "hide 2" while it shows them.
-func sectionLabel(title string, hidden int, peeking bool) string {
-	count := ""
-	switch {
-	case hidden == 0:
-	case peeking:
-		count = fmt.Sprintf("hide %d", hidden)
-	default:
-		count = fmt.Sprintf("%d hidden", hidden)
-	}
-	if title == "" || count == "" {
-		return title + count
-	}
-	return title + " · " + count
-}
-
-// renderSectionLine draws a separator the filter hides as a faint light rule naming the rows it hides.
-func renderSectionLine(sep domain.Task, hidden int, peeking bool, indent int, selected, focused bool, width int) string {
-	prefix := "  " + strings.Repeat(" ", indent)
-	if selected {
-		prefix = "> " + strings.Repeat(" ", indent)
-	}
-	avail := 0
-	if width > 0 {
-		avail = safeWidth(width, prefixWidth+indent)
-	}
-	layout := layoutSeparator(prefix, sectionLabel(strings.TrimSpace(sep.Title), hidden, peeking), ui.TagSegmentText(sep.TagColor), sepContentWidth(avail))
-	light := func(s string) string { return strings.ReplaceAll(s, separatorRule, sectionRule) }
-	style := ui.MutedStyle
-	if selected {
-		style = ui.GetSelectedStyle(focused)
-	}
-	return style.Render(light(layout.left)) + lineTagSegment(sep, layout.dot, selected, false) + style.Render(layout.label+light(layout.right))
-}
-
-// sectionRule is the light glyph that sets a hidden section's line below a separator's heavy one.
-const sectionRule = "─"
-
 // withStatus right-aligns statusText on line, truncating both to width.
 func withStatus(line, statusText string, width int) string {
 	if statusText == "" {
@@ -218,7 +180,21 @@ func renderCategoryLine(h categoryHeader, selected bool, width, maxRows int, foc
 		}
 	}
 
-	suffix := pinBadge + cutBadge + statusBadge + progressBadge
+	filterBadge := ""
+	if h.filtered {
+		switch {
+		case selected && visualMode && isCursor:
+			filterBadge = ui.GetVisualCursorStyle(focused).Render(categoryFilterBadge)
+		case selected && visualMode:
+			filterBadge = ui.GetVisualSelectedStyle(focused).Render(categoryFilterBadge)
+		case selected:
+			filterBadge = ui.GetSelectedStyle(focused).Render(categoryFilterBadge)
+		default:
+			filterBadge = ui.FilterTagStyle.Render(categoryFilterBadge)
+		}
+	}
+
+	suffix := pinBadge + cutBadge + statusBadge + progressBadge + filterBadge
 
 	if width <= 0 {
 		return style.Render(prefix+foldIndicator) + ui.HighlightMatches(name, searchQuery, style, searchMatch) + suffix
@@ -248,6 +224,8 @@ func renderCategoryLine(h categoryHeader, selected bool, width, maxRows int, foc
 const categoryFoldWidth = 2 // "▼ "
 
 // categoryNameWidth is shared by the renderer and the layout so both count the same rows.
+const categoryFilterBadge = " [filtered]"
+
 func categoryNameWidth(width int, h categoryHeader) int {
 	badges := 0
 	if h.status != "" {
@@ -262,6 +240,9 @@ func categoryNameWidth(width int, h categoryHeader) int {
 	if h.pinned {
 		badges += ansi.StringWidth(ui.PinMark)
 	}
+	if h.filtered {
+		badges += ansi.StringWidth(categoryFilterBadge)
+	}
 	return safeWidth(width, prefixWidth+h.indent+categoryFoldWidth+badges)
 }
 
@@ -275,7 +256,7 @@ func (m model) renderTaskLine(catIdx, taskIdx int, selected bool, width int, foc
 		WithVisualMode(visualMode).
 		WithCursor(isCursor).
 		WithCut(cut).
-		WithFilteredOut(m.ui.Filter.FilteredOut(task, cat.ID, cat.ParentID)).
+		WithFilteredOut(m.ui.Filter.FilteredOut(cat, taskIdx)).
 		WithDescriptionExpanded(m.ui.Screen.ExpandDescriptions || limits.expands(task.ID)).
 		WithRowLimits(limits.titleRows(task.ID), components.DescriptionPreviewLines)
 	if q := m.searchQuery(); q != "" {
@@ -449,8 +430,9 @@ func layoutSeparator(prefix, label, dot string, width int) separatorLayout {
 // content column. A labeled separator reads "━━ label ━━━━" with the label set
 // off from the rule. When selected the whole row takes the selection band; in
 // visual mode it takes the visual cursor or visual range band so a divider
-// swept into a task selection reads as part of the block.
-func (m model) renderSeparatorLine(sep domain.Task, indent int, selected, focused, visualMode, isCursor, cut bool, width int, searchQuery string, searchMatch lipgloss.Style) string {
+// swept into a task selection reads as part of the block. hidden, the tasks of
+// its section the filter hides, reads faint after the label.
+func (m model) renderSeparatorLine(sep domain.Task, hidden, indent int, selected, focused, visualMode, isCursor, cut bool, width int, searchQuery string, searchMatch lipgloss.Style) string {
 	prefix := "  " + strings.Repeat(" ", indent)
 	if selected {
 		prefix = "> " + strings.Repeat(" ", indent)
@@ -459,7 +441,16 @@ func (m model) renderSeparatorLine(sep domain.Task, indent int, selected, focuse
 	if width > 0 {
 		avail = safeWidth(width, prefixWidth+indent)
 	}
-	layout := layoutSeparator(prefix, strings.TrimSpace(sep.Title), ui.TagSegmentText(sep.TagColor), sepContentWidth(avail))
+	title := strings.TrimSpace(sep.Title)
+	label := title
+	if hidden > 0 {
+		label = strings.TrimPrefix(title+" · ", " · ") + fmt.Sprintf("%d hidden", hidden)
+	}
+	layout := layoutSeparator(prefix, label, ui.TagSegmentText(sep.TagColor), sepContentWidth(avail))
+	ownLabel, count := layout.label, ""
+	if len(layout.label) > len(title) {
+		ownLabel, count = layout.label[:len(title)], layout.label[len(title):]
+	}
 
 	if selected {
 		style := ui.GetSelectedStyle(focused)
@@ -491,7 +482,7 @@ func (m model) renderSeparatorLine(sep domain.Task, indent int, selected, focuse
 	}
 	// Labeled: heavy rule with the label emphasized so it anchors the row,
 	// honoring any active search highlight (a no-op when the query is empty).
-	styledLabel := ui.HighlightMatches(layout.label, searchQuery, labelStyle, searchMatch)
+	styledLabel := ui.HighlightMatches(ownLabel, searchQuery, labelStyle, searchMatch) + ui.MutedStyle.Render(count)
 	return ruleStyle.Render(layout.left) + dot + styledLabel + ruleStyle.Render(layout.right) + cutBadge
 }
 
