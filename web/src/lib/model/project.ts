@@ -117,15 +117,21 @@ const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
  */
 export function rankProjects(projects: Project[], opened: Record<string, number>): Project[] {
 	const recency = (p: Project) => Math.max(opened[p.id] ?? 0, Date.parse(p.updated_at) || 0);
-	const ranked = [...projects].sort(
-		(a, b) => recency(b) - recency(a) || collator.compare(a.name, b.name) || a.id.localeCompare(b.id)
+	return gatherGroups(
+		[...projects].sort(
+			(a, b) => recency(b) - recency(a) || collator.compare(a.name, b.name) || a.id.localeCompare(b.id)
+		)
 	);
+}
+
+/** Each group moved up to where its first project stands, the projects without one last, the order kept otherwise. */
+export function gatherGroups(projects: Project[]): Project[] {
 	const lead = new Map<string, number>();
-	ranked.forEach((p, i) => {
+	projects.forEach((p, i) => {
 		if (!lead.has(groupKey(p))) lead.set(groupKey(p), i);
 	});
-	lead.set('', ranked.length);
-	return ranked
+	lead.set('', projects.length);
+	return projects
 		.map((p, i) => ({ p, i }))
 		.sort((a, b) => lead.get(groupKey(a.p))! - lead.get(groupKey(b.p))! || a.i - b.i)
 		.map(({ p }) => p);

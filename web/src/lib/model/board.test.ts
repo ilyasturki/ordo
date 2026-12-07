@@ -3,7 +3,7 @@ import type { Category, Project, Status, Task } from '#lib/core/types.ts';
 import { addedLineShows, lines, search, shownRows, stops, target, unshown, type Header, type Line } from './board';
 import { fields, join, preview, refs } from './description';
 import { active, categoryVisible, fromFile, hasValues, noFilter, pruned, toFile, type Filter } from './filter';
-import { hasVersion, nextTag, priorityLabel, priorities, rankProjects } from './project';
+import { hasVersion, nextTag, priorityLabel, priorities, rankProjects, gatherGroups } from './project';
 
 function task(id: string, o: { status?: Status; parent?: string; priority?: string; tag?: string; kind?: Task['kind']; title?: string; description?: string } = {}): Task {
 	return {
@@ -271,6 +271,12 @@ describe('project', () => {
 			{ h: Date.parse('2026-02-01T00:00:00Z') }
 		);
 		expect(ranked.map((x) => x.id)).toEqual(['h', 'w2', 'w1', 'a']);
+	});
+
+	it('gathers each group where its first project stands, keeping the order otherwise', () => {
+		const p = (id: string, group?: string): Project => ({ id, name: id, group, created_at: '', updated_at: '', categories: [] });
+		const gathered = gatherGroups([p('a', 'Perso'), p('o'), p('b', 'Work'), p('c', 'Work'), p('d', 'perso '), p('e', 'Work')]);
+		expect(gathered.map((x) => x.id)).toEqual(['a', 'd', 'b', 'c', 'e', 'o']);
 	});
 });
 

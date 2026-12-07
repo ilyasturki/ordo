@@ -8,6 +8,10 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 - ordo.ilyasturki.com counts its visits with Umami, without cookies. The private build that `ordo serve` answers with sends nothing
 
+### Fixed
+
+- In the web app, a project put in a group joins the other projects of that group in the side list and the tabs, instead of keeping its place and showing the group's name a second time until a reload
+
 ## [0.15.2] - 2026-11-22
 
 ### Changed

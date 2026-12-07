@@ -1,7 +1,7 @@
 import type { Core } from '#lib/core/core.ts';
 import type { Answer, Category, Op, Project } from '#lib/core/types.ts';
 import { fromFile, noFilter, pruned, toFile, type Filter } from '#lib/model/filter.ts';
-import { rankProjects } from '#lib/model/project.ts';
+import { gatherGroups, rankProjects } from '#lib/model/project.ts';
 import type { DB, Queued } from '#lib/store.ts';
 import type { ProjectState, SyncOp, ViewFile } from '#lib/sync/api.ts';
 
@@ -482,7 +482,8 @@ export class Local {
 		const fresh = rankProjects(held.filter((p) => !known.has(p.id)), this.#opened).map((p) => p.id);
 		this.#order = [...this.#order.filter((id) => ids.includes(id)), ...fresh];
 		const at = new Map(this.#order.map((id, i) => [id, i]));
-		this.projects = held.sort((a, b) => at.get(a.id)! - at.get(b.id)!);
+		this.projects = gatherGroups(held.sort((a, b) => at.get(a.id)! - at.get(b.id)!));
+		this.#order = this.projects.map((p) => p.id);
 	}
 }
 

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nodeCore } from '#lib/core/node.ts';
 import type { Core } from '#lib/core/core.ts';
 import type { Op, Project } from '#lib/core/types.ts';
@@ -76,6 +76,34 @@ describe('Local', () => {
 	});
 });
 
+describe('project groups', () => {
+	const names = (local: Local) => local.projects.map((p) => p.name);
+
+	it('moves a regrouped project into its group', async () => {
+		const { local } = await fresh();
+		const id: Record<string, string> = {};
+		for (const name of ['Alpha', 'Beta', 'Gamma']) id[name] = (await local.perform('', { action: 'project.create', title: name })).row!;
+		await local.perform(id.Alpha, { action: 'project.group', value: 'Perso' });
+		await local.perform(id.Beta, { action: 'project.group', value: 'Work' });
+		expect(names(local)).toEqual(['Alpha', 'Beta', 'Gamma']);
+		await local.perform(id.Gamma, { action: 'project.group', value: ' perso' });
+		expect(names(local)).toEqual(['Alpha', 'Gamma', 'Beta']);
+		await local.perform(id.Alpha, { action: 'project.group', value: '' });
+		expect(names(local)).toEqual(['Gamma', 'Beta', 'Alpha']);
+	});
+
+	it('moves a project the server regrouped into its group', async () => {
+		const { local } = await fresh();
+		const id: Record<string, string> = {};
+		for (const name of ['Alpha', 'Beta', 'Gamma']) id[name] = (await local.perform('', { action: 'project.create', title: name })).row!;
+		await local.perform(id.Alpha, { action: 'project.group', value: 'Perso' });
+		await local.perform(id.Beta, { action: 'project.group', value: 'Work' });
+		const states = local.projects.map((p) => ({ id: p.id, stamp: 's', data: p.id === id.Gamma ? { ...p, group: 'Perso' } : p }));
+		await local.adopt(states, local.outgoing());
+		expect(names(local)).toEqual(['Alpha', 'Gamma', 'Beta']);
+	});
+});
+
 const strip = (p: Project | undefined) =>
 	JSON.parse(JSON.stringify(p ?? null, (k, v) => (k === 'updated_at' || k === 'created_at' || k === 'completion_date' ? undefined : v)));
 
@@ -134,8 +162,7 @@ describe('undo and redo', () => {
 		expect(local.snack?.msg).toBeTruthy();
 		expect(local.snack?.action?.label).toBe('Undo');
 		local.snack!.action!.run();
-		await new Promise((r) => setTimeout(r, 0));
-		expect(local.project(pid)!.categories[0].tasks[0].id).toBe(id);
+		await vi.waitFor(() => expect(local.project(pid)!.categories[0].tasks[0].id).toBe(id));
 	});
 });
 
@@ -181,7 +208,7 @@ describe('views and images', () => {
 		const pid = await local.import(ferry);
 		const cat = local.project(pid)!.categories[0].id;
 		await local.setFolded(pid, cat, true);
-		await local.setFilter(pid, { off: false, statuses: ['todo'], priorities: [''], categories: [], tags: [] });
+		await local.setFilter(pid, { ...noFilter, statuses: ['todo'], priorities: [''] });
 		await local.setCurrent(pid);
 		const again = await reopen();
 		expect(again.view(pid).folds).toEqual([cat]);

@@ -107,3 +107,31 @@ test('a link to a project this browser lacks lands on the app', async ({ page, a
 	await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
 	await expect(page).toHaveURL(app());
 });
+
+test('a regrouped project joins its group in the list of projects', async ({ page, app }, info) => {
+	await page.goto(app());
+	const nav = page.getByRole('navigation', { name: 'Projects' }).filter({ visible: true });
+	for (const name of ['Alpha', 'Beta', 'Gamma']) {
+		await page.getByRole('button', { name: 'New project' }).filter({ visible: true }).first().click();
+		await page.getByRole('textbox', { name: 'New project' }).fill(name);
+		await page.keyboard.press('Enter');
+		await expect(nav.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+	}
+	const group = async (name: string, value: string) => {
+		await nav.getByRole('link', { name }).click();
+		await expect(nav.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+		await page.getByRole('button', { name: 'More options' }).click();
+		await page.getByRole('menuitem', { name: 'Group' }).click();
+		await page.getByRole('textbox', { name: 'Group' }).fill(value);
+		await page.keyboard.press('Enter');
+	};
+	await group('Alpha', 'Perso');
+	await group('Beta', 'Work');
+	const projects = nav.locator('a[href*="/p/"]');
+	await expect(projects).toHaveText(['Alpha', 'Beta', 'Gamma']);
+
+	await group('Gamma', 'perso');
+	await expect(projects).toHaveText(['Alpha', 'Gamma', 'Beta']);
+	if (!phone(info)) await expect(nav.getByRole('listitem').filter({ hasNot: page.getByRole('link') })).toHaveText(['Perso', 'Work']);
+	await shoot(page, 'regrouped', info.project.name);
+});
