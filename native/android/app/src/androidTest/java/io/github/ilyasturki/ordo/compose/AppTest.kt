@@ -608,12 +608,13 @@ class AppTest : AppFixture() {
         header("Documentation").performClick()
         compose.onNodeWithText("Delete category").performClick()
         compose.onNodeWithText("Delete category “Documentation”?").assertIsDisplayed()
-        compose.onNodeWithText("Its sub-category and 5 tasks go too.").assertIsDisplayed()
+        compose.onNodeWithText("Its 5 tasks go too.").assertIsDisplayed()
         compose.onNodeWithText("Delete").performClick()
-        compose.waitUntil(20_000) { engine.state.value.project(PID)!!.project.categories.none { it.name == "API" } }
+        compose.waitUntil(20_000) { engine.state.value.project(PID)!!.project.categories.none { it.name == "Documentation" } }
         compose.waitUntilAtLeastOneExists(hasText("Undo"), 20_000)
         compose.onNodeWithText("Undo").performClick()
         compose.waitUntil(20_000) { engine.state.value.project(PID)!!.project.categories.map { it.name } == before }
+        assertEquals("the row under its note comes back under it", task("API")!!.id, task("List the endpoints")!!.parentId)
     }
 
     @Test
@@ -650,14 +651,26 @@ class AppTest : AppFixture() {
     }
 
     @Test
-    fun aFoldedParentHidesItsSubCategories() {
-        scrollTo("Documentation")
-        val cats = engine.state.value.project(PID)!!.project.categories
-        val parent = cats.first { it.name == "Documentation" }
-        val sub = cats.first { it.parentId == parent.id }
+    fun aFoldedCategoryHidesTheRowsUnderItsNotes() {
+        scrollTo("List the endpoints")
+        val docs = engine.state.value.project(PID)!!.project.categories.first { it.name == "Documentation" }
+        compose.onNodeWithContentDescription("Fold rows under API").assertExists()
         compose.onNodeWithContentDescription("Fold Documentation").performClick()
-        compose.waitUntil(20_000) { engine.state.value.views[PID]?.folds == setOf(parent.id) }
-        compose.onNodeWithContentDescription("Fold ${sub.name}").assertDoesNotExist()
+        compose.waitUntil(20_000) { engine.state.value.views[PID]?.folds == setOf(docs.id) }
+        compose.onNodeWithText("API").assertDoesNotExist()
+        compose.onNodeWithText("List the endpoints").assertDoesNotExist()
+    }
+
+    @Test
+    fun theChevronOfANoteFoldsTheRowsUnderIt() {
+        scrollTo("List the endpoints")
+        val note = task("API")!!
+        compose.onNodeWithContentDescription("Fold rows under API").performClick()
+        compose.waitUntil(20_000) { engine.state.value.views[PID]?.folds == setOf(note.id) }
+        compose.onNodeWithText("List the endpoints").assertDoesNotExist()
+        compose.onNodeWithText("API").assertExists()
+        compose.onNodeWithContentDescription("Unfold rows under API").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("List the endpoints"), 20_000)
     }
 
     @Test

@@ -21,8 +21,7 @@ internal object Buckets : JsonTransformingSerializer<Set<String>>(SetSerializer(
     override fun transformSerialize(element: JsonElement) = swap(element, "", "none")
 }
 
-// The TUI's filter (internal/app/state.go): "" is the medium and the untagged bucket, and a
-// selected category also shows its sub-categories.
+// The TUI's filter (internal/app/state.go): "" is the medium and the untagged bucket.
 @Serializable
 data class Filter(
     val off: Boolean = false,
@@ -39,7 +38,7 @@ data class Filter(
     val active: Boolean get() = hasValues && !off
 
     fun categoryVisible(cat: Category): Boolean =
-        off || categories.isEmpty() || cat.id in categories || (cat.parentId != "" && cat.parentId in categories)
+        off || categories.isEmpty() || cat.id in categories
 
     fun taskVisible(task: Task, cat: Category): Boolean {
         if (!active) return true
@@ -50,10 +49,11 @@ data class Filter(
         return true
     }
 
-    // A separator's or a note's own verdict (internal/app/state.go LineMatches): only its tag or a category list alone matches it.
+    // A line's own verdict (internal/app/state.go LineMatches): a tag list alone hides a note, and only its tag or a category list alone shows a separator.
     fun lineMatches(line: Task, cat: Category): Boolean {
         if (!active) return true
         if (!categoryVisible(cat)) return false
+        if (line.note) return tags.isEmpty() || Tags.dot(line.tagColor) in tags
         if (statuses.isEmpty() && priorities.isEmpty() && tags.isEmpty()) return true
         return line.tagColor != "" && Tags.dot(line.tagColor) in tags
     }

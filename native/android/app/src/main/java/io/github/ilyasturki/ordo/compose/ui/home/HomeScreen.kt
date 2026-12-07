@@ -187,7 +187,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                 else -> HomeSheet.OfCategory(e.id, CategorySheet.NewNote(cat.id))
             }
             AddKind.SEPARATOR -> cat?.let { HomeSheet.OfCategory(e.id, CategorySheet.NewSeparator(it.id)) }
-            AddKind.CATEGORY -> HomeSheet.OfCategory(e.id, CategorySheet.New(""))
+            AddKind.CATEGORY -> HomeSheet.OfCategory(e.id, CategorySheet.New)
             AddKind.PROJECT -> HomeSheet.NewProject
         }
     }
@@ -195,7 +195,6 @@ fun HomeScreen(open: (NavKey) -> Unit) {
     // As the TUI's add does: what just went into a folded category stays in sight.
     suspend fun reveal(e: Entry, cat: String) {
         engine.setFolded(e.id, cat, false)
-        e.project.category(cat)?.parentId?.takeIf { it != "" }?.let { engine.setFolded(e.id, it, false) }
     }
 
     // Held while the page is on top, and taken as the list comes back.
@@ -257,7 +256,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                                 current,
                                 onRename = { sheet = HomeSheet.ProjectMenu(it) },
                                 onGroup = { sheet = HomeSheet.Group(it) },
-                                onNewCategory = { sheet = HomeSheet.OfCategory(it, CategorySheet.New("")) },
+                                onNewCategory = { sheet = HomeSheet.OfCategory(it, CategorySheet.New) },
                                 onCategories = { open(CategoriesKey(it)) },
                                 onDelete = { confirm = Confirm.DeleteProject(it) },
                                 onSettings = { open(SettingsKey) },
@@ -303,7 +302,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                     if (empty) listOf(AddKind.CATEGORY, AddKind.PROJECT) else AddKind.entries.reversed(),
                     adding,
                     onOpen = { adding = it },
-                    onTap = { sheet = if (empty) HomeSheet.OfCategory(current.id, CategorySheet.New("")) else HomeSheet.Add(current.id, targetOf(current)?.id.orEmpty()) },
+                    onTap = { sheet = if (empty) HomeSheet.OfCategory(current.id, CategorySheet.New) else HomeSheet.Add(current.id, targetOf(current)?.id.orEmpty()) },
                     onPick = { kind -> sheet = sheetFor(current, kind) },
                 )
             }
@@ -334,7 +333,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                     onOpen = { open(TaskKey(entry.id, it)) },
                     onHeader = { sheet = HomeSheet.OfCategory(entry.id, CategorySheet.Menu(it.id)) },
                     onCategories = { open(CategoriesKey(entry.id)) },
-                    onNewCategory = { sheet = HomeSheet.OfCategory(entry.id, CategorySheet.New("")) },
+                    onNewCategory = { sheet = HomeSheet.OfCategory(entry.id, CategorySheet.New) },
                     onFocus = { focus[entry.id] = it },
                     onScrolled = { scrolled[entry.id] = it },
                     jump = landing[entry.id],
@@ -376,7 +375,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                 name == e.name || engine.edit(e.id, Ops.projectRename(name), quiet = quiet).applied
             }) { leave ->
                 SheetAction(Icons.Group, "Group") { leave { sheet = HomeSheet.Group(e.id) } }
-                SheetAction(Icons.NewFolder, "New category") { leave { sheet = HomeSheet.OfCategory(e.id, CategorySheet.New("")) } }
+                SheetAction(Icons.NewFolder, "New category") { leave { sheet = HomeSheet.OfCategory(e.id, CategorySheet.New) } }
                 SheetAction(Icons.Delete, "Delete project", danger = true) {
                     sheet = null
                     confirm = Confirm.DeleteProject(e.id)

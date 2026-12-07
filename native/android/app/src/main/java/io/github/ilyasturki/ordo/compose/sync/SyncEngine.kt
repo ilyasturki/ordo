@@ -184,8 +184,10 @@ class SyncEngine(
         unsent = images.waiting()
         val views = withOldFilters(store.views(), prefs)
         viewEdits = views.unsent
-        fun load(meta: StoredProject, raw: String) =
-            runCatching { Entry(meta.id, meta.name, meta.stamp, raw, Project.parse(raw), meta.error) }.getOrNull()
+        fun load(meta: StoredProject, cached: String) = runCatching {
+            val raw = if (Project.holdsSubCategories(cached)) settled(meta.id, cached) else cached
+            Entry(meta.id, meta.name, meta.stamp, raw, Project.parse(raw), meta.error)
+        }.getOrNull()
         // The project on screen is parsed and shown first: the others follow in the same lane turn, so no round sees a partial list.
         val shown = stored.firstOrNull { it.first.id == prefs.current }?.let { (meta, raw) -> load(meta, raw) }
         fun booted(at: SyncState, projects: List<Entry>, complete: Boolean) = at.copy(
@@ -220,6 +222,15 @@ class SyncEngine(
     }
 
     suspend fun awaitBoot() = booted.await()
+
+    // A copy the core refuses stays as it was cached.
+    private fun settled(pid: String, raw: String): String = try {
+        core.open(raw)
+        opened += pid
+        core.project(pid).ifEmpty { raw }
+    } catch (_: Exception) {
+        raw
+    }
 
     private fun ensureOpen(e: Entry) {
         if (e.id in opened) return

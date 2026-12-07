@@ -50,6 +50,21 @@ class ListTest : AppFixture() {
     private fun gone(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
 
     @Test
+    fun aRowIndentsByItsDepthAndFoldsWithEveryRowUnderIt() {
+        val under = task("Drag to reorder")!!
+        val feature = engine.state.value.project(PID)!!.project.categories.first { c -> c.tasks.any { it.id == under.id } }
+        runBlocking { engine.edit(PID, Ops.add(feature.id, "Hold a row", parent = under.id), quiet = true) }
+        scrollTo("Hold a row")
+        fun left(title: String) = compose.onNodeWithText(title, useUnmergedTree = true).getBoundsInRoot().left
+        assertEquals(36f, (left("Drag to reorder") - left("Web UI for the phone")).value, 0.5f)
+        assertEquals(36f, (left("Hold a row") - left("Drag to reorder")).value, 0.5f)
+        compose.onNodeWithContentDescription("Fold subtasks of Drag to reorder").assertExists()
+        compose.onNodeWithContentDescription("Fold subtasks of Web UI for the phone").performClick()
+        compose.waitUntil(20_000) { gone("Drag to reorder") && gone("Hold a row") }
+        compose.onNodeWithText("Web UI for the phone").assertExists()
+    }
+
+    @Test
     fun aLongTitleClampsToTwoLinesAndItsPreviewToOne() {
         insert(LONG, NOTE)
         scrollTo(LONG)
@@ -72,7 +87,7 @@ class ListTest : AppFixture() {
         runBlocking { engine.setFilter(PID, Filter(priorities = setOf("high"))) }
         scrollTo("Later · 1 hidden")
         compose.onNodeWithText("Recurring tasks").assertDoesNotExist()
-        compose.onNodeWithText("5 hidden by the filter").assertDoesNotExist()
+        compose.onNodeWithText("4 hidden by the filter").assertExists()
         compose.onNodeWithText("Later · 1 hidden").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Later · hide 1"), 20_000)
         compose.onNodeWithText("Recurring tasks").assertExists()

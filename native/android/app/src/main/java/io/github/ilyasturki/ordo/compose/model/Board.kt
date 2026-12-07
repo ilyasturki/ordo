@@ -1,9 +1,12 @@
 package io.github.ilyasturki.ordo.compose.model
 
+// childDone and childTotal count the tasks under the row at every depth, notes left out; parent says rows sit under it, tasks or notes.
 data class Row(
     val task: Task,
+    val depth: Int = 0,
     val childDone: Int = 0,
     val childTotal: Int = 0,
+    val parent: Boolean = false,
     val images: Int = 0,
     val preview: String = "",
     val muted: Boolean = false,
@@ -15,10 +18,9 @@ sealed interface Line {
     val cat: String
 }
 
-// A folded header also tells what the TUI's does of the rows it hides: their status and, on a top-level category, how many are finished.
+// A folded header also tells what the TUI's does of the rows it hides: their status and how many are finished.
 data class Header(
     val category: Category,
-    val parentName: String,
     val folded: Boolean = false,
     val status: String = "",
     val done: Int = 0,
@@ -34,7 +36,7 @@ sealed interface Movable : Line {
     override val key: String get() = "t:${row.task.id}"
 }
 
-// A top-level row with the subtasks the filter shows: the unit a drag moves.
+// A top-level row with the rows under it that the filter and the folds show, in file order: the unit a drag moves.
 data class Block(override val cat: String, override val row: Row, val children: List<Row>) : Movable
 
 // A separator whose rows the filter hides, drawn as a separator; count is the rows of its run, which a peek of its ID reveals.
@@ -53,8 +55,8 @@ data class Seen(val index: Int, val offset: Int, val size: Int)
 
 // The list the TUI draws (internal/app/sync.go rebuildPositions): every category header, rows in
 // file order with the finished ones in place, a separator the filter hides as a section line in its
-// place, and a line counting the other rows it hides. A folded category shows its header alone, and
-// hides its sub-categories; a folded row hides its subtasks.
+// place, and a line counting the other rows it hides. A folded category shows its header alone; a
+// folded row hides every row under it.
 object Board {
     // The category with the most pixels between start and end, the upper one on a tie.
     fun focused(lines: List<Line>, seen: List<Seen>, start: Int, end: Int): String? {
@@ -74,50 +76,57 @@ object Board {
             ?: project.categories.firstOrNull()
 
     fun lines(project: Project, filter: Filter, peek: String? = null, held: Set<String> = emptySet(), folds: Set<String> = emptySet()): List<Line> {
-        val names = project.categories.associate { it.id to it.name }
         val out = ArrayList<Line>()
-        var foldedParent = ""
         for (cat in project.categories) {
-            if (cat.parentId == "") foldedParent = "" else if (cat.parentId == foldedParent) continue
             if (cat.id in folds) {
-                if (cat.parentId == "") foldedParent = cat.id
-                out += foldedHeader(project, cat, names[cat.parentId].orEmpty())
+                out += foldedHeader(cat)
                 continue
             }
-            out += Header(cat, names[cat.parentId].orEmpty())
+            out += Header(cat)
             val first = out.size
+            val tasks = cat.tasks
             val shown = shownRows(cat, filter, held)
+            val depths = depths(tasks)
             val peeking = peek == cat.id
             val sections = filter.categoryVisible(cat)
+            fun rowAt(i: Int): Row {
+                val end = blockEnd(tasks, i)
+                val under = tasks.subList(i + 1, end).filter { !it.line }
+                return row(tasks[i], cat, filter, held, hidden = !shown[i]).copy(
+                    depth = depths[i],
+                    childDone = under.count { it.finished },
+                    childTotal = under.size,
+                    parent = end > i + 1,
+                    folded = end > i + 1 && tasks[i].id in folds,
+                )
+            }
             fun blocks(from: Int, to: Int, revealed: Boolean) {
                 var i = from
                 while (i < to) {
-                    val end = blockEnd(cat.tasks, i)
+                    val end = blockEnd(tasks, i)
                     if (shown[i] || revealed) {
-                        val folded = cat.tasks[i].id in folds
-                        val children = (i + 1 until end)
-                            .filter { !folded && (shown[it] || revealed) }
-                            .map { row(cat.tasks[it], cat, filter, held, hidden = !shown[it]) }
-                        val kids = cat.tasks.subList(i + 1, end)
-                        out += Block(
-                            cat.id,
-                            row(cat.tasks[i], cat, filter, held, hidden = !shown[i]).copy(
-                                childDone = kids.count { it.finished },
-                                childTotal = kids.size,
-                                folded = folded && kids.isNotEmpty(),
-                            ),
-                            children,
-                        )
+                        val children = ArrayList<Row>()
+                        var j = if (tasks[i].id in folds) end else i + 1
+                        while (j < end) {
+                            val next = blockEnd(tasks, j)
+                            if (shown[j] || revealed) {
+                                children += rowAt(j)
+                                j = if (tasks[j].id in folds) next else j + 1
+                            } else {
+                                j = next
+                            }
+                        }
+                        out += Block(cat.id, rowAt(i), children)
                     }
                     i = end
                 }
             }
             var hidden = 0
             var i = 0
-            while (i < cat.tasks.size) {
-                val t = cat.tasks[i]
+            while (i < tasks.size) {
+                val t = tasks[i]
                 if (sections && t.separator && !shown[i]) {
-                    val end = sectionEnd(cat.tasks, shown, i)
+                    val end = sectionEnd(tasks, shown, i)
                     if (end == i + 1) {
                         out += Block(cat.id, row(t, cat, filter, held, hidden = false), emptyList())
                         i = end
@@ -129,30 +138,20 @@ object Board {
                     i = end
                     continue
                 }
-                val end = blockEnd(cat.tasks, i)
+                val end = blockEnd(tasks, i)
                 blocks(i, end, peeking)
-                hidden += (i until end).count { !shown[it] && !cat.tasks[it].line }
+                hidden += (i until end).count { !shown[it] && !tasks[it].line }
                 i = end
             }
             if (hidden > 0) out += Hidden(cat.id, hidden, peeking)
-            if (out.size == first && project.categories.none { it.parentId == cat.id }) out += NoTasks(cat.id)
+            if (out.size == first) out += NoTasks(cat.id)
         }
         return out
     }
 
-    // headerOf and aggregateStatus of internal: a parent speaks for its sub-categories too.
-    private fun foldedHeader(project: Project, cat: Category, parentName: String): Header {
-        val tree = if (cat.parentId != "") cat.tasks else project.categories.filter { it.id == cat.id || it.parentId == cat.id }.flatMap { it.tasks }
-        val tasks = tree.filter { !it.line }
-        val counted = cat.parentId == ""
-        return Header(
-            cat,
-            parentName,
-            folded = true,
-            status = aggregateStatus(tasks),
-            done = if (counted) tasks.count { it.finished } else 0,
-            total = if (counted) tasks.size else 0,
-        )
+    private fun foldedHeader(cat: Category): Header {
+        val tasks = cat.tasks.filter { !it.line }
+        return Header(cat, folded = true, status = aggregateStatus(tasks), done = tasks.count { it.finished }, total = tasks.size)
     }
 
     private fun aggregateStatus(tasks: List<Task>): String = when {
@@ -171,7 +170,7 @@ object Board {
         muted = !task.line && (hidden || (task.id in held && !filter.taskVisible(task, cat))),
     )
 
-    // The TUI's search (internal/app/search.go rowMatches) as a narrower list: a row stays when it or a subtask matches, every row under a matching category.
+    // The TUI's search (internal/app/search.go rowMatches) as a narrower list: a row stays when it or a row under it matches, every row under a matching category.
     fun search(lines: List<Line>, query: String): List<Line> {
         val q = query.trim()
         if (q == "") return lines
@@ -186,7 +185,7 @@ object Board {
                     if (named) out += line
                 }
                 is Block -> {
-                    val children = if (named) line.children else line.children.filter { matches(it.task, q) }
+                    val children = if (named) line.children else matching(line.children, q)
                     if (named || children.isNotEmpty() || matches(line.row.task, q)) {
                         if (!named) header?.let { out += it }
                         header = null
@@ -200,6 +199,13 @@ object Board {
         return out
     }
 
+    private fun matching(rows: List<Row>, query: String): List<Row> {
+        val keep = BooleanArray(rows.size) { matches(rows[it].task, query) }
+        val at = rows.withIndex().associate { it.value.task.id to it.index }
+        for (i in rows.indices.reversed()) if (keep[i]) at[rows[i].task.parentId]?.let { keep[it] = true }
+        return rows.filterIndexed { i, _ -> keep[i] }
+    }
+
     private fun matches(task: Task, query: String): Boolean =
         contains(task.title, query) || contains(Description.display(task.description), query)
 
@@ -207,6 +213,7 @@ object Board {
     private fun contains(text: String, query: String): Boolean =
         text.contains(query, ignoreCase = query.none(Char::isUpperCase))
 
+    // What the filter shows of the category, held rows included (internal/app/sync.go filterRows).
     fun shownRows(cat: Category, filter: Filter, held: Set<String> = emptySet()): BooleanArray {
         val tasks = cat.tasks
         var section = ""
@@ -215,21 +222,18 @@ object Board {
             if (t.separator) section = t.id
             t.id in held || filter.sectionVisible(section) && if (t.line) filter.lineMatches(t, cat) else filter.taskVisible(t, cat)
         }
-        // A line shows with a task of its section, from a separator to the next or the category's end (internal/app/sync.go showSections).
+        // A row that shows brings the rows it sits under, whatever they match (internal/domain ShowAncestors).
+        val at = tasks.withIndex().associate { it.value.id to it.index }
+        for (i in tasks.indices.reversed()) {
+            if (shown[i] && tasks[i].parentId != "") at[tasks[i].parentId]?.let { shown[it] = true }
+        }
+        // A separator shows with a row of its section, up to the next separator or the category's end (showSections).
         var start = 0
         while (start < tasks.size) {
             var end = start + 1
             while (end < tasks.size && !tasks[end].separator) end++
-            if ((start until end).any { !tasks[it].line && shown[it] }) {
-                for (j in start until end) if (tasks[j].line) shown[j] = true
-            }
+            if (tasks[start].separator && (start + 1 until end).any { shown[it] }) shown[start] = true
             start = end
-        }
-        var i = 0
-        while (i < tasks.size) {
-            val end = blockEnd(tasks, i)
-            for (j in i + 1 until end) shown[i] = shown[i] || shown[j]
-            i = end
         }
         return shown
     }
@@ -254,10 +258,26 @@ object Board {
         return end
     }
 
+    // One past the last row under tasks[i], at every depth (internal/domain BlockEnd).
     fun blockEnd(tasks: List<Task>, i: Int): Int {
+        val id = tasks[i].id
         var end = i + 1
-        if (tasks[i].parentId != "") return end
-        while (end < tasks.size && tasks[end].parentId == tasks[i].id) end++
+        if (id == "" || end >= tasks.size || tasks[end].parentId != id) return end
+        val inside = hashSetOf(id)
+        while (end < tasks.size && tasks[end].parentId != "" && tasks[end].parentId in inside) {
+            inside += tasks[end].id
+            end++
+        }
         return end
+    }
+
+    private fun depths(tasks: List<Task>): IntArray {
+        val depths = IntArray(tasks.size)
+        val at = HashMap<String, Int>()
+        for ((i, t) in tasks.withIndex()) {
+            if (t.parentId != "") at[t.parentId]?.let { depths[i] = depths[it] + 1 }
+            at[t.id] = i
+        }
+        return depths
     }
 }

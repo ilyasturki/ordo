@@ -36,8 +36,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val DOCUMENTATION = "cccccccc-0000-4000-8000-000000000019"
-
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class CategoriesTest : AppFixture() {
@@ -86,7 +84,7 @@ class CategoriesTest : AppFixture() {
         openPage(header)
         compose.onNodeWithText("Ordo categories").assertIsDisplayed()
         dragHandle("Research", over = "Feature")
-        val moved = listOf("Research", "Feature", "Fix", "Ergonomy", "Documentation", "API")
+        val moved = listOf("Research", "Feature", "Fix", "Ergonomy", "Documentation")
         compose.waitUntil(20_000) { order() == moved }
         assertEquals("nothing else moved, and the op waits for the server", 1, engine.state.value.pending)
         compose.waitUntilAtLeastOneExists(hasText("Undo"), 20_000)
@@ -182,29 +180,17 @@ class CategoriesTest : AppFixture() {
             advanceEventTime(300)
             up()
         }
-        compose.waitUntil(20_000) { order() == listOf("Fix", "Feature", "Research", "Ergonomy", "Documentation", "API") }
+        compose.waitUntil(20_000) { order() == listOf("Fix", "Feature", "Research", "Ergonomy", "Documentation") }
     }
 
     @Test
-    fun aBlockTakesItsSubCategoriesAlong() {
+    fun aCategoryMovesWithTheRowsUnderItsNotes() {
+        val rows = category("Documentation").tasks.map { it.id to it.parentId }
         openPage()
+        compose.onNode(hasText("API") and hasAnyAncestor(hasTestTag("categories"))).assertDoesNotExist()
         dragHandle("Documentation", over = "Feature")
-        compose.waitUntil(20_000) { order() == listOf("Documentation", "API", "Feature", "Fix", "Ergonomy", "Research") }
-    }
-
-    @Test
-    fun aSubCategoryMovesAmongItsSiblingsOnly() {
-        runBlocking { engine.edit(PID, Ops.categoryAdd("Guides", DOCUMENTATION), quiet = true) }
-        openPage()
-        dragHandle("Guides", over = "API")
-        compose.waitUntil(20_000) { order().filter { it == "API" || it == "Guides" } == listOf("Guides", "API") }
-        assertEquals(listOf("Feature", "Fix", "Ergonomy", "Documentation", "Guides", "API", "Research"), order())
-        dragHandle("Guides", over = "Feature")
-        compose.waitForIdle()
-        Thread.sleep(1_000)
-        val parents = engine.state.value.project(PID)!!.project.categories.filter { it.parentId == DOCUMENTATION }.map { it.name }.toSet()
-        assertEquals(setOf("API", "Guides"), parents)
-        assertEquals(listOf("Feature", "Fix", "Ergonomy", "Documentation"), order().take(4))
+        compose.waitUntil(20_000) { order() == listOf("Documentation", "Feature", "Fix", "Ergonomy", "Research") }
+        assertEquals(rows, category("Documentation").tasks.map { it.id to it.parentId })
     }
 
     @Test
@@ -212,7 +198,7 @@ class CategoriesTest : AppFixture() {
         openPage()
         compose.onNodeWithContentDescription("Edit Research").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Rename"), 20_000)
-        compose.onNodeWithText("New sub-category").assertIsDisplayed()
+        compose.onNodeWithText("New sub-category").assertDoesNotExist()
         compose.onNodeWithText("Add a separator").assertIsDisplayed()
         compose.onNodeWithText("Add a note").assertIsDisplayed()
         compose.onNodeWithText("Delete category").performClick()
@@ -268,14 +254,14 @@ class CategoriesTest : AppFixture() {
     }
 
     @Test
-    fun aTapUnfoldsTheSubCategoryItGoesToAndItsParent() {
+    fun aTapUnfoldsTheCategoryItGoesTo() {
         val docs = category("Documentation")
         runBlocking { engine.setFolded(PID, docs.id, true) }
         openPage("Feature")
-        goTo("API")
+        goTo("Documentation")
         compose.waitUntil(20_000) { engine.state.value.views[PID]?.folds.orEmpty().isEmpty() }
-        waitShown(hasText("API", substring = true) and hasClickAction() and hasAnyAncestor(hasTestTag("list")))
-        assertFocus("API")
+        waitShown(hasText("List the endpoints") and hasAnyAncestor(hasTestTag("list")))
+        assertFocus("Documentation")
     }
 
     @Test

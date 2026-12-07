@@ -258,7 +258,7 @@ class ReorderTest : AppFixture(listOf("Ordo", "Spare")) {
     fun aRowMovesOnAScrolledList() {
         list().performScrollToNode(row(MOTION))
         dragOnto(WRITE, block(SHOTS))
-        waitFor(listOf(DOCUMENT, SHOTS, WRITE, EXPLAIN)) { rows("Documentation") }
+        waitFor(listOf(DOCUMENT, SHOTS, WRITE, EXPLAIN, "API")) { rows("Documentation") }
     }
 
     @Test

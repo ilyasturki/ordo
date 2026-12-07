@@ -68,9 +68,6 @@ fun CategoryHeader(header: Header, onLongClick: () -> Unit, onFold: (() -> Unit)
     ) {
         Text(
             buildAnnotatedString {
-                if (header.parentName != "") {
-                    withStyle(SpanStyle(color = muted)) { append(header.parentName + "  ›  ") }
-                }
                 append(header.category.name)
                 if (header.category.pinned) pinMark()
             },
@@ -137,14 +134,14 @@ fun StatusIcon(status: String, onClick: () -> Unit, modifier: Modifier = Modifie
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TaskRow(row: Row, child: Boolean, onCycle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier, onFold: (() -> Unit)? = null) {
+fun TaskRow(row: Row, onCycle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier, onFold: (() -> Unit)? = null) {
     val t = row.task
     if (t.separator) {
-        SeparatorRow(t.title, t.tagColor, child, onOpen, modifier)
+        SeparatorRow(t.title, t.tagColor, onOpen, modifier)
         return
     }
     if (t.note) {
-        NoteRow(row, onOpen, modifier)
+        NoteRow(row, onOpen, modifier, onFold)
         return
     }
     val colors = MaterialTheme.colorScheme
@@ -154,7 +151,7 @@ fun TaskRow(row: Row, child: Boolean, onCycle: () -> Unit, onOpen: () -> Unit, m
             .fillMaxWidth()
             .alpha(if (row.muted) 0.5f else 1f)
             .clickable(onClick = onOpen)
-            .padding(start = if (child) 40.dp else 4.dp, end = 12.dp)
+            .padding(start = 4.dp + INDENT * row.depth, end = 12.dp)
             .defaultMinSize(minHeight = 48.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -199,9 +196,11 @@ fun TaskRow(row: Row, child: Boolean, onCycle: () -> Unit, onOpen: () -> Unit, m
         if (t.tagColor != "") {
             Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) { TagDot(t.tagColor, Modifier.alpha(if (done) 0.5f else 1f)) }
         }
-        if (onFold != null && row.childTotal > 0) FoldButton(row.folded, "subtasks of ${t.title}", onFold)
+        if (onFold != null && row.parent) FoldButton(row.folded, "subtasks of ${t.title}", onFold)
     }
 }
+
+private val INDENT = 36.dp
 
 @Composable
 fun TagDot(color: String, modifier: Modifier = Modifier) {
@@ -213,13 +212,13 @@ fun TagDot(color: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SeparatorRow(label: String, tag: String, child: Boolean, onOpen: () -> Unit, modifier: Modifier) {
+private fun SeparatorRow(label: String, tag: String, onOpen: () -> Unit, modifier: Modifier) {
     Row(
         modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
             .then(if (label == "") Modifier.semantics { contentDescription = "Separator" } else Modifier)
-            .padding(start = if (child) 56.dp else 20.dp, end = 16.dp)
+            .padding(start = 20.dp, end = 16.dp)
             .height(48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -243,14 +242,14 @@ private fun SeparatorRow(label: String, tag: String, child: Boolean, onOpen: () 
 
 // The dash sits where a task's status icon does and the text where its title starts.
 @Composable
-private fun NoteRow(row: Row, onOpen: () -> Unit, modifier: Modifier) {
+private fun NoteRow(row: Row, onOpen: () -> Unit, modifier: Modifier, onFold: (() -> Unit)?) {
     val t = row.task
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
-            .padding(start = 4.dp, end = 12.dp)
+            .padding(start = 4.dp + INDENT * row.depth, end = 12.dp)
             .defaultMinSize(minHeight = 48.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -277,6 +276,7 @@ private fun NoteRow(row: Row, onOpen: () -> Unit, modifier: Modifier) {
         if (t.tagColor != "") {
             Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) { TagDot(t.tagColor) }
         }
+        if (onFold != null && row.parent) FoldButton(row.folded, "rows under ${t.title}", onFold)
     }
 }
 

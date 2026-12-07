@@ -2,6 +2,7 @@ package io.github.ilyasturki.ordo.compose.sync
 
 import io.github.ilyasturki.ordo.compose.data.Prefs
 import io.github.ilyasturki.ordo.compose.data.Store
+import io.github.ilyasturki.ordo.compose.data.StoredProject
 import io.github.ilyasturki.ordo.compose.model.Filter
 import io.github.ilyasturki.ordo.compose.model.Ops
 import io.github.ilyasturki.ordo.compose.model.View
@@ -168,7 +169,7 @@ class SyncEngineTest {
         val a = e.edit(PID, Ops.versionNext(FEATURE))
         assertTrue(a.applied)
         assertEquals("Added “v1.3.0”", a.msg)
-        val names = { p: Project -> p.categories.filter { it.parentId == "" }.map { it.name } }
+        val names = { p: Project -> p.categories.map { it.name } }
         val held = names(e.state.value.project(PID)!!.project)
         assertEquals("v1.3.0", held.first())
         assertEquals(Round.OK, e.sync())
@@ -279,7 +280,7 @@ class SyncEngineTest {
                 .protocol(Protocol.HTTP_1_1)
                 .code(409)
                 .message("Conflict")
-                .body("""{"error":"Update the app","protocol":2}""".toResponseBody("application/json".toMediaType()))
+                .body("""{"error":"Update the app","protocol":3}""".toResponseBody("application/json".toMediaType()))
                 .build()
         }
         val e = paired(engine(Api.client.newBuilder().addInterceptor(refuse).build()))
@@ -443,7 +444,7 @@ class SyncEngineTest {
         val collecting = launch { e.snacks.collect { snacks += it } }
         e.edit(PID, Ops.categoryDelete(DOCUMENTATION))
         assertEquals(Round.OK, e.sync())
-        assertEquals(before - "Documentation" - "API", names(Project.parse(server.project(PID))))
+        assertEquals(before - "Documentation", names(Project.parse(server.project(PID))))
         val undo = withTimeout(5_000) {
             while (snacks.none { it.action == "Undo" }) kotlinx.coroutines.delay(20)
             snacks.first { it.action == "Undo" }
@@ -453,8 +454,9 @@ class SyncEngineTest {
         assertEquals(Round.OK, e.sync())
         val back = Project.parse(server.project(PID))
         assertEquals(before, names(back))
-        assertEquals(4, back.categories.first { it.name == "Documentation" }.tasks.size)
-        assertEquals("Documentation", back.categories.first { it.id == back.categories.first { c -> c.name == "API" }.parentId }.name)
+        val rows = back.categories.first { it.name == "Documentation" }.tasks
+        assertEquals(6, rows.size)
+        assertEquals("the rows under its note come back under it", rows.first { it.title == "API" }.id, rows.first { it.title == "List the endpoints" }.parentId)
         collecting.cancel()
     }
 
@@ -466,7 +468,7 @@ class SyncEngineTest {
         val snacks = Collections.synchronizedList(mutableListOf<Snack>())
         val collecting = launch { e.snacks.collect { snacks += it } }
         assertTrue(e.edit(PID, Ops.categoryPlace(DOCUMENTATION, FEATURE)).applied)
-        val moved = listOf("Documentation", "API", "Feature", "Fix", "Ergonomy", "Research")
+        val moved = listOf("Documentation", "Feature", "Fix", "Ergonomy", "Research")
         assertEquals(moved, names(e.state.value.project(PID)!!.project))
         assertEquals(Round.OK, e.sync())
         assertEquals(moved, names(Project.parse(server.project(PID))))
@@ -489,10 +491,26 @@ class SyncEngineTest {
         assertTrue(e.edit(PID, Ops.categoryPlace(DOCUMENTATION, FEATURE)).applied)
         server.ordo("category", "delete", FEATURE, "-p", PID, "--force")
         assertEquals(Round.OK, e.sync())
-        val landed = listOf("Fix", "Ergonomy", "Research", "Documentation", "API")
+        val landed = listOf("Fix", "Ergonomy", "Research", "Documentation")
         assertEquals(landed, names(Project.parse(server.project(PID))))
         assertEquals(landed, names(e.state.value.project(PID)!!.project))
         assertEquals(0, e.state.value.pending)
+    }
+
+    @Test
+    fun aCopyCachedWithASubCategoryBootsWithItAsANote() = test {
+        val old = """{"schema":2,"id":"old-copy","name":"Old","categories":[""" +
+            """{"id":"c1","name":"Docs","tasks":[{"id":"t1","title":"Guide","status":"todo"}]},""" +
+            """{"id":"c2","name":"API","parent_id":"c1","tasks":[{"id":"t2","title":"Endpoints","status":"todo"}]}]}"""
+        Store(dir).saveProject(StoredProject("old-copy", "Old", ""), old)
+        val e = engine()
+        e.boot()
+        val p = e.state.value.project("old-copy")!!.project
+        assertEquals(listOf("Docs"), p.categories.map { it.name })
+        assertEquals(listOf("t1" to "", "c2" to "", "t2" to "c2"), p.categories[0].tasks.map { it.id to it.parentId })
+        assertTrue(p.find("c2")!!.second.note)
+        assertTrue(e.edit("old-copy", Ops.add("c1", "Errors", parent = "c2"), quiet = true).applied)
+        assertEquals("c2", e.state.value.project("old-copy")!!.project.categories[0].tasks.last().parentId)
     }
 
     private fun SyncEngine.rows(cat: String) = state.value.project(PID)!!.project.category(cat)!!.tasks.filter { it.parentId == "" }.map { it.id }

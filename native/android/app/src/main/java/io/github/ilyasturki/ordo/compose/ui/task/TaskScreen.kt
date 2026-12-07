@@ -85,6 +85,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilyasturki.ordo.compose.data.ImageRefused
 import io.github.ilyasturki.ordo.compose.data.Images
 import io.github.ilyasturki.ordo.compose.data.Kept
+import io.github.ilyasturki.ordo.compose.model.Board
 import io.github.ilyasturki.ordo.compose.model.Description
 import io.github.ilyasturki.ordo.compose.model.ImageRef
 import io.github.ilyasturki.ordo.compose.model.Ops
@@ -333,7 +334,8 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
     }
 
     val parent = if (task.parentId != "") cat.tasks.firstOrNull { it.id == task.parentId } else null
-    val children = if (task.parentId == "" && !task.line) cat.tasks.filter { it.parentId == task.id } else emptyList()
+    val at = cat.tasks.indexOf(task)
+    val under = if (task.separator) emptyList() else cat.tasks.subList(at + 1, Board.blockEnd(cat.tasks, at))
     val done = task.finished
 
     val bar = TopAppBarDefaults.pinnedScrollBehavior()
@@ -349,9 +351,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                             Text(cat.name, style = MaterialTheme.typography.titleMedium)
                             Icon(Icons.ExpandMore, null, Modifier.size(20.dp))
                         }
-                        Picker(menu == "move", { menu = "" }, project.categories.filter { it.id != cat.id }, { c ->
-                            project.categories.firstOrNull { it.id == c.parentId }?.let { "${it.name} › ${c.name}" } ?: c.name
-                        }, { c -> edit(Ops.move(tid, c.id), quiet = false) })
+                        Picker(menu == "move", { menu = "" }, project.categories.filter { it.id != cat.id }, { it.name }, { c -> edit(Ops.move(tid, c.id), quiet = false) })
                     }
                 },
                 actions = {
@@ -461,7 +461,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
         ) {
             if (parent != null) {
                 Text(
-                    "Subtask of ${parent.title}",
+                    if (task.note) "Under ${parent.title}" else "Subtask of ${parent.title}",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
@@ -524,8 +524,8 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                 }
             }
             Properties(task, menu, { menu = it }, ::edit)
-            if (!task.line && task.parentId == "") {
-                Subtasks(pid, cat.id, task, children, open)
+            if (!task.separator) {
+                Subtasks(pid, cat.id, task, under, open)
             }
             Spacer(Modifier.height(120.dp))
         }
@@ -599,7 +599,7 @@ private fun ImageButton(open: Boolean, setOpen: (Boolean) -> Unit, onPick: () ->
 }
 
 @Composable
-private fun Subtasks(pid: String, cat: String, task: Task, children: List<Task>, open: (NavKey) -> Unit) {
+private fun Subtasks(pid: String, cat: String, task: Task, under: List<Task>, open: (NavKey) -> Unit) {
     val engine = LocalEngine.current
     val scope = rememberCoroutineScope()
     val appScope = LocalAppScope.current
@@ -621,19 +621,29 @@ private fun Subtasks(pid: String, cat: String, task: Task, children: List<Task>,
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { add(quiet = false) }
     Column(Modifier.padding(top = 8.dp)) {
-        for (c in children) {
+        val depths = HashMap<String, Int>()
+        for (c in under) {
+            val depth = (depths[c.parentId] ?: -1) + 1
+            depths[c.id] = depth
+            val faded = c.note || c.finished
             Row(
                 Modifier
                     .fillMaxWidth()
                     .clickable { open(TaskKey(pid, c.id)) }
-                    .padding(start = 4.dp, end = 16.dp),
+                    .padding(start = 4.dp + 36.dp * depth, end = 16.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                StatusIcon(c.status, { scope.launch { engine.edit(pid, Ops.cycle(c.id), quiet = Status.next(c.status) != Status.COMPLETED) } })
+                if (c.note) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Note, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    StatusIcon(c.status, { scope.launch { engine.edit(pid, Ops.cycle(c.id), quiet = Status.next(c.status) != Status.COMPLETED) } })
+                }
                 Text(
                     c.title,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (c.finished) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    color = if (faded) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     textDecoration = if (c.finished) TextDecoration.LineThrough else null,
                     modifier = Modifier.padding(vertical = 12.dp),
                 )

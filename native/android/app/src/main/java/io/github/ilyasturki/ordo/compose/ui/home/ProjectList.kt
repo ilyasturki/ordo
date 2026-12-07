@@ -283,16 +283,14 @@ fun ProjectList(
                                     }
                                 }
                                 val open = { id: String -> if (tapping()) onOpen(id) }
-                                TaskRow(
-                                    line.row,
-                                    child = false,
-                                    onCycle = { cycle(line.row.task.id, line.row.task.status) },
-                                    onOpen = { open(line.row.task.id) },
-                                    modifier = handle,
-                                    onFold = if (searching) null else ({ fold(line.row.task.id, line.row.folded) }),
-                                )
-                                for (c in line.children) {
-                                    TaskRow(c, child = true, onCycle = { cycle(c.task.id, c.task.status) }, onOpen = { open(c.task.id) }, modifier = handle)
+                                for (r in listOf(line.row) + line.children) {
+                                    TaskRow(
+                                        r,
+                                        onCycle = { cycle(r.task.id, r.task.status) },
+                                        onOpen = { open(r.task.id) },
+                                        modifier = handle,
+                                        onFold = if (searching) null else ({ fold(r.task.id, r.folded) }),
+                                    )
                                 }
                             }
                         }

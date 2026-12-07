@@ -190,21 +190,10 @@ fun ClashDialog(takenName: String, clash: Clash, onPick: (ClashPick?) -> Unit) {
     )
 }
 
-fun countTasks(project: Project, cat: Category): Int {
-    val ids = project.categories.filter { it.id == cat.id || it.parentId == cat.id }
-    return ids.sumOf { c -> c.tasks.count { !it.line } }
-}
-
 // What deleting a category takes with it, in the TUI's words (internal/app/view_confirm.go).
-fun deletedWith(project: Project, cat: Category): String {
-    val subs = project.categories.count { it.parentId == cat.id }
-    val tasks = countTasks(project, cat)
-    val taskWord = if (tasks == 1) "1 task" else "$tasks tasks"
-    return when (subs) {
-        0 -> "Its $taskWord go too."
-        1 -> "Its sub-category and $taskWord go too."
-        else -> "Its $subs sub-categories and $taskWord go too."
-    }
+fun deletedWith(cat: Category): String {
+    val tasks = cat.tasks.count { !it.line }
+    return if (tasks == 1) "Its 1 task go too." else "Its $tasks tasks go too."
 }
 
 // Picks one value from a short list, anchored to what opened it.
@@ -372,9 +361,7 @@ fun AddBar(
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f, fill = false).padding(end = 4.dp)) {
                 MarkChip(categories.firstOrNull { it.id == cat }?.name ?: "Category", Modifier.padding(start = 8.dp), trailing = Icons.ExpandMore) { menu = "cat" }
-                Picker(menu == "cat", { menu = "" }, categories, { c ->
-                    categories.firstOrNull { it.id == c.parentId }?.let { "${it.name} › ${c.name}" } ?: c.name
-                }, { onCategory(it.id) }, properties = keepsKeyboard)
+                Picker(menu == "cat", { menu = "" }, categories, { it.name }, { onCategory(it.id) }, properties = keepsKeyboard)
             }
             if (!describing) BarIcon(Icons.Notes, "Description", onDescription)
             Box {
@@ -431,8 +418,7 @@ fun FilterSheet(project: Project, filter: Filter, onChange: (Filter) -> Unit, on
             if (project.categories.isNotEmpty()) {
                 Section("Category") {
                     for (c in project.categories) {
-                        val parent = project.categories.firstOrNull { it.id == c.parentId }
-                        Toggle(parent?.let { "${it.name} › ${c.name}" } ?: c.name, c.id in filter.categories) {
+                        Toggle(c.name, c.id in filter.categories) {
                             onChange(filter.copy(off = false, categories = filter.categories.flip(c.id)))
                         }
                     }
@@ -444,9 +430,7 @@ fun FilterSheet(project: Project, filter: Filter, onChange: (Filter) -> Unit, on
                 Section("Section") {
                     for ((t, c) in separators) {
                         val name = t.title.ifEmpty { "Separator" }
-                        val parent = project.categories.firstOrNull { it.id == c.parentId }
-                        val path = parent?.let { "${it.name} › ${c.name}" } ?: c.name
-                        Toggle(if (across) "$path · $name" else name, t.id in filter.sections) {
+                        Toggle(if (across) "${c.name} · $name" else name, t.id in filter.sections) {
                             onChange(filter.copy(off = false, sections = filter.sections.flip(t.id)))
                         }
                     }

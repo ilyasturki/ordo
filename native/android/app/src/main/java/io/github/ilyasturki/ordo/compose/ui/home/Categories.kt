@@ -4,7 +4,6 @@ import android.os.SystemClock
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,7 +29,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +50,7 @@ import io.github.ilyasturki.ordo.compose.model.Category
 import io.github.ilyasturki.ordo.compose.model.Clash
 import io.github.ilyasturki.ordo.compose.model.Filter
 import io.github.ilyasturki.ordo.compose.model.Ops
+import io.github.ilyasturki.ordo.compose.model.hasVersion
 import io.github.ilyasturki.ordo.compose.sync.Entry
 import io.github.ilyasturki.ordo.compose.ui.Icons
 import io.github.ilyasturki.ordo.compose.ui.Jump
@@ -66,7 +65,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import sh.calvin.reorderable.ReorderableColumn
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -75,7 +73,7 @@ sealed interface CategorySheet {
     @Serializable
     data class Menu(val cat: String) : CategorySheet
     @Serializable
-    data class New(val parent: String) : CategorySheet
+    data object New : CategorySheet
     @Serializable
     data class NewSeparator(val cat: String) : CategorySheet
     @Serializable
@@ -134,8 +132,7 @@ fun CategorySheets(
             NameSheet(cat.name, "Category name", "Rename", onDismiss = dismiss, onDone = { name, quiet ->
                 name == cat.name || named(name, quiet) { Ops.categoryRename(cat.id, it) }
             }) { leave ->
-                SheetAction(Icons.NewFolder, "New sub-category") { leave { onSheet(CategorySheet.New(cat.parentId.ifEmpty { cat.id })) } }
-                if (entry.project.versioned(cat)) {
+                if (hasVersion(cat.name)) {
                     SheetAction(Icons.Add, "Add next version") {
                         leave {
                             onSheet(null)
@@ -166,11 +163,8 @@ fun CategorySheets(
                 SheetAction(Icons.Delete, "Delete category", danger = true) { onSheet(CategorySheet.Delete(cat.id)) }
             }
         }
-        is CategorySheet.New -> NameSheet("", if (sheet.parent == "") "New category" else "New sub-category", "Add", onDismiss = dismiss, onDone = { name, quiet ->
-            named(name, quiet) { Ops.categoryAdd(it, sheet.parent) }.also {
-                if (it) feedback.commit()
-                if (it && sheet.parent != "") scope.launch { engine.setFolded(pid, sheet.parent, false) }
-            }
+        is CategorySheet.New -> NameSheet("", "New category", "Add", onDismiss = dismiss, onDone = { name, quiet ->
+            named(name, quiet) { Ops.categoryAdd(it) }.also { if (it) feedback.commit() }
         })
         is CategorySheet.NewSeparator -> NameSheet("", "Separator label", "Add", blankAllowed = true, onDismiss = dismiss, onDone = { label, quiet ->
             addLine(sheet.cat, quiet) { Ops.separator(sheet.cat, it, label) }
@@ -180,7 +174,7 @@ fun CategorySheets(
         })
         is CategorySheet.Delete -> {
             val cat = entry.project.category(sheet.cat) ?: return
-            ConfirmDialog("Delete category “${cat.name}”?", deletedWith(entry.project, cat), "Delete", dismiss) {
+            ConfirmDialog("Delete category “${cat.name}”?", deletedWith(cat), "Delete", dismiss) {
                 scope.launch { engine.edit(pid, Ops.categoryDelete(cat.id)) }
             }
         }
@@ -228,13 +222,13 @@ fun CategoriesScreen(pid: String, back: () -> Unit) {
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { sheet = CategorySheet.New("") }) { Icon(Icons.Add, "New category") }
+            FloatingActionButton(onClick = { sheet = CategorySheet.New }) { Icon(Icons.Add, "New category") }
         },
     ) { pad ->
         if (entry.project.categories.isEmpty()) {
             EmptyState("No categories yet", Modifier.padding(pad))
         } else {
-            CategoryTree(entry, pad, onGo = go, onMenu = { sheet = CategorySheet.Menu(it) })
+            CategoryList(entry, pad, onGo = go, onMenu = { sheet = CategorySheet.Menu(it) })
         }
     }
 
@@ -244,15 +238,14 @@ fun CategoriesScreen(pid: String, back: () -> Unit) {
     }
 }
 
-// A top-level category is one list item with its sub-categories, so the block follows the finger whole.
 @Composable
-private fun CategoryTree(entry: Entry, pad: PaddingValues, onGo: (Category) -> Unit, onMenu: (String) -> Unit) {
+private fun CategoryList(entry: Entry, pad: PaddingValues, onGo: (Category) -> Unit, onMenu: (String) -> Unit) {
     val engine = LocalEngine.current
     val appScope = LocalAppScope.current
     val scope = rememberCoroutineScope()
     val feedback = rememberFeedback()
     val pid = entry.id
-    val tops = remember(entry.project) { entry.project.categories.filter { it.parentId == "" } }
+    val tops = entry.project.categories
     var dragOrder by remember { mutableStateOf<List<Category>?>(null) }
     // A drop's order stays on screen until its edit lands, and the next lift builds on it.
     var landing by remember { mutableStateOf<List<Category>?>(null) }
@@ -318,66 +311,13 @@ private fun CategoryTree(entry: Entry, pad: PaddingValues, onGo: (Category) -> U
                     }
                 }
                 Lifted(dragging) {
-                    Column(Modifier.fillMaxWidth()) {
-                        CategoryLine(
-                            top.name,
-                            top.pinned,
-                            child = false,
-                            rowDrag = Modifier.longPressDraggableHandle(onDragStarted = { lift() }, onDragStopped = stopped),
-                            handleDrag = Modifier.draggableHandle(onDragStarted = { lift() }, onDragStopped = stopped),
-                            onClick = { if (tapping()) onGo(top) },
-                            onMenu = { if (tapping()) onMenu(top.id) },
-                        )
-                        SubCategories(
-                            remember(entry.project, top.id) { entry.project.categories.filter { it.parentId == top.id } },
-                            lift = lift,
-                            letGo = letGo,
-                            tapping = tapping,
-                            place = ::place,
-                            onGo = onGo,
-                            onMenu = onMenu,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ReorderableColumn doesn't autoscroll: a sub-category's drag stays on the screen.
-@Composable
-private fun SubCategories(
-    subs: List<Category>,
-    lift: () -> Unit,
-    letGo: () -> Unit,
-    tapping: () -> Boolean,
-    place: (String, String, (Boolean) -> Unit) -> Unit,
-    onGo: (Category) -> Unit,
-    onMenu: (String) -> Unit,
-) {
-    if (subs.isEmpty()) return
-    val feedback = rememberFeedback()
-    var order by remember(subs) { mutableStateOf(subs) }
-    ReorderableColumn(
-        list = order,
-        onSettle = { from, to ->
-            val next = order.toMutableList().apply { add(to, removeAt(from)) }
-            order = next
-            place(next[to].id, next.getOrNull(to + 1)?.id.orEmpty()) { applied -> if (!applied) order = subs }
-        },
-        onMove = { feedback.slot() },
-    ) { _, sub, dragging ->
-        key(sub.id) {
-            ReorderableItem {
-                Lifted(dragging) {
                     CategoryLine(
-                        sub.name,
-                        sub.pinned,
-                        child = true,
-                        rowDrag = Modifier.longPressDraggableHandle(onDragStarted = { lift() }, onDragStopped = { letGo() }),
-                        handleDrag = Modifier.draggableHandle(onDragStarted = { lift() }, onDragStopped = { letGo() }),
-                        onClick = { if (tapping()) onGo(sub) },
-                        onMenu = { if (tapping()) onMenu(sub.id) },
+                        top.name,
+                        top.pinned,
+                        rowDrag = Modifier.longPressDraggableHandle(onDragStarted = { lift() }, onDragStopped = stopped),
+                        handleDrag = Modifier.draggableHandle(onDragStarted = { lift() }, onDragStopped = stopped),
+                        onClick = { if (tapping()) onGo(top) },
+                        onMenu = { if (tapping()) onMenu(top.id) },
                     )
                 }
             }
@@ -397,12 +337,12 @@ private fun Lifted(dragging: Boolean, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun CategoryLine(name: String, pinned: Boolean, child: Boolean, rowDrag: Modifier, handleDrag: Modifier, onClick: () -> Unit, onMenu: () -> Unit) {
+private fun CategoryLine(name: String, pinned: Boolean, rowDrag: Modifier, handleDrag: Modifier, onClick: () -> Unit, onMenu: () -> Unit) {
     Row(
         rowDrag
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(start = if (child) 48.dp else 24.dp, end = 4.dp)
+            .padding(start = 24.dp, end = 4.dp)
             .defaultMinSize(minHeight = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -412,7 +352,7 @@ private fun CategoryLine(name: String, pinned: Boolean, child: Boolean, rowDrag:
                 if (pinned) pinMark()
             },
             inlineContent = pinContent(MaterialTheme.colorScheme.onSurfaceVariant),
-            style = if (child) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f).padding(vertical = 12.dp),
         )
         IconButton(onClick = onMenu) {

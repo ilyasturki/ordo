@@ -53,7 +53,7 @@ class DropLandsAsShownTest {
             View("a folded row", folds = setOf(WEB_UI)),
         ),
         // Sections the filters hide whole: at a category's head, in its middle, at its tail; an empty category,
-        // a separator and a note shown by their own tag, a sub-category.
+        // a separator and a note shown by their own tag, a note holding rows.
         "drag.json" to listOf(
             View("all"),
             View("todo", todo),
@@ -116,23 +116,11 @@ class DropLandsAsShownTest {
                         val edited = Board.lines(editedProject, v.filter, v.peek, held, folds)
                         val laid = Board.lines(project.placed(drop), v.filter, v.peek, held, folds)
                         if (names(laid) != names(edited)) failures += "$what: the release lays out ${names(laid)}, the edit leaves ${names(edited)}"
-                        // A separator dragged off hands its rows to the section above, whose lines show with them.
-                        val left = project.categories.first { c -> c.tasks.any { it.id == block.row.task.id } }.tasks
-                        val k = left.indexOfFirst { it.id == block.row.task.id }
-                        val joined = if (!block.row.task.separator) emptySet() else left.subList(maxOf(0, left.subList(0, k).indexOfLast { it.separator }), k).filter { it.line }.map { "t:${it.id}" }.toSet()
-                        // A note shows with the section the row lands in, wherever the row goes in it.
-                        val into = Project.parse(core.project(PID)).categories.first { it.id == drop.cat }.tasks
-                        val x = into.indexOfFirst { it.id == block.row.task.id }
-                        val start = maxOf(0, into.subList(0, x).indexOfLast { it.separator })
-                        val end = into.subList(x + 1, into.size).indexOfFirst { it.separator }.let { if (it < 0) into.size else x + 1 + it }
-                        val notes = into.subList(start, end).filter { it.note }.map { "t:${it.id}" }.toSet()
                         // A peek reveals the rows its line counts: a separator the drop turns plain, or into a line, takes rows out of its reach or into it.
                         val peeked = shape(lines).toSet() - shape(Board.lines(project, v.filter, folds = v.folds)).toSet() - block.key
                         val revealed = shape(edited).toSet() - shape(Board.lines(editedProject, v.filter, null, held, folds)).toSet()
-                        val after = shape(edited).filter { (it !in joined && it !in notes && it !in revealed) || it in shape(order) }
-                        // A separator or a note whose section the drop emptied hides with it.
-                        val emptied = order.filterIsInstance<Movable>().filter { it.row.task.line && it.key != block.key && it.key !in after }.map { it.key }
-                        val shown = shape(order) - emptied.toSet() - (peeked - after.toSet())
+                        val after = shape(edited).filter { it !in revealed || it in shape(order) }
+                        val shown = shape(order) - (peeked - after.toSet())
                         val landed = if (drop.unfold) after.filter { it in shown } else after
                         val above = { s: List<String> -> s.getOrNull(s.indexOf(block.key) - 1) }
                         val title = { s: List<String> -> s.map { k -> lines.first { it.key == k }.let { names(listOf(it)).single() } } }

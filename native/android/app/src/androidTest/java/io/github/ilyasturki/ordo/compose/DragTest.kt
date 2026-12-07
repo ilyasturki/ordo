@@ -187,13 +187,14 @@ class DragTest : AppFixture(composing = false, seed = "drag.json") {
     fun aRowDraggedUpAcrossAHeaderStaysAboveTheHiddenLine() {
         filter(OPEN)
         bringToTop("Shapes")
-        val row = bounds("Sub task")
-        drag("Sub task", bounds("Shapes  ›  Sub").exactCenterY() - row.top - row.height() * 0.15f)
-        waitFor("Shapes", listOf("Head", "Old one", "Mid", "A note", "Gone", "Tail", "Kept", "Last", "Sub task"))
+        val row = bounds("Book 1")
+        drag("Book 1", bounds("Reading").exactCenterY() - row.top - row.height() * 0.15f)
+        waitFor("Shapes", listOf("Head", "Old one", "Mid", "A note", "Gone", "Tail", "Kept", "Last", "Sub", "Book 1"))
         Thread.sleep(500)
-        val landed = bounds("Sub task")
-        val hidden = rows("1 hidden by the filter").map { n -> Rect().also(n::getBoundsInScreen) }.filter { !it.isEmpty && it.top >= landed.bottom }.minBy { it.top }
-        assertTrue(hidden.bottom <= bounds("Shapes  ›  Sub").top)
+        val landed = bounds("Book 1")
+        assertTrue("under the note's rows", bounds("Sub task").bottom <= landed.top)
+        val hidden = rows("3 hidden by the filter").map { n -> Rect().also(n::getBoundsInScreen) }.filter { !it.isEmpty && it.top >= landed.bottom }.minBy { it.top }
+        assertTrue(hidden.bottom <= bounds("Reading").top)
     }
 
     @Test

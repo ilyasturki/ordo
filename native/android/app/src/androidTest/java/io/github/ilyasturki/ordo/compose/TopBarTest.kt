@@ -138,13 +138,6 @@ class TopBarTest : AppFixture() {
     }
 
     @Test
-    fun aSubCategoryShowsItsOwnName() {
-        fill("API")
-        scrollToHeader("API")
-        assertLabel("API")
-    }
-
-    @Test
     fun aProjectWithNoCategoryNamesNothing() {
         runBlocking { engine.setCurrent(engine.createProject("Bare")!!) }
         compose.waitUntilAtLeastOneExists(hasText("No categories yet"), 20_000)

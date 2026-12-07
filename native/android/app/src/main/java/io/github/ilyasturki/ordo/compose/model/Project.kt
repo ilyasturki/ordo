@@ -7,6 +7,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonTransformingSerializer
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 // Read only: the core's JSON stays the copy that is stored and synced, so a field this app
@@ -37,7 +39,6 @@ data class Task(
 data class Category(
     val id: String,
     val name: String = "",
-    @SerialName("parent_id") val parentId: String = "",
     val pinned: Boolean = false,
     val tasks: List<Task> = emptyList(),
 )
@@ -52,9 +53,6 @@ data class Project(
 ) {
     fun category(id: String): Category? = categories.firstOrNull { it.id == id }
 
-    // Whether "Add next version" has a version to go from: the category's own name, else its parent's.
-    fun versioned(cat: Category): Boolean = hasVersion(cat.name) || (category(cat.parentId)?.let { hasVersion(it.name) } ?: false)
-
     fun find(taskId: String): Pair<Category, Task>? {
         for (cat in categories) {
             val task = cat.tasks.firstOrNull { it.id == taskId } ?: continue
@@ -65,6 +63,10 @@ data class Project(
 
     companion object {
         fun parse(raw: String): Project = json.decodeFromString(serializer(), raw)
+
+        // A copy saved before sub-categories went names a category's parent: the core turns each into a note.
+        fun holdsSubCategories(raw: String): Boolean = "\"parent_id\"" in raw &&
+            json.parseToJsonElement(raw).jsonObject["categories"]?.jsonArray.orEmpty().any { (it.jsonObject["parent_id"] as? JsonPrimitive)?.content.orEmpty() != "" }
     }
 }
 

@@ -24,17 +24,17 @@ class BoardTest {
                     task("c", tag = "green-diamond"),
                 ),
             ),
-            Category("ui", "UI", parentId = "feat", tasks = listOf(task("d", Status.CANCELLED))),
+            Category("ui", "UI", tasks = listOf(task("d", Status.CANCELLED))),
             Category("fix", "Fix", tasks = listOf(task("e", priority = "high"))),
         ),
     )
 
     private val lines = listOf(
-        Header(project.categories[0], ""),
+        Header(project.categories[0]),
         Block("feat", Row(task("a")), emptyList()),
-        Header(project.categories[1], "Feature"),
+        Header(project.categories[1]),
         Block("ui", Row(task("d")), emptyList()),
-        Header(project.categories[2], ""),
+        Header(project.categories[2]),
         Block("fix", Row(task("e")), emptyList()),
     )
 
@@ -52,11 +52,6 @@ class BoardTest {
     }
 
     @Test
-    fun aSubCategoryIsItsOwnFocus() {
-        assertEquals("ui", Board.focused(lines, listOf(Seen(1, 0, 50), Seen(2, 50, 40), Seen(3, 90, 60)), 0, 300))
-    }
-
-    @Test
     fun aTieGoesToTheUpperCategoryAndNothingOnScreenIsNoFocus() {
         assertEquals("feat", Board.focused(lines, listOf(Seen(1, 0, 50), Seen(5, 50, 50)), 0, 300))
         assertEquals(null, Board.focused(lines, emptyList(), 0, 300))
@@ -69,15 +64,15 @@ class BoardTest {
         assertEquals("feat", Board.target(project, Filter.NONE, null)?.id)
         assertEquals("feat", Board.target(project, Filter.NONE, "gone")?.id)
         assertEquals("fix", Board.target(project, Filter(categories = setOf("fix")), "feat")?.id)
-        assertEquals("ui", Board.target(project, Filter(categories = setOf("feat")), "ui")?.id)
+        assertEquals("feat", Board.target(project, Filter(categories = setOf("feat")), "ui")?.id)
         assertEquals(null, Board.target(Project(id = "p", name = "P"), Filter.NONE, null))
     }
 
     private fun shape(lines: List<Line>): List<String> = lines.map {
         when (it) {
-            is Header -> "# ${it.category.name}" + if (it.parentName != "") " < ${it.parentName}" else ""
+            is Header -> "# ${it.category.name}"
             is Block -> listOf(it.row.task.id + if (it.row.muted) "~" else "")
-                .plus(it.children.map { c -> "  " + c.task.id + if (c.muted) "~" else "" })
+                .plus(it.children.map { c -> "  ".repeat(c.depth) + c.task.id + if (c.muted) "~" else "" })
                 .joinToString(",")
             is Section -> "[${it.row.task.id} · ${it.count}${if (it.revealed) ", revealed" else ""}]"
             is Hidden -> "(${it.count} hidden${if (it.peeking) ", peeking" else ""})"
@@ -86,23 +81,22 @@ class BoardTest {
     }
 
     @Test
-    fun anEmptyCategoryWithoutSubCategoriesSaysSo() {
+    fun anEmptyCategorySaysSo() {
         val empty = Project(
             id = "p",
             categories = listOf(
                 Category("a", "A"),
                 Category("b", "B"),
-                Category("b1", "B1", parentId = "b"),
                 Category("c", "C", tasks = listOf(task("s", kind = "separator"))),
             ),
         )
         assertEquals(
-            listOf("# A", "(no tasks)", "# B", "# B1 < B", "(no tasks)", "# C", "s"),
+            listOf("# A", "(no tasks)", "# B", "(no tasks)", "# C", "s"),
             shape(Board.lines(empty, Filter.NONE)),
         )
         assertEquals(
             "a separator whose section the filter leaves empty draws as itself",
-            listOf("# A", "(no tasks)", "# B", "# B1 < B", "(no tasks)", "# C", "s"),
+            listOf("# A", "(no tasks)", "# B", "(no tasks)", "# C", "s"),
             shape(Board.lines(empty, Filter(statuses = setOf(Status.TODO)))),
         )
     }
@@ -110,7 +104,7 @@ class BoardTest {
     @Test
     fun aCategoryWhoseRowsTheFilterHidesCountsThemInstead() {
         assertEquals(
-            listOf("# Feature", "[sep · 2]", "(3 hidden)", "# UI < Feature", "(1 hidden)", "# Fix", "(1 hidden)"),
+            listOf("# Feature", "[sep · 2]", "(3 hidden)", "# UI", "(1 hidden)", "# Fix", "(1 hidden)"),
             shape(Board.lines(project, Filter(tags = setOf("blue")))),
         )
     }
@@ -118,7 +112,7 @@ class BoardTest {
     @Test
     fun finishedRowsStayInPlaceWithNoFilter() {
         assertEquals(
-            listOf("# Feature", "a,  a1,  a2", "sep", "b", "c", "# UI < Feature", "d", "# Fix", "e"),
+            listOf("# Feature", "a,  a1,  a2", "sep", "b", "c", "# UI", "d", "# Fix", "e"),
             shape(Board.lines(project, Filter.NONE)),
         )
     }
@@ -184,7 +178,7 @@ class BoardTest {
     fun aParentShowsWhenAChildMatchesAndAHiddenSectionCollapses() {
         val f = Filter(priorities = setOf("high"))
         assertEquals(
-            listOf("# Feature", "a,  a2", "[sep · 2]", "(1 hidden)", "# UI < Feature", "(1 hidden)", "# Fix", "e"),
+            listOf("# Feature", "a,  a2", "[sep · 2]", "(1 hidden)", "# UI", "(1 hidden)", "# Fix", "e"),
             shape(Board.lines(project, f)),
         )
     }
@@ -208,13 +202,14 @@ class BoardTest {
         p.categories.flatMap { cat -> Board.shownRows(cat, f).withIndex().filter { it.value }.map { cat.tasks[it.index].id } }
 
     @Test
-    fun linesFollowTheirSectionUnderTheFilter() {
-        assertEquals(listOf("t1", "s2", "t3", "n2", "s3", "t4"), shown(sections(), Filter(statuses = setOf(Status.TODO))))
-        assertEquals(listOf("s1", "n1", "t2"), shown(sections(), Filter(statuses = setOf(Status.COMPLETED))))
-        assertEquals("a priority matches no line by itself", emptyList<String>(), shown(sections(), Filter(priorities = setOf("high"))))
-        assertEquals("a line's own tag", listOf("n2", "s4"), shown(sections(setOf("n2", "s4")), Filter(tags = setOf("green"))))
+    fun aNoteOutlastsStatusAndPriorityAndASeparatorFollowsItsSection() {
+        assertEquals(listOf("t1", "s1", "n1", "s2", "t3", "n2", "s3", "t4"), shown(sections(), Filter(statuses = setOf(Status.TODO))))
+        assertEquals(listOf("s1", "n1", "t2", "s2", "n2"), shown(sections(), Filter(statuses = setOf(Status.COMPLETED))))
+        assertEquals("a priority hides no note", listOf("s1", "n1", "s2", "n2"), shown(sections(), Filter(priorities = setOf("high"))))
+        assertEquals("a tag hides the notes it leaves out", listOf("s1", "t2"), shown(sections(), Filter(tags = setOf("blue"))))
+        assertEquals("a line's own tag", listOf("s2", "n2", "s4"), shown(sections(setOf("n2", "s4")), Filter(tags = setOf("green"))))
         assertEquals("its own tag under a status too", listOf("s4"), shown(sections(setOf("s4")), Filter(statuses = setOf(Status.TODO), tags = setOf("green"))))
-        assertEquals("untagged matches no line by itself", listOf("t1", "s2", "t3", "n2", "s3", "t4"), shown(sections(), Filter(tags = setOf(""))))
+        assertEquals("untagged keeps the untagged notes", listOf("t1", "s1", "n1", "s2", "t3", "n2", "s3", "t4"), shown(sections(), Filter(tags = setOf(""))))
         assertEquals(
             "a category alone keeps all its lines",
             listOf("t1", "s1", "n1", "t2", "s2", "t3", "n2", "s4"),
@@ -228,10 +223,11 @@ class BoardTest {
     fun aNoteAddedMustShowUnderTheFilter() {
         val p = sections()
         val todo = Filter(statuses = setOf(Status.TODO))
-        assertTrue("t1 shares the first section", Board.noteShows(p.categories[0], todo, ""))
-        assertFalse("s3 already ends the first section", Board.noteShows(p.categories[1], todo, ""))
-        assertTrue("after s3, t4 shares its section", Board.noteShows(p.categories[1], todo, "s3"))
-        assertFalse(Board.noteShows(p.categories[0], Filter(statuses = setOf(Status.CANCELLED)), ""))
+        assertTrue("a status hides no note", Board.noteShows(p.categories[1], todo, ""))
+        assertTrue(Board.noteShows(p.categories[0], Filter(statuses = setOf(Status.CANCELLED)), ""))
+        assertFalse("a tag hides an untagged note", Board.noteShows(p.categories[0], Filter(tags = setOf("blue")), ""))
+        assertFalse("above the first separator is no section", Board.noteShows(p.categories[0], Filter(sections = setOf("s1")), ""))
+        assertTrue("inside a listed section", Board.noteShows(p.categories[0], Filter(sections = setOf("s1")), "s1"))
         assertTrue(Board.noteShows(p.categories[1], Filter.NONE, ""))
         assertTrue(Board.noteShows(p.categories[1], Filter(categories = setOf("c2")), ""))
     }
@@ -249,7 +245,7 @@ class BoardTest {
     fun aSectionFilterShowsOnlyTheRowsUnderTheListedSeparators() {
         assertEquals("rows above the first separator belong to no section", listOf("s1", "n1", "t2"), shown(sections(), Filter(sections = setOf("s1"))))
         assertEquals(listOf("s1", "n1", "t2", "s3", "t4"), shown(sections(), Filter(sections = setOf("s1", "s3"))))
-        assertEquals("ANDed with the statuses", listOf("s2", "t3", "n2"), shown(sections(), Filter(statuses = setOf(Status.TODO), sections = setOf("s1", "s2"))))
+        assertEquals("ANDed with the statuses, which hide no note", listOf("s1", "n1", "s2", "t3", "n2"), shown(sections(), Filter(statuses = setOf(Status.TODO), sections = setOf("s1", "s2"))))
         assertEquals("off shows all", 10, shown(sections(), Filter(sections = setOf("s1"), off = true)).size)
     }
 
@@ -282,12 +278,12 @@ class BoardTest {
     }
 
     @Test
-    fun aSelectedCategoryKeepsItsSubCategories() {
+    fun aSelectedCategoryShowsItselfAlone() {
         val f = Filter(categories = setOf("feat"))
-        assertTrue(f.categoryVisible(project.categories[1]))
+        assertFalse(f.categoryVisible(project.categories[1]))
         assertFalse(f.categoryVisible(project.categories[2]))
         assertEquals(
-            listOf("# Feature", "a,  a1,  a2", "sep", "b", "c", "# UI < Feature", "d", "# Fix", "(1 hidden)"),
+            listOf("# Feature", "a,  a1,  a2", "sep", "b", "c", "# UI", "(1 hidden)", "# Fix", "(1 hidden)"),
             shape(Board.lines(project, f)),
         )
     }
@@ -308,7 +304,7 @@ class BoardTest {
     fun aPeekRevealsTheCategoryMuted() {
         val f = Filter(statuses = setOf(Status.TODO))
         assertEquals(
-            listOf("# Feature", "a,  a1~,  a2", "sep", "b~", "c", "(2 hidden, peeking)", "# UI < Feature", "(1 hidden)", "# Fix", "e"),
+            listOf("# Feature", "a,  a1~,  a2", "sep", "b~", "c", "(2 hidden, peeking)", "# UI", "(1 hidden)", "# Fix", "e"),
             shape(Board.lines(project, f, peek = "feat")),
         )
     }
@@ -352,8 +348,8 @@ class BoardTest {
         val green = Filter(tags = setOf("green"))
         assertEquals(listOf("# C", "s", "(1 hidden)"), shape(Board.lines(one(task("s", kind = "separator", tag = "green"), task("a", Status.COMPLETED)), green)))
         assertEquals(
-            "the run stops at a row shown",
-            listOf("# C", "[s · 1]", "n", "(1 hidden)"),
+            "a note its own tag shows brings its separator",
+            listOf("# C", "s", "n", "(2 hidden)"),
             shape(Board.lines(one(task("s", kind = "separator"), task("a", Status.COMPLETED), task("n", kind = "note", tag = "green"), task("b", Status.COMPLETED)), green)),
         )
     }
@@ -449,17 +445,15 @@ class BoardTest {
     }
 
     @Test
-    fun aNoteStandsAmongTheTasksLikeASeparator() {
+    fun aNoteStandsAmongTheTasksAndOutOfTheirCount() {
         val noted = Project(
             id = "p",
             categories = listOf(Category("c", "C", tasks = listOf(task("a"), task("n", kind = "note"), task("b", Status.COMPLETED)))),
         )
         assertEquals(listOf("# C", "a", "n", "b"), shape(Board.lines(noted, Filter.NONE)))
-        assertEquals(
-            "a note shows with its section's tasks and stays out of the count",
-            listOf("# C", "a", "n", "(1 hidden)"),
-            shape(Board.lines(noted, Filter(statuses = setOf(Status.TODO)))),
-        )
+        assertEquals(listOf("# C", "a", "n", "(1 hidden)"), shape(Board.lines(noted, Filter(statuses = setOf(Status.TODO)))))
+        assertEquals(listOf("# C", "n", "b", "(1 hidden)"), shape(Board.lines(noted, Filter(statuses = setOf(Status.COMPLETED)))))
+        assertEquals("only a tag hides it, uncounted", listOf("# C", "(2 hidden)"), shape(Board.lines(noted, Filter(tags = setOf("blue")))))
         val header = Board.lines(noted, Filter.NONE, folds = setOf("c")).first() as Header
         assertEquals(1, header.done)
         assertEquals(2, header.total)
@@ -472,30 +466,20 @@ class BoardTest {
     fun aFoldedCategoryShowsItsHeaderAlone() {
         val lines = Board.lines(project, Filter.NONE, folds = setOf("fix"))
         assertEquals(
-            listOf("# Feature", "a,  a1,  a2", "sep", "b", "c", "# UI < Feature", "d", "# Fix"),
+            listOf("# Feature", "a,  a1,  a2", "sep", "b", "c", "# UI", "d", "# Fix"),
             shape(lines),
         )
     }
 
     @Test
-    fun aFoldedParentHidesItsSubCategoriesAndCountsThem() {
+    fun aFoldedCategoryCountsItsTasks() {
         val lines = Board.lines(project, Filter.NONE, folds = setOf("feat"))
-        assertEquals(listOf("# Feature", "# Fix", "e"), shape(lines))
+        assertEquals(listOf("# Feature", "# UI", "d", "# Fix", "e"), shape(lines))
         val header = lines[0] as Header
         assertTrue(header.folded)
         assertEquals(Status.IN_PROGRESS, header.status)
-        assertEquals(3, header.done)
-        assertEquals(6, header.total)
-    }
-
-    @Test
-    fun aFoldedSubCategoryHidesItsRowsAndCountsNothing() {
-        val lines = Board.lines(project, Filter.NONE, folds = setOf("ui"))
-        val header = lines.filterIsInstance<Header>().first { it.category.id == "ui" }
-        assertTrue(header.folded)
-        assertEquals(Status.COMPLETED, header.status)
-        assertEquals(0, header.total)
-        assertEquals(listOf("# UI < Feature", "# Fix"), shape(lines).drop(5).take(2))
+        assertEquals(2, header.done)
+        assertEquals(5, header.total)
     }
 
     @Test
@@ -525,7 +509,7 @@ class BoardTest {
     @Test
     fun aFoldedCategoryShowsNoHiddenLine() {
         val lines = Board.lines(project, Filter(statuses = setOf("todo")), folds = setOf("feat", "fix"))
-        assertEquals(listOf("# Feature", "# Fix"), shape(lines))
+        assertEquals(listOf("# Feature", "# UI", "(1 hidden)", "# Fix"), shape(lines))
     }
 
     @Test
@@ -544,5 +528,89 @@ class BoardTest {
     @Test
     fun aFoldNamingNothingChangesNothing() {
         assertEquals(shape(Board.lines(project, Filter.NONE)), shape(Board.lines(project, Filter.NONE, folds = setOf("gone"))))
+    }
+
+    // Deep [r (n — (x high (y done, z —), k —), m blue), sep, t].
+    private val deep = Project(
+        id = "d",
+        categories = listOf(
+            Category("c", "Deep", tasks = listOf(
+                task("r"), task("n", status = "", parent = "r", kind = "note"), task("x", parent = "n", priority = "high"),
+                task("y", Status.COMPLETED, parent = "x"), task("z", status = "", parent = "x", kind = "note"),
+                task("k", status = "", parent = "n", kind = "note"), task("m", parent = "r", tag = "blue"),
+                task("sep", status = "", kind = "separator"), task("t"),
+            )),
+        ),
+    )
+
+    private fun rows(lines: List<Line>) = lines.filterIsInstance<Block>().flatMap { listOf(it.row) + it.children }.associateBy { it.task.id }
+
+    @Test
+    fun rowsNestAtAnyDepthAndIndentByIt() {
+        val lines = Board.lines(deep, Filter.NONE)
+        assertEquals(listOf("# Deep", "r,  n,    x,      y,      z,    k,  m", "sep", "t"), shape(lines))
+        val rows = rows(lines)
+        assertEquals(listOf(0, 1, 2, 3, 3, 2, 1, 0, 0), deep.categories[0].tasks.map { rows.getValue(it.id).depth })
+        assertEquals("the rows under a row end where its parent's next row starts", 7, Board.blockEnd(deep.categories[0].tasks, 0))
+        assertEquals(6, Board.blockEnd(deep.categories[0].tasks, 1))
+        assertEquals(5, Board.blockEnd(deep.categories[0].tasks, 2))
+        assertEquals(4, Board.blockEnd(deep.categories[0].tasks, 3))
+    }
+
+    @Test
+    fun aParentCountsTheTasksUnderItAtEveryDepthAndNoNote() {
+        val rows = rows(Board.lines(deep, Filter.NONE))
+        assertEquals(listOf(1, 3), rows.getValue("r").let { listOf(it.childDone, it.childTotal) })
+        assertEquals(listOf(1, 2), rows.getValue("n").let { listOf(it.childDone, it.childTotal) })
+        assertEquals(listOf(1, 1), rows.getValue("x").let { listOf(it.childDone, it.childTotal) })
+        assertEquals("a parent keeps its own status", Status.TODO, rows.getValue("x").task.status)
+        assertEquals(listOf("r", "n", "x"), rows.values.filter { it.parent }.map { it.task.id })
+    }
+
+    @Test
+    fun aFoldedRowHidesEveryRowUnderItAtAnyDepth() {
+        assertEquals(listOf("# Deep", "r,  n,  m", "sep", "t"), shape(Board.lines(deep, Filter.NONE, folds = setOf("n"))))
+        assertEquals(listOf("# Deep", "r,  n,    x,    k,  m", "sep", "t"), shape(Board.lines(deep, Filter.NONE, folds = setOf("x"))))
+        assertEquals(listOf("# Deep", "r", "sep", "t"), shape(Board.lines(deep, Filter.NONE, folds = setOf("r", "x"))))
+        val rows = rows(Board.lines(deep, Filter.NONE, folds = setOf("n", "k")))
+        assertTrue("a note folds the rows it holds", rows.getValue("n").folded)
+        assertEquals(listOf(1, 2), rows.getValue("n").let { listOf(it.childDone, it.childTotal) })
+        assertFalse(rows.getValue("r").folded)
+        assertEquals(listOf("# Deep"), shape(Board.lines(deep, Filter.NONE, folds = setOf("c"))))
+    }
+
+    @Test
+    fun aNoteKeepsItsNotesWhileItsTasksAreJudged() {
+        assertEquals(
+            "a status hides no note, and the task that shows brings every row above it",
+            listOf("# Deep", "r,  n,    x,      y,      z,    k", "[sep · 1]", "(1 hidden)"),
+            shape(Board.lines(deep, Filter(statuses = setOf(Status.COMPLETED)))),
+        )
+        assertEquals(
+            listOf("# Deep", "r,  n,    x,      z,    k,  m", "sep", "t", "(1 hidden)"),
+            shape(Board.lines(deep, Filter(statuses = setOf(Status.TODO)))),
+        )
+        assertEquals(
+            "a note that shows brings the task it sits under, whatever it matches",
+            listOf("# Deep", "r,  n,    x,      z,    k", "[sep · 1]", "(2 hidden)"),
+            shape(Board.lines(deep, Filter(priorities = setOf("low")))),
+        )
+        assertEquals(
+            "a tag hides the notes it leaves out",
+            listOf("# Deep", "r,  m", "[sep · 1]", "(2 hidden)"),
+            shape(Board.lines(deep, Filter(tags = setOf("blue")))),
+        )
+        assertEquals(
+            "a peek shows the rest muted, in place",
+            listOf("# Deep", "r,  n,    x,      y~,      z,    k,  m~", "[sep · 1]", "(2 hidden, peeking)"),
+            shape(Board.lines(deep, Filter(priorities = setOf("high")), peek = "c")),
+        )
+    }
+
+    @Test
+    fun aSearchKeepsEveryRowAboveAMatch() {
+        assertEquals(listOf("# Deep", "r,  n,    x,      y"), shape(Board.search(Board.lines(deep, Filter.NONE), "y")))
+        assertEquals(listOf("# Deep", "r,  n,    k"), shape(Board.search(Board.lines(deep, Filter.NONE), "k")))
+        assertEquals(listOf("# Deep", "r"), shape(Board.search(Board.lines(deep, Filter.NONE), "r")))
     }
 }

@@ -1,6 +1,7 @@
 package io.github.ilyasturki.ordo.compose.ui.home
 
 import io.github.ilyasturki.ordo.compose.model.Movable
+import io.github.ilyasturki.ordo.compose.model.Block
 import io.github.ilyasturki.ordo.compose.model.Board
 import io.github.ilyasturki.ordo.compose.model.Category
 import io.github.ilyasturki.ordo.compose.model.Filter
@@ -24,12 +25,12 @@ class DropOpTest {
     private fun task(id: String, status: String = Status.TODO, parent: String = "", kind: String = "") =
         Task(id = id, parentId = parent, title = id, status = status, kind = kind)
 
-    // Feature [a, b (b1), separator, c] with the sub-category UI [d], Fix [e, f done], an empty category, Docs [g done, h].
+    // Feature [a, b (b1), separator, c], UI [d], Fix [e, f done], an empty category, Docs [g done, h].
     private val project = Project(
         id = "p",
         categories = listOf(
             Category("feat", "Feature", tasks = listOf(task("a"), task("b"), task("b1", parent = "b"), task("sep", kind = "separator"), task("c"))),
-            Category("ui", "UI", parentId = "feat", tasks = listOf(task("d"))),
+            Category("ui", "UI", tasks = listOf(task("d"))),
             Category("fix", "Fix", tasks = listOf(task("e"), task("f", Status.COMPLETED))),
             Category("empty", "Empty"),
             Category("docs", "Docs", tasks = listOf(task("g", Status.COMPLETED), task("h"))),
@@ -61,7 +62,6 @@ class DropOpTest {
             Triple("a row with its subtasks", Pair("b", row("a")), Ops.place("b", "feat", "a")),
             Triple("past a header going down: first of the next category", Pair("c", header("ui")), Ops.place("c", "ui", "d")),
             Triple("past a header going up: last of the previous one", Pair("e", header("fix")), Ops.place("e", "ui", "")),
-            Triple("a parent category, above its first sub-category", Pair("d", header("ui")), Ops.place("d", "feat", "")),
             Triple("into an empty category from above", Pair("f", header("empty")), Ops.place("f", "empty", "")),
             Triple("into an empty category from below", Pair("g", header("docs")), Ops.place("g", "empty", "")),
         )) {
@@ -202,11 +202,53 @@ class DropOpTest {
         assertEquals(Ops.place("h", "fix", "e"), dropOp(up, up.block("h"), lines))
     }
 
+    // Tree [r (n — (x (y)), m), s, t (u)], Other [o].
+    private val tree = Project(
+        id = "t",
+        categories = listOf(
+            Category("tree", "Tree", tasks = listOf(
+                task("r"), task("n", status = "", parent = "r", kind = "note"), task("x", parent = "n"), task("y", Status.COMPLETED, parent = "x"),
+                task("m", parent = "r"), task("s"), task("t"), task("u", parent = "t"),
+            )),
+            Category("other", "Other", tasks = listOf(task("o"))),
+        ),
+    )
+
     @Test
-    fun aFoldedParentTakesTheDropItself() {
-        val lines = lines(folds = setOf("feat"))
-        assertEquals(listOf(header("feat"), header("fix")), lines.take(2).map { it.key })
-        val up = lines.drag("e", header("fix"))
-        assertEquals(Ops.place("e", "feat", "a"), dropOp(up, up.block("e"), lines))
+    fun aDraggedRowTakesEveryRowUnderIt() {
+        val lines = Board.lines(tree, Filter.NONE)
+        assertEquals(listOf("n", "x", "y", "m"), (lines.block("r") as Block).children.map { it.task.id })
+        for ((name, drag, want) in listOf(
+            Triple("down past a row", Pair("r", row("s")), Ops.place("r", "tree", "t")),
+            Triple("down past a block: below its last row", Pair("r", row("t")), Ops.place("r", "tree", "")),
+            Triple("up above a block: above its first row", Pair("t", row("r")), Ops.place("t", "tree", "r")),
+            Triple("a row dropped under a block lands below its last row", Pair("o", row("s")), Ops.place("o", "tree", "s")),
+            Triple("into another category", Pair("r", header("other")), Ops.place("r", "other", "o")),
+        )) {
+            assertEquals(name, want, drop(lines, drag.first, drag.second))
+        }
+        val placed = tree.placed(Drop("r", "other", "o", false))
+        assertEquals(listOf("s", "t", "u"), placed.categories[0].tasks.map { it.id })
+        assertEquals(listOf("r", "n", "x", "y", "m", "o"), placed.categories[1].tasks.map { it.id })
+        assertEquals(listOf("", "r", "n", "x", "r", ""), placed.categories[1].tasks.map { it.parentId })
+        assertEquals(
+            "above a block: the rows under it stay under it",
+            listOf("s", "r", "n", "x", "y", "m", "t", "u"),
+            tree.placed(Drop("s", "tree", "r", false)).categories[0].tasks.map { it.id },
+        )
+    }
+
+    @Test
+    fun aFoldedRowOrAFilterMovesTheRowsItHidesToo() {
+        val folded = Board.lines(tree, Filter.NONE, folds = setOf("n"))
+        assertEquals(listOf("n", "m"), (folded.block("r") as Block).children.map { it.task.id })
+        assertEquals(Ops.place("r", "tree", "t"), drop(folded, "r", row("s")))
+        val done = Filter(statuses = setOf(Status.COMPLETED))
+        val lines = Board.lines(tree, done)
+        assertEquals(listOf(header("tree"), row("r"), "h:tree", header("other"), "h:other"), lines.map { it.key })
+        val order = lines.drag("r", header("other"))
+        val drop = dropPlace(order, order.block("r"), lines)!!
+        assertEquals(Ops.place("r", "other", "o"), drop.op)
+        assertEquals(listOf("r", "n", "x", "y", "m", "o"), tree.placed(drop).categories[1].tasks.map { it.id })
     }
 }
