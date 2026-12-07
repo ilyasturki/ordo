@@ -28,9 +28,9 @@ Screenshot "/tmp/ordo-vt/vhs-out/200_separator.png"
 Sleep 300ms
 
 # Two separators in a row under the filter, then a label on the second.
-Type "-"
+Type "_"
 Sleep 200ms
-Type "-"
+Type "_"
 Sleep 200ms
 Enter
 Type "soon"
