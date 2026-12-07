@@ -32,6 +32,10 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `-` adds a note and `_` a separator, in the TUI and on the web's keyboard, the other way round from before; `o` still adds a note
 - In the TUI, a second separator added in a row under a filter is no longer refused with "Clear the filter to add a separator here"
 
+### Fixed
+
+- In the app, a project you put in a group joins that group's tabs at once, instead of keeping its old place until the app came back from the background
+
 ## [0.15.2] - 2026-11-22
 
 ### Changed

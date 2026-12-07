@@ -73,6 +73,12 @@ class RankTest {
         assertEquals(listOf("Garden", "Books", "Api", "Ferry", "Loose", "Old"), names(entries))
         assertEquals(listOf("Perso", "work"), projectGroups(rankProjects(entries, emptyMap())))
     }
+
+    @Test
+    fun aRegroupedProjectJoinsItsGroupAndTheRestKeepTheirOrder() {
+        val tabs = listOf(grouped("Garden", "Perso", jan), grouped("Api", "Work", jan), grouped("Ferry", "Work", jan), grouped("Geo", "perso", jan), grouped("Loose", "", jan))
+        assertEquals(listOf("Garden", "Geo", "Api", "Ferry", "Loose"), gatherGroups(tabs).map { it.name })
+    }
 }
 
 // The tab order across a sync: ranked at boot and on a return to the front, frozen in between.
@@ -143,7 +149,7 @@ class OrderTest {
     }
 
     @Test
-    fun aGroupReachesTheFileAndMovesATabOnlyIntoItsGroup() = runBlocking {
+    fun aGroupReachesTheFileAndMovesTheTabIntoItsGroupAtOnce() = runBlocking {
         withTimeout(90_000) {
             server.ordo("project", "add", "Alpha", "-q")
             server.ordo("project", "add", "Bravo", "-q")
@@ -153,16 +159,17 @@ class OrderTest {
             val first = e.names()
             val alpha = e.id("Alpha")
 
+            // Alpha leads as its group's only project, the others follow ungrouped as they were.
+            val grouped = listOf("Alpha") + first.filter { it != "Alpha" }
             assertEquals(true, e.edit(alpha, Ops.projectGroup("Work")).applied)
-            assertEquals(first, e.names())
+            assertEquals(grouped, e.names())
             assertEquals(false, alpha in e.state.value.prefs.opened)
             e.sync()
             assertEquals("Work\n", server.ordo("project", "group", "Alpha"))
 
-            // Back in front, Alpha leads as its group's only project, the others follow ungrouped as they were.
             e.foreground(false)
             e.foreground(true)
-            assertEquals(listOf("Alpha") + first.filter { it != "Alpha" }, e.names())
+            assertEquals(grouped, e.names())
         }
     }
 }

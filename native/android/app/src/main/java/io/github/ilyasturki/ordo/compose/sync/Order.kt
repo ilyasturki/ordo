@@ -18,12 +18,15 @@ fun groupKey(e: Entry): String = e.project.group.trim().lowercase(Locale.ROOT)
 
 // Most recently used first, a tie by name, gathered into groups: each group where its most recent project
 // stands, the projects without one last.
-fun rankProjects(entries: List<Entry>, opened: Map<String, Long>): List<Entry> {
-    val ranked = entries.sortedWith(compareByDescending<Entry> { recency(it, opened) }.then(projectsByName))
+fun rankProjects(entries: List<Entry>, opened: Map<String, Long>): List<Entry> =
+    gatherGroups(entries.sortedWith(compareByDescending<Entry> { recency(it, opened) }.then(projectsByName)))
+
+// Each group where its first project stands, the projects without one last, the order kept within.
+fun gatherGroups(entries: List<Entry>): List<Entry> {
     val lead = HashMap<String, Int>()
-    ranked.forEachIndexed { i, e -> lead.putIfAbsent(groupKey(e), i) }
-    lead[""] = ranked.size
-    return ranked.sortedBy { lead.getValue(groupKey(it)) }
+    entries.forEachIndexed { i, e -> lead.putIfAbsent(groupKey(e), i) }
+    lead[""] = entries.size
+    return entries.sortedBy { lead.getValue(groupKey(it)) }
 }
 
 // The groups in use, the most recent first, each spelt as its first project in entries has it.

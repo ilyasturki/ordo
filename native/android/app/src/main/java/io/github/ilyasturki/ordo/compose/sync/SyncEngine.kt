@@ -715,11 +715,11 @@ class SyncEngine(
         store.savePrefs(prefs)
     }
 
-    // The tabs in the frozen order, a project it doesn't know last, the best ranked first.
+    // The tabs in the frozen order, a project it doesn't know after, the best ranked first, then gathered into groups again: a regrouped project joins its group.
     private fun arranged(entries: List<Entry>): List<Entry> {
         val at = order.withIndex().associate { it.value to it.index }
         val (known, fresh) = entries.partition { it.id in at }
-        val next = known.sortedBy { at.getValue(it.id) } + rankProjects(fresh, _state.value.prefs.opened)
+        val next = gatherGroups(known.sortedBy { at.getValue(it.id) } + rankProjects(fresh, _state.value.prefs.opened))
         order = next.map(Entry::id)
         return next
     }
