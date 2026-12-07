@@ -145,6 +145,38 @@ func (m *model) startAddingNote() {
 }
 
 // insertLineRow puts an empty row of kind below the selection: a note beside it, a separator after its top-level block.
+// startAddingHeading adds a note like - does, and once it is named, enter
+// types the rows that go inside it.
+func (m *model) startAddingHeading() {
+	m.startAddingNote()
+	if m.ui.Modes.IsEdit() && m.ui.Edit.isAdding {
+		m.ui.Edit.fills = m.ui.Edit.newItemID
+	}
+}
+
+func (m *model) startAddingInside(parentID string) {
+	ci, pi, err := operations.LocateTask(&m.project, parentID)
+	if err != nil {
+		return
+	}
+	row, err := domain.NewTask("")
+	if err != nil {
+		return
+	}
+	row.ParentID = parentID
+	cat := &m.project.Categories[ci]
+	at := domain.BlockEnd(cat.Tasks, pi)
+	m.recordHistory()
+	cat.InsertTask(at, row)
+	m.holdNewRow(*cat, at)
+	m.revealChildrenOf(cat.ID)
+	m.rebuildPositions()
+	m.selectItem(selection.FocusTask, row.ID)
+	m.ui.Modes.ToEdit()
+	m.ui.Edit = newEditState("", true, row.ID, selection.FocusTask)
+	m.ui.Edit.fills = parentID
+}
+
 func (m *model) insertLineRow(kind string) (domain.Task, bool) {
 	position, ok := m.selectedPosition()
 	if !ok || hiddenRowKind(position.Kind) {
@@ -236,7 +268,11 @@ func (m *model) handleEditKey(msg tea.KeyPressMsg) tea.Cmd {
 	}
 	switch msg.String() {
 	case "enter":
+		fills, typed := m.ui.Edit.fills, strings.TrimSpace(m.ui.Edit.input.Value()) != ""
 		m.finishEditing()
+		if fills != "" && typed && !m.ui.Modes.IsEdit() {
+			m.startAddingInside(fills)
+		}
 		return nil
 	case "esc":
 		m.leaveEditing()

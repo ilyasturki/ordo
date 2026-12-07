@@ -21,6 +21,7 @@ var normalShortcuts = []ui.Hint{
 	{Key: "/", Label: "search"},
 	{Key: "v", Label: "visual"},
 	{Key: "-/_", Label: "note/separator"},
+	{Key: "gA", Label: "heading"},
 	{Key: "y/x/p", Label: "copy/cut/paste"},
 	{Key: "u/^r", Label: "undo/redo"},
 	{Key: ",", Label: "options"},

@@ -91,6 +91,8 @@ var normalBindings = []keyBinding{
 		action: void((*model).startAddingCategory)},
 	{keys: []string{"-", "o"}, display: "- / o", desc: "add note", section: sectionTasks,
 		action: void((*model).startAddingNote)},
+	{keys: []string{"A"}, prefix: 'g', display: "gA", desc: "add a note, enter types rows inside it", section: sectionTasks,
+		action: void((*model).startAddingHeading)},
 	{keys: []string{"_"}, desc: "add separator", section: sectionTasks,
 		action: void((*model).startAddingSeparator)},
 	{keys: []string{"c"}, desc: "turn a task into a note, or back", section: sectionTasks,

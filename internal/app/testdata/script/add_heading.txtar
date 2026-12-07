@@ -1,0 +1,94 @@
+gA adds a note right after the cursor's row, at its level, and once it is named
+each enter types a row inside it, until an enter on an empty row. Esc saves the
+row typed so far and stops there. u takes back one row at a time.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys j g A
+type Standup
+keys enter
+type "ask Sam"
+keys enter
+type "ship it"
+keys enter
+frame typing inside
+keys enter
+saved filled
+keys j g A
+type Retro
+keys esc
+saved esc stops
+keys u u
+saved undone
+-- frame typing inside --
+  ■ Board
+
+  ▼ Inbox [/]
+    [ ] Alpha
+    [/] ▲ Beta
+     -  Standup
+     ├─ [ ] ask Sam
+     ├─ [ ] ship it
+>    └─ [ ]  Enter task title...
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+     -  A note
+    [ ] Delta
+     └─ [x] Delta child
+
+  ▼ Later [/]
+    [ ] Echo
+    [x] Foxtrot
+
+  ▼ Done [x]
+    [x] Golf
+-- saved filled --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  - Standup
+    [ ] ask Sam
+    [ ] ship it
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved esc stops --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  - Standup
+    [ ] ask Sam
+    [ ] ship it
+  ---
+  [x] Gamma
+  - Retro
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved undone --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  - Standup
+    [ ] ask Sam
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf

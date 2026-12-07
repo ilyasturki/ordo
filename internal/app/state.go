@@ -791,6 +791,8 @@ type EditState struct {
 	clash     string
 	clashPick int
 	paths     pathSuggest
+	// fills is the note whose rows enter keeps adding after this one is saved.
+	fills string
 }
 
 type editWrapCache struct {
