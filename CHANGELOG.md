@@ -29,17 +29,14 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- In the app, the description you are typing keeps its text, its cursor and the cursor's line on screen across a rotation, a resize into split screen, a switch to another app and back, the app being closed in the background, and the keyboard going down and up. In a long description the line you type on stays above the keyboard, without the empty band that sat between them, and a description changed on another device while you scroll keeps the line you were reading in place
+- In the app, a separator added under a filter is added and drawn in its place, instead of being refused. Two separators added in a row keep the order you added them in, a tap right after adding one goes through to the list instead of being taken by the closing sheet, and a separator added out of sight scrolls into view
+- In the app, a project you put in a group joins that group's tabs at once, instead of keeping its old place until the app came back from the background
 - In the web app, a project put in a group joins the other projects of that group in the side list and the tabs, instead of keeping its place and showing the group's name a second time until a reload
 - In the web app, a second separator added in a row under a filter is no longer refused with "Clear the filter to add a separator here"
 - A note takes a description and images, as a task does: in the TUI with the same keys, the `¶` mark and the description row, on a note's page in the app and the web, and in a markdown export or import. `c` and the app's ⋮ keep the description when a task becomes a note and back, so only a task with subtasks, or a subtask, stays a task. A server from before 0.16 refuses a note's description
 - `-` adds a note and `_` a separator, in the TUI and on the web's keyboard, the other way round from before; `o` still adds a note
 - In the TUI, a second separator added in a row under a filter is no longer refused with "Clear the filter to add a separator here"
-
-### Fixed
-
-- In the app, the description you are typing keeps its text, its cursor and the cursor's line on screen across a rotation, a resize into split screen, a switch to another app and back, the app being closed in the background, and the keyboard going down and up. In a long description the line you type on stays above the keyboard, without the empty band that sat between them, and a description changed on another device while you scroll keeps the line you were reading in place
-- In the app, a separator added under a filter is added and drawn in its place, instead of being refused. Two separators added in a row keep the order you added them in, a tap right after adding one goes through to the list instead of being taken by the closing sheet, and a separator added out of sight scrolls into view
-- In the app, a project you put in a group joins that group's tabs at once, instead of keeping its old place until the app came back from the background
 
 ## [0.15.2] - 2026-11-22
 
