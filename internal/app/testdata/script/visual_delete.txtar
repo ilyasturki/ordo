@@ -16,20 +16,20 @@ saved undone
   ■ Board [visual]                    -- VISUAL -- 2 tasks, 1 separator selected
 
   ▼ Inbox [/]
-  [ ] Alpha
-> [/] ▲ Beta
-> ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-> [x] Gamma
-   -  A note
-  [ ] Delta 1/1
-    [x] Delta child
+    [ ] Alpha
+>   [/] ▲ Beta
+>   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+>   [x] Gamma
+     -  A note
+    [ ] Delta
+     └─ [x] Delta child
 
   ▼ Later [/]
-  [ ] Echo
-  [x] Foxtrot
+    [ ] Echo
+    [x] Foxtrot
 
   ▼ Done [x]
-  [x] Golf
+    [x] Golf
 
 
 
@@ -41,11 +41,11 @@ J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
   ■ Board
 
   ▼ Inbox [/]
-  [ ] Alpha
-  [/] ▲ Beta
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-> [x] Gamma
-   -  A note
+    [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+>   [x] Gamma
+     -  A note
   ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
   │  Delete 2 task(s)?                                                       │
@@ -54,22 +54,22 @@ J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
   │    Cancel                                                                │
   │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  [x] Golf
+    [x] Golf
 -- frame deleted --
   ■ Board                                                      Deleted 2 task(s)
 
   ▼ Inbox [/]
-  [ ] Alpha
->  -  A note
-  [ ] Delta 1/1
-    [x] Delta child
+    [ ] Alpha
+>    -  A note
+    [ ] Delta
+     └─ [x] Delta child
 
   ▼ Later [/]
-  [ ] Echo
-  [x] Foxtrot
+    [ ] Echo
+    [x] Foxtrot
 
   ▼ Done [x]
-  [x] Golf
+    [x] Golf
 
 
 

@@ -123,8 +123,8 @@ func TestDeleteNoteAtOnce(t *testing.T) {
 
 func TestNoteRendersADashUnderTheStatusGlyph(t *testing.T) {
 	for display, lead := range map[string]string{
-		config.StatusDisplayIcons: "   -  ",
-		config.StatusDisplayText:  "       -      ",
+		config.StatusDisplayIcons: "     -  ",
+		config.StatusDisplayText:  "         -      ",
 	} {
 		t.Run(display, func(t *testing.T) {
 			p := noteProject()
@@ -134,13 +134,13 @@ func TestNoteRendersADashUnderTheStatusGlyph(t *testing.T) {
 			_ = m.deps.CfgManager.Update(func(cfg *config.Config) { cfg.StatusDisplay = display })
 			m.invalidateLayout()
 
-			task := ansi.Strip(m.renderTaskLine(0, 3, false, m.ui.Screen.Width, true, false, false, false))
+			task := ansi.Strip(m.renderTaskLine(0, 3, rowGuide{}, false, m.ui.Screen.Width, true, false, false, false))
 			titleColumn := strings.Index(task, "Beta")
 			require.Equal(t, len(lead), titleColumn, "the note's text starts where titles start")
 			assert.Equal(t, "-", lead[strings.Index(task, "[")+len(statusLabel("", display))/2+1:][:1], "the dash sits under the status glyph")
 
 			item := itemFor(t, m, LayoutSeparator, 2)
-			rendered := m.renderNoteLine(p.Categories[0].Tasks[2], 0, false, true, false, false, false)
+			rendered := m.renderNoteLine(0, 2, rowGuide{}, false, true, false, false, false)
 			lines := strings.Split(ansi.Strip(rendered), "\n")
 			assert.Len(t, lines, 3, "a long note clamps like a title")
 			assert.Equal(t, item.Height, len(lines), "the layout reserves the rows the note draws")
@@ -154,7 +154,7 @@ func TestNoteRendersADashUnderTheStatusGlyph(t *testing.T) {
 
 			require.True(t, m.selectRow("n1"))
 			m, _ = pressKeys(m, "enter")
-			editor := strings.Split(ansi.Strip(m.renderEditNoteLine(m.project.Categories[0].Tasks[2], 0)), "\n")[0]
+			editor := strings.Split(ansi.Strip(m.renderEditNoteLine(m.project.Categories[0].Tasks[2], rowLead, "")), "\n")[0]
 			assert.Equal(t, ">"+lead[1:]+"word", editor[:len(lead)+4], "the editor keeps the dash and the column")
 		})
 	}

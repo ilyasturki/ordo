@@ -8,18 +8,18 @@ frame inbox alone
   ■ Board [filtered]
 
   ▼ Inbox [/] [filtered]
-  [ ] Alpha
-> ━━ 2 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   -  A note
-  [ ] Delta 1/1
-  (3 hidden by the filter)
+    [ ] Alpha
+>   ━━ 2 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     -  A note
+    [ ] Delta
+    (3 hidden by the filter)
 
   ▼ Later [/]
-  [ ] Echo
-  [x] Foxtrot
+    [ ] Echo
+    [x] Foxtrot
 
   ▼ Done [x]
-  [x] Golf
+    [x] Golf
 
 
 

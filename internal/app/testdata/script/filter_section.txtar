@@ -9,10 +9,10 @@ frame only that section
   ■ Board
 
   ▼ Inbox [/]
-> [ ] Alpha
-  [/] ▲ Beta
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  [x] Gamma
+>   [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
   ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
   │  Filter · Section                                                        │
@@ -22,23 +22,23 @@ frame only that section
   │  space toggle  ·  esc back  ·  f close                                   │
   │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  [x] Golf
+    [x] Golf
 -- frame only that section --
   ■ Board [filtered]
 
 > ▼ Inbox [/]
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  [x] Gamma
-   -  A note
-  [ ] Delta 1/1
-    [x] Delta child
-  (2 hidden by the filter)
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+     -  A note
+    [ ] Delta
+     └─ [x] Delta child
+    (2 hidden by the filter)
 
   ▼ Later [/]
-  (2 hidden by the filter)
+    (2 hidden by the filter)
 
   ▼ Done [x]
-  (1 hidden by the filter)
+    (1 hidden by the filter)
 
 
 

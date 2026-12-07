@@ -28,18 +28,18 @@ saved undone
   ■ Board [filtered] [visual]               -- VISUAL -- 1 task, 1 note selected
 
   ▼ Inbox [/]
-  [ ] Alpha
->  -  A note
-> [ ] Delta 1/1
-  ━━ 1 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  (3 hidden by the filter)
+    [ ] Alpha
+>    -  A note
+>   [ ] Delta
+    ━━ 1 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    (3 hidden by the filter)
 
   ▼ Later [/]
-  [ ] Echo
-  (1 hidden by the filter)
+    [ ] Echo
+    (1 hidden by the filter)
 
   ▼ Done [x]
-  (1 hidden by the filter)
+    (1 hidden by the filter)
 
 
 

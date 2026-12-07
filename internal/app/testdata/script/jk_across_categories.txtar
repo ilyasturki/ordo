@@ -16,20 +16,20 @@ frame foxtrot down
   ■ Board
 
   ▼ Inbox [/]
-  [ ] Alpha
-  [/] ▲ Beta
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  [x] Gamma
-   -  A note
-  [ ] Delta 1/1
-    [x] Delta child
+    [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+     -  A note
+    [ ] Delta
+     └─ [x] Delta child
 
   ▼ Later [/]
-> [ ] Echo
-  [x] Foxtrot
+>   [ ] Echo
+    [x] Foxtrot
 
   ▼ Done [x]
-  [x] Golf
+    [x] Golf
 
 
 
@@ -55,20 +55,20 @@ frame foxtrot down
   ■ Board
 
   ▼ Inbox [/]
-  [ ] Alpha
-  [/] ▲ Beta
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  [x] Gamma
-   -  A note
-  [ ] Delta 1/1
-    [x] Delta child
-> [ ] Echo
+    [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+     -  A note
+    [ ] Delta
+     └─ [x] Delta child
+>   [ ] Echo
 
   ▼ Later [x]
-  [x] Foxtrot
+    [x] Foxtrot
 
   ▼ Done [x]
-  [x] Golf
+    [x] Golf
 
 
 
@@ -108,20 +108,20 @@ frame foxtrot down
   ■ Board
 
   ▼ Inbox [/]
-  [ ] Alpha
-  [/] ▲ Beta
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  [x] Gamma
-   -  A note
-  [ ] Delta 1/1
-    [x] Delta child
+    [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+     -  A note
+    [ ] Delta
+     └─ [x] Delta child
 
   ▼ Later [ ]
-  [ ] Echo
+    [ ] Echo
 
   ▼ Done [x]
-> [x] Foxtrot
-  [x] Golf
+>   [x] Foxtrot
+    [x] Golf
 
 
 

@@ -22,11 +22,11 @@ saved after d
   ■ Board
 
   ▼ Inbox [/]
-> [ ] Alpha
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  ━━ Later ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  [ ] Beta
-  [x] Gamma
+>   [ ] Alpha
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ━━ Later ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [ ] Beta
+    [x] Gamma
 
 
 
@@ -35,11 +35,11 @@ saved after d
   ■ Board [filtered]
 
   ▼ Inbox [/]
-> [ ] Alpha
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  ━━ Later · 1 hidden ━━━━━━━━━━━━━━━━━━━━━━━━
-  [ ] Beta
-  (1 hidden by the filter)
+>   [ ] Alpha
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ━━ Later · 1 hidden ━━━━━━━━━━━━━━━━━━━━━━━━
+    [ ] Beta
+    (1 hidden by the filter)
 
 
 
@@ -48,11 +48,11 @@ saved after d
   ■ Board [filtered]
 
   ▼ Inbox [/]
-  [ ] Alpha
-> ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  ━━ Later · 1 hidden ━━━━━━━━━━━━━━━━━━━━━━━━
-  [ ] Beta
-  (1 hidden by the filter)
+    [ ] Alpha
+>   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    ━━ Later · 1 hidden ━━━━━━━━━━━━━━━━━━━━━━━━
+    [ ] Beta
+    (1 hidden by the filter)
 
 
 

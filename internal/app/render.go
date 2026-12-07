@@ -246,13 +246,14 @@ func categoryNameWidth(width int, h categoryHeader) int {
 	return safeWidth(width, prefixWidth+categoryFoldWidth+badges)
 }
 
-func (m model) renderTaskLine(catIdx, taskIdx int, selected bool, width int, focused bool, visualMode bool, isCursor bool, cut bool) string {
+func (m model) renderTaskLine(catIdx, taskIdx int, guide rowGuide, selected bool, width int, focused bool, visualMode bool, isCursor bool, cut bool) string {
 	cfg := m.deps.CfgManager.Get()
 	cat := m.project.Categories[catIdx]
 	task := cat.Tasks[taskIdx]
 	limits := m.rowLimits()
 	renderer := components.NewTaskLineRenderer(width, cfg.StatusDisplay, cfg.PriorityColor, focused).
-		WithNesting(taskIndent(cat, taskIdx), taskProgress(cat, taskIdx, &m.ui.Fold)).
+		WithNesting(taskIndent(cat, taskIdx, cfg.StatusDisplay), foldBadge(cat, taskIdx, &m.ui.Fold)).
+		WithGuides(guide.lead, guide.rest).
 		WithVisualMode(visualMode).
 		WithCursor(isCursor).
 		WithCut(cut).
@@ -265,10 +266,11 @@ func (m model) renderTaskLine(catIdx, taskIdx int, selected bool, width int, foc
 	return renderer.Render(task, selected)
 }
 
-func (m model) renderTaskDescription(catIdx, taskIdx int, descriptionRows int, selected bool, width int, focused bool, visualMode bool, isCursor bool, cut bool) string {
+func (m model) renderTaskDescription(catIdx, taskIdx int, guide rowGuide, descriptionRows int, selected bool, width int, focused bool, visualMode bool, isCursor bool, cut bool) string {
 	cfg := m.deps.CfgManager.Get()
 	task := m.project.Categories[catIdx].Tasks[taskIdx]
 	renderer := components.NewTaskLineRenderer(width, cfg.StatusDisplay, cfg.PriorityColor, focused).
+		WithGuides(guide.lead, guide.rest).
 		WithVisualMode(visualMode).
 		WithCursor(isCursor).
 		WithCut(cut).
@@ -338,8 +340,8 @@ func (m model) renderEditCategoryLine(indent int) string {
 	return m.withEditError(renderEditRows(m.editRows(prefixWidth+indent), prefixWidth+indent, prefix, ui.CategoryStyle, cursorStyle), prefixWidth+indent)
 }
 
-func (m model) renderEditTaskLine(task domain.Task, indent int) string {
-	prefix := "> " + strings.Repeat(" ", indent)
+func (m model) renderEditTaskLine(task domain.Task, indent int, lead string) string {
+	prefix := "> " + fainted(guideText(lead, indent))
 	cfg := m.deps.CfgManager.Get()
 	statusText := formatStatus(task.Status, cfg.StatusDisplay)
 	titleStyle := ui.PriorityStyle(task.Priority, cfg.PriorityColor)
@@ -518,9 +520,16 @@ func (m model) renderEditSeparatorLine(sep domain.Task, indent int) string {
 }
 
 // noteLead puts the dash under a task's status glyph and ends where a task's title starts.
-func noteLead(cursor string, indent int, statusDisplay string) string {
-	slot := ansi.StringWidth("[" + statusLabel("", statusDisplay) + "]")
-	return cursor + strings.Repeat(" ", indent+slot/2) + "-" + strings.Repeat(" ", slot-slot/2)
+func noteLead(cursor, guide string, indent int, statusDisplay string) string {
+	slot := statusSlot(statusDisplay)
+	return cursor + guide + strings.Repeat(" ", indent-ansi.StringWidth(guide)+slot/2) + "-" + strings.Repeat(" ", slot-slot/2)
+}
+
+func noteFoldText(badge string) string {
+	if badge == "" {
+		return ""
+	}
+	return " " + badge
 }
 
 func noteTextColumn(note domain.Task, statusDisplay string, indent int) int {
@@ -542,13 +551,23 @@ func noteRows(limits rowLimits, note domain.Task) int {
 
 // renderNoteLine draws a note: a dash under the status glyph and its text where
 // titles start, in the terminal's own colour and weight, wrapped and clamped like a title.
-func (m model) renderNoteLine(note domain.Task, indent int, selected, focused, visualMode, isCursor, cut bool) string {
+// A note that holds rows reads bold, as the heading of the rows under it.
+func (m model) renderNoteLine(catIdx, taskIdx int, guide rowGuide, selected, focused, visualMode, isCursor, cut bool) string {
+	cat := m.project.Categories[catIdx]
+	note := cat.Tasks[taskIdx]
+	indent := m.rowIndent(catIdx, taskIdx)
 	width := m.ui.Screen.Width
 	statusDisplay := m.deps.CfgManager.Get().StatusDisplay
-	prefix := noteLead("  ", indent, statusDisplay)
+	lead := guideText(guide.lead, indent)
+	prefix := noteLead("  ", fainted(lead), indent, statusDisplay)
 	style := lipgloss.NewStyle()
+	if domain.HasChildren(cat.Tasks, taskIdx) {
+		style = style.Bold(true)
+	}
+	foldText := noteFoldText(foldBadge(cat, taskIdx, &m.ui.Fold))
+	foldMark := fainted(foldText)
 	if selected {
-		prefix = noteLead("> ", indent, statusDisplay)
+		prefix = noteLead("> ", lead, indent, statusDisplay)
 		switch {
 		case visualMode && isCursor:
 			style = ui.GetVisualCursorStyle(focused)
@@ -566,6 +585,9 @@ func (m model) renderNoteLine(note domain.Task, indent int, selected, focused, v
 			cutBadge = style.Render(ui.CutMark)
 		}
 	}
+	if selected {
+		foldMark = style.Render(foldText)
+	}
 	query, match := m.searchQuery(), m.searchMatchStyle(isCursor)
 	limits := m.rowLimits()
 	expanded := m.ui.Screen.ExpandDescriptions || limits.expands(note.ID)
@@ -579,21 +601,25 @@ func (m model) renderNoteLine(note domain.Task, indent int, selected, focused, v
 	}
 	dot := lineTagSegment(note, ui.TagSegmentText(note.TagColor), selected, cut)
 	if width <= 0 {
-		line := style.Render(prefix) + dot + ui.HighlightMatches(note.Title, query, style, match) + cutBadge
+		line := style.Render(prefix) + dot + ui.HighlightMatches(note.Title, query, style, match) + foldMark + cutBadge
 		return line + badges.RenderNoteBadges(note, line, selected)
 	}
 	column := noteTextColumn(note, statusDisplay, indent)
-	lines := ui.WrapClamped(note.Title, noteTextWidth(width, column, cut, components.NoteBadgesText(note, expanded)), noteRows(limits, note), ui.FirstMatchIndex(note.Title, query))
-	continuation := strings.Repeat(" ", column)
+	lines := ui.WrapClamped(note.Title, noteTextWidth(width, column, cut, foldText+components.NoteBadgesText(note, expanded)), noteRows(limits, note), ui.FirstMatchIndex(note.Title, query))
+	rest := guideText(guide.rest, column-2)
+	continuation := "  " + fainted(rest)
+	if selected {
+		continuation = style.Render("  " + rest)
+	}
 	out := make([]string, len(lines))
 	for i, line := range lines {
-		lead := style.Render(continuation)
+		lead := continuation
 		if i == 0 {
 			lead = style.Render(prefix) + dot
 		}
 		out[i] = lead + ui.HighlightMatches(line, query, style, match)
 	}
-	out[len(out)-1] += cutBadge
+	out[len(out)-1] += foldMark + cutBadge
 	out[len(out)-1] += badges.RenderNoteBadges(note, out[len(out)-1], selected)
 	if selected && visualMode {
 		for i := range out {
@@ -603,9 +629,9 @@ func (m model) renderNoteLine(note domain.Task, indent int, selected, focused, v
 	return strings.Join(out, "\n")
 }
 
-func (m model) renderEditNoteLine(note domain.Task, indent int) string {
+func (m model) renderEditNoteLine(note domain.Task, indent int, lead string) string {
 	statusDisplay := m.deps.CfgManager.Get().StatusDisplay
-	prefix := noteLead("> ", indent, statusDisplay) + lineTagSegment(note, ui.TagSegmentText(note.TagColor), false, false)
+	prefix := noteLead("> ", fainted(guideText(lead, indent)), indent, statusDisplay) + lineTagSegment(note, ui.TagSegmentText(note.TagColor), false, false)
 	overhead := noteTextColumn(note, statusDisplay, indent)
 	cursorStyle := ui.GetCursorStyle(m.ui.Screen.WindowFocused)
 	if m.ui.Edit.input.Value() == "" {

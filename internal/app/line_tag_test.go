@@ -124,8 +124,8 @@ func TestTaggedLinesDrawTheDot(t *testing.T) {
 	assert.True(t, strings.HasPrefix(ansi.Strip(m.renderSeparatorLine(bare, 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle)), "  ━━ "+ui.TagGlyph+" ━"))
 	assert.NotContains(t, ansi.Strip(m.renderSeparatorLine(bare, 0, 0, true, true, false, false, false, 60, "", ui.HeaderStyle)), "mid")
 
-	note := ansi.Strip(m.renderNoteLine(p.Categories[0].Tasks[2], 0, false, true, false, false, false))
-	assert.Equal(t, "   -  "+ui.TagGlyph+" ask Sam", note)
+	note := ansi.Strip(m.renderNoteLine(0, 2, rowGuide{}, false, true, false, false, false))
+	assert.Equal(t, "     -  "+ui.TagGlyph+" ask Sam", note)
 
 	require.True(t, m.selectRow("n1"))
 	assert.Contains(t, ansi.Strip(strings.Join(m.infoLines(), "\n")), "Tag:      "+ui.TagGlyph+" Green")
@@ -157,7 +157,7 @@ func TestTaggedNoteLayoutMatchesRender(t *testing.T) {
 			item := itemFor(t, m, LayoutSeparator, 2)
 			drawn := strings.Split(ansi.Strip(m.renderLayoutItem(item)), "\n")
 			assert.Equal(t, item.Height, len(drawn), "%s n=%d", display, n)
-			column := taskTitleColumn(domain.Task{TagColor: domain.TagMagenta}, display, 0)
+			column := taskTitleColumn(domain.Task{TagColor: domain.TagMagenta}, display, rowLead)
 			for _, line := range drawn[1:] {
 				assert.Equal(t, strings.Repeat(" ", column)+"word", line[:column+4], "%s n=%d: wrapped lines hang under the text", display, n)
 			}

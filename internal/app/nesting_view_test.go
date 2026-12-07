@@ -11,6 +11,7 @@ import (
 	"github.com/ilyasturki/ordo/internal/app/components"
 	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/domain"
+	"github.com/ilyasturki/ordo/internal/ui"
 )
 
 func nestedProject() domain.Project {
@@ -228,7 +229,7 @@ func TestStatusFilterKeepsNotesAndJudgesTheirRows(t *testing.T) {
 		}, rowIDs(m), "the notes stay, the open tasks beside them go")
 		lines := screen(m)
 		assert.Contains(t, strings.Join(lines, "\n"), "(3 hidden by the filter)", "twig, chore and solo")
-		assert.Equal(t, column(lineWith(t, lines, "Epic"), "[")+2*nestIndent, column(lineWith(t, lines, "Leaf"), "["), "the kept rows keep their depth")
+		assert.Equal(t, column(lineWith(t, lines, "Epic"), "[")+2*levelWidth("icons"), column(lineWith(t, lines, "Leaf"), "["), "the kept rows keep their depth")
 	})
 	t.Run("a status no task has leaves the notes alone", func(t *testing.T) {
 		m := newDeepModel(t)
@@ -310,7 +311,7 @@ func TestNestedRowsIndent(t *testing.T) {
 	timer := column(lineWith(t, lines, "Rest timer"), "[")
 	pick := column(lineWith(t, lines, "Pick a default"), "[")
 	assert.Equal(t, loose, timer)
-	assert.Equal(t, timer+nestIndent, pick, "a subtask sits a level in")
+	assert.Equal(t, timer+levelWidth("icons"), pick, "a subtask sits a level in")
 }
 
 func TestEachLevelIndentsOneStepMore(t *testing.T) {
@@ -320,19 +321,19 @@ func TestEachLevelIndentsOneStepMore(t *testing.T) {
 
 	solo := column(lineWith(t, lines, "Solo"), "[")
 	for depth, title := range []string{"Solo", "Epic", "Story", "Leaf"} {
-		assert.Equal(t, solo+depth*nestIndent, column(lineWith(t, lines, title), "["), title)
+		assert.Equal(t, solo+depth*levelWidth("icons"), column(lineWith(t, lines, title), "["), title)
 	}
 	assert.Equal(t, column(lineWith(t, lines, "Twig"), "["), column(lineWith(t, lines, "Leaf"), "["), "siblings share a column")
-	assert.Equal(t, column(lineWith(t, lines, "Area"), "Area")+nestIndent, column(lineWith(t, lines, "Memo"), "Memo"), "a note under a note sits a level in")
-	assert.Equal(t, 3*nestIndent, taskIndent(m.project.Categories[0], 3))
+	assert.Equal(t, column(lineWith(t, lines, "Area"), "Area")+levelWidth("icons"), column(lineWith(t, lines, "Memo"), "Memo"), "a note under a note sits a level in")
+	assert.Equal(t, rowLead+3*levelWidth("icons"), taskIndent(m.project.Categories[0], 3, "icons"))
 }
 
-func TestParentsShowProgress(t *testing.T) {
+func TestOnlyAFoldedParentShowsItsCount(t *testing.T) {
 	m := newNestedModel(t)
 	m.deps.CfgManager.(*stubConfigReader).cfg.ShowCategoryCounts = true
 	selectRow(t, m, selection.FocusProject, "")
 	lines := screen(m)
-	assert.Contains(t, lineWith(t, lines, "Rest timer"), "1/2")
+	assert.NotContains(t, lineWith(t, lines, "Rest timer"), "1/2", "an open parent shows its rows instead")
 	assert.Contains(t, lineWith(t, lines, "▼ ui"), "2/4", "a category counts its tasks at every depth")
 	assert.NotContains(t, lineWith(t, lines, "Fix sets"), "/")
 
@@ -393,4 +394,45 @@ func TestExpandDescriptionsKeepsTheCursorOnASubtask(t *testing.T) {
 	selectRow(t, m, selection.FocusTask, "sound")
 	m.toggleExpandDescriptions()
 	assert.Equal(t, "task:sound", cursorItem(t, m))
+}
+
+func TestGuidesJoinEachRowToItsParent(t *testing.T) {
+	m := newDeepModel(t)
+	selectRow(t, m, selection.FocusProject, "")
+	assert.Equal(t, []string{
+		"  ▼ Cat [/]",
+		"     -  Area",
+		"     ├─ [ ] Epic",
+		"     │   └─ [ ] Story",
+		"     │       ├─ [x] Leaf",
+		"     │       └─ [ ] Twig",
+		"     ├─  -  Memo",
+		"     └─ [ ] Chore",
+		"    [ ] Solo",
+	}, screen(m)[2:11])
+
+	area, memo := m.renderNoteLine(0, 0, rowGuide{}, false, true, false, false, false), m.renderNoteLine(0, 5, rowGuide{}, false, true, false, false, false)
+	assert.Contains(t, area, ui.CategoryStyle.Render("Area"), "a note that holds rows reads bold")
+	assert.NotContains(t, memo, ui.CategoryStyle.Render("Memo"))
+
+	t.Run("a filter joins the rows that show", func(t *testing.T) {
+		m.ui.Filter.statuses[domain.StatusCompleted] = true
+		m.rebuildPositions()
+		assert.Equal(t, []string{
+			"  ▼ Cat [/]",
+			"     -  Area",
+			"     ├─ [ ] Epic",
+			"     │   └─ [ ] Story",
+			"     │       └─ [x] Leaf",
+			"     └─  -  Memo",
+			"    (3 hidden by the filter)",
+		}, screen(m)[2:9])
+	})
+	t.Run("a description carries its row's guides", func(t *testing.T) {
+		m := newDeepModel(t)
+		m.project.Categories[0].Tasks[2].Description = "why"
+		m.ui.Screen.ExpandDescriptions = true
+		m.rebuildPositions()
+		assert.Equal(t, "     │       │  ▎ why", strings.TrimRight(lineWith(t, screen(m), "why"), " "))
+	})
 }

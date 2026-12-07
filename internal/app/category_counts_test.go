@@ -37,7 +37,9 @@ func TestCategoryCountsAreOffByDefault(t *testing.T) {
 	for _, name := range []string{"v0.2.0", "▼ ui", "▼ api", "v0.1.0", "inbox"} {
 		assert.NotRegexp(t, `\d+/\d+`, lineWith(t, lines, name), "no count on %s", name)
 	}
-	assert.Contains(t, lineWith(t, lines, "Rest timer"), "1/2", "subtask badges are not category counts")
+	m.ui.Fold.Toggle("timer")
+	m.rebuildPositions()
+	assert.Contains(t, lineWith(t, screen(m), "Rest timer"), "1/2", "a folded parent's count is not a category count")
 }
 
 func TestCategoryCountsOnEveryCategoryWithTasks(t *testing.T) {

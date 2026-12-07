@@ -13,18 +13,18 @@ frame left
   ■ Board [filtered]
 
   ▼ Inbox [/]
-  [ ] Alpha
-  ━━ 2 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   -  A note
-  [ ] Delta 1/1
-> (3 hidden by the filter)
+    [ ] Alpha
+    ━━ 2 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     -  A note
+    [ ] Delta
+>   (3 hidden by the filter)
 
   ▼ Later [/]
-  [ ] Echo
-  (1 hidden by the filter)
+    [ ] Echo
+    (1 hidden by the filter)
 
   ▼ Done [x]
-  (1 hidden by the filter)
+    (1 hidden by the filter)
 
 
 
@@ -38,21 +38,21 @@ enter show 3  ·  ? help  ·  a add  ·  A category  ·  m move  ·  f filtered
   ■ Board [filtered]             Hidden again by esc, or on leaving the category
 
   ▼ Inbox [/]
-  [ ] Alpha
-> [/] ▲ Beta (filtered out)
-  ━━ 2 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  [x] Gamma (filtered out)
-   -  A note
-  [ ] Delta 1/1
-    [x] Delta child (filtered out)
-  (hide the 3 filtered out)
+    [ ] Alpha
+>   [/] ▲ Beta (filtered out)
+    ━━ 2 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma (filtered out)
+     -  A note
+    [ ] Delta
+     └─ [x] Delta child (filtered out)
+    (hide the 3 filtered out)
 
   ▼ Later [/]
-  [ ] Echo
-  (1 hidden by the filter)
+    [ ] Echo
+    (1 hidden by the filter)
 
   ▼ Done [x]
-  (1 hidden by the filter)
+    (1 hidden by the filter)
 
 
 
@@ -63,18 +63,18 @@ esc hide 3  ·  ? help  ·  a add  ·  A category  ·  m move  ·  f filtered
   ■ Board [filtered]
 
   ▼ Inbox [/]
-  [ ] Alpha
-  ━━ 2 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-   -  A note
-  [ ] Delta 1/1
-  (3 hidden by the filter)
+    [ ] Alpha
+    ━━ 2 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+     -  A note
+    [ ] Delta
+    (3 hidden by the filter)
 
   ▼ Later [/]
-  [ ] Echo
-> (1 hidden by the filter)
+    [ ] Echo
+>   (1 hidden by the filter)
 
   ▼ Done [x]
-  (1 hidden by the filter)
+    (1 hidden by the filter)
 
 
 

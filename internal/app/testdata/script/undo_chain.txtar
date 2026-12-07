@@ -77,20 +77,20 @@ frame two redone
   ■ Board                                                           Redid change
 
   ▼ Inbox [/]
-  [ ] Alpha
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-> [x] ▲ Beta
-  [x] Gamma
-   -  A note
-  [ ] Delta 1/1
-    [x] Delta child
+    [ ] Alpha
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+>   [x] ▲ Beta
+    [x] Gamma
+     -  A note
+    [ ] Delta
+     └─ [x] Delta child
 
   ▼ Later [/]
-  [ ] Echo
-  [x] Foxtrot
+    [ ] Echo
+    [x] Foxtrot
 
   ▼ Done [x]
-  [x] Golf
+    [x] Golf
 
 
 

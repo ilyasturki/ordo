@@ -29,6 +29,8 @@ type TaskLineRenderer struct {
 	titleRows           int
 	descriptionRows     int
 	indent              string
+	lead                string
+	rest                string
 	progress            string
 	imageMissing        func(target string) bool
 }
@@ -63,6 +65,33 @@ func (r *TaskLineRenderer) WithRowLimits(title, description int) *TaskLineRender
 func (r *TaskLineRenderer) WithNesting(indent int, progress string) *TaskLineRenderer {
 	r.indent, r.progress = strings.Repeat(" ", indent), progress
 	return r
+}
+
+// WithGuides draws a row's tree guides: lead on its first line, as wide as its
+// indent, rest on the lines below it.
+func (r *TaskLineRenderer) WithGuides(lead, rest string) *TaskLineRenderer {
+	r.lead, r.rest = lead, rest
+	return r
+}
+
+// GuideColumns lays guide over the first width columns, the rest blank.
+func GuideColumns(guide string, width int) string {
+	if w := ansi.StringWidth(guide); w < width {
+		return guide + strings.Repeat(" ", width-w)
+	}
+	return ansi.Truncate(guide, width, "")
+}
+
+func (r *TaskLineRenderer) guided(guide string, width int, selected bool) string {
+	text := GuideColumns(guide, width)
+	if selected {
+		return text
+	}
+	trimmed := strings.TrimRight(text, " ")
+	if trimmed == "" {
+		return text
+	}
+	return ui.MutedStyle.Render(trimmed) + text[len(trimmed):]
 }
 
 func (r *TaskLineRenderer) WithVisualMode(v bool) *TaskLineRenderer {
@@ -138,9 +167,9 @@ func (r *TaskLineRenderer) selectedStyle() lipgloss.Style {
 }
 
 func (r *TaskLineRenderer) Render(task domain.Task, selected bool) string {
-	prefix := "  " + r.indent
+	prefix := "  " + r.guided(r.lead, len(r.indent), false)
 	if selected {
-		prefix = "> " + r.indent
+		prefix = "> " + r.guided(r.lead, len(r.indent), true)
 	}
 	priorityIcon := ui.PriorityIcon(task.Priority)
 
@@ -272,6 +301,9 @@ func (r *TaskLineRenderer) RenderDescription(task domain.Task, indent int, selec
 		return ""
 	}
 	indentStr := strings.Repeat(" ", indent)
+	if indent >= 2 {
+		indentStr = "  " + r.guided(r.rest, indent-2, selected)
+	}
 	available := descriptionAvailable(r.width, indent)
 
 	textStyle := ui.TaskTitleStyle(task.Priority, task.Status, r.priorityColor).Italic(true)
@@ -402,7 +434,7 @@ func (r *TaskLineRenderer) renderUnselected(task domain.Task, prefix, priorityIc
 		return prefixPart + leading + r.highlightLine(task.Title, titleStyle) + suffix
 	}
 
-	indent := strings.Repeat(" ", ansi.StringWidth(prefixPart))
+	indent := "  " + r.guided(r.rest, ansi.StringWidth(prefixPart)-2, false)
 	return r.wrapContentWithSuffix(task, prefixPart, leading, indent, titleStyle, suffix, false)
 }
 
@@ -456,7 +488,7 @@ func (r *TaskLineRenderer) renderSelected(task domain.Task, prefix, priorityIcon
 		return prefixPart + leading + r.highlightLine(task.Title, priorityStyle) + suffix
 	}
 
-	indent := r.selectedStyle().Render(strings.Repeat(" ", ansi.StringWidth(prefix+"["+statusText+"] ")))
+	indent := r.selectedStyle().Render("  " + r.guided(r.rest, ansi.StringWidth(prefix+"["+statusText+"] ")-2, true))
 	return r.wrapContentWithSuffix(task, prefixPart, leading, indent, priorityStyle, suffix, true)
 }
 

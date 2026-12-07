@@ -947,19 +947,19 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 	case LayoutTask:
 		task := m.project.Categories[item.CategoryIndex].Tasks[item.TaskIndex]
 		if m.editorOpen() && isCursor {
-			return m.renderEditTaskLine(task, m.rowIndent(item.CategoryIndex, item.TaskIndex))
+			return m.renderEditTaskLine(task, m.rowIndent(item.CategoryIndex, item.TaskIndex), item.Guide.lead)
 		}
 		cut := m.taskRowCut(task)
-		return m.renderTaskLine(item.CategoryIndex, item.TaskIndex, isSelected, m.ui.Screen.Width, focused, inVisualRange, isCursor, cut)
+		return m.renderTaskLine(item.CategoryIndex, item.TaskIndex, item.Guide, isSelected, m.ui.Screen.Width, focused, inVisualRange, isCursor, cut)
 
 	case LayoutSeparator:
 		indent := m.rowIndent(item.CategoryIndex, item.TaskIndex)
 		sep := m.project.Categories[item.CategoryIndex].Tasks[item.TaskIndex]
 		if sep.IsNote() {
 			if m.editorOpen() && isCursor {
-				return m.renderEditNoteLine(sep, indent)
+				return m.renderEditNoteLine(sep, indent, item.Guide.lead)
 			}
-			return m.renderNoteLine(sep, indent, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep))
+			return m.renderNoteLine(item.CategoryIndex, item.TaskIndex, item.Guide, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep))
 		}
 		if m.editorOpen() && isCursor {
 			return m.renderEditSeparatorLine(sep, indent)
@@ -970,7 +970,7 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 		task := m.project.Categories[item.CategoryIndex].Tasks[item.TaskIndex]
 		cut := m.taskRowCut(task)
 		rows := m.rowLimits().descriptionRows(task.ID)
-		return m.renderTaskDescription(item.CategoryIndex, item.TaskIndex, rows, isSelected, m.ui.Screen.Width, focused, visualMode, isCursor, cut)
+		return m.renderTaskDescription(item.CategoryIndex, item.TaskIndex, item.Guide, rows, isSelected, m.ui.Screen.Width, focused, visualMode, isCursor, cut)
 
 	case LayoutEmptyCategory:
 		return ui.MutedStyle.Render(placeholderIndent(m.rowIndent(item.CategoryIndex, -1)) + "(no tasks)")
@@ -978,7 +978,7 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 	case LayoutHidden:
 		cat := m.project.Categories[item.CategoryIndex]
 		hidden := hiddenByFilter(cat, &m.ui.Filter)
-		return renderHiddenLine(hidden, m.ui.Filter.peeksRows(cat.ID), m.rowIndent(item.CategoryIndex, -1), isSelected, focused, m.ui.Screen.Width)
+		return renderHiddenLine(hidden, m.ui.Filter.peeksRows(cat.ID), rowLead, isSelected, focused, m.ui.Screen.Width)
 
 	case LayoutSpacing:
 		return strings.Repeat("\n", item.Height-1)

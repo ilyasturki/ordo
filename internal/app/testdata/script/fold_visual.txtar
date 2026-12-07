@@ -13,18 +13,18 @@ saved undone
   ■ Board [visual]   -- VISUAL -- 2 tasks + 1 folded category (2 tasks) selected
 
   ▼ Inbox [/]
-  [ ] Alpha
-  [/] ▲ Beta
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  [x] Gamma
-   -  A note
-> [ ] Delta 1/1
->   [x] Delta child
+    [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+     -  A note
+>   [ ] Delta
+>    └─ [x] Delta child
 
 > ▶ Later [/]
 
   ▼ Done [x]
-  [x] Golf
+    [x] Golf
 
 
 
@@ -52,20 +52,20 @@ J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
   ■ Board                                                        Moved 4 task(s)
 
   ▼ Inbox [/]
-  [ ] Alpha
-  [/] ▲ Beta
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  [x] Gamma
-   -  A note
+    [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+     -  A note
 
   ▶ Later
 
   ▼ Done [/]
-  [x] Golf
-> [ ] Delta 1/1
-    [x] Delta child
-  [ ] Echo
-  [x] Foxtrot
+    [x] Golf
+>   [ ] Delta
+     └─ [x] Delta child
+    [ ] Echo
+    [x] Foxtrot
 
 
 

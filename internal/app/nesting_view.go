@@ -2,29 +2,146 @@ package app
 
 import (
 	"fmt"
+	"strings"
 
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/ilyasturki/ordo/internal/app/components"
+	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/domain"
+	"github.com/ilyasturki/ordo/internal/ui"
 )
 
-const nestIndent = 2
+// rowLead puts a category's rows under its name, past the fold glyph.
+const rowLead = categoryFoldWidth
 
-func taskIndent(cat domain.Category, ti int) int {
-	return nestIndent * domain.Depth(cat.Tasks, ti)
+func statusSlot(statusDisplay string) int {
+	return ansi.StringWidth("[" + statusLabel("", statusDisplay) + "]")
 }
 
-func taskProgress(cat domain.Category, ti int, fold *FoldState) string {
-	done, total := cat.ChildProgress(ti)
-	if total == 0 {
+// levelWidth puts a child's guide under its parent's status glyph, then "├─ ".
+func levelWidth(statusDisplay string) int {
+	return statusSlot(statusDisplay)/2 + 3
+}
+
+func taskIndent(cat domain.Category, ti int, statusDisplay string) int {
+	return rowLead + levelWidth(statusDisplay)*domain.Depth(cat.Tasks, ti)
+}
+
+// foldBadge is what a folded parent shows of the rows it hides: done/total of
+// its tasks, or how many rows when it holds none.
+func foldBadge(cat domain.Category, ti int, fold *FoldState) string {
+	if fold == nil || !fold.IsFolded(cat.Tasks[ti].ID) || !domain.HasChildren(cat.Tasks, ti) {
 		return ""
 	}
-	badge := fmt.Sprintf("%d/%d", done, total)
-	if fold != nil && fold.IsFolded(cat.Tasks[ti].ID) {
-		badge = foldedMark + " " + badge
+	if done, total := cat.ChildProgress(ti); total > 0 {
+		return fmt.Sprintf("%s %d/%d", foldedMark, done, total)
 	}
-	return badge
+	return fmt.Sprintf("%s %d", foldedMark, domain.DescendantCount(cat.Tasks, ti))
 }
 
-const foldedMark = "▸"
+const foldedMark = "▶"
+
+// rowGuide is the plain text drawn left of a row: lead on its first line, rest
+// on every line below it (a wrapped title, its description).
+type rowGuide struct {
+	lead string
+	rest string
+}
+
+// treeGuides draws the guides of the rows positions shows, keyed by position
+// index, so a row the filter or a fold hides never leaves a dangling branch.
+func treeGuides(categories []domain.Category, positions []selection.Position, statusDisplay string) map[int]rowGuide {
+	guides := make(map[int]rowGuide)
+	for start := 0; start < len(positions); {
+		ci := positions[start].CategoryIndex
+		end := start + 1
+		for end < len(positions) && positions[end].CategoryIndex == ci && positions[end].Kind != selection.FocusCategory {
+			end++
+		}
+		if ci >= 0 && ci < len(categories) {
+			categoryGuides(categories[ci], positions, start, end, statusDisplay, guides)
+		}
+		start = end
+	}
+	return guides
+}
+
+func categoryGuides(cat domain.Category, positions []selection.Position, from, to int, statusDisplay string, guides map[int]rowGuide) {
+	var rows []int // position indexes of the rows shown, in order
+	for i := from; i < to; i++ {
+		if k := positions[i].Kind; k == selection.FocusTask || k == selection.FocusSeparator {
+			rows = append(rows, i)
+		}
+	}
+	if len(rows) == 0 {
+		return
+	}
+	depths := domain.Depths(cat.Tasks)
+	depth := func(r int) int { return depths[positions[rows[r]].TaskIndex] }
+
+	hasNext := make([]bool, len(rows))
+	var seen []bool
+	for r := len(rows) - 1; r >= 0; r-- {
+		d := depth(r)
+		for len(seen) <= d {
+			seen = append(seen, false)
+		}
+		hasNext[r] = seen[d]
+		seen[d] = true
+		clear(seen[d+1:])
+	}
+
+	half := statusSlot(statusDisplay) / 2
+	pad := strings.Repeat(" ", half)
+	segment := func(glyph string) string { return pad + glyph }
+	var open []bool
+	for r, at := range rows {
+		d := depth(r)
+		open = open[:min(d, len(open))]
+		for len(open) < d {
+			open = append(open, false)
+		}
+		open = append(open, hasNext[r])
+		var lead, rest strings.Builder
+		lead.WriteString(strings.Repeat(" ", rowLead))
+		rest.WriteString(strings.Repeat(" ", rowLead))
+		for j := 1; j <= d; j++ {
+			through := " "
+			if open[j] {
+				through = "│"
+			}
+			rest.WriteString(segment(through + "  "))
+			if j < d {
+				lead.WriteString(segment(through + "  "))
+			} else if hasNext[r] {
+				lead.WriteString(segment("├─ "))
+			} else {
+				lead.WriteString(segment("└─ "))
+			}
+		}
+		if r+1 < len(rows) && depth(r+1) == d+1 {
+			rest.WriteString(segment("│"))
+		}
+		g := rowGuide{lead: lead.String(), rest: strings.TrimRight(rest.String(), " ")}
+		guides[at] = g
+		for i := at + 1; i < to && positions[i].Kind == selection.FocusDescription; i++ {
+			guides[i] = g
+		}
+	}
+}
+
+// guideText lays a guide over the first width columns, the rest blank.
+func guideText(guide string, width int) string { return components.GuideColumns(guide, width) }
+
+// fainted dims a guide's glyphs and leaves its blanks plain.
+func fainted(s string) string {
+	glyphs := strings.TrimRight(s, " ")
+	if glyphs == "" {
+		return s
+	}
+	return ui.MutedStyle.Render(glyphs) + s[len(glyphs):]
+}
 
 type categoryHeader struct {
 	name     string
@@ -61,5 +178,5 @@ func (m model) rowIndent(catIdx, taskIdx int) int {
 	if taskIdx < 0 || taskIdx >= len(cat.Tasks) {
 		return 0
 	}
-	return taskIndent(cat, taskIdx)
+	return taskIndent(cat, taskIdx, m.deps.CfgManager.Get().StatusDisplay)
 }

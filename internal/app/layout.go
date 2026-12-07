@@ -28,6 +28,7 @@ type LayoutItem struct {
 	PositionIndex int // Index into model.positions (-1 for non-selectable)
 	CategoryIndex int
 	TaskIndex     int
+	Guide         rowGuide
 }
 
 type Layout struct {
@@ -131,9 +132,10 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 		add(LayoutItem{Kind: kind, Height: 1, PositionIndex: -1, CategoryIndex: catIdx, TaskIndex: -1})
 	}
 
+	guides := treeGuides(project.Categories, positions, b.statusDisplay)
 	seenCategory := false
 	for posIndex, pos := range positions {
-		item := LayoutItem{PositionIndex: posIndex, CategoryIndex: pos.CategoryIndex, TaskIndex: pos.TaskIndex}
+		item := LayoutItem{PositionIndex: posIndex, CategoryIndex: pos.CategoryIndex, TaskIndex: pos.TaskIndex, Guide: guides[posIndex]}
 		switch pos.Kind {
 		case selection.FocusProject:
 			item.Kind, item.Height = LayoutProject, b.rowHeight(posIndex, 1)
@@ -169,7 +171,7 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 			cat := project.Categories[pos.CategoryIndex]
 			task := cat.Tasks[pos.TaskIndex]
 			item.Kind = LayoutDescription
-			column := taskTitleColumn(task, b.statusDisplay, taskIndent(cat, pos.TaskIndex))
+			column := taskTitleColumn(task, b.statusDisplay, taskIndent(cat, pos.TaskIndex, b.statusDisplay))
 			item.Height = components.DescriptionHeight(task.Description, b.width, column, b.limits.descriptionRows(task.ID))
 			add(item)
 		}
@@ -185,7 +187,7 @@ func rowOfCategory(positions []selection.Position, i, catIdx int) bool {
 func (b *LayoutBuilder) countTaskLines(cat domain.Category, taskIdx int) int {
 	task := cat.Tasks[taskIdx]
 	return components.NewTaskLineRenderer(b.width, b.statusDisplay, "", false).
-		WithNesting(taskIndent(cat, taskIdx), taskProgress(cat, taskIdx, b.fold)).
+		WithNesting(taskIndent(cat, taskIdx, b.statusDisplay), foldBadge(cat, taskIdx, b.fold)).
 		WithDescriptionExpanded(b.expandDescriptions || b.limits.expands(task.ID)).
 		WithCut(b.taskCut != nil && b.taskCut(task)).
 		WithFilteredOut(b.filter != nil && b.filter.FilteredOut(cat, taskIdx)).
@@ -200,8 +202,8 @@ func (b *LayoutBuilder) countNoteLines(cat domain.Category, taskIdx int) int {
 		return 1
 	}
 	cut := b.taskCut != nil && b.taskCut(note)
-	column := noteTextColumn(note, b.statusDisplay, taskIndent(cat, taskIdx))
-	badges := components.NoteBadgesText(note, b.expandDescriptions || b.limits.expands(note.ID))
+	column := noteTextColumn(note, b.statusDisplay, taskIndent(cat, taskIdx, b.statusDisplay))
+	badges := noteFoldText(foldBadge(cat, taskIdx, b.fold)) + components.NoteBadgesText(note, b.expandDescriptions || b.limits.expands(note.ID))
 	return ui.CountClamped(note.Title, noteTextWidth(b.width, column, cut, badges), noteRows(b.limits, note))
 }
 
