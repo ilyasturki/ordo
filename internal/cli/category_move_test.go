@@ -28,6 +28,8 @@ func TestCategoryMove(t *testing.T) {
 		{[]string{"Ops", "--before", "Fix"}, "Ops Fix Docs Feature", "Moved category Ops"},
 		{[]string{"Feature", "--up=2"}, "Ops Feature Fix Docs", "Moved category Feature"},
 		{[]string{"Ops", "--down"}, "Feature Ops Fix Docs", "Moved category Ops"},
+		{[]string{"Fix", "--up=9"}, "Fix Feature Ops Docs", "Moved category Fix to place 1 of"},
+		{[]string{"Ops", "--down=9"}, "Fix Feature Docs Ops", "Moved category Ops to place 4 of"},
 	} {
 		out, err := runCLI(t, dir, append([]string{"category", "move", "--project", "Default"}, step.args...)...)
 		if err != nil || !strings.Contains(out, step.says) {
@@ -42,7 +44,10 @@ func TestCategoryMove(t *testing.T) {
 		{"Ops"},
 		{"Ops", "--first", "--last"},
 		{"Ops", "--before", "Ops"},
-		{"Docs", "--down"},
+		{"Ops", "--down"},
+		{"Fix", "--up=3"},
+		{"Docs", "--up=-2"},
+		{"Docs", "--down=0"},
 		{"Nope", "--first"},
 	} {
 		before := order()

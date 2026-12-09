@@ -265,6 +265,9 @@ A pinned category stays among the pinned ones at the top, and an unpinned one am
 			if picked != 1 {
 				return errors.New("pass one of --before, --after, --first, --last, --up and --down")
 			}
+			if up < 0 || down < 0 || (cmd.Flags().Changed("up") && up == 0) || (cmd.Flags().Changed("down") && down == 0) {
+				return errors.New("--up and --down take a number of places, 1 or more")
+			}
 
 			var moved domain.Category
 			var result domain.Project
@@ -353,9 +356,11 @@ func placeCategory(p *domain.Project, id, before, after string, first, last bool
 		above = p.Categories[0].ID
 	case last:
 	default:
-		for range max(steps, -steps) {
-			err := operations.ShiftCategories(p, []string{id}, sign(steps))
-			if err != nil {
+		for i := range max(steps, -steps) {
+			if err := operations.ShiftCategories(p, []string{id}, sign(steps)); err != nil {
+				if i > 0 {
+					return nil
+				}
 				return err
 			}
 		}

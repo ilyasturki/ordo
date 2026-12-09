@@ -4,6 +4,10 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- `ordo category move --up=N` and `--down=N` past the end stop at the first or last place instead of failing, and a negative count is refused
+
 ## [0.16.0] - 2026-12-07
 
 ### Added
