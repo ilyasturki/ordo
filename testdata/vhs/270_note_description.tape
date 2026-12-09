@@ -15,7 +15,7 @@ Show
 # A note below the first task.
 Type "j"
 Sleep 200ms
-Type "_"
+Type "-"
 Sleep 300ms
 Type "Ask Sam before merging the dashboard"
 Enter
