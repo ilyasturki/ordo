@@ -33,11 +33,13 @@ fun SnackScaffold(
     var snack by remember { mutableIntStateOf(0) }
     // M3's Snackbar pads itself by 12dp: the + keeps its own 16dp over the card, not over that margin.
     val margin = with(LocalDensity.current) { 12.dp.roundToPx() }
-    val lift by animateIntAsState((snack - margin).coerceAtLeast(0), MaterialTheme.motionScheme.defaultSpatialSpec(), label = "lift")
+    val lift = (snack - margin).coerceAtLeast(0)
+    // The + jumps above a bar at once, one a page brought back included, and only eases down after it.
+    val settle by animateIntAsState(lift, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "lift")
     Box(modifier.fillMaxSize()) {
         Scaffold(
             topBar = topBar,
-            floatingActionButton = { Box(Modifier.offset { IntOffset(0, -lift) }) { floatingActionButton() } },
+            floatingActionButton = { Box(Modifier.offset { IntOffset(0, -maxOf(lift, settle)) }) { floatingActionButton() } },
             content = content,
         )
         SnackbarHost(

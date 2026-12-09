@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -313,6 +314,32 @@ class SheetTest : AppFixture() {
         compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("Check the edge")
         closePage(hasContentDescription("Add a task"))
         compose.waitUntil(20_000) { task("Check the edge")?.parentId == task("Tap a row to focus it")?.id }
+    }
+
+    // A bar brought back from a page is there at the list's first frame: the + clears it within two, before a thumb can reach either.
+    @Test
+    fun thePlusClearsTheUndoBarAPageBringsBack() {
+        openTask("Tap a row to focus it")
+        compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("Check the edge")
+        compose.waitUntil(30_000) { pageHasFocus() && keyboardIsUp() }
+        back()
+        compose.waitUntil(20_000) { task("Check the edge") != null && compose.onAllNodes(hasText("Undo")).fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.autoAdvance = false
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        val listed = hasContentDescription("Add a task")
+        val deadline = System.currentTimeMillis() + 20_000
+        while (compose.onAllNodes(listed).fetchSemanticsNodes().isEmpty() || compose.onAllNodes(hasText("Undo")).fetchSemanticsNodes().isEmpty()) {
+            assertTrue("the list came back with its Undo bar", System.currentTimeMillis() < deadline)
+            compose.mainClock.advanceTimeByFrame()
+        }
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        val plus = compose.onNode(listed).getBoundsInRoot()
+        val bar = compose.onNodeWithTag("snackbar").getBoundsInRoot()
+        compose.mainClock.autoAdvance = true
+        assertTrue("the + (${plus.bottom}) sits on the bar (${bar.top})", plus.bottom <= bar.top)
+        compose.onNode(listed).performClick()
+        compose.waitUntilAtLeastOneExists(field, 20_000)
+        assertTrue("the + undid the subtask", task("Check the edge") != null)
     }
 
     @Test
