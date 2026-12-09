@@ -90,8 +90,8 @@ func TestSwapQueuesTheTextItLandedOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := operations.Op{Action: "task.text", IDs: []string{"a"}, Title: "first", Text: "a\nrest", Base: "first\nrest"}
-	if wire.Action != want.Action || wire.Title != want.Title || wire.Text != want.Text || wire.Base != want.Base {
+	want := operations.Op{Action: "task.text", IDs: []string{"a"}, Title: "first", Text: "a\nrest", Base: "first\nrest", BaseTitle: "a"}
+	if wire.Action != want.Action || wire.Title != want.Title || wire.Text != want.Text || wire.Base != want.Base || wire.BaseTitle != want.BaseTitle {
 		t.Fatalf("wire %+v, want %+v", wire, want)
 	}
 	for range 2 {
@@ -113,5 +113,41 @@ func TestSetTextRefusesADescriptionChangedSince(t *testing.T) {
 	var c *operations.Conflict
 	if !errors.As(err, &c) || c.Theirs != "typed elsewhere" {
 		t.Fatalf("got %v, want a conflict", err)
+	}
+}
+
+func TestSwapKeepsATitleRenamedSince(t *testing.T) {
+	p := board(t)
+	if _, err := operations.Apply(p, operations.Op{Action: "task.description", IDs: []string{"a"}, Text: "first\nrest"}); err != nil {
+		t.Fatal(err)
+	}
+	server := operations.Clone(*p)
+	_, wire, err := operations.Perform(p, operations.Op{Action: "task.swap", IDs: []string{"a"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := operations.Apply(&server, operations.Op{Action: "task.title", IDs: []string{"a"}, Title: "renamed", Base: "a"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := operations.Apply(&server, wire); err != nil {
+		t.Fatal(err)
+	}
+	if got := rowOf(&server, "a"); got.Title != "first" || got.Description != "renamed\nrest" {
+		t.Fatalf("row = %q / %q, want the swap with the new title heading the description", got.Title, got.Description)
+	}
+	if _, err := operations.Apply(&server, wire); !errors.Is(err, operations.ErrNoChange) {
+		t.Fatalf("a second landing = %v, want ErrNoChange", err)
+	}
+}
+
+func TestSetTextRefusesATitleRenamedSinceItDoesNotHead(t *testing.T) {
+	p := board(t)
+	if _, err := operations.Apply(p, operations.Op{Action: "task.title", IDs: []string{"a"}, Title: "renamed", Base: "a"}); err != nil {
+		t.Fatal(err)
+	}
+	op := operations.Op{Action: "task.text", IDs: []string{"a"}, Title: "x", Text: "other\nrest", BaseTitle: "a"}
+	if _, err := operations.Apply(p, op); err == nil || operations.VerdictOf(err) != operations.Refused {
+		t.Fatalf("got %v, want refused", err)
 	}
 }

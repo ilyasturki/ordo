@@ -52,6 +52,7 @@ export type Op = {
 	lines?: string[];
 	rows?: Task[];
 	cats?: Category[];
+	base_title?: string;
 };
 
 export type Verdict = 'applied' | 'unchanged' | 'conflict' | 'gone' | 'refused';

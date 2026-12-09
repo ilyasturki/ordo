@@ -35,6 +35,8 @@ type Op struct {
 	Rows []domain.Task `json:"rows,omitempty"`
 	// Cats is the category a category.restore puts back, alone.
 	Cats []domain.Category `json:"cats,omitempty"`
+	// BaseTitle is the title a task.text was made on; empty skips the check.
+	BaseTitle string `json:"base_title,omitempty"`
 }
 
 type Outcome struct {
@@ -141,9 +143,9 @@ func PerformIn(p *domain.Project, op Op, v View) (Outcome, Op, error) {
 			op.New = id
 		}
 	}
-	var base string
+	var base, baseTitle string
 	if t, _, err := oneTask(p, op.IDs); err == nil && op.Action == "task.swap" {
-		base = t.Description
+		base, baseTitle = t.Description, t.Title
 	}
 	out, err := applyIn(p, op, v)
 	if err != nil {
@@ -164,7 +166,7 @@ func PerformIn(p *domain.Project, op Op, v View) (Outcome, Op, error) {
 		if err != nil {
 			return out, Op{}, err
 		}
-		return out, Op{Action: "task.text", IDs: op.IDs[:1], Title: t.Title, Text: t.Description, Base: base}, nil
+		return out, Op{Action: "task.text", IDs: op.IDs[:1], Title: t.Title, Text: t.Description, Base: base, BaseTitle: baseTitle}, nil
 	case "task.nest", "task.unnest", "task.shift":
 		ci, lo, hi, err := TaskRun(p, op.IDs)
 		if err != nil {
@@ -360,6 +362,16 @@ func setText(p *domain.Project, op Op) (Outcome, error) {
 	if title == t.Title && desc == trimText(t.Description) {
 		return Outcome{Saved: true}, ErrNoChange
 	}
+	if op.BaseTitle != "" && t.Title != op.BaseTitle {
+		head, tail, _ := strings.Cut(desc, "\n")
+		if title == t.Title && afterFirstLine(t.Description) == tail {
+			return Outcome{Saved: true}, ErrNoChange
+		}
+		if strings.TrimSpace(head) != op.BaseTitle {
+			return Outcome{}, refuse("Renamed on another device: swap again")
+		}
+		desc = strings.TrimRight(t.Title+"\n"+tail, "\n")
+	}
 	if trimText(t.Description) != trimText(op.Base) {
 		return Outcome{}, &Conflict{Theirs: t.Description}
 	}
@@ -367,6 +379,11 @@ func setText(p *domain.Project, op Op) (Outcome, error) {
 		return Outcome{}, err
 	}
 	return Outcome{Saved: true}, nil
+}
+
+func afterFirstLine(s string) string {
+	_, tail, _ := strings.Cut(trimText(s), "\n")
+	return tail
 }
 
 func trimText(s string) string {

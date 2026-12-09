@@ -73,7 +73,7 @@ An op names its rows by ID and says where they end up, never how far they moved,
 | `note.add` | `new`, `cat`, `ids`, `parent`, `title` | Like `task.insert`, for a note reading `title`, which can't be empty. With `parent`, it lands last under that row instead, as `task.add` does. |
 | `task.title` | `ids`, `title`, `base` | Sets the title, if the file's title is still `base`. |
 | `task.description` | `ids`, `text`, `base` | Sets the details of a task or a note, if the file's details are still `base`. A server from before 0.16 refuses it on a note. |
-| `task.text` | `ids`, `title`, `text`, `base` | Sets the title and the details of a task or a note together, if the file's details are still `base`: what a swap of the two landed on. |
+| `task.text` | `ids`, `title`, `text`, `base`, `base_title` | Sets the title and the details of a task or a note together, if the file's details are still `base`: what a swap of the two landed on. `base_title` is the title the swap was made on: when the file's title has changed since, the file's title replaces it as the first line of `text`, so both sides stay, and a `text` that doesn't start with `base_title` is `refused`. Without `base_title`, as from an app before 0.16.1, the title isn't checked. |
 | `task.attach` | `ids`, `lines` | Appends the image lines the details of a task or a note don't hold yet. |
 | `task.delete` | `ids`, `keep` | Deletes the rows with every row under them, or with `keep` hands the rows right under each to its parent. |
 | `status.set` | `ids`, `value` | `todo`, `in_progress`, `completed` or `cancelled`. |
