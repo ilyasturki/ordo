@@ -68,8 +68,7 @@ export const test = base.extend<Fixtures & Options>({
 		async ({ page, stack }, use) => {
 			const errors: string[] = [];
 			page.on('console', (message) => {
-				// WebKit logs a round the leaving page was sending as a failed access control check.
-				if (message.type() === 'error' && !/\/api\/\S* due to access control checks/.test(message.text())) errors.push(message.text());
+				if (message.type() === 'error') errors.push(message.text());
 			});
 			page.on('pageerror', (error) => errors.push(error.message));
 			page.on('requestfailed', (request) => {
