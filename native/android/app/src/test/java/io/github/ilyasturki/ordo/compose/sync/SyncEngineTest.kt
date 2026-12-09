@@ -636,9 +636,14 @@ class SyncEngineTest {
     fun theLastSyncSurvivesARestartAndGoesWithTheSignOut() = test {
         val e = paired(engine(clock = { 1_000_000L }))
         assertEquals(1_000_000L, e.state.value.lastSync)
-        val restarted = engine()
+        // Held: the restarted engine's own boot round would put its time over the stored one.
+        val gate = Gate().apply { armed = true }
+        val restarted = engine(Api.client.newBuilder().addInterceptor(gate).build(), clock = { 2_000_000L })
         restarted.boot()
+        assertTrue(gate.entered.await(20, TimeUnit.SECONDS))
         assertEquals(1_000_000L, restarted.state.value.lastSync)
+        gate.release.countDown()
+        withTimeout(10_000) { restarted.state.first { it.lastSync == 2_000_000L } }
         e.signOut()
         assertEquals(0L, e.state.value.lastSync)
         val after = engine()
