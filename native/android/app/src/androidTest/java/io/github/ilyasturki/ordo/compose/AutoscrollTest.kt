@@ -137,8 +137,8 @@ class AutoscrollTest : AppFixture(composing = false) {
     }
 
     @Test
-    fun aTallBlockHeldByItsLastSubtaskScrollsTheListDown() {
-        hold("Drag to reorder", aboveTheNavigationBar())
+    fun aTallBlockHeldByItsParentScrollsTheListDown() {
+        hold("Web UI for the phone", aboveTheNavigationBar())
         waitFor("the block lands past the first screen") { categoryOf("Web UI for the phone") !in setOf("Feature", "Fix") }
         assertEquals(listOf("Shared action layer", "Pairing link login", "Drag to reorder"), project.categories.flatMap { it.tasks }.let { all -> all.filter { it.parentId == all.first { t -> t.title == "Web UI for the phone" }.id } }.map { it.title })
     }
