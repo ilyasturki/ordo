@@ -264,9 +264,14 @@ func resolveCategory(project domain.Project, selector string) (*domain.Category,
 	return cat, idx, err
 }
 
+// asTyped quotes a category name without %q's escapes, which double the backslash of \/.
+func asTyped(name string) string {
+	return `"` + name + `"`
+}
+
 func resolveCategoryAs(project domain.Project, selector string) (*domain.Category, int, error) {
 	trimmed := strings.TrimSpace(selector)
-	notFound := fmt.Errorf("category %q not found", selector)
+	notFound := fmt.Errorf("category %s not found", asTyped(selector))
 	if trimmed == "" {
 		return nil, -1, notFound
 	}
@@ -286,8 +291,8 @@ func resolveCategoryAs(project domain.Project, selector string) (*domain.Categor
 		for j, i := range named {
 			ids[j] = cats[i].ID
 		}
-		return nil, -1, fmt.Errorf("%d categories are named %q; pass an ID instead: %s",
-			len(named), trimmed, strings.Join(ids, ", "))
+		return nil, -1, fmt.Errorf("%d categories are named %s; pass an ID instead: %s",
+			len(named), asTyped(trimmed), strings.Join(ids, ", "))
 	}
 
 	if len(trimmed) >= minIDPrefix {

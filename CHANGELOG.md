@@ -12,6 +12,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - On the web, deleting a project or a category says `1 category` and `1 task` in the singular, and leaves out a count of 0
 - On the web, a link to a project opens that project in a browser that has no copy of it yet, once the first sync brings it, instead of the first project of the list
 - `ordo category move <category> --up 3` takes the count after a space, as `--up=3` does, and `--down` alike; `--up` alone still moves it one place
+- The CLI's errors and prompts print a category name with `\/` as you typed it, no longer doubling the backslash
 
 ## [0.16.1] - 2026-12-09
 

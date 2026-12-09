@@ -87,7 +87,7 @@ func newCategoryAddCmd() *cobra.Command {
 				cat, err := operations.CreateCategory(project, name)
 				if err != nil {
 					if errors.Is(err, domain.ErrDuplicateCategoryName) {
-						return fmt.Errorf("category %q already exists", strings.TrimSpace(name))
+						return fmt.Errorf("category %s already exists", asTyped(strings.TrimSpace(name)))
 					}
 					return err
 				}
@@ -131,7 +131,7 @@ func newCategoryEditCmd() *cobra.Command {
 				}
 				renamed, err = operations.RenameCategory(project, cat.ID, name)
 				if errors.Is(err, domain.ErrDuplicateCategoryName) {
-					return fmt.Errorf("category %q already exists", strings.TrimSpace(name))
+					return fmt.Errorf("category %s already exists", asTyped(strings.TrimSpace(name)))
 				}
 				after = operations.Clone(*project)
 				return err
@@ -198,7 +198,7 @@ func newCategoryDeleteCmd() *cobra.Command {
 				if len(parts) > 1 {
 					what = strings.Join(parts[:len(parts)-1], ", ") + " and " + what
 				}
-				if ok, err := confirm(cmd, fmt.Sprintf("Category %q has %s. Delete anyway?", cat.Name, what)); !ok || err != nil {
+				if ok, err := confirm(cmd, fmt.Sprintf("Category %s has %s. Delete anyway?", asTyped(cat.Name), what)); !ok || err != nil {
 					return err
 				}
 			}
@@ -214,7 +214,7 @@ func newCategoryDeleteCmd() *cobra.Command {
 					return rerr
 				}
 				if lockedRows, _, _ := categoryLoad(*lockedCat); !force && lockedRows > rows {
-					return fmt.Errorf("category %q gained tasks since the prompt; re-run with --yes to confirm", lockedCat.Name)
+					return fmt.Errorf("category %s gained tasks since the prompt; re-run with --yes to confirm", asTyped(lockedCat.Name))
 				}
 				deletedName = lockedCat.Name
 				return p.RemoveCategory(idx)

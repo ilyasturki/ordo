@@ -262,7 +262,7 @@ func taskDestination(project domain.Project, categoryName, parent string) (catID
 		scoped := domain.Project{Categories: []domain.Category{*named}}
 		if ref, err = resolveTask(scoped, parent); err != nil {
 			if other, err := resolveTask(project, parent); err == nil {
-				return "", "", fmt.Errorf("task %q is in category %q, not %q", other.Task.Title, other.CategoryName, categoryName)
+				return "", "", fmt.Errorf("task %q is in category %s, not %s", other.Task.Title, asTyped(other.CategoryName), asTyped(categoryName))
 			}
 			return "", "", fmt.Errorf("task %q not found", parent)
 		}
@@ -594,7 +594,7 @@ func newTaskMoveCmd() *cobra.Command {
 						return err
 					}
 					if ref.CategoryIndex == dstCatIdx {
-						return fmt.Errorf("task is already in category %q", args[1])
+						return fmt.Errorf("task is already in category %s", asTyped(args[1]))
 					}
 					if err := project.MoveTask(ref.CategoryIndex, ref.TaskIndex, dstCatIdx); err != nil {
 						return err

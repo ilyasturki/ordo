@@ -100,3 +100,23 @@ func TestResolveCategory_RefusesAmbiguousName(t *testing.T) {
 		t.Fatalf("unknown name: err = %v", err)
 	}
 }
+
+func TestCategoryErrorsQuoteTheNameAsTyped(t *testing.T) {
+	dir := initDefault(t)
+	if _, err := runCLI(t, dir, "category", "add", `CI\/CD`, "--project", "Default"); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"category", "add", `CI\/CD`}, `category "CI\/CD" already exists`},
+		{[]string{"category", "move", `CD\/CI`, "--first"}, `category "CD\/CI" not found`},
+		{[]string{"task", "add", "x", "-C", `CD\/CI`}, `category "CD\/CI" not found`},
+	} {
+		_, err := runCLI(t, dir, append(step.args, "--project", "Default")...)
+		if err == nil || err.Error() != step.want {
+			t.Errorf("%v: got %v, want %s", step.args, err, step.want)
+		}
+	}
+}
