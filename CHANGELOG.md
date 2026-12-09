@@ -4,6 +4,8 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-10
+
 ### Fixed
 
 - In the app, the end of a long description stays where it is when the keyboard goes down, by Back or by the keyboard's own button, instead of sliding down half a line
@@ -742,7 +744,8 @@ phasionary is now ordo. The binary, the Go module, the `ORDO_*` variables and th
 
 First tagged release: a TUI and CLI over one JSON file per project, with categories, priorities, statuses, time estimates, a project picker, markdown import and export, and a Nix flake.
 
-[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.16.1...HEAD
+[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.16.2...HEAD
+[0.16.2]: https://github.com/ilyasturki/ordo/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/ilyasturki/ordo/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/ilyasturki/ordo/compare/v0.15.2...v0.16.0
 [0.15.2]: https://github.com/ilyasturki/ordo/compare/v0.15.1...v0.15.2
