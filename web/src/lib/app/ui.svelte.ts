@@ -34,7 +34,9 @@ export const ui: {
 	jump?: string;
 	/** The task opening next starts with its title in edit. */
 	editTitle: boolean;
-} = $state({ cursor: '', searching: false, query: '', held: [], editTitle: false });
+	/** The note or separator added last, which a category's menu adds the next one after. */
+	lastLine: string;
+} = $state({ cursor: '', searching: false, query: '', held: [], editTitle: false, lastLine: '' });
 
 export function resetList(): void {
 	ui.peek = undefined;

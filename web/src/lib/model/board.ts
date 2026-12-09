@@ -92,10 +92,17 @@ export function hiddenSectionEnd(tasks: Task[], shown: boolean[], sep: number): 
 }
 
 /** Whether a separator or a note added first in cat would show under the filter: a separator always draws in a shown category. */
-export function addedLineShows(cat: Category, filter: Filter, kind: 'note' | 'separator'): boolean {
+export function addedLineShows(cat: Category, filter: Filter, kind: 'note' | 'separator', after = ''): boolean {
 	if (kind === 'separator') return categoryVisible(filter, cat);
 	const added = { id: '+', title: '', status: 'todo', kind, created_at: '', updated_at: '' } as Task;
-	return shownRows({ ...cat, tasks: [added, ...cat.tasks] }, filter)[0];
+	const at = cat.tasks.findIndex((t) => t.id === after) + 1;
+	return shownRows({ ...cat, tasks: cat.tasks.toSpliced(at, 0, added) }, filter)[at];
+}
+
+/** Where a category's menu adds a line: after `last`, the line it added before, while only lines sit above it; else first. */
+export function lineAfter(cat: Category, last: string): string {
+	const at = cat.tasks.findIndex((t) => t.id === last);
+	return at >= 0 && cat.tasks.slice(0, at + 1).every(isLine) ? last : '';
 }
 
 function row(task: Task, cat: Category, filter: Filter, held: Set<string>, hidden: boolean): Row {

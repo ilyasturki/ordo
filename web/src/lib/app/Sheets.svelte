@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import type { Answer, Op } from '#lib/core/types.ts';
 	import type { Local } from '#lib/local.svelte.ts';
-	import { addedLineShows } from '#lib/model/board.ts';
+	import { addedLineShows, lineAfter } from '#lib/model/board.ts';
 	import { category as findCategory, deletedWith, find, groupKey, hasVersion, isLine, projectGroups } from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
 	import { session } from '#lib/session.svelte.ts';
@@ -59,10 +59,11 @@
 
 	function lineSheet(pid: string, cat: string, type: 'note' | 'separator') {
 		const c = findCategory(local.project(pid)!, cat);
-		if (c && !addedLineShows(c, local.view(pid).filter, type)) {
+		const after = c ? lineAfter(c, ui.lastLine) : '';
+		if (c && !addedLineShows(c, local.view(pid).filter, type, after)) {
 			close();
 			local.say(`Clear the filter to add a ${type} here`);
-		} else ui.sheet = { kind: 'line', pid, cat, type };
+		} else ui.sheet = { kind: 'line', pid, cat, after: after || undefined, type };
 	}
 </script>
 
@@ -206,7 +207,10 @@
 			const a = await local.perform(pid, { action: type === 'note' ? 'note.add' : 'separator.add', cat, ids: after ? [after] : [], title: text }, { quiet: true });
 			if (!applied(a)) return false;
 			await unfold(pid, cat);
-			if (a.row) ui.cursor = 't:' + a.row;
+			if (a.row) {
+				ui.cursor = 't:' + a.row;
+				ui.lastLine = a.row;
+			}
 			return true;
 		}}
 	/>

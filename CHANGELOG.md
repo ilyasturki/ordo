@@ -6,6 +6,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- On the web, a second separator or note added from a category's ⋮ menu lands below the first one, as on the phone, not above it
 - `ordo category move --up=N` and `--down=N` past the end stop at the first or last place instead of failing, and a negative count is refused
 - `ordo export -f json` stamps the schema a save would write, so an older ordo refuses a file whose rows it would flatten
 - `gs` on the phone or the web no longer overwrites a title renamed on another device meanwhile: the swap keeps the new title as the first line of the description

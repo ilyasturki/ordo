@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Project, Status, Task } from '#lib/core/types.ts';
-import { addedLineShows, lines, rowAt, search, shownRows, stops, target, unshown, type Header, type Line } from './board';
+import { addedLineShows, lineAfter, lines, rowAt, search, shownRows, stops, target, unshown, type Header, type Line } from './board';
 import { fields, join, preview, refs } from './description';
 import { active, categoryVisible, fromFile, hasValues, noFilter, pruned, toFile, type Filter } from './filter';
 import { hasVersion, nextTag, priorityLabel, priorities, rankProjects, gatherGroups } from './project';
@@ -178,6 +178,15 @@ describe('board', () => {
 		expect(addedLineShows(p.categories[1], todo, 'separator'), 'a separator always draws').toBe(true);
 		expect(addedLineShows(p.categories[1], f({ categories: ['c1'] }), 'separator'), 'not in a category left out').toBe(false);
 		expect(addedLineShows(p.categories[1], noFilter, 'separator')).toBe(true);
+	});
+
+	it("adds a menu's next line after the last one while only lines sit above it", () => {
+		const c = cat('c', 'C', [task('s1', { kind: 'separator' }), task('n1', { kind: 'note', title: 'N' }), task('t'), task('s2', { kind: 'separator' })]);
+		expect(lineAfter(c, 'n1')).toBe('n1');
+		expect(lineAfter(c, 's1')).toBe('s1');
+		expect(lineAfter(c, 's2'), 'a task above it: first again').toBe('');
+		expect(lineAfter(c, 'gone')).toBe('');
+		expect(lineAfter(c, '')).toBe('');
 	});
 
 	it('draws two separators in a row under a filter, the first as a real separator', () => {

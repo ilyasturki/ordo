@@ -16,7 +16,7 @@ test('under a filter two separators added in a row both show, as real separators
 	await addSeparator(page, 'Inbox', 'First');
 	await addSeparator(page, 'Inbox', 'Second');
 	await expect(page.getByRole('status')).not.toHaveText(/Clear the filter/);
-	await expect.poll(() => titles(page, 'Inbox')).toEqual(['Second', 'First', 'Plan the trip', 'Done', 'Book the ferry', 'Pack the bags', 'Next', 'Call the bank', 'Renew passport']);
+	await expect.poll(() => titles(page, 'Inbox')).toEqual(['First', 'Second', 'Plan the trip', 'Done', 'Book the ferry', 'Pack the bags', 'Next', 'Call the bank', 'Renew passport']);
 	await expect(row(page, 'Second'), 'its section is empty, yet it draws').toBeVisible();
 	await expect(row(page, 'First')).toBeVisible();
 	await expect(section(page, 'Done · 2 hidden')).toBeVisible();
