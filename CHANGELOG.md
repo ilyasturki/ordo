@@ -11,10 +11,10 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo export -f json` stamps the schema a save would write, so an older ordo refuses a file whose rows it would flatten
 - `gs` on the phone or the web no longer overwrites a title renamed on another device meanwhile: the swap keeps the new title as the first line of the description
 - A paste or a move counts every row it moved, notes, separators and the rows under them included: `Moved 6 rows from Alpha`
+- In the app, a long description you scrolled through while typing stays on the lines you were reading when you come back from another app, turn the phone or the keyboard goes down and up, instead of jumping back to the cursor. Typing or moving the cursor brings it back into view
 ### Changed
 
 - In the app, the rows under a task or a note are drawn with a thin line from the parent's icon down to its last row, one level every 24 dp, in place of the subtask count: a folded row shows `1/3` beside its chevron, and a note that holds rows reads as a heading. A long press lifts any row with everything under it, at any depth; slide the finger right or left by a level to drop it under the row above or out of its parent, and a row dropped into a folded one lands last under it and opens it. A task's page lists every row under it with the same lines, adds a subtask or a note under it, and names every row above it, each one a tap away
-- In the app, a long description you scrolled through while typing stays on the lines you were reading when you come back from another app, turn the phone or the keyboard goes down and up, instead of jumping back to the cursor. Typing or moving the cursor brings it back into view
 
 ## [0.16.0] - 2026-12-07
 
