@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -47,9 +46,11 @@ func newExportCmd() *cobra.Command {
 			format = strings.ToLower(format)
 			switch format {
 			case "json":
-				enc := json.NewEncoder(w)
-				enc.SetIndent("", "  ")
-				if err := enc.Encode(project); err != nil {
+				raw, err := domain.FileBytes(project)
+				if err != nil {
+					return err
+				}
+				if _, err := w.Write(append(raw, '\n')); err != nil {
 					return err
 				}
 			case "markdown", "md":

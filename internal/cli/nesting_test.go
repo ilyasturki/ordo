@@ -453,3 +453,23 @@ func TestParentCompletionOffersTasksAtEveryDepth(t *testing.T) {
 		}
 	}
 }
+
+func TestExportJSONStampsTheSchemaASaveWrites(t *testing.T) {
+	dir := t.TempDir()
+	projects := filepath.Join(dir, "projects")
+	if err := os.MkdirAll(projects, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := strings.Replace(subCategoryFile, `"schema":2`, `"schema":4`, 1)
+	if err := os.WriteFile(filepath.Join(projects, "old-1.json"), []byte(file), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := runCLI(t, dir, "export", "-f", "json", "--project", "Old")
+	if err != nil {
+		t.Fatalf("export: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "\n  \"schema\": 5,") {
+		t.Fatalf("export should stamp schema 5, which its nested rows need:\n%s", out)
+	}
+}
