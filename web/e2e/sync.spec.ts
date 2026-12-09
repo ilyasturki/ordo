@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { Api } from '../src/lib/sync/api';
 import { expect, shoot, test } from './fixtures';
-import { ferry, pane, row, taskLink } from './ordo';
+import { empty, ferry, pane, row, taskLink } from './ordo';
 import { passphrase, serve, type Served } from './serve';
 
 test.use({ signedIn: false });
@@ -145,7 +145,7 @@ test('signing this browser out drops its copy', async ({ page, app, build, serve
 	await page.getByRole('button', { name: /^Sign out Drops/ }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
 	if (build === 'private') await expect(page.getByLabel('Pairing link or code')).toBeVisible();
-	else await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
+	else await empty(page);
 	expect((await (await other(served)).api.devices()).devices.map((d) => d.name)).toEqual(['Test client']);
 });
 
@@ -200,7 +200,7 @@ test('an open task follows other clients: a rename, a clash with what is typed, 
 test('the site build offers to connect from its empty page and the project menu', async ({ page, app, build }, info) => {
 	test.skip(build !== 'site', 'the private build signs in first');
 	await page.goto(app());
-	await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
+	await empty(page);
 	await shoot(page, 'empty', info.project.name);
 	await page.getByRole('link', { name: 'Connect to ordo serve' }).click();
 	await expect(page.getByRole('heading', { name: 'Connect to ordo serve' })).toBeVisible();
@@ -257,7 +257,7 @@ test('connecting to another server signs out of the first, and an empty copy sti
 		await page.getByLabel('Server address').fill(second.url);
 		await page.getByLabel('Passphrase').fill(passphrase);
 		await page.getByRole('button', { name: 'Sign in' }).click();
-		await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
+		await empty(page);
 		expect((await (await other(served)).api.devices()).devices.map((d) => d.name)).toEqual(['Test client']);
 
 		const them = await other(second);

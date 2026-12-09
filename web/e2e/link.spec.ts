@@ -18,7 +18,7 @@ test('a link to a project opens it when the first sync brings it', async ({ page
 	const syncing = page.waitForRequest('**/api/sync');
 	await page.goto(app(`/p/${homelabId}`));
 	await syncing;
-	await expect(page.getByText('Opening…').or(page.getByRole('heading', { name: 'No projects yet' }))).toBeVisible();
+	await page.getByText('Opening…').or(page.getByRole('heading', { name: 'No projects yet' })).waitFor();
 	release();
 	await expect(page.getByRole('list', { name: 'homelab' })).toBeVisible();
 	await expect(page).toHaveURL(app(`/p/${homelabId}`));

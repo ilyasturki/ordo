@@ -42,6 +42,8 @@ export const test = base.extend<Fixtures & Options>({
 		await use(stack.served);
 	},
 	page: async ({ page, build, signedIn, stack }, use) => {
+		// The site build fetches umami's script off the network, which a quick navigation aborts.
+		await page.route('https://analytics.ilyasturki.com/**', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }));
 		if (build === 'private' && signedIn) {
 			const res = await page.request.post(stack.front + '/api/login', { data: { passphrase, name: 'Playwright', cookie: true } });
 			expect(res.ok()).toBe(true);

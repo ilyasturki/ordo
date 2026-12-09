@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, shoot, test } from './fixtures';
-import { ferry, phone, stored, withFerry } from './ordo';
+import { empty, ferry, phone, stored, withFerry } from './ordo';
 
 test('a project is created, renamed, grouped and deleted in the browser', async ({ page, app }, info) => {
 	await page.goto(app());
-	await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
+	await empty(page);
 	await shoot(page, 'empty', info.project.name);
 
 	await page.getByRole('button', { name: 'New project' }).click();
@@ -124,7 +124,7 @@ test('a project file imports, and exports as ordo writes it', async ({ page, app
 
 test('a link to a project this browser lacks lands on the app', async ({ page, app }) => {
 	await page.goto(app('/p/nowhere'));
-	await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
+	await empty(page);
 	await expect(page).toHaveURL(app());
 });
 

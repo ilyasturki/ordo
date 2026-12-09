@@ -5,10 +5,13 @@ export const ferry = new URL('../../assets/demo/ferry.json', import.meta.url).pa
 
 export const phone = (info: TestInfo) => info.project.name.endsWith('-phone');
 
+/** Waits for the empty app: its start compiles the wasm core, which can outlast expect's 5 s on a loaded machine. */
+export const empty = (page: Page) => page.getByRole('heading', { name: 'No projects yet' }).waitFor();
+
 /** Opens the app empty and imports the demo project, which it then shows. */
 export async function withFerry(page: Page, url: string): Promise<void> {
 	await page.goto(url);
-	await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
+	await empty(page);
 	const chooser = page.waitForEvent('filechooser');
 	await page.getByRole('button', { name: 'Import a project' }).click();
 	await (await chooser).setFiles(ferry);

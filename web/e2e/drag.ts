@@ -1,14 +1,14 @@
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import type { Project } from '../src/lib/core/types';
 import { expect } from './fixtures';
-import { phone } from './ordo';
+import { empty, phone } from './ordo';
 
 const fixture = new URL('../../testdata/native/drag.json', import.meta.url).pathname;
 export const pid = '0rd0-web-fixture';
 
 export async function withDrag(page: Page, url: string): Promise<void> {
 	await page.goto(url);
-	await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
+	await empty(page);
 	const chooser = page.waitForEvent('filechooser');
 	await page.getByRole('button', { name: 'Import a project' }).click();
 	await (await chooser).setFiles(fixture);
