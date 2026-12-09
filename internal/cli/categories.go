@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -232,6 +233,30 @@ func newCategoryDeleteCmd() *cobra.Command {
 	return cmd
 }
 
+// spacedPlaces reads `--up 3`, which pflag parses as --up's default 1 and an argument 3.
+func spacedPlaces(cmd *cobra.Command, args []string) (category, flag string, places int, ok bool) {
+	if len(args) != 2 {
+		return "", "", 0, false
+	}
+	for _, name := range []string{"up", "down"} {
+		if f := cmd.Flags().Lookup(name); f.Changed && f.Value.String() == f.NoOptDefVal {
+			if flag != "" {
+				return "", "", 0, false
+			}
+			flag = name
+		}
+	}
+	if flag == "" {
+		return "", "", 0, false
+	}
+	for i := 1; i >= 0; i-- {
+		if n, err := strconv.Atoi(args[i]); err == nil {
+			return args[1-i], flag, n, true
+		}
+	}
+	return "", "", 0, false
+}
+
 func newCategoryMoveCmd() *cobra.Command {
 	var (
 		before, after string
@@ -248,14 +273,27 @@ func newCategoryMoveCmd() *cobra.Command {
   ordo category move <category> --after <other>
   ordo category move <category> --first
   ordo category move <category> --last
-  ordo category move <category> --up      (--up=3 for three places; --down alike)
+  ordo category move <category> --up      (--up 3 for three places; --down alike)
 
 A pinned category stays among the pinned ones at the top, and an unpinned one among the rest.
 
 ` + categoryIdentifierHelp,
-		Args:              exactArgs("category"),
+		Args: func(cmd *cobra.Command, args []string) error {
+			if _, _, _, ok := spacedPlaces(cmd, args); ok {
+				return nil
+			}
+			return exactArgs("category")(cmd, args)
+		},
 		ValidArgsFunction: completeCategories,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if category, flag, places, ok := spacedPlaces(cmd, args); ok {
+				args = []string{category}
+				if flag == "up" {
+					up = places
+				} else {
+					down = places
+				}
+			}
 			picked := 0
 			for _, set := range []bool{before != "", after != "", first, last, cmd.Flags().Changed("up"), cmd.Flags().Changed("down")} {
 				if set {
@@ -302,8 +340,8 @@ A pinned category stays among the pinned ones at the top, and an unpinned one am
 	cmd.Flags().StringVar(&after, "after", "", "move it just below this category")
 	cmd.Flags().BoolVar(&first, "first", false, "move it first")
 	cmd.Flags().BoolVar(&last, "last", false, "move it last")
-	cmd.Flags().IntVar(&up, "up", 0, "move it up one place, or --up=N places")
-	cmd.Flags().IntVar(&down, "down", 0, "move it down one place, or --down=N places")
+	cmd.Flags().IntVar(&up, "up", 0, "move it up one place, or --up N places")
+	cmd.Flags().IntVar(&down, "down", 0, "move it down one place, or --down N places")
 	cmd.Flags().Lookup("up").NoOptDefVal = "1"
 	cmd.Flags().Lookup("down").NoOptDefVal = "1"
 

@@ -11,6 +11,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the TUI, a cut or a delete counts every row it takes, notes, separators and the rows under them included, as `Cut: 1 row` or `Delete 6 rows?`, and a status change counts its tasks: `Set 3 tasks to Completed`
 - On the web, deleting a project or a category says `1 category` and `1 task` in the singular, and leaves out a count of 0
 - On the web, a link to a project opens that project in a browser that has no copy of it yet, once the first sync brings it, instead of the first project of the list
+- `ordo category move <category> --up 3` takes the count after a space, as `--up=3` does, and `--down` alike; `--up` alone still moves it one place
 
 ## [0.16.1] - 2026-12-09
 
