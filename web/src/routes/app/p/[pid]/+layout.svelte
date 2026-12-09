@@ -54,8 +54,14 @@
 		resetList();
 	});
 
+	const awaitingSync = $derived(!project && session.sync !== undefined && session.sync.lastSync === 0 && !session.sync.trouble);
+
 	$effect(() => {
-		if (!project && !local.projects.some((p) => p.id === pid)) {
+		if (project) {
+			untrack(() => void local.setCurrent(pid));
+			return;
+		}
+		if (!awaitingSync && !local.projects.some((p) => p.id === pid)) {
 			const next = local.projects[0];
 			void goto(next ? app(`/p/${next.id}`) : app(), { replace: true });
 		}
@@ -207,4 +213,6 @@
 	</div>
 
 	<Sheets {local} />
+{:else if awaitingSync}
+	<p class="text-body-large p-4 text-on-surface-variant" aria-busy="true">Opening…</p>
 {/if}
