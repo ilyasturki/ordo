@@ -74,8 +74,9 @@ export const test = base.extend<Fixtures & Options>({
 			page.on('pageerror', (error) => errors.push(error.message));
 			page.on('requestfailed', (request) => {
 				const failure = request.failure()?.errorText ?? '';
-				// A page leaving drops its live stream, and a round it was sending.
-				if (request.url().includes('/api/') && (request.url().endsWith('/api/events') || /ABORTED|cancelled/i.test(failure))) return;
+				// A page leaving drops its live stream and cuts what it was still sending or loading.
+				const own = request.url().includes('/api/') || request.url().startsWith(new URL(page.url()).origin);
+				if (request.url().endsWith('/api/events') || (own && /ABORTED|cancelled/i.test(failure))) return;
 				errors.push(`${request.url()}: ${failure}`);
 			});
 			await use();
