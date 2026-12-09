@@ -103,6 +103,24 @@ test('an edit made offline reaches the server once back online', async ({ page, 
 	await expect.poll(() => shellStatus(them), { timeout: 10_000 }).toBe('in_progress');
 });
 
+test('a round asked for as the page leaves waits for the next page', async ({ page, app, build, served }) => {
+	served.add(ferry);
+	await signInWithPassphrase(page, app, build, served);
+	await row(page, 'Shell completions').getByRole('button', { name: 'Todo, change status' }).click();
+	// Back online is a round asked for; it comes while the reload's page is still on its way.
+	await page.evaluate(() => addEventListener('beforeunload', () => setTimeout(() => dispatchEvent(new Event('online')), 50)));
+	await page.route(
+		(url) => !url.pathname.startsWith('/api/'),
+		async (route) => {
+			if (route.request().isNavigationRequest()) await new Promise((r) => setTimeout(r, 500));
+			await route.continue();
+		}
+	);
+	await page.reload();
+	await expect(row(page, 'Shell completions').getByRole('button', { name: 'In Progress, change status' })).toBeVisible();
+	await expect.poll(async () => shellStatus(await other(served)), { timeout: 10_000 }).toBe('in_progress');
+});
+
 test('a change from another client shows up live', async ({ page, app, build, served }) => {
 	served.add(ferry);
 	await signInWithPassphrase(page, app, build, served);

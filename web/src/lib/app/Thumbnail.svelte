@@ -17,7 +17,7 @@
 			looked = true;
 			return;
 		}
-		void local.imageURL(file).then((u) => {
+		void local.imageURL(file).catch(() => undefined).then((u) => {
 			url = u;
 			looked = true;
 		});

@@ -55,6 +55,17 @@ const transfer = 120_000;
 // ordo serve pings the live stream every 25 seconds: one silent for longer is dead.
 const silentFor = 60_000;
 
+// WebKit refuses a request started once the page is leaving, and logs it as a failed access control check.
+let leaving = false;
+if (typeof window !== 'undefined') {
+	addEventListener('beforeunload', () => {
+		leaving = true;
+		// A leave that doesn't happen, such as a download, lets requests go again.
+		setTimeout(() => (leaving = false), 1000);
+	});
+	addEventListener('pageshow', () => (leaving = false));
+}
+
 export class Api {
 	readonly #session: Session;
 
@@ -63,7 +74,7 @@ export class Api {
 	}
 
 	async #fetch(path: string, init: RequestInit = {}, wait = timeout): Promise<Response> {
-		if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Offline("Can't reach ordo serve");
+		if (leaving || (typeof navigator !== 'undefined' && navigator.onLine === false)) throw new Offline("Can't reach ordo serve");
 		const s = this.#session;
 		const headers = new Headers(init.headers);
 		if (!s.cookie && s.token !== '') headers.set('Authorization', `Bearer ${s.token}`);
