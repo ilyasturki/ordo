@@ -9,6 +9,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the app, the end of a long description stays where it is when the keyboard goes down, by Back or by the keyboard's own button, instead of sliding down half a line
 - In the app, when the keyboard goes down, the field you were typing in lets go of its cursor and keeps what you typed: a title or a description is saved, and a subtask or a note you were writing is added. A tap in the field puts the cursor there and brings the keyboard back
 - In the TUI, a cut or a delete counts every row it takes, notes, separators and the rows under them included, as `Cut: 1 row` or `Delete 6 rows?`, and a status change counts its tasks: `Set 3 tasks to Completed`
+- On the web, deleting a project or a category says `1 category` and `1 task` in the singular, and leaves out a count of 0
 
 ## [0.16.1] - 2026-12-09
 

@@ -3,7 +3,7 @@
 	import type { Answer, Op } from '#lib/core/types.ts';
 	import type { Local } from '#lib/local.svelte.ts';
 	import { addedLineShows, lineAfter } from '#lib/model/board.ts';
-	import { category as findCategory, deletedWith, find, groupKey, hasVersion, isLine, projectGroups } from '#lib/model/project.ts';
+	import { category as findCategory, deletedWith, find, groupKey, hasVersion, projectDeletedWith, projectGroups } from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import AddSheet from './AddSheet.svelte';
@@ -259,9 +259,8 @@
 {:else if sheet?.kind === 'deleteProject' && local.project(sheet.pid)}
 	{@const p = local.project(sheet.pid)!}
 	{@const pid = sheet.pid}
-	{@const n = p.categories.reduce((n, c) => n + c.tasks.filter((t) => !isLine(t)).length, 0)}
 	<Dialog open title={`Delete project “${p.name}”?`} onclose={close}>
-		Its {p.categories.length} categories and {n} tasks go too. This can't be undone.
+		{projectDeletedWith(p)} This can't be undone.
 		{#snippet actions()}
 			<TextButton onclick={close}>Cancel</TextButton>
 			<TextButton

@@ -3,7 +3,7 @@ import type { Category, Project, Status, Task } from '#lib/core/types.ts';
 import { addedLineShows, lineAfter, lines, rowAt, search, shownRows, stops, target, unshown, type Header, type Line } from './board';
 import { fields, join, preview, refs } from './description';
 import { active, categoryVisible, fromFile, hasValues, noFilter, pruned, toFile, type Filter } from './filter';
-import { hasVersion, nextTag, priorityLabel, priorities, rankProjects, gatherGroups } from './project';
+import { deletedWith, hasVersion, nextTag, projectDeletedWith, priorityLabel, priorities, rankProjects, gatherGroups } from './project';
 
 function task(id: string, o: { status?: Status; parent?: string; priority?: string; tag?: string; kind?: Task['kind']; title?: string; description?: string } = {}): Task {
 	return {
@@ -373,6 +373,20 @@ describe('project', () => {
 		const p = (id: string, group?: string): Project => ({ id, name: id, group, created_at: '', updated_at: '', categories: [] });
 		const gathered = gatherGroups([p('a', 'Perso'), p('o'), p('b', 'Work'), p('c', 'Work'), p('d', 'perso '), p('e', 'Work')]);
 		expect(gathered.map((x) => x.id)).toEqual(['a', 'd', 'b', 'c', 'e', 'o']);
+	});
+});
+
+describe('deleted with', () => {
+	it('counts with a real plural and leaves out what is not there', () => {
+		const note = task('n', { kind: 'note' });
+		expect(deletedWith(cat('a', 'A'))).toBe('');
+		expect(deletedWith(cat('a', 'A', [task('t'), note]))).toBe('Its 1 task goes too.');
+		expect(deletedWith(cat('a', 'A', [task('t'), task('u')]))).toBe('Its 2 tasks go too.');
+		expect(projectDeletedWith(project([]))).toBe('');
+		expect(projectDeletedWith(project([cat('a', 'A')]))).toBe('Its 1 category goes too.');
+		expect(projectDeletedWith(project([cat('a', 'A'), cat('b', 'B')]))).toBe('Its 2 categories go too.');
+		expect(projectDeletedWith(project([cat('a', 'A', [task('t')])]))).toBe('Its 1 category and 1 task go too.');
+		expect(projectDeletedWith(project([cat('a', 'A', [task('t'), note]), cat('b', 'B', [task('u')])]))).toBe('Its 2 categories and 2 tasks go too.');
 	});
 });
 

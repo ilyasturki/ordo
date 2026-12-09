@@ -135,8 +135,23 @@ export function projectGroups(projects: Project[]): string[] {
 	return [...seen.values()];
 }
 
+function taskCount(cat: Category): number {
+	return cat.tasks.filter((t) => !isLine(t)).length;
+}
+
+function goesToo(...counts: [number, string, string][]): string {
+	const parts = counts.filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+	if (parts.length === 0) return '';
+	const single = parts.length === 1 && counts.find(([n]) => n > 0)![0] === 1;
+	return `Its ${parts.join(' and ')} ${single ? 'goes' : 'go'} too.`;
+}
+
 /** What deleting a category takes with it, in the TUI's words. */
 export function deletedWith(cat: Category): string {
-	const n = cat.tasks.filter((t) => !isLine(t)).length;
-	return `Its ${n === 1 ? '1 task' : `${n} tasks`} go too.`;
+	return goesToo([taskCount(cat), 'task', 'tasks']);
+}
+
+export function projectDeletedWith(p: Project): string {
+	const tasks = p.categories.reduce((n, c) => n + taskCount(c), 0);
+	return goesToo([p.categories.length, 'category', 'categories'], [tasks, 'task', 'tasks']);
 }

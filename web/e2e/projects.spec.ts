@@ -47,7 +47,7 @@ test('a project is created, renamed, grouped and deleted in the browser', async 
 	await page.getByRole('button', { name: 'More options' }).click();
 	await page.getByRole('menuitem', { name: 'Delete project' }).click();
 	const confirm = page.getByRole('dialog', { name: 'Delete project “Allotment”?' });
-	await expect(confirm).toContainText('Its 2 categories and 0 tasks go too.');
+	await expect(confirm).toContainText('Its 2 categories go too.');
 	await confirm.getByRole('button', { name: 'Delete' }).click();
 	await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
 	await expect(page).toHaveURL(app());
