@@ -13,6 +13,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,7 +76,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
@@ -120,6 +124,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -192,6 +199,8 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
     var detailsBase by rememberSaveable(tid) { mutableStateOf(fields.first) }
     var descBase by rememberSaveable(tid) { mutableStateOf(task.description) }
     var editingDetails by remember { mutableStateOf(false) }
+    // Off once the user scrolls the page by hand, on again as they type or move the cursor.
+    var followCursor by rememberSaveable(tid) { mutableStateOf(true) }
     var editing by rememberSaveable(tid) { mutableStateOf("") }
     var menu by remember { mutableStateOf("") }
     val scroll = rememberScrollState()
@@ -430,10 +439,27 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
             val width = fieldWidth - 2 * padTop.toInt()
             if (width <= 0) null else measurer.measure(details.text, bodyStyle, constraints = Constraints(maxWidth = width))
         }
+        val laidOut by rememberUpdatedState(layout)
+        // Where the user reads away from the cursor: the description's line at the screen's top, by its offset, and how far into it; -1 off the description.
+        var readingAt by rememberSaveable(tid) { mutableIntStateOf(-1) }
+        var readingInto by rememberSaveable(tid) { mutableFloatStateOf(0f) }
+        LaunchedEffect(Unit) {
+            snapshotFlow { Triple(scroll.value, laidOut, followCursor) }.collect { (y, l, follow) ->
+                if (follow || l == null) return@collect
+                val at = y - anchor.top
+                if (at < 0 || at >= l.size.height) {
+                    readingAt = -1
+                    return@collect
+                }
+                val line = l.getLineForVerticalPosition(at)
+                readingAt = l.getLineStart(line)
+                readingInto = at - l.getLineTop(line)
+            }
+        }
         // The cursor's line, with a line's room around it: the field is taller than the screen when the text is long.
         suspend fun showCursor() {
-            val l = layout ?: return
-            if (!editingDetails) return
+            val l = laidOut ?: return
+            if (!editingDetails || !followCursor) return
             val r = l.getCursorRect(details.selection.end.coerceAtMost(l.layoutInput.text.length))
             val room = r.height
             cursor.bringIntoView(Rect(0f, r.top + padTop - room, r.right, r.bottom + padTop + room))
@@ -447,11 +473,24 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
         LaunchedEffect(Unit) {
             snapshotFlow { ime.getBottom(density) }.debounce(150).collect { showCursor() }
         }
+        LaunchedEffect(scroll) {
+            scroll.interactionSource.interactions.collect { if (it is DragInteraction.Start) followCursor = false }
+        }
         LaunchedEffect(Unit) {
+            val px = scroll.value
+            val at = readingAt
+            val into = readingInto
             when (editing) {
                 "title" -> titleFocus.requestFocus()
                 "details" -> detailsFocus.requestFocus()
+                else -> return@LaunchedEffect
             }
+            if (followCursor) return@LaunchedEffect
+            // The field brings its own cursor into view as it takes the focus back: the lines being read go back over it.
+            val l = snapshotFlow { laidOut }.filterNotNull().first()
+            withFrameNanos {}
+            val y = if (at < 0) px else (anchor.top + l.getLineTop(l.getLineForOffset(at.coerceAtMost(l.layoutInput.text.length))) + into).roundToInt()
+            scroll.scrollTo(y)
         }
         // A description replaced from elsewhere keeps what was under the eye in place.
         LaunchedEffect(layout) {
@@ -469,7 +508,10 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
             if (ancestors.isNotEmpty()) Breadcrumb(ancestors) { open(TaskKey(pid, it)) }
             TextField(
                 title,
-                { title = it.copy(text = it.text.replace("\n", " ")) },
+                {
+                    if (it.text != title.text || it.selection != title.selection) followCursor = true
+                    title = it.copy(text = it.text.replace("\n", " "))
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(titleFocus)
@@ -491,7 +533,10 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
             if (!task.separator) {
                 TextField(
                     details,
-                    { details = it },
+                    {
+                        if (it.text != details.text || it.selection != details.selection) followCursor = true
+                        details = it
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .bringIntoViewRequester(cursor)
