@@ -53,7 +53,7 @@ func TestCutPaste_RangeKeepsIDsAndEdits(t *testing.T) {
 	require.Equal(t, []string{"t4", "t5", "t1", "t2"}, taskIDs(m.project.Categories[1]))
 	assert.Equal(t, domain.StatusCompleted, m.project.Categories[1].Tasks[3].Status,
 		"the status cycled after the cut travels with the row")
-	assert.Equal(t, "Moved 2 task(s)", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Moved 2 rows", m.ui.Screen.StatusMsg)
 }
 
 func TestCutPaste_UndoAndRedoRestoreExactly(t *testing.T) {
@@ -345,4 +345,30 @@ func taskTitles(cat domain.Category) []string {
 		out[i] = t.Title
 	}
 	return out
+}
+
+func TestCutPaste_CountsEveryRowMoved(t *testing.T) {
+	m := newTestModel(t, domain.Project{
+		ID:   "p1",
+		Name: "P",
+		Categories: []domain.Category{
+			{ID: "c1", Name: "Cat A", Tasks: []domain.Task{
+				{ID: "n1", Kind: domain.KindNote, Title: "Workout"},
+				{ID: "t1", ParentID: "n1", Title: "Rest timer", Status: domain.StatusTodo},
+				{ID: "n2", ParentID: "t1", Kind: domain.KindNote, Title: "Ask Sam"},
+				{ID: "t2", Title: "Sets", Status: domain.StatusTodo},
+			}},
+			{ID: "c2", Name: "Cat B", Tasks: []domain.Task{{ID: "t3", Title: "Gamma", Status: domain.StatusTodo}}},
+		},
+	})
+	require.True(t, m.selectRow("n1"))
+	m.enterVisualMode()
+	m.visualMoveCursor(3)
+	m.visualCut()
+
+	require.True(t, m.selectTaskIdx(1, 0))
+	m.pasteInternal()
+
+	require.Equal(t, []string{"t3", "n1", "t1", "n2", "t2"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, "Moved 4 rows", m.ui.Screen.StatusMsg)
 }

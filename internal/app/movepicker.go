@@ -76,7 +76,7 @@ func (m *model) openMovePicker(ids []string) {
 	}
 	title := "Move to"
 	if rows := m.movedRows(ids); len(rows) > 1 {
-		title = "Move " + rowsLabel(rows) + " to"
+		title = "Move " + rowCount(len(rows)) + " to"
 	}
 	m.ui.MovePicker = MovePickerState{
 		all:      targets,

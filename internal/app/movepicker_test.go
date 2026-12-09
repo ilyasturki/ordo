@@ -77,7 +77,7 @@ func TestMovePickerListsEveryOtherCategory(t *testing.T) {
 	require.True(t, m.ui.Modes.IsMovePicker())
 	assert.Equal(t, []string{"v0.10.0", "v0.9.1", "ui", "v0.9.0", "MARKETING + SEO"}, targetLabels(m), "every category but the source, in project order")
 	assert.Equal(t, "v10", selectedTarget(m), "the category right after the source")
-	assert.Equal(t, "Move 2 task(s) to", m.ui.MovePicker.title, "a parent brings its subtask")
+	assert.Equal(t, "Move 2 rows to", m.ui.MovePicker.title, "a parent brings its subtask")
 }
 
 func TestMovePickerFromTheLastCategoryPreselectsTheOneBefore(t *testing.T) {
@@ -102,7 +102,7 @@ func TestMoveKeepsIDsLeavesTheCursorAndUndoesInOneStep(t *testing.T) {
 	assert.Equal(t, "n1", m.project.Categories[2].Tasks[2].ParentID, "the subtask keeps its parent")
 	pos, _ := m.selectedPosition()
 	assert.Equal(t, "n2", pos.ID, "the cursor stays in the source for the next triage")
-	assert.Equal(t, "Moved 2 task(s) to v0.9.1", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Moved 2 rows to v0.9.1", m.ui.Screen.StatusMsg)
 
 	m.undo()
 	assert.Equal(t, []string{"n1", "n1a", "n2", "n3"}, taskIDs(m.project.Categories[0]))

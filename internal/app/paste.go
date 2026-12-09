@@ -171,7 +171,11 @@ func pastedRowsStatus(rows []domain.Task, moved bool) string {
 	if moved {
 		verb = "Moved "
 	}
-	return verb + rowsLabel(rows)
+	return verb + rowCount(len(rows))
+}
+
+func rowCount(n int) string {
+	return fmt.Sprintf("%d %s", n, plural(n, "row", "rows"))
 }
 
 func (m *model) categoryDestination() (index int, ok bool) {

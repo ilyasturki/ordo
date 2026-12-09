@@ -8,6 +8,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 - `ordo category move --up=N` and `--down=N` past the end stop at the first or last place instead of failing, and a negative count is refused
 - `ordo export -f json` stamps the schema a save would write, so an older ordo refuses a file whose rows it would flatten
+- A paste or a move counts every row it moved, notes, separators and the rows under them included: `Moved 6 rows from Alpha`
 
 ## [0.16.0] - 2026-12-07
 

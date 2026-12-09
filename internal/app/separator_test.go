@@ -318,8 +318,7 @@ func TestVisualCutPaste_PreservesSeparator(t *testing.T) {
 	assert.True(t, got[2].IsSeparator(), "pasted separator keeps its Kind")
 	assert.Equal(t, "mid", got[2].Title)
 	assert.Equal(t, "Beta", got[3].Title)
-	// Move message counts the two real tasks, not the separator.
-	assert.Equal(t, "Moved 2 task(s)", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Moved 3 rows", m.ui.Screen.StatusMsg)
 }
 
 func TestVisualMoveDown_CarriesInteriorSeparator(t *testing.T) {

@@ -54,7 +54,7 @@ func TestCutInOneProjectPastesIntoAnother(t *testing.T) {
 	require.True(t, m.selectRow("t2"))
 	hit(m, "p")
 
-	assert.Equal(t, "Moved 2 task(s) from Alpha", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Moved 2 rows from Alpha", m.ui.Screen.StatusMsg)
 	assert.Equal(t, []string{"t2"}, taskIDs(onDisk(t, store, alpha.ID).Categories[0]), "the rows left Alpha's file")
 	got := m.project.Categories[0].Tasks
 	require.Len(t, got, 3)
