@@ -137,20 +137,20 @@ func TestVisualFold_DeleteTakesTheFoldedRows(t *testing.T) {
 	send(t, m, key("d"))
 
 	assert.Equal(t, []string{"t2", "b1", "bs", "b2"}, m.ui.ConfirmDelete.TaskIDs)
-	assert.Contains(t, m.confirmDeleteView(), "Delete 3 task(s)?", "the folded separator isn't counted as a task")
+	assert.Contains(t, m.confirmDeleteView(), "Delete 4 rows?", "the folded rows count")
 
 	send(t, m, key("y"))
-	assert.Equal(t, "Deleted 3 task(s)", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Deleted 4 rows", m.ui.Screen.StatusMsg)
 	assert.Equal(t, []string{"t1"}, taskIDs(m.project.Categories[0]))
 	assert.Empty(t, m.project.Categories[1].Tasks)
 }
 
-func TestVisualDelete_PromptCountsSeparatorsApart(t *testing.T) {
+func TestVisualDelete_PromptCountsASeparatorAsARow(t *testing.T) {
 	m := newTestModel(t, separatorProject())
 	require.True(t, m.selectSeparator(0, 1))
 	send(t, m, key("v"))
 	send(t, m, key("d"))
-	assert.Contains(t, m.confirmDeleteView(), "Delete 1 separator(s)?")
+	assert.Contains(t, m.confirmDeleteView(), "Delete 1 row?")
 }
 
 func TestVisualFold_MoveTakesTheFoldedRows(t *testing.T) {
@@ -171,7 +171,7 @@ func TestVisualFold_PerRowEditsSkipTheFoldedRows(t *testing.T) {
 
 	assert.Equal(t, domain.StatusInProgress, m.project.Categories[0].Tasks[1].Status)
 	assert.Equal(t, domain.StatusTodo, m.project.Categories[1].Tasks[0].Status, "B1 stays as it was")
-	assert.Equal(t, "Set 1 task(s) to In Progress", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Set 1 task to In Progress", m.ui.Screen.StatusMsg)
 }
 
 func TestVisualFold_ShiftAndNestRefuse(t *testing.T) {

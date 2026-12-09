@@ -1,0 +1,55 @@
+Cut and delete count every row they take, the rows under a task too, as
+"1 row" or "N rows"; a status change counts only its tasks, with a real plural.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys v space
+status "Set 1 task to In Progress"
+keys esc v j space
+status "Set 2 tasks to Completed"
+keys esc k v x
+status "Cut: 1 row, p moves it here, esc cancels"
+keys esc j j j j v j x
+status "Cut: 3 rows, p moves them here, esc cancels"
+keys esc v k d
+frame confirm rows
+keys y
+status "Deleted 3 rows"
+keys G k v k d
+frame confirm categories
+keys y
+status "Deleted 2 categories"
+-- frame confirm rows --
+  ■ Board
+
+  ▼ Inbox [/]
+    [x] Alpha
+    [x] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+>    -  A note
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Delete 3 rows?                                                          │
+  │                                                                          │
+  │    Delete                                                                │
+  │    Cancel                                                                │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+    [x] Golf
+-- frame confirm categories --
+  ■ Board
+
+  ▼ Inbox [x]
+    [x] Alpha
+    [x] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+
+> ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Delete 2 categories and 3 rows?                                         │
+  │                                                                          │
+  │    Delete                                                                │
+  │    Cancel                                                                │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯

@@ -211,7 +211,7 @@ func TestVisualDeleteTakesSubtasks(t *testing.T) {
 	selectRow(t, m, selection.FocusTask, "timer")
 	m.enterVisualMode()
 	m.visualDelete()
-	assert.Contains(t, m.confirmDeleteView(), "1 task(s) and the 2 under them")
+	assert.Contains(t, m.confirmDeleteView(), "Delete 3 rows?")
 	m.confirmDeleteVisualRange()
 	assert.Equal(t, []string{"sets"}, shapeOf(catByID(t, m, "ui")))
 }
@@ -326,11 +326,11 @@ func TestVisualCutCountsTheRowsItCarries(t *testing.T) {
 	selectRow(t, m, selection.FocusTask, "timer")
 	m.enterVisualMode()
 	m.visualCut()
-	assert.Contains(t, m.ui.Screen.StatusMsg, "Cut: 3 task(s)")
+	assert.Contains(t, m.ui.Screen.StatusMsg, "Cut: 3 rows")
 
 	m = newDeepModel(t)
 	selectRow(t, m, selection.FocusTask, "epic")
 	m.enterVisualMode()
 	m.visualCut()
-	assert.Contains(t, m.ui.Screen.StatusMsg, "Cut: 4 task(s)", "the rows two levels down count")
+	assert.Contains(t, m.ui.Screen.StatusMsg, "Cut: 4 rows", "the rows two levels down count")
 }

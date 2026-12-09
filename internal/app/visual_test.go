@@ -703,7 +703,7 @@ func TestVisualCut_DedupesTaskWithItsDescription(t *testing.T) {
 
 	assert.Equal(t, []string{"t1"}, m.ui.Clipboard.TaskIDs)
 	assert.Len(t, m.ui.Clipboard.Tasks, 1)
-	assert.Contains(t, m.ui.Screen.StatusMsg, "1 task(s)")
+	assert.Contains(t, m.ui.Screen.StatusMsg, "Cut: 1 row,")
 }
 
 func TestVisualCycleTag_AppliesOncePerTask(t *testing.T) {

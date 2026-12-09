@@ -256,7 +256,7 @@ func TestVisualCut_WritesWhatVisualYWould(t *testing.T) {
 
 	assert.Equal(t, want, m.ui.Clipboard.Text)
 	assert.True(t, m.ui.Clipboard.IsCut)
-	assert.Equal(t, "Cut: 2 task(s), p moves them here, esc cancels", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Cut: 2 rows, p moves them here, esc cancels", m.ui.Screen.StatusMsg)
 }
 
 func TestCut_ShortcutBarSaysHowToFinish(t *testing.T) {

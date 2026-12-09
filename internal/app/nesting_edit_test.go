@@ -355,7 +355,7 @@ func TestDeleteHandlesChildren(t *testing.T) {
 		m := newNestedModel(t)
 		selectRow(t, m, selection.FocusCategory, "ui")
 		m.deleteSelected()
-		assert.Contains(t, m.confirmDeleteView(), `Delete category "ui" and 4 tasks?`)
+		assert.Contains(t, m.confirmDeleteView(), `Delete category "ui" and 4 rows?`)
 		assert.NotContains(t, m.confirmDeleteView(), "Keep")
 		m = press(m, "s")
 		assert.True(t, m.ui.Modes.IsConfirmDelete())

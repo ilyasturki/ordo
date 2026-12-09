@@ -264,7 +264,7 @@ func TestVisualCounts_NameEachKind(t *testing.T) {
 	assert.Equal(t, "-- VISUAL -- 2 tasks, 1 separator selected", m.statusText())
 
 	m.visualCut()
-	assert.Equal(t, "Cut: 2 task(s), p moves them here, esc cancels", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Cut: 3 rows, p moves them here, esc cancels", m.ui.Screen.StatusMsg)
 }
 
 func TestVisualDelete_RemovesInteriorSeparator(t *testing.T) {
@@ -279,8 +279,7 @@ func TestVisualDelete_RemovesInteriorSeparator(t *testing.T) {
 
 	m.confirmDeleteVisualRange()
 	assert.Empty(t, m.project.Categories[0].Tasks, "block including the separator is gone")
-	// The message counts the two real tasks, not the swept-in separator.
-	assert.Equal(t, "Deleted 2 task(s)", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Deleted 3 rows", m.ui.Screen.StatusMsg)
 }
 
 func TestVisualCutPaste_PreservesSeparator(t *testing.T) {

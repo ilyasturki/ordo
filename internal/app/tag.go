@@ -137,7 +137,7 @@ func (m *model) finishTagEdit() {
 	m.selectTaskByID(s.taskIDs[0])
 	m.ensureVisible()
 	if len(ids) > 1 {
-		m.ui.Screen.StatusMsg = fmt.Sprintf("Tagged %d %s(s)", changed, rowsNoun(m.project, ids))
+		m.ui.Screen.StatusMsg = fmt.Sprintf("Tagged %d %s", changed, nounCount(changed, rowsNoun(m.project, ids)))
 	}
 }
 
@@ -273,7 +273,7 @@ func (m *model) visualPasteTag() {
 	}
 	m.storeTaskUpdate()
 	m.holdFilteredOut(ids)
-	m.ui.Screen.StatusMsg = fmt.Sprintf("Pasted tag onto %d %s(s)", changed, rowsNoun(m.project, ids))
+	m.ui.Screen.StatusMsg = fmt.Sprintf("Pasted tag onto %d %s", changed, nounCount(changed, rowsNoun(m.project, ids)))
 }
 
 // tagClipDescription is a short human label for a copied tag, e.g. "Cyan" or
@@ -308,6 +308,10 @@ func (m *model) visualCycleTag() {
 // taggable is a task, a separator or a note: FocusSeparator covers both lines.
 func taggable(kind selection.FocusKind) bool {
 	return kind == selection.FocusTask || kind == selection.FocusSeparator
+}
+
+func nounCount(n int, noun string) string {
+	return plural(n, noun, noun+"s")
 }
 
 // rowsNoun names a batch by its kind, "row" for a mix.

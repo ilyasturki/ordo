@@ -7,7 +7,7 @@ frame selected
 keys d
 frame confirm
 keys y
-status "Deleted 2 task(s)"
+status "Deleted 3 rows"
 frame deleted
 saved deleted
 keys u
@@ -48,7 +48,7 @@ J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
      -  A note
   ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
-  │  Delete 2 task(s)?                                                       │
+  │  Delete 3 rows?                                                          │
   │                                                                          │
   │    Delete                                                                │
   │    Cancel                                                                │
@@ -56,7 +56,7 @@ J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
   ╰──────────────────────────────────────────────────────────────────────────╯
     [x] Golf
 -- frame deleted --
-  ■ Board                                                      Deleted 2 task(s)
+  ■ Board                                                         Deleted 3 rows
 
   ▼ Inbox [/]
     [ ] Alpha

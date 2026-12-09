@@ -70,36 +70,6 @@ func countRealTasks(positions []selection.Position) int {
 	return n
 }
 
-// rowCountLabel phrases a mixed task/separator/note batch for a status message.
-// It counts real tasks, only falling back to the other rows when the batch held
-// none, so a separator caught in a range never inflates "N task(s)".
-func rowCountLabel(realTasks, separators, notes int) string {
-	switch {
-	case realTasks > 0 || separators+notes == 0:
-		return fmt.Sprintf("%d task(s)", realTasks)
-	case notes == 0:
-		return fmt.Sprintf("%d separator(s)", separators)
-	case separators == 0:
-		return fmt.Sprintf("%d note(s)", notes)
-	}
-	return fmt.Sprintf("%d row(s)", separators+notes)
-}
-
-func rowsLabel(rows []domain.Task) string {
-	tasks, seps, notes := 0, 0, 0
-	for _, t := range rows {
-		switch {
-		case t.IsSeparator():
-			seps++
-		case t.IsNote():
-			notes++
-		default:
-			tasks++
-		}
-	}
-	return rowCountLabel(tasks, seps, notes)
-}
-
 // inVisualDomain reports whether row p belongs to the visual selection's
 // domain. In a task-level selection a folded category header joins it, like a
 // closed fold in vim, and stands for the rows foldedCategoryRows lists.
@@ -546,7 +516,7 @@ func (m *model) visualCycleStatus(reverse bool) {
 	}
 	m.storeTaskUpdate()
 	m.holdFilteredOut(ids)
-	m.ui.Screen.StatusMsg = fmt.Sprintf("Set %d task(s) to %s", changed, formatStatusLabel(next))
+	m.ui.Screen.StatusMsg = fmt.Sprintf("Set %d %s to %s", changed, plural(changed, "task", "tasks"), formatStatusLabel(next))
 }
 
 func (m *model) visualDelete() {
@@ -621,7 +591,7 @@ func (m *model) confirmDeleteVisualRange() {
 	if len(catIDs) > 0 {
 		m.ui.Screen.StatusMsg = fmt.Sprintf("Deleted %d categor%s", deletedCats, plural(deletedCats, "y", "ies"))
 	} else {
-		m.ui.Screen.StatusMsg = "Deleted " + rowsLabel(rows)
+		m.ui.Screen.StatusMsg = "Deleted " + rowCount(len(rows))
 	}
 }
 
@@ -704,14 +674,13 @@ func (m *model) visualCut() tea.Cmd {
 	}
 	text := m.visualMarkdownText(raw, false)
 	m.stashVisualClipboard(selPositions, true, text)
-	var what string
+	n := len(m.ui.Clipboard.Tasks)
+	what := rowCount(n)
 	if m.ui.Visual.Kind == selection.FocusCategory {
-		n := len(m.ui.Clipboard.Categories)
+		n = len(m.ui.Clipboard.Categories)
 		what = fmt.Sprintf("%d categor%s", n, plural(n, "y", "ies"))
-	} else {
-		what = rowsLabel(m.ui.Clipboard.Tasks)
 	}
-	status := "Cut: " + what + ", p moves them here, esc cancels"
+	status := "Cut: " + what + ", p moves " + plural(n, "it", "them") + " here, esc cancels"
 	m.ui.Screen.StatusMsg = status
 	m.exitVisualMode()
 	return m.writeClipboard(clipboardResultMsg{text: text, status: status})

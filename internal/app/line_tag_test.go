@@ -102,7 +102,7 @@ func TestTagBatchNamesLinesByKind(t *testing.T) {
 	m.handleTagEditKey(keyPress("space"))
 	m.ui.TagEdit.colorIdx = tagColorIndex(domain.TagCyan)
 	m.handleTagEditKey(keyPress("enter"))
-	assert.Equal(t, "Tagged 4 row(s)", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Tagged 4 rows", m.ui.Screen.StatusMsg)
 	assert.Equal(t, "separator", rowsNoun(m.project, []string{"s1"}))
 	assert.Equal(t, "note", rowsNoun(m.project, []string{"n1"}))
 	assert.Equal(t, "task", rowsNoun(m.project, []string{"t1", "t2"}))

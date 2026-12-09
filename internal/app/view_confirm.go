@@ -67,7 +67,7 @@ func (m model) confirmDeleteSelectionTitle() (title, keep string) {
 		return fmt.Sprintf("Delete task %q?", truncateText(task.Title, 30)), ""
 	}
 	cat := m.project.Categories[position.CategoryIndex]
-	return fmt.Sprintf("Delete category %q and %d tasks?", truncateText(cat.Name, 30), cat.TaskCount()), ""
+	return fmt.Sprintf("Delete category %q%s?", truncateText(cat.Name, 30), andRows(len(cat.Tasks))), ""
 }
 
 func (m model) confirmDeleteVisualRangeTitle() string {
@@ -77,39 +77,25 @@ func (m model) confirmDeleteVisualRangeTitle() string {
 		for _, id := range m.ui.ConfirmDelete.CategoryIDs {
 			drop[id] = true
 		}
-		cats, tasks := 0, 0
+		cats, rows := 0, 0
 		for _, c := range m.project.Categories {
 			if drop[c.ID] {
 				cats++
-				tasks += c.TaskCount()
+				rows += len(c.Tasks)
 			}
 		}
-		message = fmt.Sprintf("Delete %d categor%s and %d task(s)?", cats, plural(cats, "y", "ies"), tasks)
+		message = fmt.Sprintf("Delete %d categor%s%s?", cats, plural(cats, "y", "ies"), andRows(rows))
 	} else {
-		drop := make(map[string]bool)
-		for _, id := range m.ui.ConfirmDelete.TaskIDs {
-			drop[id] = true
-		}
-		tasks, subtasks, separators, notes := 0, 0, 0, 0
-		for _, id := range m.ui.ConfirmDelete.TaskIDs {
-			t := m.taskByID(id)
-			switch {
-			case t != nil && t.IsSeparator():
-				separators++
-			case t != nil && t.IsNote():
-				notes++
-			case t != nil && drop[t.ParentID]:
-				subtasks++
-			default:
-				tasks++
-			}
-		}
-		message = "Delete " + rowCountLabel(tasks, separators, notes) + "?"
-		if subtasks > 0 {
-			message = fmt.Sprintf("Delete %d task(s) and the %d under them?", tasks, subtasks)
-		}
+		message = "Delete " + rowCount(len(m.ui.ConfirmDelete.TaskIDs)) + "?"
 	}
 	return message
+}
+
+func andRows(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return " and " + rowCount(n)
 }
 
 // mergeLines tell what merging the edited category into the one whose name it took does.
@@ -121,7 +107,7 @@ func (m model) mergeLines() []string {
 	target := truncateText(m.project.Categories[dst].Name, 30)
 	src := m.project.Categories[srcIdx]
 	srcName := truncateText(src.Name, 30)
-	moved := "Its " + rowsLabel(src.Tasks) + " move"
+	moved := "Its " + rowCount(len(src.Tasks)) + " move"
 	switch {
 	case m.ui.Edit.isAdding:
 		return []string{fmt.Sprintf("The new category is dropped and the cursor moves to %q.", target)}
