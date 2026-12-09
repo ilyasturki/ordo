@@ -14,6 +14,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,13 +69,16 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -171,6 +176,18 @@ private class DetailsAnchor {
         }
         scroll.scrollTo((top + y).toInt())
     }
+}
+
+// Swallows the field's own scroll requests, the whole field and its old cursor as it takes the focus: the page brings the cursor into view itself.
+private class IgnoreOwnScroll : Modifier.Node(), BringIntoViewModifierNode {
+    override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) {}
+}
+
+private object IgnoreOwnScrollElement : ModifierNodeElement<IgnoreOwnScroll>() {
+    override fun create() = IgnoreOwnScroll()
+    override fun update(node: IgnoreOwnScroll) {}
+    override fun hashCode() = 0
+    override fun equals(other: Any?) = other === this
 }
 
 // Lets go of the focus when the keyboard goes down under the field by Back or its own button, not as the window or the page goes.
@@ -504,6 +521,11 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
         LaunchedEffect(scroll) {
             scroll.interactionSource.interactions.collect { if (it is DragInteraction.Start) followCursor = false }
         }
+        // A tap in the description types there, even on the cursor's own spot: the page follows the cursor again.
+        val detailsTaps = remember { MutableInteractionSource() }
+        LaunchedEffect(detailsTaps) {
+            detailsTaps.interactions.collect { if (it is PressInteraction.Release) followCursor = true }
+        }
         LaunchedEffect(Unit) {
             val px = scroll.value
             val at = readingAt
@@ -580,6 +602,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                     modifier = Modifier
                         .fillMaxWidth()
                         .bringIntoViewRequester(cursor)
+                        .then(IgnoreOwnScrollElement)
                         .focusRequester(detailsFocus)
                         .letGoWithKeyboard()
                         .onGloballyPositioned {
@@ -598,6 +621,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                             if (details.text == detailsBase) adoptDetails() else scope.launch { saveDetails() }
                         },
                     placeholder = { Text("Add a description") },
+                    interactionSource = detailsTaps,
                     textStyle = bodyStyle,
                     colors = plainFieldColors(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

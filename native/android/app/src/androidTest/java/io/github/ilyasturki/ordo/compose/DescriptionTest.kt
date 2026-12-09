@@ -92,7 +92,10 @@ class DescriptionTest : AppFixture() {
     }.getOrNull()
 
     // The cursor's line between the top bar and the keyboard's top.
-    private fun cursorOnScreen(): Boolean = runCatching {
+    private fun cursorOnScreen(): Boolean = linesAboveKeyboard() != null
+
+    // How many lines lie between the cursor's line and the keyboard's top, the line on screen; null off it.
+    private fun linesAboveKeyboard(): Float? = runCatching {
         val node = compose.onNode(field).fetchSemanticsNode()
         val layouts = mutableListOf<TextLayoutResult>()
         node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
@@ -107,8 +110,8 @@ class DescriptionTest : AppFixture() {
             val ime = ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
             bottom = view.height - ime
         }
-        y - cursor.height >= bar - 1 && y <= bottom
-    }.getOrDefault(false)
+        if (y - cursor.height >= bar - 1 && y <= bottom) (bottom - y) / cursor.height else null
+    }.getOrNull()
 
     private fun lineEnd(line: Int) = "$long\n".indexOf("TEST line $line\n") + "TEST line $line".length
 
@@ -185,6 +188,29 @@ class DescriptionTest : AppFixture() {
         compose.onNode(field).performTouchInput { click(Offset(pad + l.getLineRight(line - 1) + 40f, pad + (l.getLineTop(line - 1) + l.getLineBottom(line - 1)) / 2 - hidden)) }
         compose.waitUntil(30_000) { keyboardIsUp() }
         assertBack(line)
+    }
+
+    // The page swiped by hand to its end.
+    private fun scrollToEnd() {
+        val page = compose.onNode(hasScrollAction() and hasAnyDescendant(field))
+        repeat(3) { page.performTouchInput { swipeUp(bottom - 20f, top + 20f, 300) } }
+        compose.waitForIdle()
+    }
+
+    // The line that far down the page's visible part.
+    private fun lineAt(share: Float): Int {
+        val page = compose.onNode(hasScrollAction() and hasAnyDescendant(field)).fetchSemanticsNode().boundsInRoot
+        val y = page.top + page.height * share - fieldTop() - with(compose.density) { 16.dp.toPx() }
+        return layout().getLineForVerticalPosition(y) + 1
+    }
+
+    // A line tapped where the keyboard comes up rises with it to just above it, the line typed on.
+    private fun tapUnderTheKeyboard(line: Int) {
+        tapLine(line)
+        compose.waitForIdle()
+        Thread.sleep(1_000)
+        val gap = linesAboveKeyboard()
+        assertTrue("line $line sits $gap lines above the keyboard", gap != null && gap < 3)
     }
 
     private fun leaveAndComeBack() {
@@ -265,6 +291,19 @@ class DescriptionTest : AppFixture() {
         dropKeyboard(byBack = false)
         assertLetGo(top)
         tapLine(80)
+    }
+
+    @Test
+    fun aLineTappedAtTheBottomRisesJustAboveTheKeyboard() {
+        typeLong(10)
+        dropKeyboard(byBack = true)
+        compose.waitUntil(30_000) { compose.onAllNodes(field and isNotFocused()).fetchSemanticsNodes().isNotEmpty() }
+        scrollToEnd()
+        tapUnderTheKeyboard(80)
+        dropKeyboard(byBack = false)
+        compose.waitUntil(30_000) { compose.onAllNodes(field and isNotFocused()).fetchSemanticsNodes().isNotEmpty() }
+        scrollToEnd()
+        tapUnderTheKeyboard(lineAt(0.8f))
     }
 
     @Test
