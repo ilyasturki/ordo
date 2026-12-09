@@ -212,6 +212,11 @@ func TestTaskMovePlacesAndNests(t *testing.T) {
 	if got, want := ui(), "Workout<|Fix sets<Workout|Rest timer<|Loose<Rest timer|Pick a default<Rest timer|Ask Sam<Rest timer"; got != want {
 		t.Fatalf("--top lands right after the block it left:\n got %s\nwant %s", got, want)
 	}
+	move("Workout", "--after", "Rest timer")
+	move("Fix sets", "--after", "Rest timer")
+	if got, want := ui(), "Rest timer<|Loose<Rest timer|Pick a default<Rest timer|Ask Sam<Rest timer|Fix sets<|Workout<"; got != want {
+		t.Fatalf("--after lands past its anchor's rows, above the sibling after them:\n got %s\nwant %s", got, want)
+	}
 }
 
 func TestTaskMoveRefuses(t *testing.T) {

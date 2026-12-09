@@ -167,3 +167,29 @@ func TestPlaceRowsDeletedOrIntoACategoryDeletedElsewhere(t *testing.T) {
 		t.Fatal("a refused place changed the project")
 	}
 }
+
+func TestPlaceRowsAfterARowWithRowsUnderIt(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		op   operations.Op
+		want []string
+	}{
+		{"above the anchor's next sibling, past its rows two levels down", place("a", "c1", "s"),
+			[]string{"b", "b>b1", "b>b2", "b2>b3", "a", "s", "c"}},
+		{"last under a parent whose last row has rows", operations.Op{Action: "task.place", IDs: []string{"c"}, Cat: "c1", Parent: "b"},
+			[]string{"a", "b", "b>b1", "b>b2", "b2>b3", "b>c", "s"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := placeBoardRows(t)
+			if _, err := operations.CreateTask(p, "c1", operations.TaskFields{Title: "b3", ID: "b3", ParentID: "b2"}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := operations.Apply(p, tc.op); err != nil {
+				t.Fatal(err)
+			}
+			if got := outline(p)["c1"]; !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("c1 = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
