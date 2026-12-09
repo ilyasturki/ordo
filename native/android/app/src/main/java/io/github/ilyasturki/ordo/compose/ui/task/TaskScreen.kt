@@ -67,10 +67,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -169,6 +171,32 @@ private class DetailsAnchor {
         }
         scroll.scrollTo((top + y).toInt())
     }
+}
+
+// Lets go of the focus when the keyboard goes down under the field by Back or its own button, not as the window or the page goes.
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Modifier.letGoWithKeyboard(): Modifier {
+    val focus = LocalFocusManager.current
+    val imeUp = WindowInsets.isImeVisible
+    val window = LocalWindowInfo.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var focused by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
+    LaunchedEffect(focused, imeUp) {
+        when {
+            !focused -> typing = false
+            imeUp -> typing = true
+            typing -> {
+                // A page brought back by a rotation sees the keyboard drop for a few frames and come back up.
+                delay(300)
+                if (!window.isWindowFocused || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
+                typing = false
+                focus.clearFocus()
+            }
+        }
+    }
+    return onFocusChanged { focused = it.isFocused }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, FlowPreview::class)
@@ -497,13 +525,24 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
             val l = layout ?: return@LaunchedEffect
             anchor.settle(l, scroll)
         }
+        val viewport = remember { intArrayOf(0) }
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(pad)
                 .consumeWindowInsets(pad)
                 .imePadding()
-                .verticalScroll(scroll),
+                .layout { m, c ->
+                    viewport[0] = c.maxHeight
+                    val p = m.measure(c)
+                    layout(p.width, p.height) { p.place(0, 0) }
+                }
+                .verticalScroll(scroll)
+                // Never shorter than where the page stands plus the screen: the keyboard going down leaves the lines in place.
+                .layout { m, c ->
+                    val p = m.measure(c)
+                    layout(p.width, maxOf(p.height, scroll.value + viewport[0])) { p.place(0, 0) }
+                },
         ) {
             if (ancestors.isNotEmpty()) Breadcrumb(ancestors) { open(TaskKey(pid, it)) }
             TextField(
@@ -515,6 +554,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(titleFocus)
+                    .letGoWithKeyboard()
                     .onFocusChanged {
                         val was = editingTitle
                         editingTitle = it.isFocused
@@ -541,6 +581,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                         .fillMaxWidth()
                         .bringIntoViewRequester(cursor)
                         .focusRequester(detailsFocus)
+                        .letGoWithKeyboard()
                         .onGloballyPositioned {
                             anchor.top = it.positionInParent().y + padTop
                             fieldWidth = it.size.width
@@ -716,7 +757,7 @@ private fun AddUnder(pid: String, hint: String, icon: @Composable () -> Unit, op
         BasicTextField(
             text,
             { text = it.replace("\n", " ") },
-            modifier = Modifier.weight(1f).padding(vertical = 12.dp).onFocusChanged { if (!it.isFocused) add(quiet = false) },
+            modifier = Modifier.weight(1f).padding(vertical = 12.dp).letGoWithKeyboard().onFocusChanged { if (!it.isFocused) add(quiet = false) },
             textStyle = style,
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             decorationBox = { field ->

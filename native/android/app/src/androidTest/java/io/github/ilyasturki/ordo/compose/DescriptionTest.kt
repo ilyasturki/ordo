@@ -3,17 +3,21 @@ package io.github.ilyasturki.ordo.compose
 import android.app.Activity
 import android.content.Intent
 import android.provider.Settings
+import android.view.KeyEvent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isNotFocused
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -79,8 +83,7 @@ class DescriptionTest : AppFixture() {
         compose.onNodeWithText("Add a description").performClick()
         compose.waitUntil(30_000) { keyboardIsUp() }
         compose.onNode(hasSetTextAction() and isFocused()).performTextReplacement(long)
-        val at = long.indexOf("TEST line $line\n") + "TEST line $line".length
-        compose.onNode(field).performTextInputSelection(TextRange(at))
+        compose.onNode(field).performTextInputSelection(TextRange(lineEnd(line)))
         compose.waitUntil(30_000) { cursorOnScreen() }
     }
 
@@ -107,9 +110,10 @@ class DescriptionTest : AppFixture() {
         y - cursor.height >= bar - 1 && y <= bottom
     }.getOrDefault(false)
 
+    private fun lineEnd(line: Int) = "$long\n".indexOf("TEST line $line\n") + "TEST line $line".length
+
     private fun assertBack(line: Int) {
-        val at = long.indexOf("TEST line $line\n") + "TEST line $line".length
-        compose.waitUntil(30_000) { selection() == TextRange(at) }
+        compose.waitUntil(30_000) { selection() == TextRange(lineEnd(line)) }
         compose.waitUntil(30_000) { cursorOnScreen() }
         compose.onNode(field).assert(isFocused())
         compose.onNode(hasSetTextAction() and hasText(long)).assertExists()
@@ -134,6 +138,53 @@ class DescriptionTest : AppFixture() {
         assertEquals(top, fieldTop(), 2f)
         compose.onNode(field).assert(isFocused())
         assertFalse(cursorOnScreen())
+    }
+
+    // By Back, or by the keyboard's own button, which the window's insets controller stands in for.
+    private fun dropKeyboard(byBack: Boolean) {
+        if (byBack) {
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        } else {
+            val window = top()!!.window
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
+            }
+        }
+        compose.waitUntil(30_000) { !keyboardIsUp() }
+    }
+
+    // The text and the lines on screen where they were, the cursor gone from the field.
+    private fun assertLetGo(top: Float) {
+        compose.waitUntil(30_000) { compose.onAllNodes(field and isNotFocused()).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(1_000)
+        compose.waitForIdle()
+        assertEquals(top, fieldTop(), 2f)
+        compose.onNode(field).assert(isNotFocused())
+        compose.onNode(hasSetTextAction() and hasText(long)).assertExists()
+    }
+
+    private fun layout(): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNode(field).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        return layouts.first()
+    }
+
+    // The line in the middle of the page.
+    private fun middleLine(): Int {
+        val middle = compose.onNode(hasScrollAction() and hasAnyDescendant(field)).fetchSemanticsNode().boundsInRoot.center.y
+        val y = middle - fieldTop() - with(compose.density) { 16.dp.toPx() }
+        return layout().getLineForVerticalPosition(y) + 1
+    }
+
+    // A tap past the end of the line puts the cursor there, brings the keyboard up and keeps the line on screen.
+    private fun tapLine(line: Int) {
+        val l = layout()
+        val pad = with(compose.density) { 16.dp.toPx() }
+        // A touch counts from the field's visible top, not from its own top scrolled off the screen.
+        val hidden = compose.onNode(field).fetchSemanticsNode().let { it.boundsInRoot.top - it.positionInRoot.y }
+        compose.onNode(field).performTouchInput { click(Offset(pad + l.getLineRight(line - 1) + 40f, pad + (l.getLineTop(line - 1) + l.getLineBottom(line - 1)) / 2 - hidden)) }
+        compose.waitUntil(30_000) { keyboardIsUp() }
+        assertBack(line)
     }
 
     private fun leaveAndComeBack() {
@@ -173,18 +224,11 @@ class DescriptionTest : AppFixture() {
     }
 
     @Test
-    fun theKeyboardHiddenAndShownKeepsTheLinesReadAwayFromTheCursor() {
+    fun backAwayFromTheCursorKeepsTheLinesReadAndATapTypesThere() {
         val top = readElsewhere()
-        val window = top()!!.window
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
-        }
-        compose.waitUntil(30_000) { !keyboardIsUp() }
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.ime())
-        }
-        compose.waitUntil(30_000) { keyboardIsUp() }
-        assertStillReading(top)
+        dropKeyboard(byBack = true)
+        assertLetGo(top)
+        tapLine(middleLine())
     }
 
     @Test
@@ -197,18 +241,30 @@ class DescriptionTest : AppFixture() {
     }
 
     @Test
-    fun theKeyboardHiddenAndShownAgainKeepsTheCursorLineOnScreen() {
+    fun theKeyboardsButtonLetsGoOfTheCursorAndATapBringsItBack() {
         typeLong(70)
-        val window = top()!!.window
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
-        }
-        compose.waitUntil(30_000) { !keyboardIsUp() }
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.ime())
-        }
-        compose.waitUntil(30_000) { keyboardIsUp() }
-        assertBack(70)
+        val top = fieldTop()
+        dropKeyboard(byBack = false)
+        assertLetGo(top)
+        tapLine(70)
+    }
+
+    @Test
+    fun theLastLineHoldsWhenBackDropsTheKeyboard() {
+        typeLong(80)
+        val top = fieldTop()
+        dropKeyboard(byBack = true)
+        assertLetGo(top)
+        tapLine(76)
+    }
+
+    @Test
+    fun theLastLineHoldsWhenTheKeyboardsButtonDropsIt() {
+        typeLong(80)
+        val top = fieldTop()
+        dropKeyboard(byBack = false)
+        assertLetGo(top)
+        tapLine(80)
     }
 
     @Test

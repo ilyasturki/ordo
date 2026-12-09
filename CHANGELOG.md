@@ -4,6 +4,11 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- In the app, the end of a long description stays where it is when the keyboard goes down, by Back or by the keyboard's own button, instead of sliding down half a line
+- In the app, when the keyboard goes down, the field you were typing in lets go of its cursor and keeps what you typed: a title or a description is saved, and a subtask or a note you were writing is added. A tap in the field puts the cursor there and brings the keyboard back
+
 ## [0.16.1] - 2026-12-09
 
 ### Changed

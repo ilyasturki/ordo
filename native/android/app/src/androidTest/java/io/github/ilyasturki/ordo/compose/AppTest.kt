@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
@@ -529,6 +530,34 @@ class AppTest : AppFixture() {
         compose.onNodeWithText("Drag to reorder").assertExists()
         compose.onNodeWithText("Web UI for the phone").performClick()
         waitAcrossPages(hasText("Pairing link login"))
+    }
+
+    // The status circle on the row with that title.
+    private fun statusOf(title: String): SemanticsNodeInteraction {
+        val row = compose.onNode(hasText(title) and hasSetTextAction().not(), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val circles = hasContentDescription(", change status", substring = true)
+        val i = compose.onAllNodes(circles).fetchSemanticsNodes().indexOfFirst { n ->
+            with(compose.density) { n.boundsInRoot.top.toDp() <= row.bottom && n.boundsInRoot.bottom.toDp() >= row.top }
+        }
+        return compose.onAllNodes(circles)[i]
+    }
+
+    @Test
+    fun backLetsGoOfTheNoteFieldAddsWhatItHoldsAndTheNextTapLands() {
+        val drag = task("Drag to reorder")!!
+        openTask("Drag to reorder")
+        compose.onNodeWithText("Add a note", useUnmergedTree = true).performClick()
+        compose.waitUntil(20_000) { keyboardIsUp() }
+        compose.onNode(hasSetTextAction() and isFocused()).performTextInput("TEST said before Back")
+        back()
+        compose.waitUntil(20_000) { !keyboardIsUp() }
+        compose.waitUntil(20_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(20_000) { task("TEST said before Back")?.let { it.parentId == drag.id && it.note } == true }
+        back()
+        waitAcrossPages(hasContentDescription("Add a task"))
+        scrollTo("Export a project as Markdown")
+        statusOf("Export a project as Markdown").performClick()
+        compose.waitUntil(20_000) { task("Export a project as Markdown")?.status != "todo" }
     }
 
     @Test
