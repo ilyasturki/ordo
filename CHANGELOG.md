@@ -4,17 +4,20 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-09
+
+### Changed
+
+- In the app, the rows under a task or a note are drawn with a thin line from the parent's icon down to its last row, one level every 24 dp, in place of the subtask count: a folded row shows `1/3` beside its chevron, and a note that holds rows reads as a heading. A long press lifts any row with everything under it, at any depth; slide the finger right or left by a level to drop it under the row above or out of its parent, and a row dropped into a folded one lands last under it and opens it. A task's page lists every row under it with the same lines, adds a subtask or a note under it, and names every row above it, each one a tap away
+
 ### Fixed
 
 - On the web, a second separator or note added from a category's ⋮ menu lands below the first one, as on the phone, not above it
 - `ordo category move --up=N` and `--down=N` past the end stop at the first or last place instead of failing, and a negative count is refused
 - `ordo export -f json` stamps the schema a save would write, so an older ordo refuses a file whose rows it would flatten
 - `gs` on the phone or the web no longer overwrites a title renamed on another device meanwhile: the swap keeps the new title as the first line of the description
-- A paste or a move counts every row it moved, notes, separators and the rows under them included: `Moved 6 rows from Alpha`
+- In the TUI, a paste or a move counts every row it moved, notes, separators and the rows under them included: `Moved 6 rows from Alpha`
 - In the app, a long description you scrolled through while typing stays on the lines you were reading when you come back from another app, turn the phone or the keyboard goes down and up, instead of jumping back to the cursor. Typing or moving the cursor brings it back into view
-### Changed
-
-- In the app, the rows under a task or a note are drawn with a thin line from the parent's icon down to its last row, one level every 24 dp, in place of the subtask count: a folded row shows `1/3` beside its chevron, and a note that holds rows reads as a heading. A long press lifts any row with everything under it, at any depth; slide the finger right or left by a level to drop it under the row above or out of its parent, and a row dropped into a folded one lands last under it and opens it. A task's page lists every row under it with the same lines, adds a subtask or a note under it, and names every row above it, each one a tap away
 
 ## [0.16.0] - 2026-12-07
 
@@ -727,7 +730,8 @@ phasionary is now ordo. The binary, the Go module, the `ORDO_*` variables and th
 
 First tagged release: a TUI and CLI over one JSON file per project, with categories, priorities, statuses, time estimates, a project picker, markdown import and export, and a Nix flake.
 
-[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.16.1...HEAD
+[0.16.1]: https://github.com/ilyasturki/ordo/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/ilyasturki/ordo/compare/v0.15.2...v0.16.0
 [0.15.2]: https://github.com/ilyasturki/ordo/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/ilyasturki/ordo/compare/v0.15.0...v0.15.1
