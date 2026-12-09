@@ -18,24 +18,29 @@ root=$(git rev-parse --show-toplevel 2>/dev/null) || {
 }
 cd "$root"
 
-DATA="/tmp/ordo-vt/data"
-CFG="/tmp/ordo-vt/cfg"
-OUT="/tmp/ordo-vt/vhs-out"
+VT="/tmp/ordo-vt"
+DATA="$VT/data"
+CFG="$VT/cfg"
+OUT="$VT/vhs-out"
 # Stands in for the desktop clipboard, which wl-copy and wl-paste can only
 # reach with keyboard focus on GNOME. Tapes seed it and read it back.
-export ORDO_CLIPBOARD_FILE="/tmp/ordo-vt/clipboard"
+export ORDO_CLIPBOARD_FILE="$VT/clipboard"
 
 rm -rf "$OUT" && mkdir -p "$OUT"
-go build -o ordo ./cmd/ordo
+go build -o "$VT/ordo" ./cmd/ordo
+# The tapes run ./ordo and read testdata/ and assets/ from vhs's directory.
+for dir in testdata assets; do
+    ln -sfn "$root/$dir" "$VT/$dir"
+done
 
 mapfile -t TAPES < <(
     if [ "$#" -gt 0 ]; then
         for arg in "$@"; do
             name=$(basename "${arg%.tape}")
-            echo "testdata/vhs/${name}.tape"
+            echo "$root/testdata/vhs/${name}.tape"
         done
     else
-        find testdata/vhs -maxdepth 1 -name '*.tape' | sort
+        find "$root/testdata/vhs" -maxdepth 1 -name '*.tape' | sort
     fi
 )
 
@@ -43,7 +48,7 @@ mapfile -t TAPES < <(
 # them. Import is cheap, and an unconditional reset can't go stale the way a
 # hand-maintained "these tapes mutate" list does.
 seed() {
-    if ! BIN="$(pwd)/ordo" ./testdata/vhs/seed.sh "$DATA" "$CFG" >/dev/null; then
+    if ! BIN="$VT/ordo" ./testdata/vhs/seed.sh "$DATA" "$CFG" >/dev/null; then
         echo "seed failed for $DATA; aborting" >&2
         exit 1
     fi
@@ -54,7 +59,7 @@ for tape in "${TAPES[@]}"; do
     echo
     echo "=== $(basename "$tape") ==="
     seed
-    vhs "$tape"
+    (cd "$VT" && vhs "$tape")
 done
 
 echo
