@@ -25,7 +25,7 @@ Sleep 200ms
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/241_light_open.png"
 
-# za folds a parent: only then does it show its count, after a faint ▶.
+# za folds a parent: its ▼ turns ▶ and its count stays.
 Type "/"
 Sleep 200ms
 Type "Fold the parents"

@@ -19,7 +19,7 @@ saved undone
 >   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     [x] Gamma
      -  A note
-    [ ] Delta
+    [ ] Delta  ▼ 1/1
      └─ [x] Delta child
 
   ▼ Later [/]
@@ -43,7 +43,7 @@ saved undone
     [/] ▲ Beta
     [x] Gamma
      -  A note
-    [ ] Delta
+    [ ] Delta  ▼ 1/1
      └─ [x] Delta child
 
   ▼ Later [/]

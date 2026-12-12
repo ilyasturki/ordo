@@ -4,6 +4,15 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- In the TUI, a row that holds rows stands out: a note shows `▼` or `▶` in place of its dash, a task ends with `▼ 1/3` or `▶ 1/3` (done out of all the tasks under it), and its title is bold, folded or not. A priority mark on a parent never moves its children
+- In the TUI, `H` and `L` un-nest and nest like `<` and `>`, on a row and on a visual range
+
+### Fixed
+
+- In the TUI, while "Delete N rows?" is open, the rows it takes stay highlighted, the rows nested under them included, and the dialog sits below them or above, no longer over them
+
 ## [0.16.2] - 2026-12-10
 
 ### Fixed

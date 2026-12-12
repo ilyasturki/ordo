@@ -18,7 +18,7 @@ saved undone
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     [x] Gamma
      -  A note
->   [ ] Delta
+>   [ ] Delta  ▼ 1/1
 >    └─ [x] Delta child
 
 > ▶ Later [/]
@@ -62,7 +62,7 @@ J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
 
   ▼ Done [/]
     [x] Golf
->   [ ] Delta
+>   [ ] Delta  ▼ 1/1
      └─ [x] Delta child
     [ ] Echo
     [x] Foxtrot

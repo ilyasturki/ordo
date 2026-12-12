@@ -519,17 +519,25 @@ func (m model) renderEditSeparatorLine(sep domain.Task, indent int) string {
 	return renderEditRows(m.editRows(overhead), overhead, styledPrefix, ui.HeaderStyle, cursorStyle)
 }
 
-// noteLead puts the dash under a task's status glyph and ends where a task's title starts.
-func noteLead(cursor, guide string, indent int, statusDisplay string) string {
+// noteLead puts mark (a dash, or a parent's fold glyph) under a task's status glyph and ends where a task's title starts.
+func noteLead(cursor, guide string, indent int, statusDisplay, mark string) string {
 	slot := statusSlot(statusDisplay)
-	return cursor + guide + strings.Repeat(" ", indent-ansi.StringWidth(guide)+slot/2) + "-" + strings.Repeat(" ", slot-slot/2)
+	return cursor + guide + strings.Repeat(" ", indent-ansi.StringWidth(guide)+slot/2) + mark + strings.Repeat(" ", slot-slot/2)
 }
 
-func noteFoldText(badge string) string {
-	if badge == "" {
+// noteMark is the dash of a note, or the fold glyph of one that holds rows.
+func noteMark(cat domain.Category, ti int, fold *FoldState) string {
+	if mark := foldMark(cat, ti, fold); mark != "" {
+		return mark
+	}
+	return "-"
+}
+
+func noteFoldText(count string) string {
+	if count == "" {
 		return ""
 	}
-	return " " + badge
+	return " " + count
 }
 
 func noteTextColumn(note domain.Task, statusDisplay string, indent int) int {
@@ -559,15 +567,20 @@ func (m model) renderNoteLine(catIdx, taskIdx int, guide rowGuide, selected, foc
 	width := m.ui.Screen.Width
 	statusDisplay := m.deps.CfgManager.Get().StatusDisplay
 	lead := guideText(guide.lead, indent)
-	prefix := noteLead("  ", fainted(lead), indent, statusDisplay)
+	mark := noteMark(cat, taskIdx, &m.ui.Fold)
+	faintMark := mark
+	if mark != "-" {
+		faintMark = fainted(mark)
+	}
+	prefix := noteLead("  ", fainted(lead), indent, statusDisplay, faintMark)
 	style := lipgloss.NewStyle()
 	if domain.HasChildren(cat.Tasks, taskIdx) {
 		style = style.Bold(true)
 	}
-	foldText := noteFoldText(foldBadge(cat, taskIdx, &m.ui.Fold))
+	foldText := noteFoldText(childCount(cat, taskIdx))
 	foldMark := fainted(foldText)
 	if selected {
-		prefix = noteLead("> ", lead, indent, statusDisplay)
+		prefix = noteLead("> ", lead, indent, statusDisplay, mark)
 		switch {
 		case visualMode && isCursor:
 			style = ui.GetVisualCursorStyle(focused)
@@ -631,7 +644,7 @@ func (m model) renderNoteLine(catIdx, taskIdx int, guide rowGuide, selected, foc
 
 func (m model) renderEditNoteLine(note domain.Task, indent int, lead string) string {
 	statusDisplay := m.deps.CfgManager.Get().StatusDisplay
-	prefix := noteLead("> ", fainted(guideText(lead, indent)), indent, statusDisplay) + lineTagSegment(note, ui.TagSegmentText(note.TagColor), false, false)
+	prefix := noteLead("> ", fainted(guideText(lead, indent)), indent, statusDisplay, "-") + lineTagSegment(note, ui.TagSegmentText(note.TagColor), false, false)
 	overhead := noteTextColumn(note, statusDisplay, indent)
 	cursorStyle := ui.GetCursorStyle(m.ui.Screen.WindowFocused)
 	if m.ui.Edit.input.Value() == "" {

@@ -1,0 +1,104 @@
+A row that holds rows says so: a parent note swaps its dash for ▼ (open) or ▶
+(folded) and shows done/total after its title, a parent task ends with `▼ 1/3`
+or `▶ 1/3`, and its title reads bold. A priority marker on a parent moves its
+own title, never its children, which stay under the parent's status mark.
+-- seed.json --
+{
+  "id": "p", "name": "Parents",
+  "categories": [{
+    "id": "c", "name": "Inbox",
+    "tasks": [
+      {"id": "plan", "title": "Plan the move", "status": "in_progress", "priority": "high"},
+      {"id": "van", "parent_id": "plan", "title": "Book the van", "status": "completed"},
+      {"id": "boxes", "parent_id": "plan", "title": "Sort the boxes", "status": "in_progress"},
+      {"id": "kitchen", "parent_id": "boxes", "title": "Kitchen", "status": "completed"},
+      {"id": "garage", "parent_id": "boxes", "title": "Garage", "status": "todo"},
+      {"id": "trip", "title": "Trip to Lisbon", "status": "", "kind": "note"},
+      {"id": "flights", "parent_id": "trip", "title": "Book flights", "status": "completed"},
+      {"id": "hotel", "parent_id": "trip", "title": "Find a hotel", "status": "todo", "priority": "high"},
+      {"id": "rooms", "parent_id": "hotel", "title": "Compare rooms", "status": "todo"},
+      {"id": "plain", "title": "Call the bank", "status": "todo"}
+    ]
+  }]
+}
+-- script --
+frame open
+keys j j z a
+frame task folded
+keys j z a
+frame note folded
+-- frame open --
+  ■ Parents
+
+  ▼ Inbox [/]
+>   [/] ▲ Plan the move  ▼ 2/4
+     ├─ [x] Book the van
+     └─ [/] Sort the boxes  ▼ 1/2
+         ├─ [x] Kitchen
+         └─ [ ] Garage
+     ▼  Trip to Lisbon 1/3
+     ├─ [x] Book flights
+     └─ [ ] ▲ Find a hotel  ▼ 0/1
+         └─ [ ] Compare rooms
+    [ ] Call the bank
+
+
+
+
+
+
+
+
+
+
+? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame task folded --
+  ■ Parents
+
+  ▼ Inbox [/]
+    [/] ▲ Plan the move  ▼ 2/4
+     ├─ [x] Book the van
+>    └─ [/] Sort the boxes  ▶ 1/2
+     ▼  Trip to Lisbon 1/3
+     ├─ [x] Book flights
+     └─ [ ] ▲ Find a hotel  ▼ 0/1
+         └─ [ ] Compare rooms
+    [ ] Call the bank
+
+
+
+
+
+
+
+
+
+
+
+
+? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame note folded --
+  ■ Parents
+
+  ▼ Inbox [/]
+    [/] ▲ Plan the move  ▼ 2/4
+     ├─ [x] Book the van
+     └─ [/] Sort the boxes  ▶ 1/2
+>    ▶  Trip to Lisbon 1/3
+    [ ] Call the bank
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search

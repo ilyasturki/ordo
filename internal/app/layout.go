@@ -203,7 +203,7 @@ func (b *LayoutBuilder) countNoteLines(cat domain.Category, taskIdx int) int {
 	}
 	cut := b.taskCut != nil && b.taskCut(note)
 	column := noteTextColumn(note, b.statusDisplay, taskIndent(cat, taskIdx, b.statusDisplay))
-	badges := noteFoldText(foldBadge(cat, taskIdx, b.fold)) + components.NoteBadgesText(note, b.expandDescriptions || b.limits.expands(note.ID))
+	badges := noteFoldText(childCount(cat, taskIdx)) + components.NoteBadgesText(note, b.expandDescriptions || b.limits.expands(note.ID))
 	return ui.CountClamped(note.Title, noteTextWidth(b.width, column, cut, badges), noteRows(b.limits, note))
 }
 

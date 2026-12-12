@@ -427,7 +427,11 @@ func (r *TaskLineRenderer) renderUnselected(task domain.Task, prefix, priorityIc
 	imageBadge := r.formatImageBadge(task, false)
 	cutBadge, _ := r.formatCutBadge(false)
 	suffix := cutBadge + r.formatProgressBadge(false) + imageBadge + r.formatFilteredOutBadge(false) + r.formatDescriptionBadge(task.Description, false)
-	titleStyle := r.muteFilteredOut(r.maybeCut(ui.TaskTitleStyle(task.Priority, task.Status, r.priorityColor)))
+	titleStyle := ui.TaskTitleStyle(task.Priority, task.Status, r.priorityColor)
+	if r.progress != "" {
+		titleStyle = titleStyle.Bold(true)
+	}
+	titleStyle = r.muteFilteredOut(r.maybeCut(titleStyle))
 	prefixPart := fmt.Sprintf("%s[%s] ", prefix, status)
 
 	if r.width <= 0 {
@@ -609,7 +613,7 @@ func (r *TaskLineRenderer) progressBadgeText() string {
 	if r.progress == "" {
 		return ""
 	}
-	return " " + r.progress
+	return "  " + r.progress
 }
 
 func (r *TaskLineRenderer) formatProgressBadge(selected bool) string {

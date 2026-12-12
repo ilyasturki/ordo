@@ -28,19 +28,41 @@ func taskIndent(cat domain.Category, ti int, statusDisplay string) int {
 	return rowLead + levelWidth(statusDisplay)*domain.Depth(cat.Tasks, ti)
 }
 
-// foldBadge is what a folded parent shows of the rows it hides: done/total of
-// its tasks, or how many rows when it holds none.
-func foldBadge(cat domain.Category, ti int, fold *FoldState) string {
-	if fold == nil || !fold.IsFolded(cat.Tasks[ti].ID) || !domain.HasChildren(cat.Tasks, ti) {
+const (
+	foldedMark = "▶"
+	openMark   = "▼"
+)
+
+// foldMark is the glyph of a row that holds rows: open or folded, "" for any other.
+func foldMark(cat domain.Category, ti int, fold *FoldState) string {
+	if !domain.HasChildren(cat.Tasks, ti) {
+		return ""
+	}
+	if fold != nil && fold.IsFolded(cat.Tasks[ti].ID) {
+		return foldedMark
+	}
+	return openMark
+}
+
+// childCount is what a parent shows of the rows under it: done/total of its
+// tasks, or how many rows when it holds none.
+func childCount(cat domain.Category, ti int) string {
+	if !domain.HasChildren(cat.Tasks, ti) {
 		return ""
 	}
 	if done, total := cat.ChildProgress(ti); total > 0 {
-		return fmt.Sprintf("%s %d/%d", foldedMark, done, total)
+		return fmt.Sprintf("%d/%d", done, total)
 	}
-	return fmt.Sprintf("%s %d", foldedMark, domain.DescendantCount(cat.Tasks, ti))
+	return fmt.Sprintf("%d", domain.DescendantCount(cat.Tasks, ti))
 }
 
-const foldedMark = "▶"
+// foldBadge ends a parent task's line: its glyph and its count.
+func foldBadge(cat domain.Category, ti int, fold *FoldState) string {
+	if mark := foldMark(cat, ti, fold); mark != "" {
+		return mark + " " + childCount(cat, ti)
+	}
+	return ""
+}
 
 // rowGuide is the plain text drawn left of a row: lead on its first line, rest
 // on every line below it (a wrapped title, its description).

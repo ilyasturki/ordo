@@ -328,12 +328,12 @@ func TestEachLevelIndentsOneStepMore(t *testing.T) {
 	assert.Equal(t, rowLead+3*levelWidth("icons"), taskIndent(m.project.Categories[0], 3, "icons"))
 }
 
-func TestOnlyAFoldedParentShowsItsCount(t *testing.T) {
+func TestAParentShowsItsGlyphAndCountOpenOrFolded(t *testing.T) {
 	m := newNestedModel(t)
 	m.deps.CfgManager.(*stubConfigReader).cfg.ShowCategoryCounts = true
 	selectRow(t, m, selection.FocusProject, "")
 	lines := screen(m)
-	assert.NotContains(t, lineWith(t, lines, "Rest timer"), "1/2", "an open parent shows its rows instead")
+	assert.Contains(t, lineWith(t, lines, "Rest timer"), "▼ 1/2", "an open parent shows its glyph and count")
 	assert.Contains(t, lineWith(t, lines, "▼ ui"), "2/4", "a category counts its tasks at every depth")
 	assert.NotContains(t, lineWith(t, lines, "Fix sets"), "/")
 
@@ -401,9 +401,9 @@ func TestGuidesJoinEachRowToItsParent(t *testing.T) {
 	selectRow(t, m, selection.FocusProject, "")
 	assert.Equal(t, []string{
 		"  ▼ Cat [/]",
-		"     -  Area",
-		"     ├─ [ ] Epic",
-		"     │   └─ [ ] Story",
+		"     ▼  Area 1/5",
+		"     ├─ [ ] Epic  ▼ 1/3",
+		"     │   └─ [ ] Story  ▼ 1/2",
 		"     │       ├─ [x] Leaf",
 		"     │       └─ [ ] Twig",
 		"     ├─  -  Memo",
@@ -420,9 +420,9 @@ func TestGuidesJoinEachRowToItsParent(t *testing.T) {
 		m.rebuildPositions()
 		assert.Equal(t, []string{
 			"  ▼ Cat [/]",
-			"     -  Area",
-			"     ├─ [ ] Epic",
-			"     │   └─ [ ] Story",
+			"     ▼  Area 1/5",
+			"     ├─ [ ] Epic  ▼ 1/3",
+			"     │   └─ [ ] Story  ▼ 1/2",
 			"     │       └─ [x] Leaf",
 			"     └─  -  Memo",
 			"    (3 hidden by the filter)",

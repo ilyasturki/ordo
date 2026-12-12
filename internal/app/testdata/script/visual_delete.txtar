@@ -21,7 +21,7 @@ saved undone
 >   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 >   [x] Gamma
      -  A note
-    [ ] Delta
+    [ ] Delta  ▼ 1/1
      └─ [x] Delta child
 
   ▼ Later [/]
@@ -42,10 +42,9 @@ J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
 
   ▼ Inbox [/]
     [ ] Alpha
-    [/] ▲ Beta
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+>   [/] ▲ Beta
+>   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 >   [x] Gamma
-     -  A note
   ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
   │  Delete 3 rows?                                                          │
@@ -54,6 +53,7 @@ J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
   │    Cancel                                                                │
   │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
+  ▼ Done [x]
     [x] Golf
 -- frame deleted --
   ■ Board                                                         Deleted 3 rows
@@ -61,7 +61,7 @@ J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
   ▼ Inbox [/]
     [ ] Alpha
 >    -  A note
-    [ ] Delta
+    [ ] Delta  ▼ 1/1
      └─ [x] Delta child
 
   ▼ Later [/]

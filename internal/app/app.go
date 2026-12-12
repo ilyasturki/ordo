@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -821,11 +822,19 @@ func (m model) renderView() string {
 	// all, the partial below is that item and inherits the offset.
 	top := viewport.RowOffset
 	editLine, editSkip := -1, 0
+	rangeFirst, rangeLast := -1, -1
 	for i := viewport.VisibleStart; i < viewport.VisibleEnd; i++ {
 		if layout.Items[i].PositionIndex == m.selected() && m.ui.Edit.paths.open() {
 			editLine, editSkip = lineCount(lines), top
 		}
+		first := lineCount(lines)
 		lines = append(lines, m.renderLayoutItemWindow(layout.Items[i], top, 0))
+		if m.inDeleteRange(layout.Items[i]) {
+			if rangeFirst < 0 {
+				rangeFirst = first
+			}
+			rangeLast = lineCount(lines) - 1
+		}
 		top = 0
 	}
 
@@ -876,6 +885,10 @@ func (m model) renderView() string {
 		if m.isConfirmingProjectDelete() {
 			return modal.Render(modal.Render(content, m.projectPickerView()), m.confirmDeleteView())
 		}
+		if m.ui.ConfirmDelete.Kind == ConfirmDeleteVisualRange && rangeFirst >= 0 {
+			dialog := m.confirmDeleteView()
+			return modal.RenderAt(content, dialog, clearOfRange(rangeFirst, rangeLast, strings.Count(dialog, "\n")+1, m.ui.Screen.Height))
+		}
 		return modal.Render(content, m.confirmDeleteView())
 	case modes.ModeOptions:
 		return modal.Render(content, m.optionsView())
@@ -913,18 +926,46 @@ func (m model) renderView() string {
 	return content
 }
 
+// clearOfRange is the top row of a dialog of the given height that covers none
+// of the rows first to last: below them when it fits, else above, else centred.
+func clearOfRange(first, last, height, screen int) int {
+	switch {
+	case last+1+height <= screen:
+		return last + 1
+	case first-height >= 0:
+		return first - height
+	}
+	return max(0, (screen-height)/2)
+}
+
+// inDeleteRange marks the rows a visual delete is asking about, which stay drawn as selected.
+func (m model) inDeleteRange(item LayoutItem) bool {
+	c := m.ui.ConfirmDelete
+	if !m.ui.Modes.IsConfirmDelete() || c.Kind != ConfirmDeleteVisualRange {
+		return false
+	}
+	switch item.Kind {
+	case LayoutCategory:
+		return slices.Contains(c.CategoryIDs, m.project.Categories[item.CategoryIndex].ID)
+	case LayoutTask, LayoutSeparator, LayoutDescription:
+		return slices.Contains(c.TaskIDs, m.project.Categories[item.CategoryIndex].Tasks[item.TaskIndex].ID)
+	}
+	return false
+}
+
 func (m model) isConfirmingProjectDelete() bool {
 	return m.ui.Modes.IsConfirmDelete() && m.ui.ConfirmDelete.Kind == ConfirmDeleteProject
 }
 
 func (m model) renderLayoutItem(item LayoutItem) string {
 	isCursor := item.PositionIndex >= 0 && item.PositionIndex == m.selected()
-	inVisualRange := item.PositionIndex >= 0 && m.isInVisualRange(item.PositionIndex)
+	inDelete := m.inDeleteRange(item)
+	inVisualRange := inDelete || item.PositionIndex >= 0 && m.isInVisualRange(item.PositionIndex)
 	// A row participates in the selection-style band if it is the cursor OR
 	// inside the visual range. The cursor is rendered distinctly within the
 	// range so the user can see which end will extend on j/k.
 	isSelected := isCursor || inVisualRange
-	visualMode := m.ui.Modes.IsVisual()
+	visualMode := m.ui.Modes.IsVisual() || inDelete
 	focused := m.ui.Screen.WindowFocused
 
 	switch item.Kind {

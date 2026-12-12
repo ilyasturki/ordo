@@ -1,0 +1,75 @@
+While Delete asks, the rows it takes stay selected, the rows nested under a picked
+row included, and the dialog sits below them, or above them when the screen ends there.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys j j j j v j
+frame picked
+keys d
+frame below
+keys esc esc
+size 80 20
+keys G v k k
+keys d
+frame above
+-- frame picked --
+  ■ Board [visual]                          -- VISUAL -- 1 task, 1 note selected
+
+  ▼ Inbox [/]
+    [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+>    -  A note
+>   [ ] Delta  ▼ 1/1
+     └─ [x] Delta child
+
+  ▼ Later [/]
+    [ ] Echo
+    [x] Foxtrot
+
+  ▼ Done [x]
+    [x] Golf
+
+
+
+
+
+
+J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
+-- frame below --
+  ■ Board
+
+  ▼ Inbox [/]
+    [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+>    -  A note
+>   [ ] Delta  ▼ 1/1
+>    └─ [x] Delta child
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Delete 3 rows?                                                          │
+  │                                                                          │
+  │    Delete                                                                │
+  │    Cancel                                                                │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+-- frame above --
+  ■ Board
+
+  ▼ Inbox [/]
+    [ ] Alpha
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Delete 3 rows?                                                          │
+  │                                                                          │
+  │    Delete                                                                │
+  │    Cancel                                                                │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+>   [ ] Echo
+>   [x] Foxtrot
+
+  ▼ Done [x]
+>   [x] Golf
