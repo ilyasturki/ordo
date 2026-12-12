@@ -177,6 +177,11 @@ func (m *model) decreasePriority() {
 	}
 }
 
+func reverseErr(p *domain.Project) error {
+	_, err := operations.Apply(p, operations.ReverseOp(p))
+	return err
+}
+
 func (m *model) reverseCategories() {
 	if !m.ui.Modes.CanPerformAction(modes.ActionMoveItem) {
 		return
@@ -186,7 +191,9 @@ func (m *model) reverseCategories() {
 		return
 	}
 	m.recordHistory()
-	m.project.ReverseCategories()
+	if !m.applied(reverseErr(&m.project)) {
+		return
+	}
 	m.rebuildPositions()
 	m.ensureVisible()
 	m.storeTaskUpdate()

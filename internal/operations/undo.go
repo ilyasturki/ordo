@@ -40,6 +40,8 @@ func Undo(before, after domain.Project, op Op) []Op {
 		if ci, err := before.FindCategoryByID(op.Cat); err == nil {
 			return []Op{{Action: "category.place", Cat: op.Cat, Before: nextCategory(before.Categories, ci)}}
 		}
+	case "category.reverse":
+		return []Op{{Action: "category.reverse", IDs: categoryIDs(before.Categories)}}
 	case "category.pin":
 		if ci, err := before.FindCategoryByID(op.Cat); err == nil {
 			return landing(after, []Op{

@@ -78,6 +78,7 @@ object Ops {
     fun categoryRename(cat: String, title: String) = op("category.rename", "cat" to cat, "title" to title)
     fun categoryPlace(cat: String, before: String) = op("category.place", "cat" to cat, "before" to before)
     fun categoryPin(cat: String, pinned: Boolean) = op("category.pin", "cat" to cat, "value" to pinned.toString())
+    fun categoryReverse(ids: List<String>) = op("category.reverse", "ids" to ids)
     fun categoryDelete(cat: String) = op("category.delete", "cat" to cat)
     fun projectCreate(title: String) = op("project.create", "title" to title)
     fun projectRename(title: String) = op("project.rename", "title" to title)

@@ -184,6 +184,54 @@ func PlaceCategory(p *domain.Project, categoryID, before string) (domain.Categor
 	return cat, nil
 }
 
+// ReverseOp is the category.reverse op that flips p's categories: the pinned run and the unpinned
+// run each reversed, carrying the order they end in.
+func ReverseOp(p *domain.Project) Op {
+	flipped := Clone(*p)
+	flipped.ReverseCategories()
+	return Op{Action: "category.reverse", IDs: categoryIDs(flipped.Categories)}
+}
+
+func categoryIDs(cats []domain.Category) []string {
+	ids := make([]string, len(cats))
+	for i, c := range cats {
+		ids[i] = c.ID
+	}
+	return ids
+}
+
+// OrderCategories puts the categories ids name first, in that order; a category ids leaves out
+// follows in its place order, an unknown ID is skipped, and pinned ones stay ahead.
+func OrderCategories(p *domain.Project, ids []string) error {
+	rank := make(map[string]int, len(ids))
+	for _, id := range ids {
+		if _, seen := rank[id]; !seen {
+			rank[id] = len(rank)
+		}
+	}
+	cats := slices.Clone(p.Categories)
+	slices.SortStableFunc(cats, func(a, b domain.Category) int {
+		ra, okA := rank[a.ID]
+		rb, okB := rank[b.ID]
+		switch {
+		case okA && okB:
+			return ra - rb
+		case okA:
+			return -1
+		case okB:
+			return 1
+		}
+		return 0
+	})
+	domain.SettlePinned(cats)
+	if slices.EqualFunc(cats, p.Categories, func(a, b domain.Category) bool { return a.ID == b.ID }) {
+		return ErrNoChange
+	}
+	p.Categories = cats
+	p.UpdatedAt = domain.NowTimestamp()
+	return nil
+}
+
 // DeleteCategory removes the identified category and every row it held.
 func DeleteCategory(p *domain.Project, categoryID string) error {
 	idx, err := p.FindCategoryByID(categoryID)

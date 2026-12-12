@@ -83,6 +83,7 @@ var appliers = map[string]applier{
 	"category.rename":  renameCategory,
 	"category.place":   placeCategory,
 	"category.pin":     pinCategory,
+	"category.reverse": reverseCategories,
 	"category.delete":  deleteCategory,
 	"category.restore": restoreCategories,
 	"category.nest":    refuseSubCategories,
@@ -680,6 +681,13 @@ func placeCategory(p *domain.Project, op Op) (Outcome, error) {
 		return Outcome{}, err
 	}
 	return Outcome{Msg: "Moved " + quote(cat.Name), Row: cat.ID}, nil
+}
+
+func reverseCategories(p *domain.Project, op Op) (Outcome, error) {
+	if err := OrderCategories(p, op.IDs); err != nil {
+		return Outcome{}, err
+	}
+	return Outcome{Msg: "Reversed the categories"}, nil
 }
 
 func pinCategory(p *domain.Project, op Op) (Outcome, error) {

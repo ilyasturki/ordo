@@ -86,6 +86,7 @@ An op names its rows by ID and says where they end up, never how far they moved,
 | `category.add` | `new`, `title`, `before` | Adds a category above `before`, or last. The app's "Add next version" queues it with the name and the `before` the next version landed on. A server from before 0.15.0 ignores `before` and adds it last. With a `parent`, as a client before protocol 2 sent for a sub-category, it is `refused`. |
 | `category.rename` | `cat`, `title` | Renames the category. |
 | `category.place` | `cat`, `before` | Moves the category above `before`, or last without it. |
+| `category.reverse` | `ids` | Puts the categories `ids` name first, in that order, the pinned ones still ahead; a category `ids` leaves out follows in its place and an ID that is gone is skipped. The ops carry the order the flip ended in, so replaying one twice is `unchanged`. |
 | `category.pin` | `cat`, `value` | `true` pins the category, last among the pinned ones; `false` unpins it, first among the unpinned ones. See [Pins](file-format.md#pins). |
 | `category.delete` | `cat` | Deletes the category with all its rows. |
 | `category.restore` | `cats`, `before` | Puts back a category a delete removed, above `before`, or last without it. `cats` is that one category, with its rows. |
