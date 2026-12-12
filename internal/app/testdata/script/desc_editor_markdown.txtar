@@ -1,0 +1,208 @@
+The description editor opens as a calm dialog, the title in its top edge, and
+writes markdown: shift+enter carries a list or a checkbox on, tab indents, alt+x
+ticks, ctrl+o then a letter formats. ctrl+l swaps the dialog for the whole page
+and back, and the next editor opens as the one left. enter saves.
+-- seed.json --
+{
+  "id": "p", "name": "P",
+  "categories": [{"id": "c", "name": "Inbox", "tasks": [
+    {"id": "a", "title": "Dashboard v1", "status": "todo"},
+    {"id": "b", "title": "Other", "status": "todo", "description": "# Plan\n\nship **now** with `go` and [docs](https://x.dev)\n- [x] design\n- [ ] build\n> quoted\n![shot](ordo-image:none)"}
+  ]}]
+}
+-- script --
+keys shift+enter
+type "# Plan"
+keys shift+enter shift+enter
+type "- [ ] one"
+keys shift+enter
+type two
+keys tab alt+x
+frame dialog
+keys ctrl+l
+frame page
+keys up up up ctrl+o
+frame menu
+keys 2
+frame heading
+keys enter
+saved typed
+keys shift+enter shift+enter
+frame reopens as the page
+keys ctrl+l
+frame back to the dialog
+keys esc
+frame list
+-- frame dialog --
+  ■ P
+
+  ▼ Inbox [ ]
+   ╭─ Add Description · Dashboard v1 ───────────────────────────────────────╮
+   │ # Plan                                                                 │
+   │                                                                        │
+   │ - [ ] one                                                              │
+   │   - [x] two                                                            │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   ╰─ enter save  ·  shift+enter newline  ·  ctrl+o format  ·  ctrl+l page ─╯
+-- frame page --
+  Add Description · Dashboard v1
+────────────────────────────────────────────────────────────────────────────────
+  # Plan
+
+  - [ ] one
+    - [x] two
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+  enter/esc save  ·  shift+enter newline  ·  ctrl+o format      4:12 · 9 words
+-- frame menu --
+  Add Description · Dashboard v1
+────────────────────────────────────────────────────────────────────────────────
+  # Plan
+
+  - [ ] one
+    - [x] two
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+  b bold  ·  i italic  ·  c code  ·  k link  ·  1-3 heading      1:7 · 9 words
+-- frame heading --
+  Add Description · Dashboard v1
+────────────────────────────────────────────────────────────────────────────────
+  ## Plan
+
+  - [ ] one
+    - [x] two
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+  enter/esc save  ·  shift+enter newline  ·  ctrl+o format       1:8 · 9 words
+-- saved typed --
+# Inbox
+  [ ] Dashboard v1 ¶ ## Plan /  / - [ ] one /   - [x] two
+  [ ] Other ¶ # Plan /  / ship **now** with `go` and [docs](https://x.dev) / - [x] design / - [ ] build / > quoted / ![shot](ordo-image:none)
+-- frame reopens as the page --
+  Edit Description · Dashboard v1
+────────────────────────────────────────────────────────────────────────────────
+  ## Plan
+
+  - [ ] one
+    - [x] two
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+  enter/esc save  ·  shift+enter newline  ·  ctrl+o format      4:12 · 9 words
+-- frame back to the dialog --
+  ■ P
+
+  ▼ Inbox [ ]
+   ╭─ Edit Description · Dashboard v1 ──────────────────────────────────────╮
+   │ ## Plan                                                                │
+   │                                                                        │
+   │ - [ ] one                                                              │
+   │   - [x] two                                                            │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   ╰─ enter save  ·  shift+enter newline  ·  ctrl+o format  ·  ctrl+l page ─╯
+-- frame list --
+  ■ P
+
+  ▼ Inbox [ ]
+    [ ] Dashboard v1                                                       ☑ 1/2
+        ▎ Plan
+        ▎ ☐ one
+        ▎   ☑ two
+    [ ] Other                                                              ☑ 1/2
+        ▎ Plan
+        ▎ ship now with go and docs
+        ▎ ☑ design
+        ▎ … +3 more lines
+
+
+
+
+
+
+
+
+
+
+
+? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search

@@ -180,6 +180,9 @@ func leadingSpaces(l []rune) int {
 
 func withHeading(l []rune, level int) []rune {
 	i := leadingSpaces(l)
+	if i+1 < len(l) && strings.ContainsRune("-*+", l[i]) && l[i+1] == ' ' {
+		return l
+	}
 	n := 0
 	for i+n < len(l) && l[i+n] == '#' {
 		n++

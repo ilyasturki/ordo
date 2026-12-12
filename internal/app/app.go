@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/ilyasturki/ordo/internal/app/components"
 	"github.com/ilyasturki/ordo/internal/app/modes"
@@ -879,7 +880,8 @@ func (m model) renderView() string {
 		if m.ui.Screen.DescriptionFullPage {
 			return m.descriptionEditView()
 		}
-		return modal.RenderAt(dimmed(content), m.descriptionEditView(), m.descriptionDialogTop())
+		dialog := lipgloss.PlaceHorizontal(m.ui.Screen.Width, lipgloss.Center, m.descriptionEditView())
+		return modal.RenderAt(dimmed(content), dialog, m.descriptionDialogTop())
 	case modes.ModeTagEdit:
 		return modal.Render(content, m.tagEditView())
 	case modes.ModePasteChooser:

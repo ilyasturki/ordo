@@ -1,0 +1,89 @@
+A description holding every markdown kind shows as written in the editor, in the
+dialog and on the page, long lines wrapped inside it, and as rendered text in the
+list once it is closed: markers gone, the checkboxes counted in the row's chip.
+-- seed.json --
+{
+  "id": "p", "name": "P",
+  "categories": [{"id": "c", "name": "Inbox", "tasks": [
+    {"id": "b", "title": "Ship the dashboard", "status": "todo", "description": "# Plan\n\nship **now**, _later_ with `go` and [docs](https://x.dev)\n- [x] design\n- [ ] build the thing and wrap it onto more than one row of the dialog\n1. first\n> quoted\n---\n![shot](ordo-image:none)"}
+  ]}]
+}
+-- script --
+keys shift+enter shift+enter
+frame dialog
+keys ctrl+l
+frame page
+keys esc
+frame list
+-- frame dialog --
+  ■ P
+
+  ▼ Inbox [ ]
+   ╭─ Edit Description · Ship the dashboard ────────────────────────────────╮
+   │ # Plan                                                                 │
+   │                                                                        │
+   │ ship **now**, _later_ with `go` and [docs](https://x.dev)              │
+   │ - [x] design                                                           │
+   │ - [ ] build the thing and wrap it onto more than one row of the dialog │
+   │                                                                        │
+   │ 1. first                                                               │
+   │ > quoted                                                               │
+   │ ---                                                                    │
+   │ ![shot](ordo-image:none)                                               │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   │                                                                        │
+   ╰─ enter save  ·  shift+enter newline  ·  ctrl+o format  ·  ctrl+l page ─╯
+-- frame page --
+  Edit Description · Ship the dashboard
+────────────────────────────────────────────────────────────────────────────────
+  # Plan
+
+  ship **now**, _later_ with `go` and [docs](https://x.dev)
+  - [x] design
+  - [ ] build the thing and wrap it onto more than one row of the dialog
+  1. first
+  > quoted
+  ---
+  ![shot](ordo-image:none)
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+  enter/esc save  ·  shift+enter newline  ·  ctrl+o format     9:25 · 35 words
+-- frame list --
+  ■ P
+
+  ▼ Inbox [ ]
+    [ ] Ship the dashboard                                                 ☑ 1/2
+        ▎ Plan
+        ▎ ship now, later with go and docs
+        ▎ ☑ design
+        ▎ … +5 more lines · gi full view
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
