@@ -297,7 +297,9 @@ func Wrap(rs []rune, s, e int, marker string) Edit {
 	case e-s >= 2*n && around(s) && at(e-n):
 		return patched(rs, []patch{{at: s, del: n}, {at: e - n, del: n}}, s, e)
 	}
-	return patched(rs, []patch{{at: s, ins: marker}, {at: e, ins: marker}}, s, e)
+	r := patched(rs, []patch{{at: s, ins: marker}, {at: e, ins: marker}}, s, e)
+	r.End -= n
+	return r
 }
 
 // WrapLink makes the selection a link's text, or its target when it is a URL, and unwraps a link it covers.
