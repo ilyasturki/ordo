@@ -83,6 +83,7 @@ object Ops {
     fun projectRename(title: String) = op("project.rename", "title" to title)
     fun projectDelete() = op("project.delete")
     fun projectGroup(group: String) = op("project.group", "value" to group)
+    fun projectPin(pinned: Boolean) = op("project.pin", "value" to pinned.toString())
 
     private val random = SecureRandom()
 

@@ -42,6 +42,7 @@ type ProjectListItem struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Group     string `json:"group,omitempty"`
+	Pinned    bool   `json:"pinned,omitempty"`
 	CreatedAt string `json:"created_at"`
 }
 
@@ -59,6 +60,7 @@ func writeProjects(w io.Writer, projects []domain.Project) error {
 				ID:        p.ID,
 				Name:      p.Name,
 				Group:     p.Group,
+				Pinned:    p.Pinned,
 				CreatedAt: p.CreatedAt,
 			})
 		}
@@ -73,7 +75,8 @@ func writeProjects(w io.Writer, projects []domain.Project) error {
 	}
 
 	grouped := slices.ContainsFunc(projects, func(p domain.Project) bool { return p.Group != "" })
-	if !isLong() && !grouped {
+	pins := slices.ContainsFunc(projects, func(p domain.Project) bool { return p.Pinned })
+	if !isLong() && !grouped && !pins {
 		for _, p := range projects {
 			fmt.Fprintln(w, p.Name)
 		}
@@ -81,18 +84,32 @@ func writeProjects(w io.Writer, projects []domain.Project) error {
 	}
 
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	if !isLong() {
-		fmt.Fprintln(tw, "NAME\tGROUP")
-		for _, p := range projects {
-			fmt.Fprintf(tw, "%s\t%s\n", p.Name, p.Group)
-		}
-		return tw.Flush()
+	head := "NAME\tGROUP"
+	if pins {
+		head = "PIN\t" + head
 	}
-	fmt.Fprintln(tw, "NAME\tGROUP\tID\tCREATED")
+	if isLong() {
+		head += "\tID\tCREATED"
+	}
+	fmt.Fprintln(tw, head)
 	for _, p := range projects {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", p.Name, p.Group, p.ID, app.FormatDate(p.CreatedAt))
+		line := p.Name + "\t" + p.Group
+		if pins {
+			line = pinMark(p) + "\t" + line
+		}
+		if isLong() {
+			line += "\t" + p.ID + "\t" + app.FormatDate(p.CreatedAt)
+		}
+		fmt.Fprintln(tw, line)
 	}
 	return tw.Flush()
+}
+
+func pinMark(p domain.Project) string {
+	if p.Pinned {
+		return "*"
+	}
+	return ""
 }
 
 // Path repeats Name: it held "parent/name" while categories nested.
@@ -365,6 +382,7 @@ type ProjectDetail struct {
 	ID            string   `json:"id"`
 	Name          string   `json:"name"`
 	Group         string   `json:"group,omitempty"`
+	Pinned        bool     `json:"pinned,omitempty"`
 	CreatedAt     string   `json:"created_at"`
 	UpdatedAt     string   `json:"updated_at"`
 	CategoryCount int      `json:"category_count"`
@@ -386,6 +404,7 @@ func writeProjectDetail(w io.Writer, project domain.Project) error {
 		ID:            project.ID,
 		Name:          project.Name,
 		Group:         project.Group,
+		Pinned:        project.Pinned,
 		CreatedAt:     project.CreatedAt,
 		UpdatedAt:     project.UpdatedAt,
 		CategoryCount: len(project.Categories),
@@ -402,6 +421,9 @@ func writeProjectDetail(w io.Writer, project domain.Project) error {
 	fmt.Fprintf(w, "Name:       %s\n", detail.Name)
 	if detail.Group != "" {
 		fmt.Fprintf(w, "Group:      %s\n", detail.Group)
+	}
+	if detail.Pinned {
+		fmt.Fprintln(w, "Pinned:     yes")
 	}
 	fmt.Fprintf(w, "Categories: %d\n", detail.CategoryCount)
 	fmt.Fprintf(w, "Tasks:      %d\n", detail.TaskCount)

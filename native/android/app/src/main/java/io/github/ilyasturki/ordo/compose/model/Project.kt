@@ -50,6 +50,7 @@ data class Project(
     @SerialName("updated_at") val updatedAt: String = "",
     val categories: List<Category> = emptyList(),
     val group: String = "",
+    val pinned: Boolean = false,
 ) {
     fun category(id: String): Category? = categories.firstOrNull { it.id == id }
 

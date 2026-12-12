@@ -12,6 +12,9 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - In the TUI, while "Delete N rows?" is open, the rows it takes stay highlighted, the rows nested under them included, and the dialog sits below them or above, no longer over them
+### Added
+
+- `ordo project pin <project>` and `ordo project unpin <project>` pin a project so it lists first, and `ordo project list` marks the pinned ones (`pinned` in `-j`). The phone, the web and the TUI picker follow
 
 ## [0.16.2] - 2026-12-10
 

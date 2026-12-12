@@ -64,6 +64,33 @@ func orderProjects(projects []domain.Project, lastOpened map[string]string) []do
 	return groupProjects(ordered)
 }
 
+// RankProjects is the order the phone, the web and the picker's workspace lists share: pinned
+// first, then the last change (updated_at) newest first, then the name.
+func RankProjects(projects []domain.Project) []domain.Project {
+	ranked := slices.Clone(projects)
+	slices.SortStableFunc(ranked, func(a, b domain.Project) int {
+		return cmp.Or(
+			-cmp.Compare(pinRank(a), pinRank(b)),
+			updatedAt(b).Compare(updatedAt(a)),
+			cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)),
+			cmp.Compare(a.ID, b.ID),
+		)
+	})
+	return ranked
+}
+
+func pinRank(p domain.Project) int {
+	if p.Pinned {
+		return 1
+	}
+	return 0
+}
+
+func updatedAt(p domain.Project) time.Time {
+	t, _ := time.Parse(time.RFC3339, p.UpdatedAt)
+	return t
+}
+
 func recency(p domain.Project, lastOpened map[string]string) time.Time {
 	updated, _ := time.Parse(time.RFC3339, p.UpdatedAt)
 	opened, _ := time.Parse(time.RFC3339, lastOpened[p.ID])

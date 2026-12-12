@@ -4,6 +4,7 @@ export type Project = {
 	id: string;
 	name: string;
 	group?: string;
+	pinned?: boolean;
 	created_at: string;
 	updated_at: string;
 	categories: Category[];

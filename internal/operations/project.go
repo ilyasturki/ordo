@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/ilyasturki/ordo/internal/domain"
@@ -45,6 +46,18 @@ func setGroup(p *domain.Project, op Op) (Outcome, error) {
 		return Outcome{Msg: "Group cleared"}, nil
 	}
 	return Outcome{Msg: "Group set to " + quote(group)}, nil
+}
+
+func pinProject(p *domain.Project, op Op) (Outcome, error) {
+	pinned, err := strconv.ParseBool(op.Value)
+	if err != nil {
+		return Outcome{}, refuse("Can't pin to %q: true or false", op.Value)
+	}
+	p.Pinned = pinned
+	if pinned {
+		return Outcome{Msg: "Pinned " + quote(p.Name)}, nil
+	}
+	return Outcome{Msg: "Unpinned " + quote(p.Name)}, nil
 }
 
 // ProjectMsg phrases an applied project op on the project it named name.

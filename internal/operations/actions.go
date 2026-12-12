@@ -54,4 +54,5 @@ var Actions = []Action{
 	{"categories.reverse", "Reverse categories", TUI},
 	{"project.manage", "Create, rename or delete a project", TUI},
 	{"project.group", "Set a project's group", Both},
+	{"project.pin", "Pin or unpin a project", Both},
 }

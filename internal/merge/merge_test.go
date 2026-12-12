@@ -238,6 +238,19 @@ func TestAGroupSetOnOneSideSurvivesAnEditOnTheOther(t *testing.T) {
 	assert.False(t, Same(base, mine))
 }
 
+func TestAPinSetOnOneSideSurvivesAnEditOnTheOther(t *testing.T) {
+	base := project(row("a", "A"))
+	mine := Clone(base)
+	mine.Pinned = true
+	theirs := edit(base, func(c *domain.Category) { c.Tasks[0].Title = "A theirs" })
+
+	res := Three(base, mine, theirs)
+	assert.Empty(t, res.Collisions)
+	assert.True(t, res.Project.Pinned)
+	assert.Equal(t, []string{"A theirs"}, titles(res.Project))
+	assert.False(t, Same(base, mine))
+}
+
 func TestHoldsNeedsTheRowItself(t *testing.T) {
 	base := project(row("a", "A"), row("b", "B"))
 	wrote := edit(base, func(c *domain.Category) {

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -141,6 +142,8 @@ func newProjectCmd() *cobra.Command {
 	cmd.AddCommand(newProjectAddCmd())
 	cmd.AddCommand(newProjectEditCmd())
 	cmd.AddCommand(newProjectGroupCmd())
+	cmd.AddCommand(newProjectPinCmd("pin", true))
+	cmd.AddCommand(newProjectPinCmd("unpin", false))
 	cmd.AddCommand(newProjectDeleteCmd())
 	cmd.AddCommand(newProjectLinkCmd())
 	cmd.AddCommand(newProjectUnlinkCmd())
@@ -261,6 +264,38 @@ func newProjectGroupCmd() *cobra.Command {
 		},
 	}
 	return cmd
+}
+
+func newProjectPinCmd(use string, pinned bool) *cobra.Command {
+	short := "Pin a project, so it lists first"
+	if !pinned {
+		short = "Unpin a project"
+	}
+	return &cobra.Command{
+		Use:               use + " <project>",
+		Short:             short,
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: completeProjects,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			store, project, err := loadStoreAndProject(args[0])
+			if err != nil {
+				return err
+			}
+			var out operations.Outcome
+			_, err = store.WithProjectLocked(project.ID, func(p *domain.Project) error {
+				out, err = operations.Apply(p, operations.Op{Action: "project.pin", Value: strconv.FormatBool(pinned)})
+				return err
+			})
+			switch {
+			case errors.Is(err, operations.ErrNoChange):
+				return nil
+			case err != nil:
+				return err
+			}
+			writeSuccess(cmd.OutOrStdout(), out.Msg)
+			return nil
+		},
+	}
 }
 
 func newProjectDeleteCmd() *cobra.Command {

@@ -87,6 +87,7 @@ var appliers = map[string]applier{
 	"category.restore": restoreCategories,
 	"category.nest":    refuseSubCategories,
 	"project.group":    setGroup,
+	"project.pin":      pinProject,
 }
 
 func refuseSubCategories(*domain.Project, Op) (Outcome, error) { return Outcome{}, ErrSubCategories }

@@ -496,6 +496,7 @@ function sameView(a: View, b: View): boolean {
 function importOps(p: Project): Op[] {
 	const ops: Op[] = [{ action: 'project.create', title: p.name }];
 	if (p.group) ops.push({ action: 'project.group', value: p.group });
+	if (p.pinned) ops.push({ action: 'project.pin', value: 'true' });
 	for (const cat of p.categories) ops.push({ action: 'category.restore', cats: [cat] });
 	return ops;
 }

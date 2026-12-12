@@ -210,6 +210,23 @@ func TestAGroupQueuesItselfAndItsUndo(t *testing.T) {
 	}
 }
 
+func TestAPinQueuesItselfAndItsUndo(t *testing.T) {
+	s, pid := opened(t)
+	a := s.Perform(pid, op(operations.Op{Action: "project.pin", Value: "true"}))
+	if a.Status != operations.Applied || a.Queue == nil || a.Queue.Action != "project.pin" || a.Queue.Value != "true" {
+		t.Fatalf("pin = %+v", a)
+	}
+	if !held(t, s, pid).Pinned {
+		t.Fatal("not pinned")
+	}
+	if len(a.Undo) != 1 || a.Undo[0].Action != "project.pin" || a.Undo[0].Value != "false" {
+		t.Fatalf("undo = %+v", a.Undo)
+	}
+	if r := s.Replay(pid, op(*a.Queue)); r.Status != operations.Unchanged {
+		t.Fatalf("replay = %+v", r)
+	}
+}
+
 func TestSessionCreatesRenamesAndDeletesProjects(t *testing.T) {
 	s, _ := opened(t)
 	created := s.Perform("", op(operations.Op{Action: "project.create", Title: " Laptop "}))

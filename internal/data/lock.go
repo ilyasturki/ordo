@@ -130,7 +130,7 @@ func (s *Store) rewrite(id string, fn func(*domain.Project) error) (domain.Proje
 			return project, err
 		}
 		fresh := func() error { return s.stillAt(id, info) }
-		if !regroupedOnly(before, project) {
+		if !settingsOnly(before, project) {
 			err = s.saveProjectAtomic(project, fresh)
 		} else {
 			project.UpdatedAt = before.UpdatedAt
@@ -146,13 +146,13 @@ func (s *Store) rewrite(id string, fn func(*domain.Project) error) (domain.Proje
 	}
 }
 
-// regroupedOnly: a project's group isn't an edit to it, so a save that changes nothing else
+// settingsOnly: a project's group and pin aren't edits to it, so a save that changes nothing else
 // keeps updated_at and leaves the project where it was in the recency order.
-func regroupedOnly(before, after domain.Project) bool {
-	if before.Group == after.Group {
+func settingsOnly(before, after domain.Project) bool {
+	if before.Group == after.Group && before.Pinned == after.Pinned {
 		return false
 	}
-	after.Group = before.Group
+	after.Group, after.Pinned = before.Group, before.Pinned
 	return merge.Same(before, after)
 }
 

@@ -57,6 +57,8 @@ func Undo(before, after domain.Project, op Op) []Op {
 		return []Op{{Action: "project.rename", Title: before.Name}}
 	case "project.group":
 		return []Op{{Action: "project.group", Value: before.Group}}
+	case "project.pin":
+		return []Op{{Action: "project.pin", Value: strconv.FormatBool(before.Pinned)}}
 	}
 	return nil
 }

@@ -107,6 +107,9 @@ var opGens = map[string]func(r *rand.Rand, p *domain.Project) operations.Op{
 	"category.pin": func(r *rand.Rand, p *domain.Project) operations.Op {
 		return operations.Op{Action: "category.pin", Cat: pickCat(r, p), Value: strconv.FormatBool(r.IntN(2) == 0)}
 	},
+	"project.pin": func(r *rand.Rand, p *domain.Project) operations.Op {
+		return operations.Op{Action: "project.pin", Value: strconv.FormatBool(r.IntN(2) == 0)}
+	},
 	"project.group": func(r *rand.Rand, p *domain.Project) operations.Op {
 		return operations.Op{Action: "project.group", Value: pick(r, "", "Work", "Home")}
 	},

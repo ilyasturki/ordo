@@ -14,6 +14,23 @@ func projectUpdated(name, updated string) domain.Project {
 	return domain.Project{ID: name, Name: name, UpdatedAt: updated}
 }
 
+func TestRankProjectsPutsPinnedFirstThenTheLastChangeThenTheName(t *testing.T) {
+	pinned := func(p domain.Project) domain.Project { p.Pinned = true; return p }
+	got := RankProjects([]domain.Project{
+		projectUpdated("old", "2026-01-01T00:00:00Z"),
+		pinned(projectUpdated("pinned-old", "2026-01-02T00:00:00Z")),
+		projectUpdated("new", "2026-03-01T00:00:00Z"),
+		pinned(projectUpdated("pinned-new", "2026-02-01T00:00:00Z")),
+		projectUpdated("Beta", "2026-02-01T00:00:00Z"),
+		projectUpdated("alpha", "2026-02-01T00:00:00Z"),
+	})
+	var names []string
+	for _, p := range got {
+		names = append(names, p.Name)
+	}
+	assert.Equal(t, []string{"pinned-new", "pinned-old", "new", "alpha", "Beta", "old"}, names)
+}
+
 func TestOrderProjects(t *testing.T) {
 	const (
 		jan = "2026-01-01T00:00:00Z"

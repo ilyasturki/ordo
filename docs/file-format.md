@@ -67,7 +67,8 @@ Fields marked optional are left out of the file when empty or zero, and a reader
 | `name` | string | One line. Unique across projects, compared trimmed and case-insensitive. |
 | `group` | string | Optional. One line, trimmed. See [Groups](#groups). |
 | `created_at` | timestamp | |
-| `updated_at` | timestamp | Restamped on every save, but one that changes only `group`. |
+| `pinned` | boolean | Optional. `true` lists the project first. See [Project pins](#project-pins). |
+| `updated_at` | timestamp | Restamped on every save, but one that changes only `group` or `pinned`. |
 | `categories` | array | In display order. |
 
 ### Category
@@ -171,6 +172,14 @@ Pins need no schema bump: an older ordo that saves the file drops `pinned` but k
 A save that changes only `group` keeps `updated_at`, so a project keeps its place among its group's projects by recency.
 
 Groups need no schema bump: an older ordo that saves the file drops `group`, so only the group itself is lost.
+
+## Project pins
+
+`pinned` lists a project before the others, wherever projects are listed. Pinned projects come first, then each side by last change (`updated_at`, newest first, the same on every device), then by name.
+
+A save that changes only `pinned` keeps `updated_at`, so pinning moves no project in the recency order but its own.
+
+Project pins need no schema bump: an older ordo that saves the file drops `pinned`, so only the pin itself is lost.
 
 ## Views
 

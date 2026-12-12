@@ -85,6 +85,7 @@ type Project struct {
 	ID         string     `json:"id"`
 	Name       string     `json:"name"`
 	Group      string     `json:"group,omitempty"`
+	Pinned     bool       `json:"pinned,omitempty"`
 	CreatedAt  string     `json:"created_at"`
 	UpdatedAt  string     `json:"updated_at"`
 	Categories []Category `json:"categories"`
