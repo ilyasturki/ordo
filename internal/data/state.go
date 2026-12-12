@@ -351,7 +351,7 @@ func (m *StateManager) fresh() State {
 		m.mu.Lock()
 		st = m.state
 		m.mu.Unlock()
-		st.LastOpened, st.Cursors = maps.Clone(st.LastOpened), maps.Clone(st.Cursors)
+		st.LastOpened, st.Cursors, st.Boards = maps.Clone(st.LastOpened), maps.Clone(st.Cursors), maps.Clone(st.Boards)
 	}
 	for _, edit := range inflight.state {
 		edit(&st)
@@ -595,14 +595,11 @@ func (m *StateManager) DeleteCursor(projectID string) error {
 }
 
 func (m *StateManager) GetBoard(projectID string) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	_ = m.load()
-	return m.state.Boards[projectID]
+	return m.fresh().Boards[projectID]
 }
 
 func (m *StateManager) SetBoard(projectID string, on bool) error {
-	return m.update(func(s *State) bool {
+	return m.edit(func(s *State) bool {
 		if s.Boards[projectID] == on {
 			return false
 		}

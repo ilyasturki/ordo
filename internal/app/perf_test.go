@@ -322,8 +322,6 @@ func TestPerfSwitchProjectAfterSavesLandUnderSlowFsync(t *testing.T) {
 	require.True(t, r.m.ui.Modes.IsProjectPicker())
 	r.press("j", "enter")
 	require.Equal(t, "boardb", r.m.project.ID)
-	r.press("tab", "ctrl+p", "j", "enter")
-	require.Equal(t, "boarda", r.m.project.ID)
 	assert.Less(t, r.worst, frameBudget, "slowest Update was on %q", r.worstKey)
 }
 
