@@ -1,0 +1,179 @@
+M moves the row under the cursor, or a visual selection with the rows nested under it, to a
+category of another project; u brings them back to both files in one step.
+-- seed internal/app/testdata/script/board.json --
+-- other.json --
+{"id": "harbor", "name": "Harbor", "categories": [
+  {"id": "trip", "name": "Trip", "tasks": [{"id": "ticket", "title": "Ticket", "status": "todo"}]},
+  {"id": "misc", "name": "Misc", "tasks": []}
+]}
+-- script --
+keys M
+frame project picker
+keys enter
+frame category picker
+keys enter
+status "Moved 1 row to Harbor › Trip"
+saved moved one
+saved-other moved one
+keys u
+status "Undid change: back from Harbor"
+saved undone one
+saved-other undone one
+keys ctrl+r
+saved redone one
+keys j j j
+frame before range
+keys v j
+keys M enter j enter
+status "Moved 3 rows to Harbor › Misc"
+saved moved range
+saved-other moved range
+keys u
+saved undone range
+saved-other undone range
+-- frame project picker --
+  ■ Board
+
+  ▼ Inbox [/]
+>   [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Move 1 row to a project                                                 │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │  > Harbor                                                   1 open  6mo  │
+  │                                                                          │
+  │  ⏎ choose  ·  / search  ·  esc cancel                                    │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+-- frame category picker --
+  ■ Board
+
+  ▼ Inbox [/]
+>   [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+     -  A note
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Move to Harbor                                                          │
+  │                                                                          │
+  │    1  Trip                                                               │
+  │    2  Misc                                                               │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+    [x] Golf
+-- saved moved one --
+# Inbox
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved-other moved one --
+# Trip
+  [ ] Ticket
+  [ ] Alpha
+# Misc
+-- saved undone one --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved-other undone one --
+# Trip
+  [ ] Ticket
+# Misc
+-- saved redone one --
+# Inbox
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- frame before range --
+  ■ Board
+
+  ▼ Inbox [/]
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+>    -  A note
+    [ ] Delta  ▼ 1/1
+     └─ [x] Delta child
+
+  ▼ Later [/]
+    [ ] Echo
+    [x] Foxtrot
+
+  ▼ Done [x]
+    [x] Golf
+
+
+
+
+
+
+
+? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- saved moved range --
+# Inbox
+  [~] Beta !high
+  ---
+  [x] Gamma
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved-other moved range --
+# Trip
+  [ ] Ticket
+  [ ] Alpha
+# Misc
+  - A note
+  [ ] Delta
+    [x] Delta child
+-- saved undone range --
+# Inbox
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved-other undone range --
+# Trip
+  [ ] Ticket
+  [ ] Alpha
+# Misc

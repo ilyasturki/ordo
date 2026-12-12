@@ -41,10 +41,10 @@ func (m model) pickerNormalHints(link string) []ui.Hint {
 		back = "quit"
 	}
 	return []ui.Hint{
-		{Key: "a", Label: "new"},
 		{Key: "/", Label: "search"},
 		{Key: "l", Label: link},
 		{Key: "m", Label: "group"},
+		{Key: "p", Label: "pin"},
 		{Key: "d", Label: "delete"},
 		{Key: "esc", Label: back},
 	}
@@ -58,6 +58,9 @@ func (m model) pickerHints() []ui.Hint {
 		return []ui.Hint{{Key: "⏎", Label: "set"}}
 	case m.ui.Picker.filtering:
 		return []ui.Hint{{Key: "⏎", Label: "select"}, {Key: "esc", Label: "clear"}}
+	}
+	if m.ui.Picker.moving() {
+		return []ui.Hint{{Key: "⏎", Label: "choose"}, {Key: "/", Label: "search"}, {Key: "esc", Label: "cancel"}}
 	}
 	link := "link"
 	if m.onLinkedRow() {
@@ -135,6 +138,13 @@ func (m model) pickerBody(contentWidth int) []string {
 		topLine = m.renderPickerGroupLine()
 	case p.filtering:
 		topLine = m.renderPickerFilterLine(contentWidth)
+	}
+	if p.moving() {
+		title = "Move " + rowCount(len(m.movedRows(p.moveIDs))) + " to a project"
+		topLine = ""
+		if p.filtering {
+			topLine = m.renderPickerFilterLine(contentWidth)
+		}
 	}
 	lines := []string{ui.DialogTitleStyle.Render(title), "", topLine, ""}
 
@@ -277,6 +287,9 @@ func (m model) renderPickerRow(i int, isSelected bool, linkedID string, cols pic
 		prefix, suffixStyle = "> ", base
 	}
 	var marks []string
+	if p.Pinned {
+		marks = append(marks, "pinned")
+	}
 	if p.ID == m.project.ID {
 		marks = append(marks, "current")
 	}

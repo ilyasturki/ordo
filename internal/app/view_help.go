@@ -110,7 +110,7 @@ var helpModeSections = []helpSection{
 			{keys: "y / Y", desc: "copy / copy as markdown"},
 			{keys: "x", desc: "cut (p moves it, esc cancels)"},
 			{keys: "d", desc: "delete (asks first)"},
-			{keys: "m", desc: "move the selection to a category"},
+			{keys: "m / M", desc: "move the selection to a category / to another project"},
 			{keys: "ctrl+a / ctrl+x", desc: "version patch +1 / -1 on each category"},
 			{keys: "esc", desc: "leave visual mode"},
 		},
@@ -134,6 +134,7 @@ var helpModeSections = []helpSection{
 			{keys: "y / n", desc: "confirm / cancel a question"},
 			{keys: "s", desc: "on a delete: keep the rows under it"},
 			{keys: "m", desc: "in the project picker: choose the project's group"},
+			{keys: "p", desc: "in the project picker: pin the project to the top, or unpin it"},
 		},
 	},
 }

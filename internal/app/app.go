@@ -1186,9 +1186,6 @@ func newSession(dataDir, projectSelector, taskSelector string, cfgManager config
 	m.loadBoard()
 	m.ui.Filter = filterState
 	m.ui.Screen.ExpandDescriptions = expandDescriptions
-	if startMode == modes.ModeNormal {
-		m.markOpened(project.ID)
-	}
 	// Reopen on the row this project was last left on. Runs after the fold state
 	// is in place so a cursor inside a folded category resolves to that
 	// category's header rather than to a row that isn't rendered. The viewport
@@ -1205,7 +1202,7 @@ func newSession(dataDir, projectSelector, taskSelector string, cfgManager config
 	}
 
 	if startMode == modes.ModeProjectPicker {
-		ordered := orderProjects(projects, stateManager.GetLastOpened())
+		ordered := orderProjects(projects)
 		selected := 0
 		for i, p := range ordered {
 			if p.ID == project.ID {

@@ -787,6 +787,9 @@ func (m model) handleVisualKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "m":
 		m.visualMove()
 		return m, nil
+	case "M":
+		m.visualMoveAway()
+		return m, nil
 	case "ctrl+a":
 		m.visualBump(1)
 		return m, nil

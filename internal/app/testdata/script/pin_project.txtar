@@ -1,0 +1,55 @@
+p in the project picker pins the project under the cursor to the top, and again unpins it; u in the
+project undoes the pin.
+-- seed internal/app/testdata/script/board.json --
+-- other.json --
+{"id": "harbor", "name": "Harbor", "updated_at": "2026-05-01T00:00:00Z", "categories": [
+  {"id": "trip", "name": "Trip", "tasks": []}
+]}
+-- script --
+keys ctrl+p
+frame order by last change
+keys j p
+status "Pinned “Harbor”"
+frame pinned first
+keys p
+status "Unpinned “Harbor”"
+keys p esc u
+status "Undid change: back in Harbor"
+-- frame order by last change --
+  ■ Board
+
+  ▼ Inbox [/]
+>   [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Projects (2)                                                            │
+  │                                                                          │
+  │    + New Project                                                         │
+  │                                                                          │
+  │  > Board (current, linked)                             4 open  1 ▸  6mo  │
+  │    Harbor                                              0 open       6mo  │
+  │                                                                          │
+  │  / search  ·  l unlink  ·  m group  ·  p pin  ·  d delete  ·  esc back   │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+-- frame pinned first --
+  ■ Board                                                        Pinned “Harbor”
+
+  ▼ Inbox [/]
+>   [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Projects (2)                                                            │
+  │                                                                          │
+  │    + New Project                                                         │
+  │                                                                          │
+  │  > Harbor (pinned)                                     0 open       6mo  │
+  │    Board (current, linked)                             4 open  1 ▸  6mo  │
+  │                                                                          │
+  │  / search  ·  l link  ·  m group  ·  p pin  ·  d delete  ·  esc back     │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯

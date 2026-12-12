@@ -153,6 +153,8 @@ var normalBindings = []keyBinding{
 		action: func(m *model) tea.Cmd { m.carrySelected(1); return nil }},
 	{keys: []string{"m"}, desc: "move to a category or a note", section: sectionOrganise,
 		action: void((*model).startMove)},
+	{keys: []string{"M"}, desc: "move to another project", section: sectionOrganise,
+		action: void((*model).startMoveAway)},
 	{keys: []string{"ctrl+a"}, display: "ctrl+a / ctrl+x", desc: "version patch +1 / -1", section: sectionOrganise,
 		action: func(m *model) tea.Cmd { m.bumpSelected(domain.PatchPart, 1); return nil }},
 	{keys: []string{"ctrl+x"}, section: sectionOrganise,

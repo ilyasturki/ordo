@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/ilyasturki/ordo/internal/data"
@@ -211,7 +212,7 @@ func (m *model) undo() {
 	if m.ui.Screen.StatusMsg == "" {
 		m.ui.Screen.StatusMsg = "Undid change"
 		if entry.away != nil {
-			m.ui.Screen.StatusMsg = "Undid change: back in " + entry.away.name
+			m.ui.Screen.StatusMsg = cmp.Or(entry.away.undid, "Undid change: back in "+entry.away.name)
 		}
 	}
 }

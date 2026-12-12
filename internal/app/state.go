@@ -599,7 +599,11 @@ type ProjectPickerState struct {
 	groupPick     int
 	grouping      bool
 	groupFor      string
+	// moveIDs are the rows M is choosing a project for; the picker then only picks.
+	moveIDs []string
 }
+
+func (p *ProjectPickerState) moving() bool { return p.moveIDs != nil }
 
 func (p *ProjectPickerState) reset() {
 	*p = ProjectPickerState{}
@@ -649,6 +653,9 @@ func (p *ProjectPickerState) virtualIndex() int {
 // clamping to range. Index 0 (or an empty list) lands on New Project.
 func (p *ProjectPickerState) setVirtual(v int) {
 	n := len(p.projects)
+	if p.moving() {
+		v = max(v, 1)
+	}
 	if v <= 0 || n == 0 {
 		p.onNew = true
 		p.selected = 0

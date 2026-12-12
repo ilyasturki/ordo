@@ -17,6 +17,8 @@ import (
 type awayMove struct {
 	project, name string
 	take, restore []operations.Op
+	// undid is the status line once undo has run restore.
+	undid string
 }
 
 var (
@@ -193,10 +195,14 @@ func movedFrom(status, project string) string {
 }
 
 func (m *model) freeTaskIDs(rows []domain.Task) ([]domain.Task, error) {
+	return freeTaskIDsIn(&m.project, rows)
+}
+
+func freeTaskIDsIn(p *domain.Project, rows []domain.Task) ([]domain.Task, error) {
 	rows = slices.Clone(rows)
 	fresh := make(map[string]string)
 	for i := range rows {
-		if _, _, err := operations.LocateTask(&m.project, rows[i].ID); err != nil {
+		if _, _, err := operations.LocateTask(p, rows[i].ID); err != nil {
 			continue
 		}
 		id, err := domain.NewID()

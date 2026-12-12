@@ -47,6 +47,7 @@ type scriptRun struct {
 	m       model
 	dir     string
 	project string
+	other   string
 	outside *data.Store
 	line    int
 	golden  map[string]string
@@ -69,11 +70,13 @@ func runScript(t *testing.T, file string) {
 
 	r := &scriptRun{t: t, dir: t.TempDir(), golden: map[string]string{}}
 	var script string
-	var seed []byte
+	var seed, other []byte
 	for _, f := range ar.files {
 		switch {
 		case f.name == "script":
 			script = f.data
+		case f.name == "other.json":
+			other = []byte(f.data)
 		case f.name == "seed.json":
 			seed = []byte(f.data)
 		case strings.HasPrefix(f.name, "seed "):
@@ -88,7 +91,7 @@ func runScript(t *testing.T, file string) {
 	if script == "" || seed == nil {
 		t.Fatal("a script needs a -- script -- section and a -- seed.json -- or -- seed <path> -- one")
 	}
-	r.start(seed)
+	r.start(seed, other)
 
 	for i, line := range strings.Split(script, "\n") {
 		line = strings.TrimSpace(line)
@@ -108,7 +111,7 @@ func runScript(t *testing.T, file string) {
 	if *updateScripts {
 		out := txtar{comment: ar.comment}
 		for _, f := range ar.files {
-			if f.name == "script" || f.name == "seed.json" || strings.HasPrefix(f.name, "seed ") {
+			if f.name == "script" || f.name == "seed.json" || f.name == "other.json" || strings.HasPrefix(f.name, "seed ") {
 				out.files = append(out.files, f)
 			}
 		}
@@ -119,7 +122,7 @@ func runScript(t *testing.T, file string) {
 	}
 }
 
-func (r *scriptRun) start(seed []byte) {
+func (r *scriptRun) start(seed, other []byte) {
 	t := r.t
 	var p domain.Project
 	if err := json.Unmarshal(seed, &p); err != nil {
@@ -136,6 +139,16 @@ func (r *scriptRun) start(seed []byte) {
 	}
 	r.project = p.ID
 	r.outside = data.NewStore(dataDir)
+	if other != nil {
+		var q domain.Project
+		if err := json.Unmarshal(other, &q); err != nil {
+			t.Fatalf("other.json: %v", err)
+		}
+		if q, err = store.ImportProject(q); err != nil {
+			t.Fatalf("other.json: %v", err)
+		}
+		r.other = q.ID
+	}
 
 	m, closeSession, err := newSession(dataDir, p.ID, "", &stubConfigReader{cfg: config.DefaultConfig()}, r.dir, false, "")
 	if err != nil {
@@ -189,7 +202,10 @@ func (r *scriptRun) exec(n int, line string, args []string) {
 		r.check(n, line, r.frame())
 	case "saved":
 		need(2)
-		r.check(n, line, r.saved())
+		r.check(n, line, r.saved(r.project))
+	case "saved-other":
+		need(2)
+		r.check(n, line, r.saved(r.other))
 	default:
 		t.Fatalf("line %d: unknown command %q", n, args[0])
 	}
@@ -311,9 +327,9 @@ func (r *scriptRun) frame() string {
 }
 
 // saved is the project file as an outline: one line per category and row, children indented.
-func (r *scriptRun) saved() string {
+func (r *scriptRun) saved(id string) string {
 	r.settle()
-	p, err := r.outside.LoadProjectByID(r.project)
+	p, err := r.outside.LoadProjectByID(id)
 	if err != nil {
 		r.t.Fatal(err)
 	}

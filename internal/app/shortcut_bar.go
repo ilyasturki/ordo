@@ -40,7 +40,7 @@ var cutShortcuts = []ui.Hint{
 
 var visualShortcuts = []ui.Hint{
 	{Key: "J/K", Label: "move"},
-	{Key: "m", Label: "move to"},
+	{Key: "m/M", Label: "move to"},
 	{Key: "y", Label: "copy"},
 	{Key: "Y", Label: "markdown"},
 	{Key: "x", Label: "cut"},

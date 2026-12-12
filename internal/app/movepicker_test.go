@@ -252,9 +252,6 @@ func TestMKeyOpensThePicker(t *testing.T) {
 	m := newMoveModel(t)
 	require.True(t, m.selectItem(selection.FocusTask, "n2"))
 
-	m, _ = pressKeys(m, "M")
-	assert.Equal(t, modes.ModeNormal, m.ui.Modes.Current(), "M is free")
-
 	m, _ = pressKeys(m, "m")
 	assert.True(t, m.ui.Modes.IsMovePicker())
 	m, _ = pressKeys(m, "esc")

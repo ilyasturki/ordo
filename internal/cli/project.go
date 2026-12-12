@@ -121,11 +121,7 @@ func newListProjectsCmd(use, alias string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var opened map[string]string
-			if mgr, err := stateManagerFromViper(); err == nil {
-				opened = mgr.GetLastOpened()
-			}
-			return writeProjects(cmd.OutOrStdout(), app.OrderProjects(projects, opened))
+			return writeProjects(cmd.OutOrStdout(), app.OrderProjects(projects))
 		},
 	}
 	return cmd

@@ -24,7 +24,7 @@ func (m *model) openProjectPicker() {
 		return
 	}
 
-	projects = orderProjects(projects, m.deps.StateManager.GetLastOpened())
+	projects = orderProjects(projects)
 
 	currentIdx := 0
 	for i, p := range projects {
@@ -44,24 +44,9 @@ func (m *model) openProjectPicker() {
 	m.ui.Modes.ToProjectPicker()
 }
 
-// orderProjects ranks the most recently used first: a project is as recent as
-// the later of its last open on this device and its updated_at, so an edit made
-// anywhere counts. One never opened here ranks by updated_at alone; ties fall
-// to the name.
-func orderProjects(projects []domain.Project, lastOpened map[string]string) []domain.Project {
-	rank := make(map[string]time.Time, len(projects))
-	for _, p := range projects {
-		rank[p.ID] = recency(p, lastOpened)
-	}
-	ordered := slices.Clone(projects)
-	slices.SortStableFunc(ordered, func(a, b domain.Project) int {
-		return cmp.Or(
-			rank[b.ID].Compare(rank[a.ID]),
-			cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)),
-			cmp.Compare(a.ID, b.ID),
-		)
-	})
-	return groupProjects(ordered)
+// orderProjects is RankProjects with each group gathered where its first project stands.
+func orderProjects(projects []domain.Project) []domain.Project {
+	return groupProjects(RankProjects(projects))
 }
 
 // RankProjects is the order the phone, the web and the picker's workspace lists share: pinned
@@ -91,20 +76,6 @@ func updatedAt(p domain.Project) time.Time {
 	return t
 }
 
-func recency(p domain.Project, lastOpened map[string]string) time.Time {
-	updated, _ := time.Parse(time.RFC3339, p.UpdatedAt)
-	opened, _ := time.Parse(time.RFC3339, lastOpened[p.ID])
-	if opened.After(updated) {
-		return opened
-	}
-	return updated
-}
-
-// markOpened stamps a project as used now, so it leads the picker.
-func (m *model) markOpened(id string) {
-	_ = m.deps.StateManager.SetLastOpened(id, time.Now().UTC().Format(time.RFC3339Nano))
-}
-
 func (m model) handleProjectPickerKey(msg tea.KeyPressMsg) (model, tea.Cmd) {
 	if m.ui.Picker.isAdding {
 		return m.handlePickerAddKey(msg)
@@ -119,7 +90,12 @@ func (m model) handleProjectPickerKey(msg tea.KeyPressMsg) (model, tea.Cmd) {
 		return m.handlePickerFilterKey(msg)
 	}
 	visible := m.pickerVisibleCount()
+	if m.ui.Picker.moving() && slices.Contains([]string{"a", "l", "d", "m", "p"}, msg.String()) {
+		return m, nil
+	}
 	switch msg.String() {
+	case "p":
+		m.togglePickedPin()
 	case "/":
 		if len(m.ui.Picker.projects) > 0 {
 			m.ui.Picker.startFiltering()
@@ -296,7 +272,7 @@ func (m *model) confirmDeleteProject() {
 	if err != nil {
 		m.ui.Screen.StatusMsg = fmt.Sprintf("Error reloading projects: %v", err)
 	} else {
-		projects = orderProjects(projects, m.deps.StateManager.GetLastOpened())
+		projects = orderProjects(projects)
 		m.ui.Picker.projects = projects
 		if m.ui.Picker.selected >= len(projects) {
 			m.ui.Picker.selected = len(projects) - 1
@@ -381,7 +357,6 @@ func (m *model) createPickedProject(name string) {
 	}
 
 	m.linkDirIfUnset(project.ID)
-	m.markOpened(project.ID)
 
 	// The project we are leaving keeps its cursor for the next time it is opened.
 	m.saveCursorState()
@@ -403,6 +378,10 @@ func (m *model) createPickedProject(name string) {
 }
 
 func (m *model) selectProject() {
+	if m.ui.Picker.moving() {
+		m.chooseMoveProject()
+		return
+	}
 	m.openPickedProject("")
 }
 
@@ -441,7 +420,6 @@ func (m *model) switchToPicked(status string) {
 	// only establish a directory link when none exists yet, never override one.
 	// The link is changed deliberately via `l` here or `project link`/`add`.
 	m.linkDirIfUnset(project.ID)
-	m.markOpened(project.ID)
 
 	// Hand the outgoing project its cursor back before adopting the incoming
 	// project's, so switching away and back returns to the same row.

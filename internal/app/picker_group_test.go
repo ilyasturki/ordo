@@ -36,7 +36,7 @@ func TestOrderProjectsGathersGroupsByTheirMostRecentProject(t *testing.T) {
 	}
 	assert.Equal(t,
 		[]string{"Garden", "Books", "Api", "Ferry", "Loose", "Old"},
-		pickerNames(orderProjects(projects, nil)),
+		pickerNames(orderProjects(projects)),
 		"Perso leads on Garden, Work follows on Api whatever its case, the ungrouped come last")
 }
 
@@ -50,7 +50,7 @@ func TestPickerHeadsEachGroupWithASeparator(t *testing.T) {
 		grouped("Ferry", "Work", "2026-03-01T00:00:00Z"),
 		grouped("Garden", "Perso", "2026-02-01T00:00:00Z"),
 		grouped("Loose", "", "2026-04-01T00:00:00Z"),
-	}, nil)
+	})
 
 	lines := strings.Split(pickerText(m), "\n")[4:]
 	require.Len(t, lines, 6)

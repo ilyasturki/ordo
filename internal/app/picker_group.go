@@ -13,9 +13,9 @@ import (
 	"github.com/ilyasturki/ordo/internal/ui"
 )
 
-// OrderProjects is the picker's order: by group, then by recency.
-func OrderProjects(projects []domain.Project, lastOpened map[string]string) []domain.Project {
-	return orderProjects(projects, lastOpened)
+// OrderProjects is the picker's order: pinned first, then the last change, grouped.
+func OrderProjects(projects []domain.Project) []domain.Project {
+	return orderProjects(projects)
 }
 
 // ProjectGroups are the groups projects use, each once.
@@ -27,7 +27,7 @@ func groupKey(p domain.Project) string {
 	return domain.NormalizeName(p.Group)
 }
 
-// groupProjects gathers projects ordered by recency into their groups: each group where its most
+// groupProjects gathers ranked projects into their groups: each group where its most
 // recent project stands, the projects without a group last.
 func groupProjects(ordered []domain.Project) []domain.Project {
 	lead := make(map[string]int)
@@ -228,11 +228,11 @@ func (m *model) reloadPickerProjects(id string) {
 	}
 	for i := range projects {
 		if projects[i].ID == m.project.ID {
-			projects[i].Group = m.project.Group
+			projects[i].Group, projects[i].Pinned = m.project.Group, m.project.Pinned
 		}
 	}
 	p := &m.ui.Picker
-	p.projects = orderProjects(projects, m.deps.StateManager.GetLastOpened())
+	p.projects = orderProjects(projects)
 	if i := slices.IndexFunc(p.projects, func(pr domain.Project) bool { return pr.ID == id }); i >= 0 {
 		p.onNew, p.selected = false, i
 	}

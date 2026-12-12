@@ -36,6 +36,8 @@ type MovePickerState struct {
 	query     string
 	// last outlives the picker, so a run of moves from one category keeps its target.
 	last string
+	// dest is the other project the rows go to, when M opened the picker.
+	dest struct{ id, name string }
 }
 
 func (m *model) startMove() {
@@ -105,9 +107,13 @@ func (m *model) moveTargets(ids []string) []moveTarget {
 		}
 	}
 	samePlace := func(t moveTarget) bool { return len(parents) == 1 && parents[t.key()] }
+	return projectMoveTargets(m.project, moving, samePlace)
+}
+
+func projectMoveTargets(p domain.Project, moving map[string]bool, samePlace func(moveTarget) bool) []moveTarget {
 	var out []moveTarget
-	for _, c := range m.project.Categories {
-		if t := (moveTarget{categoryID: c.ID, label: c.Name, path: c.Name}); !samePlace(t) {
+	for _, c := range p.Categories {
+		if t := (moveTarget{categoryID: c.ID, label: c.Name, path: c.Name}); samePlace == nil || !samePlace(t) {
 			out = append(out, t)
 		}
 		depths := domain.Depths(c.Tasks)
@@ -121,7 +127,7 @@ func (m *model) moveTargets(ids []string) []moveTarget {
 				label:      strings.Repeat("  ", depths[i]+1) + row.Title,
 				path:       c.Name + " / " + row.Title,
 			}
-			if !samePlace(t) {
+			if samePlace == nil || !samePlace(t) {
 				out = append(out, t)
 			}
 		}
@@ -261,6 +267,10 @@ func (m *model) pickMoveTarget() {
 		return
 	}
 	m.ui.Modes.ToNormal()
+	if p.dest.id != "" {
+		m.moveAway(p.targets[p.selected])
+		return
+	}
 	m.moveTo(p.targets[p.selected])
 }
 
