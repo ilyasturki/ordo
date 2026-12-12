@@ -1,7 +1,7 @@
 import type { Core } from '#lib/core/core.ts';
 import type { Answer, Op, Project } from '#lib/core/types.ts';
 import { fromFile, noFilter, pruned, toFile, type Filter } from '#lib/model/filter.ts';
-import { gatherGroups, rankProjects } from '#lib/model/project.ts';
+import { groupKey, rankProjects, workspaceOf, workspaces, type Workspace } from '#lib/model/project.ts';
 import type { DB, Queued } from '#lib/store.ts';
 import type { ProjectState, SyncOp, ViewFile } from '#lib/sync/api.ts';
 
@@ -10,7 +10,7 @@ export type View = { folds: string[]; filter: Filter };
 export type Snack = { id: number; msg: string; action?: { label: string; run: () => void } };
 
 /** One edit the history can take back: the ops that undo it, and its own replayable op to redo it. */
-type Step = { pid: string; forward: Op; back: Op[] };
+type Step = { pid: string; forward: Op[]; back: Op[] };
 
 /** What a round sends, and what adopting its answer needs to know of it. */
 export type Outgoing = { ops: SyncOp[]; have: Record<string, string>; views: Record<string, ViewFile>; sent: Queued[]; last: number };
@@ -25,12 +25,14 @@ const emptyView: View = { folds: [], filter: noFilter };
 
 /** The projects kept in this browser: every edit runs through the core, then the project goes back to IndexedDB. */
 export class Local {
-	/** In the order the tabs show them: ranked once at start, new ones after. */
+	/** In the order core ranks them: pinned, last change, name. */
 	projects: Project[] = $state([]);
 	/** Stored projects the core refused to open, kept untouched. */
 	unreadable: { id: string; error: string }[] = $state([]);
 	views: Record<string, View> = $state({});
 	current = $state('');
+	/** The workspace picked on this device: a group key, '' for no group; undefined until one is. */
+	#chosen: string | undefined = $state();
 	snack: Snack | undefined = $state();
 	/** Edits, images and views the server hasn't had yet. */
 	pending = $state(0);
@@ -43,8 +45,6 @@ export class Local {
 	readonly #core: Core;
 	readonly #db: DB;
 	readonly #fetchImage: Options['fetchImage'];
-	#order: string[] = [];
-	#opened: Record<string, number> = {};
 	#history: Step[] = [];
 	#future: Step[] = [];
 	#snacks = 0;
@@ -78,14 +78,13 @@ export class Local {
 		for (const v of await db.getAll('views')) {
 			local.views[v.id] = { folds: v.folds, filter: fromFile(v.filter) };
 		}
-		local.#opened = ((await db.get('meta', 'opened')) as Record<string, number> | undefined) ?? {};
 		local.current = ((await db.get('meta', 'current')) as string | undefined) ?? '';
+		local.#chosen = (await db.get('meta', 'workspace')) as string | undefined;
 		local.#queue = await db.getAll('queue');
 		local.#seq = local.#queue.at(-1)?.seq ?? 0;
 		local.#viewEdits = ((await db.get('meta', 'viewEdits')) as Record<string, ViewFile> | undefined) ?? {};
 		local.#unsent = ((await db.get('meta', 'unsent')) as string[] | undefined) ?? [];
 		local.#counted();
-		local.#order = rankProjects(local.#read(ids), local.#opened).map((p) => p.id);
 		local.#show(ids);
 		return local;
 	}
@@ -109,10 +108,30 @@ export class Local {
 	/** The project on screen, which the next start opens on. */
 	async setCurrent(pid: string): Promise<void> {
 		if (pid === this.current) return;
-		this.#opened = { ...this.#opened, [pid]: Date.now() };
 		await this.#db.put('meta', pid, 'current');
-		await this.#db.put('meta', this.#opened, 'opened');
 		this.current = pid;
+	}
+
+	/** The workspace the projects list shows. */
+	get workspace(): string {
+		return workspaceOf(this.projects, this.#chosen, this.current);
+	}
+
+	get workspaces(): Workspace[] {
+		return workspaces(this.projects);
+	}
+
+	/** The projects of the workspace on screen, in rank. */
+	get inWorkspace(): Project[] {
+		const key = this.workspace;
+		return this.projects.filter((p) => groupKey(p) === key);
+	}
+
+	/** Remembers the workspace picked; a key no project holds is ignored. */
+	async setWorkspace(key: string): Promise<void> {
+		if (key === this.#chosen || !this.workspaces.some((w) => w.key === key)) return;
+		await this.#db.put('meta', key, 'workspace');
+		this.#chosen = key;
 	}
 
 	setFolded(pid: string, id: string, folded: boolean): Promise<void> {
@@ -171,10 +190,39 @@ export class Local {
 
 	#record(pid: string, answer: Answer): Step | undefined {
 		if (answer.status !== 'applied' || !answer.queue || !answer.undo?.length) return undefined;
-		const step = { pid, forward: answer.queue, back: answer.undo };
+		const step = { pid, forward: [answer.queue], back: answer.undo };
 		this.#history.push(step);
 		this.#future = [];
 		return step;
+	}
+
+	/** Runs ops in order as one edit: one Undo takes them all back. A refused one takes back what landed before it. */
+	async performAll(pid: string, ops: Op[], said: string): Promise<boolean> {
+		const run = this.#run(pid, ops);
+		if (run.failed) {
+			await this.#land(pid, [...run.landed, ...this.#run(pid, run.back).landed]);
+			this.say(run.failed.msg ?? '');
+			return false;
+		}
+		await this.#land(pid, run.landed);
+		const step = { pid, forward: run.landed, back: run.back };
+		this.#history.push(step);
+		this.#future = [];
+		this.say(said, step);
+		return true;
+	}
+
+	/** Each op through the core, stopping at the first that doesn't apply; back undoes what landed, last first. */
+	#run(pid: string, ops: Op[]): { landed: Op[]; back: Op[]; failed?: Answer } {
+		const landed: Op[] = [];
+		const back: Op[][] = [];
+		for (const op of ops) {
+			const answer = this.#core.perform(pid, op);
+			if (answer.status !== 'applied') return { landed, back: back.reverse().flat(), failed: answer };
+			landed.push(answer.queue ?? op);
+			back.push(answer.undo ?? []);
+		}
+		return { landed, back: back.reverse().flat() };
 	}
 
 	say(msg: string, step?: Step): void {
@@ -225,13 +273,14 @@ export class Local {
 			this.say('Nothing to redo');
 			return false;
 		}
-		const answer = this.#core.perform(step.pid, step.forward);
-		if (answer.status !== 'applied') {
+		const run = this.#run(step.pid, step.forward);
+		if (run.failed) {
+			await this.#land(step.pid, [...run.landed, ...this.#run(step.pid, run.back).landed]);
 			this.say("Can't redo that: it changed since");
 			return false;
 		}
-		await this.#land(step.pid, [answer.queue ?? step.forward]);
-		if (answer.queue && answer.undo?.length) this.#history.push({ pid: step.pid, forward: answer.queue, back: answer.undo });
+		await this.#land(step.pid, run.landed);
+		if (run.back.length) this.#history.push({ pid: step.pid, forward: run.landed, back: run.back });
 		this.say('Redone');
 		return true;
 	}
@@ -477,13 +526,7 @@ export class Local {
 	}
 
 	#show(ids: string[]): void {
-		const held = this.#read(ids);
-		const known = new Set(this.#order);
-		const fresh = rankProjects(held.filter((p) => !known.has(p.id)), this.#opened).map((p) => p.id);
-		this.#order = [...this.#order.filter((id) => ids.includes(id)), ...fresh];
-		const at = new Map(this.#order.map((id, i) => [id, i]));
-		this.projects = gatherGroups(held.sort((a, b) => at.get(a.id)! - at.get(b.id)!));
-		this.#order = this.projects.map((p) => p.id);
+		this.projects = rankProjects(this.#read(ids));
 	}
 }
 

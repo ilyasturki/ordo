@@ -1,4 +1,4 @@
-import type { Category, Project, Status, Task } from '#lib/core/types.ts';
+import type { Answer, Category, ClashRename, Project, Status, Task } from '#lib/core/types.ts';
 
 export const statuses: Status[] = ['todo', 'in_progress', 'completed', 'cancelled'];
 
@@ -99,30 +99,41 @@ export function groupKey(project: Project): string {
 
 const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
 
-/**
- * Most recently used first, a tie by name, gathered into groups: each group where its most recent
- * project stands, the projects without one last.
- */
-export function rankProjects(projects: Project[], opened: Record<string, number>): Project[] {
-	const recency = (p: Project) => Math.max(opened[p.id] ?? 0, Date.parse(p.updated_at) || 0);
-	return gatherGroups(
-		[...projects].sort(
-			(a, b) => recency(b) - recency(a) || collator.compare(a.name, b.name) || a.id.localeCompare(b.id)
-		)
+/** The order every surface shares (app.RankProjects): pinned first, then the last change, newest first, then the name. */
+export function rankProjects(projects: Project[]): Project[] {
+	const changed = (p: Project) => Date.parse(p.updated_at) || 0;
+	return [...projects].sort(
+		(a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || changed(b) - changed(a) || collator.compare(a.name, b.name) || a.id.localeCompare(b.id)
 	);
 }
 
-/** Each group moved up to where its first project stands, the projects without one last, the order kept otherwise. */
-export function gatherGroups(projects: Project[]): Project[] {
-	const lead = new Map<string, number>();
-	projects.forEach((p, i) => {
-		if (!lead.has(groupKey(p))) lead.set(groupKey(p), i);
-	});
-	lead.set('', projects.length);
-	return projects
-		.map((p, i) => ({ p, i }))
-		.sort((a, b) => lead.get(groupKey(a.p))! - lead.get(groupKey(b.p))! || a.i - b.i)
-		.map(({ p }) => p);
+export type Workspace = { key: string; name: string; count: number };
+
+/** The workspaces in use by name, "Other" (no group) last, each spelt as its first project has it. */
+export function workspaces(projects: Project[]): Workspace[] {
+	const seen = new Map<string, Workspace>();
+	for (const p of projects) {
+		const key = groupKey(p);
+		const w = seen.get(key);
+		if (w) w.count++;
+		else seen.set(key, { key, name: key === '' ? 'Other' : (p.group ?? '').trim(), count: 1 });
+	}
+	return [...seen.values()].sort((a, b) => Number(a.key === '') - Number(b.key === '') || collator.compare(a.name, b.name));
+}
+
+/** The workspace on screen: the one chosen while it still holds projects, else the open project's, else the first. */
+export function workspaceOf(projects: Project[], chosen: string | undefined, current: string): string {
+	const all = workspaces(projects);
+	if (chosen !== undefined && all.some((w) => w.key === chosen)) return chosen;
+	const open = projects.find((p) => p.id === current);
+	if (open) return groupKey(open);
+	return all[0]?.key ?? '';
+}
+
+/** The category IDs in the order a reverse leaves them: each of the pinned and unpinned runs flipped, the pinned ones ahead. */
+export function reversedCategories(project: Project): string[] {
+	const flipped = [...project.categories].reverse();
+	return [...flipped.filter((c) => c.pinned), ...flipped.filter((c) => !c.pinned)].map((c) => c.id);
 }
 
 /** The groups in use, in the order of projects, each spelt as its first project has it. */
@@ -133,6 +144,23 @@ export function projectGroups(projects: Project[]): string[] {
 		if (key !== '' && !seen.has(key)) seen.set(key, (p.group ?? '').trim());
 	}
 	return [...seen.values()];
+}
+
+/** How long ago, as the drawer's rows say it: "now", "5 min", "2 h", "Yesterday", "3 d", "2 w", "4 mo", "1 y". */
+export function since(iso: string, now: number): string {
+	const t = Date.parse(iso);
+	if (Number.isNaN(t)) return '';
+	const min = Math.floor(Math.max(0, now - t) / 60_000);
+	if (min < 1) return 'now';
+	if (min < 60) return `${min} min`;
+	const h = Math.floor(min / 60);
+	if (h < 24) return `${h} h`;
+	const d = Math.floor(h / 24);
+	if (d === 1) return 'Yesterday';
+	if (d < 7) return `${d} d`;
+	if (d < 30) return `${Math.floor(d / 7)} w`;
+	if (d < 365) return `${Math.floor(d / 30)} mo`;
+	return `${Math.floor(d / 365)} y`;
 }
 
 function taskCount(cat: Category): number {
@@ -154,4 +182,52 @@ export function deletedWith(cat: Category): string {
 export function projectDeletedWith(p: Project): string {
 	const tasks = p.categories.reduce((n, c) => n + taskCount(c), 0);
 	return goesToo([p.categories.length, 'category', 'categories'], [tasks, 'task', 'tasks']);
+}
+
+export type ClashOption = { label: string; renames: ClashRename[] };
+
+/** What frees a taken category name, in the TUI chooser's order; a rename with no cat is the edited category's own. */
+export function clashOptions(clash: NonNullable<Answer['clash']>, name: string): ClashOption[] {
+	const options: ClashOption[] = [];
+	if (clash.shift_up?.length) options.push({ label: `Shift up: ${describeRenames(clash.shift_up)}`, renames: clash.shift_up });
+	if (clash.shift_down?.length) options.push({ label: `Shift down: ${describeRenames(clash.shift_down)}`, renames: clash.shift_down });
+	if (clash.up) options.push({ label: `Up to “${clash.up}”`, renames: [{ to: clash.up }] });
+	if (clash.down) options.push({ label: `Down to “${clash.down}”`, renames: [{ to: clash.down }] });
+	options.push({ label: `Name it “${clash.this}”`, renames: [{ to: clash.this }] });
+	if (!clash.shift_up?.length && !clash.shift_down?.length) {
+		options.push({ label: `Rename the other to “${clash.other}”`, renames: [{ cat: clash.taken, to: clash.other }, { to: name }] });
+	}
+	return options;
+}
+
+/** A cascade in words, the edited category's own rename last: "4 → 5, then 3 → 4". */
+export function describeRenames(renames: ClashRename[]): string {
+	return renames
+		.map((r, i) => {
+			const [from, to] = r.from ? changing(r.from, r.to) : ['new', r.to];
+			const step = `${shorten(from)} → ${shorten(to)}`;
+			return i === renames.length - 1 && i > 0 ? `then ${step}` : step;
+		})
+		.join(', ');
+}
+
+function shorten(s: string): string {
+	const runes = [...s];
+	return runes.length <= 14 ? s : runes.slice(0, 14).join('') + '…';
+}
+
+/** The two names without the text they share around the number that differs. */
+function changing(from: string, to: string): [string, string] {
+	const a = [...from];
+	const b = [...to];
+	const digit = (c: string | undefined) => c !== undefined && c >= '0' && c <= '9';
+	let i = 0;
+	while (i < a.length && i < b.length && a[i] === b[i]) i++;
+	while (i > 0 && digit(a[i - 1])) i--;
+	const ra = a.slice(i);
+	const rb = b.slice(i);
+	let j = 0;
+	while (j < ra.length && j < rb.length && ra[ra.length - 1 - j] === rb[rb.length - 1 - j]) j++;
+	while (j > 0 && digit(ra[ra.length - j])) j--;
+	return [ra.slice(0, ra.length - j).join(''), rb.slice(0, rb.length - j).join('')];
 }

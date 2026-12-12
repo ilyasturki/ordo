@@ -3,7 +3,7 @@ import type { Category, Project, Status, Task } from '#lib/core/types.ts';
 import { addedLineShows, lineAfter, lines, rowAt, search, shownRows, stops, target, unshown, type Header, type Line } from './board';
 import { fields, join, preview, refs } from './description';
 import { active, categoryVisible, fromFile, hasValues, noFilter, pruned, toFile, type Filter } from './filter';
-import { deletedWith, hasVersion, nextTag, projectDeletedWith, priorityLabel, priorities, rankProjects, gatherGroups } from './project';
+import { deletedWith, hasVersion, nextTag, projectDeletedWith, priorityLabel, priorities, rankProjects, since, workspaceOf, workspaces } from './project';
 
 function task(id: string, o: { status?: Status; parent?: string; priority?: string; tag?: string; kind?: Task['kind']; title?: string; description?: string } = {}): Task {
 	return {
@@ -360,19 +360,40 @@ describe('project', () => {
 		expect(priorities.map(priorityLabel)).toEqual(['Critical', 'High', 'Medium', 'Low', 'Trivial']);
 	});
 
-	it('ranks projects by recency inside groups, the ungrouped last', () => {
-		const p = (id: string, updated: string, group?: string): Project => ({ id, name: id, group, created_at: '', updated_at: updated, categories: [] });
-		const ranked = rankProjects(
-			[p('a', '2026-01-01T00:00:00Z'), p('w1', '2026-01-03T00:00:00Z', 'Work'), p('h', '2026-01-04T00:00:00Z', 'home'), p('w2', '2026-01-05T00:00:00Z', ' work ')],
-			{ h: Date.parse('2026-02-01T00:00:00Z') }
-		);
-		expect(ranked.map((x) => x.id)).toEqual(['h', 'w2', 'w1', 'a']);
+	it('ranks pinned first, then the last change, then the name', () => {
+		const p = (id: string, updated: string, pinned = false): Project => ({ id, name: id, pinned, created_at: '', updated_at: updated, categories: [] });
+		const ranked = rankProjects([
+			p('old', '2026-01-01T00:00:00Z'),
+			p('pinned-old', '2026-01-02T00:00:00Z', true),
+			p('new', '2026-03-01T00:00:00Z'),
+			p('pinned-new', '2026-02-01T00:00:00Z', true),
+			p('Beta', '2026-02-01T00:00:00Z'),
+			p('alpha', '2026-02-01T00:00:00Z')
+		]);
+		expect(ranked.map((x) => x.id)).toEqual(['pinned-new', 'pinned-old', 'new', 'alpha', 'Beta', 'old']);
 	});
 
-	it('gathers each group where its first project stands, keeping the order otherwise', () => {
+	it('lists the workspaces by name, Other last, and keeps a chosen one while it holds projects', () => {
 		const p = (id: string, group?: string): Project => ({ id, name: id, group, created_at: '', updated_at: '', categories: [] });
-		const gathered = gatherGroups([p('a', 'Perso'), p('o'), p('b', 'Work'), p('c', 'Work'), p('d', 'perso '), p('e', 'Work')]);
-		expect(gathered.map((x) => x.id)).toEqual(['a', 'd', 'b', 'c', 'e', 'o']);
+		const all = [p('a', 'Work'), p('o'), p('b', 'perso'), p('c', ' work ')];
+		expect(workspaces(all)).toEqual([
+			{ key: 'perso', name: 'perso', count: 1 },
+			{ key: 'work', name: 'Work', count: 2 },
+			{ key: '', name: 'Other', count: 1 }
+		]);
+		expect(workspaceOf(all, 'work', 'b')).toBe('work');
+		expect(workspaceOf(all, 'gone', 'b')).toBe('perso');
+		expect(workspaceOf(all, undefined, 'o')).toBe('');
+		expect(workspaceOf(all, undefined, 'nope')).toBe('perso');
+		expect(workspaceOf([], undefined, '')).toBe('');
+	});
+
+	it('says how long ago a change was', () => {
+		const now = Date.parse('2026-12-12T12:00:00Z');
+		const ago = (ms: number) => since(new Date(now - ms).toISOString(), now);
+		const min = 60_000;
+		expect([ago(10_000), ago(5 * min), ago(120 * min), ago(30 * 60 * min), ago(3 * 24 * 60 * min)]).toEqual(['now', '5 min', '2 h', 'Yesterday', '3 d']);
+		expect([ago(15 * 24 * 60 * min), ago(75 * 24 * 60 * min), ago(800 * 24 * 60 * min), since('', now)]).toEqual(['2 w', '2 mo', '2 y', '']);
 	});
 });
 

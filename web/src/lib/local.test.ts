@@ -78,31 +78,73 @@ describe('Local', () => {
 	});
 });
 
-describe('project groups', () => {
+describe('workspaces and order', () => {
 	const names = (local: Local) => local.projects.map((p) => p.name);
-
-	it('moves a regrouped project into its group', async () => {
-		const { local } = await fresh();
+	const make = async (local: Local, list: string[]) => {
 		const id: Record<string, string> = {};
-		for (const name of ['Alpha', 'Beta', 'Gamma']) id[name] = (await local.perform('', { action: 'project.create', title: name })).row!;
-		await local.perform(id.Alpha, { action: 'project.group', value: 'Perso' });
-		await local.perform(id.Beta, { action: 'project.group', value: 'Work' });
-		expect(names(local)).toEqual(['Alpha', 'Beta', 'Gamma']);
-		await local.perform(id.Gamma, { action: 'project.group', value: ' perso' });
-		expect(names(local)).toEqual(['Alpha', 'Gamma', 'Beta']);
-		await local.perform(id.Alpha, { action: 'project.group', value: '' });
-		expect(names(local)).toEqual(['Gamma', 'Beta', 'Alpha']);
+		for (const name of list) id[name] = (await local.perform('', { action: 'project.create', title: name })).row!;
+		return id;
+	};
+
+	it('lists a pinned project first and keeps it there', async () => {
+		const { local, reopen } = await fresh();
+		const id = await make(local, ['Alpha', 'Beta', 'Gamma']);
+		await local.perform(id.Gamma, { action: 'project.pin', value: 'true' });
+		expect(names(local)[0]).toBe('Gamma');
+		expect(names(await reopen())[0]).toBe('Gamma');
+		await local.perform(id.Gamma, { action: 'project.pin', value: 'false' });
+		expect(names(local)).not.toEqual(['Gamma', 'Alpha', 'Beta']);
 	});
 
-	it('moves a project the server regrouped into its group', async () => {
+	it('counts the projects of each workspace, Other last', async () => {
 		const { local } = await fresh();
-		const id: Record<string, string> = {};
-		for (const name of ['Alpha', 'Beta', 'Gamma']) id[name] = (await local.perform('', { action: 'project.create', title: name })).row!;
+		const id = await make(local, ['Alpha', 'Beta', 'Gamma']);
+		await local.perform(id.Alpha, { action: 'project.group', value: 'Perso' });
+		await local.perform(id.Gamma, { action: 'project.group', value: ' perso' });
+		expect(local.workspaces.map((w) => [w.name, w.count])).toEqual([['Perso', 2], ['Other', 1]]);
+	});
+
+	it('remembers the workspace through a reload and lists only its projects', async () => {
+		const { local, reopen } = await fresh();
+		const id = await make(local, ['Alpha', 'Beta']);
 		await local.perform(id.Alpha, { action: 'project.group', value: 'Perso' });
 		await local.perform(id.Beta, { action: 'project.group', value: 'Work' });
+		await local.setWorkspace('work');
+		expect(local.inWorkspace.map((p) => p.name)).toEqual(['Beta']);
+		const again = await reopen();
+		expect(again.workspace).toBe('work');
+		expect(again.inWorkspace.map((p) => p.name)).toEqual(['Beta']);
+	});
+
+	it('moves a project the server regrouped into its workspace', async () => {
+		const { local } = await fresh();
+		const id = await make(local, ['Alpha', 'Beta', 'Gamma']);
+		await local.perform(id.Alpha, { action: 'project.group', value: 'Perso' });
 		const states = local.projects.map((p) => ({ id: p.id, stamp: 's', data: p.id === id.Gamma ? { ...p, group: 'Perso' } : p }));
 		await local.adopt(states, local.outgoing());
-		expect(names(local)).toEqual(['Alpha', 'Gamma', 'Beta']);
+		expect(local.workspaces.map((w) => [w.name, w.count])).toEqual([['Perso', 2], ['Other', 1]]);
+	});
+
+	it('undoes a batch of ops in one step', async () => {
+		const { local } = await fresh();
+		const pid = (await local.perform('', { action: 'project.create', title: 'Sprints' })).row!;
+		const ids: string[] = [];
+		for (const t of ['Sprint 1', 'Sprint 2']) ids.push((await local.perform(pid, { action: 'category.add', title: t }, { quiet: true })).row!);
+		const ok = await local.performAll(
+			pid,
+			[
+				{ action: 'category.rename', cat: ids[1], title: 'Sprint 3' },
+				{ action: 'category.rename', cat: ids[0], title: 'Sprint 2' }
+			],
+			'Renamed 2 categories'
+		);
+		expect(ok).toBe(true);
+		const titles = () => local.project(pid)!.categories.map((c) => c.name);
+		expect(titles()).toEqual(['Sprint 2', 'Sprint 3']);
+		await local.undo();
+		expect(titles()).toEqual(['Sprint 1', 'Sprint 2']);
+		await local.redo();
+		expect(titles()).toEqual(['Sprint 2', 'Sprint 3']);
 	});
 });
 
