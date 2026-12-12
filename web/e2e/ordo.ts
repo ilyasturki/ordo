@@ -96,6 +96,7 @@ export async function projects(page: Page, info: TestInfo) {
 	const drawer = page.getByRole('dialog', { name: 'Projects' });
 	if (!(await drawer.isVisible())) await page.getByRole('button', { name: 'Projects', exact: true }).click();
 	await expect(drawer).toBeVisible();
+	await expect(drawer).toHaveCSS('translate', 'none');
 	return drawer;
 }
 
