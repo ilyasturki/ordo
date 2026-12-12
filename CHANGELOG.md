@@ -30,6 +30,11 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - On the web, with no task open the list takes a readable width beside the projects instead of leaving a blank pane, and a task opens beside it as before. The + sits at the foot of the list and never over its last row. Below 68 rem the projects stay behind the bar's button
 - In the TUI, the description editor is a calm dialog: the task's title and the keys sit in its border, its height never changes as you type or move, and the list behind is dimmed with no band from the selected row. On the page, a line under the text shows the cursor's line and column and the word count
 - In the TUI, a collapsed row with a description ends with a chip of its checkboxes, `☑ 1/3` or `☐ 0/4`, with `▣ 2` for images, and an expanded description shows its markdown without the markers, with no italic and no priority colour, blank lines left out and each image as a chip
+- In the app, the tabs and the lists show one workspace at a time, picked from a drawer (the ☰ button): the account block at its top opens the workspaces (Perso, Work, and Other for projects with no group, only when one exists), and the workspace you were in comes back on the next launch. A link or a search to a project in another workspace switches to it
+- In the app, projects rank the same as on the other devices: pinned first, then the most recently updated, and the tabs follow a change live instead of staying frozen until the app comes back to the front. A project's row in the drawer shows how long ago it was updated
+- In the app, the "Group" choice is now "Workspace", with an "Other" choice to take a project out of its group, and a new project joins the workspace you are in. Setting a workspace, a pin, an import or a rename saved from its own field no longer shows an Undo bar
+- In the app, the Undo bar goes away on a swipe to the left or the right, and stays 4 seconds
+- In the app, a rename that clashes with a numbered category lists what core proposes in words (`Shift up: 2 → 3, 3 → 4, then 1 → 2`), and applying one is a single Undo
 - In the TUI, a row that holds rows stands out: a note shows `▼` or `▶` in place of its dash, a task ends with `▼ 1/3` or `▶ 1/3` (done out of all the tasks under it), and its title is bold, folded or not. A priority mark on a parent never moves its children
 - In the TUI, `H` and `L` un-nest and nest like `<` and `>`, on a row and on a visual range
 - In the TUI, renaming a category to a number another one holds (`Sprint 3`, `v2`, `0.16.1 - polish`) first offers to shift the others up or down, as in `4 → 5, 3 → 4, then 1 → 3` (`U`, `D`), applied as one undo, then the next free number up and down (`u`, `d`). It no longer offers the name the category already has, or a 0
@@ -43,6 +48,8 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 - In the TUI, `M` moves the row under the cursor, or a visual selection with the rows nested under it, to another project: pick the project, then the category or note there. `u` brings them back in both projects at once
 - In the TUI project picker, `p` pins the project under the cursor to the top, or unpins it, and pinned projects are marked
+- In the app, a project pins and unpins from the ⋮ menu, a long-pressed drawer row and the project sheet; a pinned tab shows a pin
+- In the app, the ⋮ menu has "Reverse category order" (when a project has more than one category), undone from the Undo bar
 - `ordo project pin <project>` and `ordo project unpin <project>` pin a project so it lists first, and `ordo project list` marks the pinned ones (`pinned` in `-j`). The phone, the web and the TUI picker follow
 - In the TUI, `B` shows the project as a board: one column per category in bands, `←`/`→` between columns, `shift+→`/`shift+←` carrying the row to the next or previous column, and every other key working on the cursor row. A narrow terminal shows fewer columns, then the list, and says so
 
