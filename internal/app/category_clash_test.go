@@ -1,12 +1,15 @@
 package app
 
 import (
+	"fmt"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/ilyasturki/ordo/internal/domain"
 )
 
 func addCategoryNamed(t *testing.T, m *model, name string) {
@@ -97,17 +100,17 @@ func focusIndex(t *testing.T, m *model) int {
 	return pos.CategoryIndex
 }
 
-func TestClashChooserStepsTheTrailingNumber(t *testing.T) {
-	p := sampleProject()
-	p.Categories[0].Name, p.Categories[1].Name = "Sprint 3", "Sprint 4"
+func TestClashChooserStepsANumber(t *testing.T) {
 	for _, c := range []struct {
 		key  rune
 		want []string
 	}{
 		{'u', []string{"Sprint 5", "Sprint 4"}},
-		{'d', []string{"Sprint 3", "Sprint 4"}},
+		{'d', []string{"Sprint 2", "Sprint 4"}},
 	} {
 		t.Run(string(c.key), func(t *testing.T) {
+			p := sampleProject()
+			p.Categories[0].Name, p.Categories[1].Name = "Sprint 3", "Sprint 4"
 			m := newTestModel(t, p)
 			m.ui.Selection.MoveTo(1)
 			m.startEditing()
@@ -115,7 +118,7 @@ func TestClashChooserStepsTheTrailingNumber(t *testing.T) {
 			pressKey(m, tea.KeyEnter)
 			view := ansi.Strip(m.clashChooserView())
 			assert.Contains(t, view, "Up to “Sprint 5”")
-			assert.Contains(t, view, "Down to “Sprint 3”", "this one's own name is free to step down to")
+			assert.Contains(t, view, "Down to “Sprint 2”", "never its own name, Sprint 3")
 			pressKey(m, c.key)
 			assert.True(t, m.ui.Modes.IsNormal())
 			assert.Equal(t, c.want, categoryNamesOf(m))
@@ -125,4 +128,50 @@ func TestClashChooserStepsTheTrailingNumber(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	addCategoryNamed(t, m, "Cat B")
 	assert.NotContains(t, ansi.Strip(m.clashChooserView()), "Up to", "no trailing number, no step")
+}
+
+func shiftModel(t *testing.T, names []string, edit int, typed string) *model {
+	t.Helper()
+	p := sampleProject()
+	p.Categories = p.Categories[:0]
+	for i, n := range names {
+		p.Categories = append(p.Categories, domain.Category{ID: fmt.Sprintf("k%d", i), Name: n})
+	}
+	m := newTestModel(t, p)
+	m.ui.Selection.MoveTo(edit + 1)
+	m.startEditing()
+	m.ui.Edit.input.SetValue(typed)
+	pressKey(m, tea.KeyEnter)
+	require.NotEmpty(t, m.ui.Edit.clash)
+	return m
+}
+
+func TestClashChooserShiftsTheOthersAsOneUndo(t *testing.T) {
+	t.Run("up", func(t *testing.T) {
+		m := shiftModel(t, []string{"1", "2", "3"}, 0, "2")
+		assert.Contains(t, ansi.Strip(m.clashChooserView()), "Shift up: 3 → 4, 2 → 3, then 1 → 2")
+		pressKey(m, 'U')
+		assert.Equal(t, []string{"2", "3", "4"}, categoryNamesOf(m))
+		m.undo()
+		assert.Equal(t, []string{"1", "2", "3"}, categoryNamesOf(m), "one undo restores every name")
+	})
+	t.Run("down", func(t *testing.T) {
+		m := shiftModel(t, []string{"5", "6", "9"}, 2, "6")
+		assert.Contains(t, ansi.Strip(m.clashChooserView()), "Shift down: 5 → 4, 6 → 5, then 9 → 6")
+		pressKey(m, 'D')
+		assert.Equal(t, []string{"4", "5", "6"}, categoryNamesOf(m))
+		m.undo()
+		assert.Equal(t, []string{"5", "6", "9"}, categoryNamesOf(m))
+	})
+	t.Run("enter takes the first one", func(t *testing.T) {
+		m := shiftModel(t, []string{"1", "2", "3"}, 0, "2")
+		pressKey(m, tea.KeyEnter)
+		assert.Equal(t, []string{"2", "3", "4"}, categoryNamesOf(m))
+	})
+	t.Run("no shift into its own name", func(t *testing.T) {
+		m := shiftModel(t, []string{"1", "2", "3"}, 2, "2")
+		view := ansi.Strip(m.clashChooserView())
+		assert.NotContains(t, view, "Shift")
+		assert.Contains(t, view, "Rename the other")
+	})
 }

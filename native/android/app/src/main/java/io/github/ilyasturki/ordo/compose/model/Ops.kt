@@ -32,7 +32,13 @@ data class Clash(
     val other: String,
     val up: String? = null,
     val down: String? = null,
+    @SerialName("shift_up") val shiftUp: List<ClashRename> = emptyList(),
+    @SerialName("shift_down") val shiftDown: List<ClashRename> = emptyList(),
 )
+
+// One step of a clash's cascade; an empty cat is the edited category itself.
+@Serializable
+data class ClashRename(val cat: String = "", val from: String = "", val to: String)
 
 // The ops of docs/sync.md the app makes.
 object Ops {

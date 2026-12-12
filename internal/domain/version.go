@@ -116,28 +116,57 @@ func formatLike(orig string, n int) string {
 	return s
 }
 
-// SteppedCategoryNames step a name's trailing number up and down to the first one no category
-// in cats carries; down stops at 0, and either is empty when there is none.
-func SteppedCategoryNames(cats []Category, name string) (up, down string) {
-	digits := trailingNumber.FindString(name)
-	if digits == "" {
-		return "", ""
+// LowestNumber is the smallest number a name steps down to: no release is numbered 0.
+const LowestNumber = 1
+
+// Numbered is a name split around its number: the last part of its version when it has one
+// ("v1.3.0 - polish"), else its last run of digits ("Sprint 3").
+type Numbered struct {
+	prefix, digits, suffix string
+	Value                  int
+}
+
+// SplitNumber reports false for a name with no number.
+func SplitNumber(name string) (Numbered, bool) {
+	at := []int(nil)
+	if spans := versionSpans(name); spans != nil {
+		at = spans[len(spans)-1]
+	} else if runs := digitRuns.FindAllStringIndex(name, -1); runs != nil {
+		at = runs[len(runs)-1]
 	}
-	n, err := strconv.Atoi(digits)
+	if at == nil {
+		return Numbered{}, false
+	}
+	n, err := strconv.Atoi(name[at[0]:at[1]])
 	if err != nil {
+		return Numbered{}, false
+	}
+	return Numbered{name[:at[0]], name[at[0]:at[1]], name[at[1]:], n}, true
+}
+
+// At is the name with its number set to k, the padding kept.
+func (n Numbered) At(k int) string {
+	return n.prefix + formatLike(n.digits, k) + n.suffix
+}
+
+// SteppedCategoryNames step name's number up and down to the first one no category in cats
+// carries, never to own (the edited category's current name, which it would keep) nor below
+// LowestNumber; either is empty when there is none.
+func SteppedCategoryNames(cats []Category, name, own string) (up, down string) {
+	num, ok := SplitNumber(name)
+	if !ok {
 		return "", ""
 	}
-	stem := name[:len(name)-len(digits)]
 	free := func(k int) (string, bool) {
-		candidate := stem + formatLike(digits, k)
-		return candidate, CategoryNameConflict(cats, candidate, -1) < 0
+		candidate := num.At(k)
+		return candidate, NormalizeName(candidate) != NormalizeName(own) && CategoryNameConflict(cats, candidate, -1) < 0
 	}
-	for k := n + 1; up == ""; k++ {
+	for k := num.Value + 1; up == ""; k++ {
 		if c, ok := free(k); ok {
 			up = c
 		}
 	}
-	for k := n - 1; k >= 0 && down == ""; k-- {
+	for k := num.Value - 1; k >= LowestNumber && down == ""; k-- {
 		if c, ok := free(k); ok {
 			down = c
 		}
@@ -145,4 +174,4 @@ func SteppedCategoryNames(cats []Category, name string) (up, down string) {
 	return up, down
 }
 
-var trailingNumber = regexp.MustCompile(`\d+$`)
+var digitRuns = regexp.MustCompile(`\d+`)

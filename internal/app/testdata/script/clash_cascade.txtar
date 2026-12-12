@@ -1,0 +1,73 @@
+Renaming a category to a taken number offers a cascade: the others move up
+(or down) a number each, the edited one takes the name, and one undo takes
+every name back.
+-- seed.json --
+{
+  "id": "releases",
+  "name": "Releases",
+  "categories": [
+    {"id": "a", "name": "v1", "tasks": []},
+    {"id": "b", "name": "v2", "tasks": []},
+    {"id": "c", "name": "v3", "tasks": []},
+    {"id": "d", "name": "v6", "tasks": []},
+    {"id": "e", "name": "v7", "tasks": []}
+  ]
+}
+-- script --
+keys } enter ctrl+u
+type "v2"
+keys enter
+frame chooser
+keys U
+saved cascade up
+keys u
+saved undone
+keys } } } } enter ctrl+u
+type "v6"
+keys enter
+keys D
+saved cascade down
+keys u
+saved undone again
+-- frame chooser --
+  ■ Releases
+
+> v2
+  A category named "v2" already exists
+    (no tasks)
+
+  ▼ v2
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  “v2” is taken                                                           │
+  │                                                                          │
+  │    Shift up: 3 → 4, 2 → 3, then 1 → 2                                    │
+  │    Up to “v4”                                                            │
+  │    Name this one “v2 (2)”                                                │
+  │    Merge into “v2”                                                       │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+-- saved cascade up --
+# v2
+# v3
+# v4
+# v6
+# v7
+-- saved undone --
+# v1
+# v2
+# v3
+# v6
+# v7
+-- saved cascade down --
+# v1
+# v2
+# v3
+# v5
+# v6
+-- saved undone again --
+# v1
+# v2
+# v3
+# v6
+# v7

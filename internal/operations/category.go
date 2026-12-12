@@ -48,15 +48,27 @@ func RenameCategory(p *domain.Project, categoryID, name string) (domain.Category
 	return p.Categories[idx], nil
 }
 
+// Rename is one step of a proposal: the category Cat from From to To. An empty Cat is the edited
+// category itself: the new one of a category.add.
+type Rename struct {
+	Cat  string `json:"cat,omitempty"`
+	From string `json:"from,omitempty"`
+	To   string `json:"to"`
+}
+
 // Clash is a category.add or category.rename refused for a name another category holds, with the
 // names that would free it: This for the edited category, Other for the one holding it, Taken.
 type Clash struct {
 	Taken string `json:"taken"`
 	This  string `json:"this"`
 	Other string `json:"other"`
-	// The name's trailing number stepped to the nearest free one, for the edited category.
+	// The name's number stepped to the nearest free one, for the edited category.
 	Up   string `json:"up,omitempty"`
 	Down string `json:"down,omitempty"`
+	// Each a cascade of renames to apply in order, the edited category's last: the others move up
+	// or down a number until a free one, and the edited one takes the name.
+	ShiftUp   []Rename `json:"shift_up,omitempty"`
+	ShiftDown []Rename `json:"shift_down,omitempty"`
 }
 
 // CategoryClash is op's clash on p, nil when op names a free name or is no add or rename.
@@ -79,17 +91,53 @@ func CategoryClash(p *domain.Project, op Op) *Clash {
 		return nil
 	}
 	others := p.Categories
+	edited := Rename{To: name}
 	if except >= 0 {
 		others = slices.Delete(slices.Clone(others), except, except+1)
+		edited.Cat, edited.From = p.Categories[except].ID, p.Categories[except].Name
 	}
-	up, down := domain.SteppedCategoryNames(others, name)
+	up, down := domain.SteppedCategoryNames(others, name, edited.From)
 	return &Clash{
-		Taken: p.Categories[ti].ID,
-		This:  domain.UniqueCategoryName(others, name),
-		Other: domain.UniqueCategoryName(p.Categories, p.Categories[ti].Name),
-		Up:    up,
-		Down:  down,
+		Taken:     p.Categories[ti].ID,
+		This:      domain.UniqueCategoryName(others, name),
+		Other:     domain.UniqueCategoryName(p.Categories, p.Categories[ti].Name),
+		Up:        up,
+		Down:      down,
+		ShiftUp:   cascade(others, edited, 1),
+		ShiftDown: cascade(others, edited, -1),
 	}
+}
+
+// cascade moves each category holding the edited one's new name to the next number in dir, and
+// the one holding that to the next, down the line; the renames come last one first so no step
+// meets a name still held, the edited one's at the end. Nil when the name has no number, a step
+// goes below LowestNumber, or the line reaches the edited category's own name: that would be a swap.
+func cascade(others []domain.Category, edited Rename, dir int) []Rename {
+	num, ok := domain.SplitNumber(edited.To)
+	if !ok {
+		return nil
+	}
+	var chain []Rename
+	name, k := edited.To, num.Value
+	for {
+		held := domain.CategoryNameConflict(others, name, -1)
+		if held < 0 {
+			break
+		}
+		k += dir
+		if k < domain.LowestNumber {
+			return nil
+		}
+		own, _ := domain.SplitNumber(others[held].Name)
+		to := own.At(k)
+		if edited.From != "" && domain.NormalizeName(to) == domain.NormalizeName(edited.From) {
+			return nil
+		}
+		chain = append(chain, Rename{Cat: others[held].ID, From: others[held].Name, To: to})
+		name = to
+	}
+	slices.Reverse(chain)
+	return append(chain, edited)
 }
 
 // MoveCategory moves by delta steps of ShiftCategories; a step it refuses returns ErrNoChange.

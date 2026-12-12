@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/operations"
@@ -13,6 +14,8 @@ type clashChoice int
 
 const (
 	clashRenameThis clashChoice = iota
+	clashShiftUp
+	clashShiftDown
 	clashStepUp
 	clashStepDown
 	clashRenameOther
@@ -49,17 +52,59 @@ func (m model) clashOptions() []clashOption {
 	if m.ui.Edit.isAdding {
 		which = "the new one"
 	}
-	options := []clashOption{{"t", clashRenameThis, fmt.Sprintf("Name %s “%s”", which, truncateText(names.This, 30))}}
+	var options []clashOption
+	if len(names.ShiftUp) > 0 {
+		options = append(options, clashOption{"U", clashShiftUp, "Shift up: " + describeRenames(names.ShiftUp)})
+	}
+	if len(names.ShiftDown) > 0 {
+		options = append(options, clashOption{"D", clashShiftDown, "Shift down: " + describeRenames(names.ShiftDown)})
+	}
 	if names.Up != "" {
 		options = append(options, clashOption{"u", clashStepUp, fmt.Sprintf("Up to “%s”", truncateText(names.Up, 30))})
 	}
 	if names.Down != "" {
 		options = append(options, clashOption{"d", clashStepDown, fmt.Sprintf("Down to “%s”", truncateText(names.Down, 30))})
 	}
-	return append(options,
-		clashOption{"o", clashRenameOther, fmt.Sprintf("Rename the other to “%s”", truncateText(names.Other, 30))},
-		clashOption{"m", clashMerge, fmt.Sprintf("Merge into “%s”", taken)},
-	)
+	options = append(options, clashOption{"t", clashRenameThis, fmt.Sprintf("Name %s “%s”", which, truncateText(names.This, 30))})
+	if len(names.ShiftUp) == 0 && len(names.ShiftDown) == 0 {
+		options = append(options, clashOption{"o", clashRenameOther, fmt.Sprintf("Rename the other to “%s”", truncateText(names.Other, 30))})
+	}
+	return append(options, clashOption{"m", clashMerge, fmt.Sprintf("Merge into “%s”", taken)})
+}
+
+// describeRenames reads a cascade in words, the edited category's own rename last: "4 → 5, then 3 → 4".
+func describeRenames(rs []operations.Rename) string {
+	steps := make([]string, 0, len(rs))
+	for i, r := range rs {
+		from, to := changing(r.From, r.To)
+		step := truncateText(from, 14) + " → " + truncateText(to, 14)
+		if i == len(rs)-1 && i > 0 {
+			step = "then " + step
+		}
+		steps = append(steps, step)
+	}
+	return strings.Join(steps, ", ")
+}
+
+// changing is from and to without the text they share around the number that differs.
+func changing(from, to string) (string, string) {
+	a, b := []rune(from), []rune(to)
+	i := 0
+	for i < len(a) && i < len(b) && a[i] == b[i] {
+		i++
+	}
+	for i > 0 && unicode.IsDigit(a[i-1]) {
+		i--
+	}
+	a, b = a[i:], b[i:]
+	j := 0
+	for j < len(a) && j < len(b) && a[len(a)-1-j] == b[len(b)-1-j] {
+		j++
+	}
+	for j > 0 && unicode.IsDigit(a[len(a)-j]) {
+		j--
+	}
+	return string(a[:len(a)-j]), string(b[:len(b)-j])
 }
 
 func (m model) clashChoice() (ui.Choice, []clashOption) {
@@ -114,6 +159,17 @@ func (m *model) resolveClash(choice clashChoice) {
 	}
 	var err error
 	switch choice {
+	case clashShiftUp, clashShiftDown:
+		steps := names.ShiftUp
+		if choice == clashShiftDown {
+			steps = names.ShiftDown
+		}
+		for _, r := range steps {
+			if _, err = operations.RenameCategory(&m.project, r.Cat, r.To); err != nil {
+				break
+			}
+		}
+		m.ui.Screen.StatusMsg = fmt.Sprintf("Renamed %d categories", len(steps))
 	case clashRenameOther:
 		if _, err = operations.RenameCategory(&m.project, taken.ID, names.Other); err == nil {
 			_, err = operations.RenameCategory(&m.project, edited.ID, typed)

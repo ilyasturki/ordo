@@ -1,5 +1,5 @@
-Renaming a category to a taken name ending in a number offers the next free
-number up and down, stepping over taken ones.
+Renaming a category to a taken name ending in a number offers to shift the
+others up or down, and the next free number up and down, stepping over taken ones.
 -- seed.json --
 {
   "id": "sprints",
@@ -29,10 +29,11 @@ saved down
   │                                                                          │
   │  “Sprint 3” is taken                                                     │
   │                                                                          │
-  │    Name this one “Sprint 3 (2)”                                          │
-> │    Up to “Sprint 5”                                                      │
+  │    Shift up: 4 → 5, 3 → 4, then Fix → Sprint 3                           │
+> │    Shift down: 2 → 1, 3 → 2, then Fix → Sprint 3                         │
+  │    Up to “Sprint 5”                                                      │
   │    Down to “Sprint 1”                                                    │
-  │    Rename the other to “Sprint 3 (2)”                                    │
+  │    Name this one “Sprint 3 (2)”                                          │
   │    Merge into “Sprint 3”                                                 │
   │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/ilyasturki/ordo/internal/domain"
@@ -234,16 +235,95 @@ func TestDeleteCategory_Unknown(t *testing.T) {
 	}
 }
 
-func TestCategoryClashStepsATrailingNumber(t *testing.T) {
+func TestCategoryClashStepsANumber(t *testing.T) {
 	p := projectWithCategories("Sprint 1", "Sprint 3", "Sprint 4")
 	got := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories[0].ID, Title: "Sprint 3"})
-	want := operations.Clash{Taken: p.Categories[1].ID, This: "Sprint 3 (2)", Other: "Sprint 3 (2)", Up: "Sprint 5", Down: "Sprint 2"}
-	if got == nil || *got != want {
-		t.Fatalf("clash = %+v, want %+v", got, want)
+	if got == nil || got.Taken != p.Categories[1].ID || got.This != "Sprint 3 (2)" || got.Other != "Sprint 3 (2)" || got.Up != "Sprint 5" || got.Down != "Sprint 2" {
+		t.Fatalf("clash = %+v", got)
 	}
 
 	add := operations.CategoryClash(p, operations.Op{Action: "category.add", Title: "Sprint 1"})
-	if add == nil || add.Up != "Sprint 2" || add.Down != "Sprint 0" {
-		t.Fatalf("add clash = %+v, want up Sprint 2 and down Sprint 0", add)
+	if add == nil || add.Up != "Sprint 2" || add.Down != "" {
+		t.Fatalf("add clash = %+v, want up Sprint 2 and no down", add)
+	}
+}
+
+func renames(rs []operations.Rename) string {
+	var out []string
+	for _, r := range rs {
+		out = append(out, r.From+">"+r.To)
+	}
+	return strings.Join(out, ", ")
+}
+
+func TestCategoryClashProposals(t *testing.T) {
+	cases := []struct {
+		name      string
+		cats      []string
+		edit      int
+		typed     string
+		shiftUp   string
+		shiftDown string
+		up, down  string
+		noClash   bool
+	}{
+		{name: "1 to 2 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 0, typed: "2", shiftUp: "3>4, 2>3, 1>2", up: "4"},
+		{name: "3 to 2 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 2, typed: "2", up: "4"},
+		{name: "2 to 3 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 1, typed: "3", shiftUp: "3>4, 2>3", up: "4"},
+		{name: "2 to 1 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 1, typed: "1", up: "4"},
+		{name: "versions", cats: []string{"0.16.1", "0.16.2", "0.16.3"}, edit: 0, typed: "0.16.2", shiftUp: "0.16.3>0.16.4, 0.16.2>0.16.3, 0.16.1>0.16.2", up: "0.16.4"},
+		{name: "v1 to v2", cats: []string{"v1", "v2"}, edit: 0, typed: "v2", shiftUp: "v2>v3, v1>v2", up: "v3"},
+		{name: "down cascade", cats: []string{"Sprint 1", "Sprint 2", "Sprint 3", "Sprint 9"}, edit: 3, typed: "Sprint 2", shiftUp: "Sprint 3>Sprint 4, Sprint 2>Sprint 3, Sprint 9>Sprint 2", up: "Sprint 4"},
+		{name: "shift down", cats: []string{"5", "6", "9"}, edit: 2, typed: "6", shiftUp: "6>7, 9>6", shiftDown: "5>4, 6>5, 9>6", up: "7", down: "4"},
+		{name: "down stops at one", cats: []string{"Sprint 1", "Sprint 9"}, edit: 1, typed: "Sprint 1", shiftUp: "Sprint 1>Sprint 2, Sprint 9>Sprint 1", up: "Sprint 2"},
+		{name: "suffix kept", cats: []string{"v1.3.0 - polish", "v1.3.1 - polish", "x"}, edit: 2, typed: "v1.3.1 - polish", shiftUp: "v1.3.1 - polish>v1.3.2 - polish, x>v1.3.1 - polish", up: "v1.3.2 - polish"},
+		{name: "words have no number", cats: []string{"one", "two"}, edit: 0, typed: "two"},
+		{name: "free name", cats: []string{"1", "2"}, edit: 0, typed: "3", noClash: true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := projectWithCategories(c.cats...)
+			got := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories[c.edit].ID, Title: c.typed})
+			if c.noClash {
+				if got != nil {
+					t.Fatalf("clash = %+v", got)
+				}
+				return
+			}
+			if got == nil {
+				t.Fatal("no clash")
+			}
+			if s := renames(got.ShiftUp); s != c.shiftUp {
+				t.Errorf("shift up = %q, want %q", s, c.shiftUp)
+			}
+			if s := renames(got.ShiftDown); s != c.shiftDown {
+				t.Errorf("shift down = %q, want %q", s, c.shiftDown)
+			}
+			if got.Up != c.up || got.Down != c.down {
+				t.Errorf("up %q down %q, want %q %q", got.Up, got.Down, c.up, c.down)
+			}
+			for _, step := range append(got.ShiftUp, got.ShiftDown...) {
+				if step.To == step.From {
+					t.Errorf("a no-op step %+v", step)
+				}
+			}
+		})
+	}
+}
+
+func TestEveryCascadeAppliesAsRenamesInOrder(t *testing.T) {
+	p := projectWithCategories("1", "2", "3")
+	clash := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories[0].ID, Title: "2"})
+	for _, r := range clash.ShiftUp {
+		if _, err := operations.Apply(p, operations.Op{Action: "category.rename", Cat: r.Cat, Title: r.To}); err != nil {
+			t.Fatalf("%+v: %v", r, err)
+		}
+	}
+	var names []string
+	for _, c := range p.Categories {
+		names = append(names, c.Name)
+	}
+	if strings.Join(names, ",") != "2,3,4" {
+		t.Fatalf("names = %v", names)
 	}
 }

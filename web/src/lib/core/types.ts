@@ -58,6 +58,9 @@ export type Op = {
 
 export type Verdict = 'applied' | 'unchanged' | 'conflict' | 'gone' | 'refused';
 
+/** One step of a clash's cascade; no cat is the edited category itself. */
+export type ClashRename = { cat?: string; from?: string; to: string };
+
 /** core.Answer. */
 export type Answer = {
 	status: Verdict;
@@ -65,7 +68,15 @@ export type Answer = {
 	row?: string;
 	saved?: boolean;
 	theirs?: string;
-	clash?: { taken: string; this: string; other: string; up?: string; down?: string };
+	clash?: {
+		taken: string;
+		this: string;
+		other: string;
+		up?: string;
+		down?: string;
+		shift_up?: ClashRename[];
+		shift_down?: ClashRename[];
+	};
 	/** The op that carries the edit to a server, set when it applied. */
 	queue?: Op;
 	/** The ops that take the edit back, set when it applied. */

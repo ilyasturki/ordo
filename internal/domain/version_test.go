@@ -63,18 +63,21 @@ func TestSteppedCategoryNames(t *testing.T) {
 		name     string
 		cats     []Category
 		typed    string
+		own      string
 		up, down string
 	}{
-		{"one each way", cats("Sprint 3"), "Sprint 3", "Sprint 4", "Sprint 2"},
-		{"past taken ones", cats("Sprint 3", "Sprint 4", "Sprint 5", "Sprint 2"), "Sprint 3", "Sprint 6", "Sprint 1"},
-		{"down stops at zero", cats("Week 0", "Week 1"), "Week 1", "Week 2", ""},
-		{"padding kept", cats("Lot 09", "Lot 08"), "Lot 09", "Lot 10", "Lot 07"},
-		{"a version's last part", cats("v0.2.0"), "v0.2.0", "v0.2.1", ""},
-		{"no trailing number", cats("Inbox"), "Inbox", "", ""},
+		{"one each way", cats("Sprint 3"), "Sprint 3", "", "Sprint 4", "Sprint 2"},
+		{"never its own name", cats("Sprint 2", "Sprint 3"), "Sprint 3", "Sprint 2", "Sprint 4", "Sprint 1"},
+		{"a version with a suffix", cats("v1.3.2 - polish"), "v1.3.2 - polish", "", "v1.3.3 - polish", "v1.3.1 - polish"},
+		{"past taken ones", cats("Sprint 3", "Sprint 4", "Sprint 5", "Sprint 2"), "Sprint 3", "", "Sprint 6", "Sprint 1"},
+		{"down stops at one", cats("Week 0", "Week 1"), "Week 1", "", "Week 2", ""},
+		{"padding kept", cats("Lot 09", "Lot 08"), "Lot 09", "", "Lot 10", "Lot 07"},
+		{"a version's last part", cats("v0.2.0"), "v0.2.0", "", "v0.2.1", ""},
+		{"no trailing number", cats("Inbox"), "Inbox", "", "", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			up, down := SteppedCategoryNames(c.cats, c.typed)
+			up, down := SteppedCategoryNames(c.cats, c.typed, c.own)
 			assert.Equal(t, c.up, up)
 			assert.Equal(t, c.down, down)
 		})
