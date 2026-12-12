@@ -28,7 +28,15 @@ private fun go(dir: File, vararg args: String) {
 }
 
 @Serializable
-private data class Call(val call: String, val pid: String = "", val arg: String = "")
+private data class Call(
+    val call: String,
+    val pid: String = "",
+    val arg: String = "",
+    val text: String = "",
+    val op: String = "",
+    val start: Int = 0,
+    val end: Int = 0,
+)
 
 @Serializable
 private data class Reply(val out: String = "", val error: String? = null)
@@ -40,8 +48,8 @@ class PipeCore : CoreApi, AutoCloseable {
     private val output: BufferedReader = process.inputStream.bufferedReader()
 
     @Synchronized
-    private fun call(call: String, pid: String = "", arg: String = ""): String {
-        input.write(Json.encodeToString(Call.serializer(), Call(call, pid, arg)))
+    private fun call(c: Call): String {
+        input.write(Json.encodeToString(Call.serializer(), c))
         input.newLine()
         input.flush()
         val r = Json.decodeFromString(Reply.serializer(), output.readLine() ?: error("corepipe exited"))
@@ -49,13 +57,18 @@ class PipeCore : CoreApi, AutoCloseable {
         return r.out
     }
 
-    override fun open(raw: String) = call("open", arg = raw)
-    override fun perform(pid: String, op: String) = call("perform", pid, op)
-    override fun replay(pid: String, op: String) = call("replay", pid, op)
-    override fun project(pid: String) = call("project", pid)
+    override fun open(raw: String) = call(Call("open", arg = raw))
+    override fun perform(pid: String, op: String) = call(Call("perform", pid, op))
+    override fun replay(pid: String, op: String) = call(Call("replay", pid, op))
+    override fun project(pid: String) = call(Call("project", pid))
     override fun close(pid: String) {
-        call("close", pid)
+        call(Call("close", pid))
     }
+    override fun tokenize(text: String) = call(Call("tokenize", text = text))
+    override fun render(text: String) = call(Call("render", text = text))
+    override fun counts(text: String) = call(Call("counts", text = text))
+    override fun markdownEdit(op: String, text: String, start: Int, end: Int, arg: String) =
+        call(Call("markdownEdit", arg = arg, text = text, op = op, start = start, end = end))
 
     override fun close() {
         process.destroy()

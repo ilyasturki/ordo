@@ -25,6 +25,20 @@ func (c *Core) Project(pid string) string { return string(c.s.Project(pid)) }
 
 func (c *Core) Close(pid string) { c.s.Close(pid) }
 
+// Tokenize answers markdown.Doc as JSON, offsets in UTF-16 code units.
+func (c *Core) Tokenize(text string) string { return core.Tokenize(text) }
+
+// Render answers markdown.Rendered as JSON.
+func (c *Core) Render(text string) string { return core.Render(text) }
+
+// Counts answers {"done","total"}, the checkboxes of text.
+func (c *Core) Counts(text string) string { return core.Counts(text) }
+
+// MarkdownEdit answers markdown.Edit as JSON for the helper op, on the UTF-16 selection [start, end).
+func (c *Core) MarkdownEdit(op, text string, start, end int, arg string) string {
+	return core.MarkdownEdit(op, text, start, end, arg)
+}
+
 func answer(a core.Answer) string {
 	raw, _ := json.Marshal(a)
 	return string(raw)

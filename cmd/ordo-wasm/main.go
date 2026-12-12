@@ -41,6 +41,18 @@ func main() {
 		s.Close(args[0].String())
 		return nil
 	}))
+	api.Set("tokenize", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		return core.Tokenize(args[0].String())
+	}))
+	api.Set("render", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		return core.Render(args[0].String())
+	}))
+	api.Set("counts", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		return core.Counts(args[0].String())
+	}))
+	api.Set("markdownEdit", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		return core.MarkdownEdit(args[0].String(), args[1].String(), args[2].Int(), args[3].Int(), args[4].String())
+	}))
 	js.Global().Set("ordoCore", api)
 	if ready := js.Global().Get("ordoReady"); ready.Type() == js.TypeFunction {
 		ready.Invoke()

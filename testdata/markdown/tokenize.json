@@ -1,0 +1,1249 @@
+[
+  {
+    "name": "plain",
+    "text": "just words",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 10
+        }
+      ]
+    },
+    "rendered": {
+      "text": "just words"
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "empty",
+    "text": "",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 0
+        }
+      ]
+    },
+    "rendered": {
+      "text": ""
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "headings",
+    "text": "# One\n## Two\n### Three\n#### Four\n#nospace",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 5,
+          "block": "heading",
+          "level": 1,
+          "marks": [
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "start": 6,
+          "end": 12,
+          "block": "heading",
+          "level": 2,
+          "marks": [
+            [
+              6,
+              9
+            ]
+          ]
+        },
+        {
+          "start": 13,
+          "end": 22,
+          "block": "heading",
+          "level": 3,
+          "marks": [
+            [
+              13,
+              17
+            ]
+          ]
+        },
+        {
+          "start": 23,
+          "end": 32
+        },
+        {
+          "start": 33,
+          "end": 41
+        }
+      ]
+    },
+    "rendered": {
+      "text": "One\nTwo\nThree\n#### Four\n#nospace",
+      "spans": [
+        {
+          "kind": "heading",
+          "start": 0,
+          "end": 3
+        },
+        {
+          "kind": "heading",
+          "start": 4,
+          "end": 7
+        },
+        {
+          "kind": "heading",
+          "start": 8,
+          "end": 13
+        }
+      ]
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "inline",
+    "text": "a **bold** and *it* and _it2_ and `code` here",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 45,
+          "spans": [
+            {
+              "kind": "bold",
+              "start": 2,
+              "end": 10,
+              "marks": [
+                [
+                  2,
+                  4
+                ],
+                [
+                  8,
+                  10
+                ]
+              ]
+            },
+            {
+              "kind": "italic",
+              "start": 15,
+              "end": 19,
+              "marks": [
+                [
+                  15,
+                  16
+                ],
+                [
+                  18,
+                  19
+                ]
+              ]
+            },
+            {
+              "kind": "italic",
+              "start": 24,
+              "end": 29,
+              "marks": [
+                [
+                  24,
+                  25
+                ],
+                [
+                  28,
+                  29
+                ]
+              ]
+            },
+            {
+              "kind": "code",
+              "start": 34,
+              "end": 40,
+              "marks": [
+                [
+                  34,
+                  35
+                ],
+                [
+                  39,
+                  40
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "rendered": {
+      "text": "a bold and it and it2 and code here",
+      "spans": [
+        {
+          "kind": "bold",
+          "start": 2,
+          "end": 6
+        },
+        {
+          "kind": "italic",
+          "start": 11,
+          "end": 13
+        },
+        {
+          "kind": "italic",
+          "start": 18,
+          "end": 21
+        },
+        {
+          "kind": "code",
+          "start": 26,
+          "end": 30
+        }
+      ]
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "nested emphasis",
+    "text": "**bold with *italic* and `code`** end",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 37,
+          "spans": [
+            {
+              "kind": "bold",
+              "start": 0,
+              "end": 33,
+              "marks": [
+                [
+                  0,
+                  2
+                ],
+                [
+                  31,
+                  33
+                ]
+              ]
+            },
+            {
+              "kind": "italic",
+              "start": 12,
+              "end": 20,
+              "marks": [
+                [
+                  12,
+                  13
+                ],
+                [
+                  19,
+                  20
+                ]
+              ]
+            },
+            {
+              "kind": "code",
+              "start": 25,
+              "end": 31,
+              "marks": [
+                [
+                  25,
+                  26
+                ],
+                [
+                  30,
+                  31
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "rendered": {
+      "text": "bold with italic and code end",
+      "spans": [
+        {
+          "kind": "bold",
+          "start": 0,
+          "end": 25
+        },
+        {
+          "kind": "italic",
+          "start": 10,
+          "end": 16
+        },
+        {
+          "kind": "code",
+          "start": 21,
+          "end": 25
+        }
+      ]
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "unterminated",
+    "text": "**open and `tick and [link](and *star",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 37
+        }
+      ]
+    },
+    "rendered": {
+      "text": "**open and `tick and [link](and *star"
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "snake_case stays plain",
+    "text": "use snake_case_names and 2*3*4",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 30,
+          "spans": [
+            {
+              "kind": "italic",
+              "start": 26,
+              "end": 29,
+              "marks": [
+                [
+                  26,
+                  27
+                ],
+                [
+                  28,
+                  29
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "rendered": {
+      "text": "use snake_case_names and 234",
+      "spans": [
+        {
+          "kind": "italic",
+          "start": 26,
+          "end": 27
+        }
+      ]
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "lists",
+    "text": "- one\n  - nested\n    - deeper\n- two\n\n1. first\n2) second\n* star\n+ plus",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 5,
+          "block": "list",
+          "marks": [
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "start": 6,
+          "end": 16,
+          "block": "list",
+          "level": 1,
+          "marks": [
+            [
+              8,
+              9
+            ]
+          ]
+        },
+        {
+          "start": 17,
+          "end": 29,
+          "block": "list",
+          "level": 2,
+          "marks": [
+            [
+              21,
+              22
+            ]
+          ]
+        },
+        {
+          "start": 30,
+          "end": 35,
+          "block": "list",
+          "marks": [
+            [
+              30,
+              31
+            ]
+          ]
+        },
+        {
+          "start": 36,
+          "end": 36
+        },
+        {
+          "start": 37,
+          "end": 45,
+          "block": "list",
+          "ordered": true,
+          "marks": [
+            [
+              37,
+              39
+            ]
+          ]
+        },
+        {
+          "start": 46,
+          "end": 55,
+          "block": "list",
+          "ordered": true,
+          "marks": [
+            [
+              46,
+              48
+            ]
+          ]
+        },
+        {
+          "start": 56,
+          "end": 62,
+          "block": "list",
+          "marks": [
+            [
+              56,
+              57
+            ]
+          ]
+        },
+        {
+          "start": 63,
+          "end": 69,
+          "block": "list",
+          "marks": [
+            [
+              63,
+              64
+            ]
+          ]
+        }
+      ]
+    },
+    "rendered": {
+      "text": "• one\n  • nested\n    • deeper\n• two\n\n1. first\n2) second\n• star\n• plus",
+      "spans": [
+        {
+          "kind": "list",
+          "start": 0,
+          "end": 5
+        },
+        {
+          "kind": "list",
+          "start": 6,
+          "end": 16
+        },
+        {
+          "kind": "list",
+          "start": 17,
+          "end": 29
+        },
+        {
+          "kind": "list",
+          "start": 30,
+          "end": 35
+        },
+        {
+          "kind": "list",
+          "start": 37,
+          "end": 45
+        },
+        {
+          "kind": "list",
+          "start": 46,
+          "end": 55
+        },
+        {
+          "kind": "list",
+          "start": 56,
+          "end": 62
+        },
+        {
+          "kind": "list",
+          "start": 63,
+          "end": 69
+        }
+      ]
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "checkboxes",
+    "text": "- [ ] open\n- [x] done\n  - [X] nested **done**\n- [y] not a box\n- [ ]",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 10,
+          "block": "list",
+          "task": "open",
+          "marks": [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              5
+            ]
+          ],
+          "spans": [
+            {
+              "kind": "checkbox",
+              "start": 2,
+              "end": 5
+            }
+          ]
+        },
+        {
+          "start": 11,
+          "end": 21,
+          "block": "list",
+          "task": "done",
+          "marks": [
+            [
+              11,
+              12
+            ],
+            [
+              13,
+              16
+            ]
+          ],
+          "spans": [
+            {
+              "kind": "checkbox",
+              "start": 13,
+              "end": 16
+            }
+          ]
+        },
+        {
+          "start": 22,
+          "end": 45,
+          "block": "list",
+          "level": 1,
+          "task": "done",
+          "marks": [
+            [
+              24,
+              25
+            ],
+            [
+              26,
+              29
+            ]
+          ],
+          "spans": [
+            {
+              "kind": "checkbox",
+              "start": 26,
+              "end": 29
+            },
+            {
+              "kind": "bold",
+              "start": 37,
+              "end": 45,
+              "marks": [
+                [
+                  37,
+                  39
+                ],
+                [
+                  43,
+                  45
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "start": 46,
+          "end": 61,
+          "block": "list",
+          "marks": [
+            [
+              46,
+              47
+            ]
+          ]
+        },
+        {
+          "start": 62,
+          "end": 67,
+          "block": "list",
+          "task": "open",
+          "marks": [
+            [
+              62,
+              63
+            ],
+            [
+              64,
+              67
+            ]
+          ],
+          "spans": [
+            {
+              "kind": "checkbox",
+              "start": 64,
+              "end": 67
+            }
+          ]
+        }
+      ]
+    },
+    "rendered": {
+      "text": "• ☐ open\n• ☑ done\n  • ☑ nested done\n• [y] not a box\n• ☐",
+      "spans": [
+        {
+          "kind": "list",
+          "start": 0,
+          "end": 8
+        },
+        {
+          "kind": "checkbox",
+          "start": 2,
+          "end": 3
+        },
+        {
+          "kind": "list",
+          "start": 9,
+          "end": 17
+        },
+        {
+          "kind": "checkbox",
+          "start": 11,
+          "end": 12
+        },
+        {
+          "kind": "list",
+          "start": 18,
+          "end": 35
+        },
+        {
+          "kind": "checkbox",
+          "start": 22,
+          "end": 23
+        },
+        {
+          "kind": "bold",
+          "start": 31,
+          "end": 35
+        },
+        {
+          "kind": "list",
+          "start": 36,
+          "end": 51
+        },
+        {
+          "kind": "list",
+          "start": 52,
+          "end": 55
+        },
+        {
+          "kind": "checkbox",
+          "start": 54,
+          "end": 55
+        }
+      ]
+    },
+    "done": 2,
+    "total": 4
+  },
+  {
+    "name": "quote and rule",
+    "text": "\u003e quoted *text*\n\u003etight\n---\n***\ntext",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 15,
+          "block": "quote",
+          "marks": [
+            [
+              0,
+              2
+            ]
+          ],
+          "spans": [
+            {
+              "kind": "italic",
+              "start": 9,
+              "end": 15,
+              "marks": [
+                [
+                  9,
+                  10
+                ],
+                [
+                  14,
+                  15
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "start": 16,
+          "end": 22,
+          "block": "quote",
+          "marks": [
+            [
+              16,
+              17
+            ]
+          ]
+        },
+        {
+          "start": 23,
+          "end": 26,
+          "block": "rule"
+        },
+        {
+          "start": 27,
+          "end": 30,
+          "block": "rule"
+        },
+        {
+          "start": 31,
+          "end": 35
+        }
+      ]
+    },
+    "rendered": {
+      "text": "quoted text\ntight\n---\n***\ntext",
+      "spans": [
+        {
+          "kind": "quote",
+          "start": 0,
+          "end": 11
+        },
+        {
+          "kind": "italic",
+          "start": 7,
+          "end": 11
+        },
+        {
+          "kind": "quote",
+          "start": 12,
+          "end": 17
+        },
+        {
+          "kind": "rule",
+          "start": 18,
+          "end": 21
+        },
+        {
+          "kind": "rule",
+          "start": 22,
+          "end": 25
+        }
+      ]
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "fence",
+    "text": "before\n```go\n**not bold** # not heading\n- not list\n```\nafter **bold**",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 6
+        },
+        {
+          "start": 7,
+          "end": 12,
+          "block": "fence"
+        },
+        {
+          "start": 13,
+          "end": 39,
+          "block": "fence"
+        },
+        {
+          "start": 40,
+          "end": 50,
+          "block": "fence"
+        },
+        {
+          "start": 51,
+          "end": 54,
+          "block": "fence"
+        },
+        {
+          "start": 55,
+          "end": 69,
+          "spans": [
+            {
+              "kind": "bold",
+              "start": 61,
+              "end": 69,
+              "marks": [
+                [
+                  61,
+                  63
+                ],
+                [
+                  67,
+                  69
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "rendered": {
+      "text": "before\n**not bold** # not heading\n- not list\nafter bold",
+      "spans": [
+        {
+          "kind": "code",
+          "start": 7,
+          "end": 33
+        },
+        {
+          "kind": "code",
+          "start": 34,
+          "end": 44
+        },
+        {
+          "kind": "bold",
+          "start": 51,
+          "end": 55
+        }
+      ]
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "open fence",
+    "text": "```\nnever closed **x**\n- y",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 3,
+          "block": "fence"
+        },
+        {
+          "start": 4,
+          "end": 22,
+          "block": "fence"
+        },
+        {
+          "start": 23,
+          "end": 26,
+          "block": "fence"
+        }
+      ]
+    },
+    "rendered": {
+      "text": "never closed **x**\n- y",
+      "spans": [
+        {
+          "kind": "code",
+          "start": 0,
+          "end": 18
+        },
+        {
+          "kind": "code",
+          "start": 19,
+          "end": 22
+        }
+      ]
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "links",
+    "text": "[site](https://example.com/a_b) and [bad link] (x) and [nested [x]](y) end",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 74,
+          "spans": [
+            {
+              "kind": "link",
+              "start": 0,
+              "end": 31,
+              "marks": [
+                [
+                  0,
+                  1
+                ],
+                [
+                  5,
+                  31
+                ]
+              ],
+              "href": "https://example.com/a_b"
+            }
+          ]
+        }
+      ]
+    },
+    "rendered": {
+      "text": "site and [bad link] (x) and [nested [x]](y) end",
+      "spans": [
+        {
+          "kind": "link",
+          "start": 0,
+          "end": 4,
+          "href": "https://example.com/a_b"
+        }
+      ]
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "bare urls",
+    "text": "see https://example.com/path?q=1, or (http://a.b/c). httpx://no",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 63,
+          "spans": [
+            {
+              "kind": "url",
+              "start": 4,
+              "end": 32,
+              "href": "https://example.com/path?q=1"
+            },
+            {
+              "kind": "url",
+              "start": 38,
+              "end": 50,
+              "href": "http://a.b/c"
+            }
+          ]
+        }
+      ]
+    },
+    "rendered": {
+      "text": "see https://example.com/path?q=1, or (http://a.b/c). httpx://no",
+      "spans": [
+        {
+          "kind": "url",
+          "start": 4,
+          "end": 32,
+          "href": "https://example.com/path?q=1"
+        },
+        {
+          "kind": "url",
+          "start": 38,
+          "end": 50,
+          "href": "http://a.b/c"
+        }
+      ]
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "images",
+    "text": "![shot](attachments/0123456789abcdef0123456789abcdef.png) then ![alt text](/tmp/a.png) and [link](u)",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 100,
+          "spans": [
+            {
+              "kind": "image",
+              "start": 0,
+              "end": 57,
+              "marks": [
+                [
+                  0,
+                  2
+                ],
+                [
+                  6,
+                  57
+                ]
+              ],
+              "href": "attachments/0123456789abcdef0123456789abcdef.png"
+            },
+            {
+              "kind": "image",
+              "start": 63,
+              "end": 86,
+              "marks": [
+                [
+                  63,
+                  65
+                ],
+                [
+                  73,
+                  86
+                ]
+              ],
+              "href": "/tmp/a.png"
+            },
+            {
+              "kind": "link",
+              "start": 91,
+              "end": 100,
+              "marks": [
+                [
+                  91,
+                  92
+                ],
+                [
+                  96,
+                  100
+                ]
+              ],
+              "href": "u"
+            }
+          ]
+        }
+      ]
+    },
+    "rendered": {
+      "text": "shot then alt text and link",
+      "spans": [
+        {
+          "kind": "image",
+          "start": 0,
+          "end": 4,
+          "href": "attachments/0123456789abcdef0123456789abcdef.png"
+        },
+        {
+          "kind": "image",
+          "start": 10,
+          "end": 18,
+          "href": "/tmp/a.png"
+        },
+        {
+          "kind": "link",
+          "start": 23,
+          "end": 27,
+          "href": "u"
+        }
+      ]
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
+    "name": "emoji and accents",
+    "text": "# Café 😀\n- [ ] **déjà 😀 vu** [😀](https://x.y)\n😀 `😀`",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 9,
+          "block": "heading",
+          "level": 1,
+          "marks": [
+            [
+              0,
+              2
+            ]
+          ]
+        },
+        {
+          "start": 10,
+          "end": 48,
+          "block": "list",
+          "task": "open",
+          "marks": [
+            [
+              10,
+              11
+            ],
+            [
+              12,
+              15
+            ]
+          ],
+          "spans": [
+            {
+              "kind": "checkbox",
+              "start": 12,
+              "end": 15
+            },
+            {
+              "kind": "bold",
+              "start": 16,
+              "end": 30,
+              "marks": [
+                [
+                  16,
+                  18
+                ],
+                [
+                  28,
+                  30
+                ]
+              ]
+            },
+            {
+              "kind": "link",
+              "start": 31,
+              "end": 48,
+              "marks": [
+                [
+                  31,
+                  32
+                ],
+                [
+                  34,
+                  48
+                ]
+              ],
+              "href": "https://x.y"
+            }
+          ]
+        },
+        {
+          "start": 49,
+          "end": 56,
+          "spans": [
+            {
+              "kind": "code",
+              "start": 52,
+              "end": 56,
+              "marks": [
+                [
+                  52,
+                  53
+                ],
+                [
+                  55,
+                  56
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "rendered": {
+      "text": "Café 😀\n• ☐ déjà 😀 vu 😀\n😀 😀",
+      "spans": [
+        {
+          "kind": "heading",
+          "start": 0,
+          "end": 7
+        },
+        {
+          "kind": "list",
+          "start": 8,
+          "end": 25
+        },
+        {
+          "kind": "checkbox",
+          "start": 10,
+          "end": 11
+        },
+        {
+          "kind": "bold",
+          "start": 12,
+          "end": 22
+        },
+        {
+          "kind": "link",
+          "start": 23,
+          "end": 25,
+          "href": "https://x.y"
+        },
+        {
+          "kind": "code",
+          "start": 29,
+          "end": 31
+        }
+      ]
+    },
+    "done": 0,
+    "total": 1
+  },
+  {
+    "name": "crlf free tabs",
+    "text": "\t- tabbed\n\t\t- twice",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 9,
+          "block": "list",
+          "marks": [
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "start": 10,
+          "end": 19,
+          "block": "list",
+          "level": 1,
+          "marks": [
+            [
+              12,
+              13
+            ]
+          ]
+        }
+      ]
+    },
+    "rendered": {
+      "text": "\t• tabbed\n\t\t• twice",
+      "spans": [
+        {
+          "kind": "list",
+          "start": 0,
+          "end": 9
+        },
+        {
+          "kind": "list",
+          "start": 10,
+          "end": 19
+        }
+      ]
+    },
+    "done": 0,
+    "total": 0
+  }
+]

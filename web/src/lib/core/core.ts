@@ -1,4 +1,4 @@
-import type { Answer, Op } from './types';
+import type { Answer, MarkdownDoc, MarkdownEdit, MarkdownOp, MarkdownRendered, Op } from './types';
 
 export type Exports = {
 	open(raw: string): string;
@@ -8,6 +8,10 @@ export type Exports = {
 	project(pid: string): string | null;
 	export(pid: string): string | null;
 	close(pid: string): void;
+	tokenize(text: string): string;
+	render(text: string): string;
+	counts(text: string): string;
+	markdownEdit(op: string, text: string, start: number, end: number, arg: string): string;
 };
 
 declare global {
@@ -60,6 +64,26 @@ export class Core {
 
 	close(pid: string): void {
 		this.#x.close(pid);
+	}
+
+	/** The lines and inline spans of a description, offsets in UTF-16 units like a textarea's. */
+	tokenize(text: string): MarkdownDoc {
+		return JSON.parse(this.#x.tokenize(text)) as MarkdownDoc;
+	}
+
+	/** The description without its markers, styled spans over the new text. */
+	render(text: string): MarkdownRendered {
+		return JSON.parse(this.#x.render(text)) as MarkdownRendered;
+	}
+
+	/** The checkboxes done and in all. */
+	counts(text: string): { done: number; total: number } {
+		return JSON.parse(this.#x.counts(text)) as { done: number; total: number };
+	}
+
+	/** A markdown helper run on a selection; `ok` is false when the key should do its own thing. */
+	markdownEdit(op: MarkdownOp, text: string, start: number, end: number, arg = ''): MarkdownEdit {
+		return JSON.parse(this.#x.markdownEdit(op, text, start, end, arg)) as MarkdownEdit;
 	}
 }
 

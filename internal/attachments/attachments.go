@@ -23,6 +23,7 @@ import (
 	"unicode"
 
 	"github.com/ilyasturki/ordo/internal/fsutil"
+	"github.com/ilyasturki/ordo/internal/imageref"
 )
 
 const DirName = "attachments"
@@ -250,7 +251,7 @@ func (r Ref) Label() string {
 	return Glyph + " " + name
 }
 
-var refPattern = regexp.MustCompile(`!\[([^\[\]\n]*)\]\(([^()\n]+)\)`)
+var refPattern = imageref.Pattern
 
 func parseRef(match []string) (Ref, bool) {
 	ref := Ref{Name: strings.TrimSpace(match[1]), Target: strings.TrimSpace(match[2])}

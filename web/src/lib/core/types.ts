@@ -70,3 +70,34 @@ export type Answer = {
 	/** The ops that take the edit back, set when it applied. */
 	undo?: Op[];
 };
+
+/** markdown.Range: [start, end) in UTF-16 units. */
+export type MarkdownRange = [number, number];
+
+export type MarkdownKind =
+	| 'heading' | 'quote' | 'list' | 'fence' | 'rule'
+	| 'bold' | 'italic' | 'code' | 'link' | 'url' | 'image' | 'checkbox';
+
+export type MarkdownSpan = { kind: MarkdownKind; start: number; end: number; marks?: MarkdownRange[]; href?: string };
+
+export type MarkdownLine = {
+	start: number;
+	end: number;
+	block?: MarkdownKind;
+	level?: number;
+	ordered?: boolean;
+	task?: 'open' | 'done';
+	marks?: MarkdownRange[];
+	spans?: MarkdownSpan[];
+};
+
+/** markdown.Doc. */
+export type MarkdownDoc = { lines: MarkdownLine[] };
+
+/** markdown.Rendered. */
+export type MarkdownRendered = { text: string; spans?: MarkdownSpan[] };
+
+export type MarkdownOp = 'enter' | 'indent' | 'outdent' | 'checkbox' | 'bold' | 'italic' | 'code' | 'link' | 'type' | 'backspace';
+
+/** markdown.Edit. */
+export type MarkdownEdit = { text: string; start: number; end: number; ok: boolean };

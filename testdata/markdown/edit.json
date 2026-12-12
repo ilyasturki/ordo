@@ -1,0 +1,620 @@
+[
+  {
+    "name": "enter continues bullet",
+    "op": "enter",
+    "text": "- one",
+    "start": 5,
+    "end": 5,
+    "result": {
+      "text": "- one\n- ",
+      "start": 8,
+      "end": 8,
+      "ok": true
+    }
+  },
+  {
+    "name": "enter splits mid item",
+    "op": "enter",
+    "text": "- onetwo",
+    "start": 5,
+    "end": 5,
+    "result": {
+      "text": "- one\n- two",
+      "start": 8,
+      "end": 8,
+      "ok": true
+    }
+  },
+  {
+    "name": "enter continues ordered",
+    "op": "enter",
+    "text": "1. one\n2. two",
+    "start": 6,
+    "end": 6,
+    "result": {
+      "text": "1. one\n2. \n2. two",
+      "start": 10,
+      "end": 10,
+      "ok": true
+    }
+  },
+  {
+    "name": "enter continues checkbox open",
+    "op": "enter",
+    "text": "- [x] done",
+    "start": 10,
+    "end": 10,
+    "result": {
+      "text": "- [x] done\n- [ ] ",
+      "start": 17,
+      "end": 17,
+      "ok": true
+    }
+  },
+  {
+    "name": "enter ends list on empty item",
+    "op": "enter",
+    "text": "- one\n- ",
+    "start": 8,
+    "end": 8,
+    "result": {
+      "text": "- one\n",
+      "start": 6,
+      "end": 6,
+      "ok": true
+    }
+  },
+  {
+    "name": "enter ends checkbox on empty item",
+    "op": "enter",
+    "text": "- [ ] ",
+    "start": 6,
+    "end": 6,
+    "result": {
+      "text": "",
+      "start": 0,
+      "end": 0,
+      "ok": true
+    }
+  },
+  {
+    "name": "enter outdents empty nested item",
+    "op": "enter",
+    "text": "- a\n  - ",
+    "start": 10,
+    "end": 10,
+    "result": {
+      "text": "- a\n- ",
+      "start": 6,
+      "end": 6,
+      "ok": true
+    }
+  },
+  {
+    "name": "enter continues quote",
+    "op": "enter",
+    "text": "\u003e said",
+    "start": 6,
+    "end": 6,
+    "result": {
+      "text": "\u003e said\n\u003e ",
+      "start": 9,
+      "end": 9,
+      "ok": true
+    }
+  },
+  {
+    "name": "enter replaces selection",
+    "op": "enter",
+    "text": "- one two",
+    "start": 5,
+    "end": 6,
+    "result": {
+      "text": "- one\n- two",
+      "start": 8,
+      "end": 8,
+      "ok": true
+    }
+  },
+  {
+    "name": "enter on plain line does nothing",
+    "op": "enter",
+    "text": "plain",
+    "start": 5,
+    "end": 5,
+    "result": {
+      "text": "plain",
+      "start": 5,
+      "end": 5,
+      "ok": false
+    }
+  },
+  {
+    "name": "enter before the marker does nothing",
+    "op": "enter",
+    "text": "- one",
+    "start": 1,
+    "end": 1,
+    "result": {
+      "text": "- one",
+      "start": 1,
+      "end": 1,
+      "ok": false
+    }
+  },
+  {
+    "name": "indent item",
+    "op": "indent",
+    "text": "- a\n- b",
+    "start": 7,
+    "end": 7,
+    "result": {
+      "text": "- a\n  - b",
+      "start": 9,
+      "end": 9,
+      "ok": true
+    }
+  },
+  {
+    "name": "indent selected items",
+    "op": "indent",
+    "text": "- a\n- b\n- c",
+    "start": 1,
+    "end": 8,
+    "result": {
+      "text": "  - a\n  - b\n  - c",
+      "start": 3,
+      "end": 14,
+      "ok": true
+    }
+  },
+  {
+    "name": "outdent item",
+    "op": "outdent",
+    "text": "    - a",
+    "start": 7,
+    "end": 7,
+    "result": {
+      "text": "  - a",
+      "start": 5,
+      "end": 5,
+      "ok": true
+    }
+  },
+  {
+    "name": "outdent at the margin does nothing",
+    "op": "outdent",
+    "text": "- a",
+    "start": 3,
+    "end": 3,
+    "result": {
+      "text": "- a",
+      "start": 3,
+      "end": 3,
+      "ok": false
+    }
+  },
+  {
+    "name": "indent plain line does nothing",
+    "op": "indent",
+    "text": "plain",
+    "start": 2,
+    "end": 2,
+    "result": {
+      "text": "plain",
+      "start": 2,
+      "end": 2,
+      "ok": false
+    }
+  },
+  {
+    "name": "toggle open to done",
+    "op": "checkbox",
+    "text": "- [ ] a",
+    "start": 7,
+    "end": 7,
+    "result": {
+      "text": "- [x] a",
+      "start": 7,
+      "end": 7,
+      "ok": true
+    }
+  },
+  {
+    "name": "toggle done to open",
+    "op": "checkbox",
+    "text": "- [x] a",
+    "start": 2,
+    "end": 2,
+    "result": {
+      "text": "- [ ] a",
+      "start": 2,
+      "end": 2,
+      "ok": true
+    }
+  },
+  {
+    "name": "toggle bullet gains a box",
+    "op": "checkbox",
+    "text": "- a",
+    "start": 3,
+    "end": 3,
+    "result": {
+      "text": "- [ ] a",
+      "start": 7,
+      "end": 7,
+      "ok": true
+    }
+  },
+  {
+    "name": "toggle plain line gains a bullet and box",
+    "op": "checkbox",
+    "text": "  a",
+    "start": 3,
+    "end": 3,
+    "result": {
+      "text": "  - [ ] a",
+      "start": 9,
+      "end": 9,
+      "ok": true
+    }
+  },
+  {
+    "name": "toggle several lines follows the first",
+    "op": "checkbox",
+    "text": "- [ ] a\n- [x] b\nc",
+    "start": 0,
+    "end": 17,
+    "result": {
+      "text": "- [x] a\n- [x] b\n- [x] c",
+      "start": 0,
+      "end": 23,
+      "ok": true
+    }
+  },
+  {
+    "name": "toggle empty box",
+    "op": "checkbox",
+    "text": "- [ ]",
+    "start": 5,
+    "end": 5,
+    "result": {
+      "text": "- [x]",
+      "start": 5,
+      "end": 5,
+      "ok": true
+    }
+  },
+  {
+    "name": "bold selection",
+    "op": "bold",
+    "text": "make this bold",
+    "start": 5,
+    "end": 9,
+    "result": {
+      "text": "make **this** bold",
+      "start": 7,
+      "end": 13,
+      "ok": true
+    }
+  },
+  {
+    "name": "bold unwraps outside",
+    "op": "bold",
+    "text": "a **this** b",
+    "start": 4,
+    "end": 8,
+    "result": {
+      "text": "a this b",
+      "start": 2,
+      "end": 6,
+      "ok": true
+    }
+  },
+  {
+    "name": "bold unwraps inside",
+    "op": "bold",
+    "text": "a **this** b",
+    "start": 2,
+    "end": 10,
+    "result": {
+      "text": "a this b",
+      "start": 2,
+      "end": 6,
+      "ok": true
+    }
+  },
+  {
+    "name": "bold word at the cursor",
+    "op": "bold",
+    "text": "make this bold",
+    "start": 7,
+    "end": 7,
+    "result": {
+      "text": "make **this** bold",
+      "start": 7,
+      "end": 13,
+      "ok": true
+    }
+  },
+  {
+    "name": "bold empty pair",
+    "op": "bold",
+    "text": "a  b",
+    "start": 2,
+    "end": 2,
+    "result": {
+      "text": "a **** b",
+      "start": 4,
+      "end": 4,
+      "ok": true
+    }
+  },
+  {
+    "name": "bold empty pair removed",
+    "op": "bold",
+    "text": "a **** b",
+    "start": 4,
+    "end": 4,
+    "result": {
+      "text": "a  b",
+      "start": 2,
+      "end": 2,
+      "ok": true
+    }
+  },
+  {
+    "name": "italic selection",
+    "op": "italic",
+    "text": "make this",
+    "start": 5,
+    "end": 9,
+    "result": {
+      "text": "make *this*",
+      "start": 6,
+      "end": 11,
+      "ok": true
+    }
+  },
+  {
+    "name": "italic ignores bold stars",
+    "op": "italic",
+    "text": "**this**",
+    "start": 2,
+    "end": 6,
+    "result": {
+      "text": "***this***",
+      "start": 3,
+      "end": 8,
+      "ok": true
+    }
+  },
+  {
+    "name": "code selection",
+    "op": "code",
+    "text": "run ls now",
+    "start": 4,
+    "end": 6,
+    "result": {
+      "text": "run `ls` now",
+      "start": 5,
+      "end": 8,
+      "ok": true
+    }
+  },
+  {
+    "name": "link on text",
+    "op": "link",
+    "text": "see docs here",
+    "start": 4,
+    "end": 8,
+    "result": {
+      "text": "see [docs]() here",
+      "start": 11,
+      "end": 11,
+      "ok": true
+    }
+  },
+  {
+    "name": "link on url",
+    "op": "link",
+    "text": "see https://x.y here",
+    "start": 4,
+    "end": 15,
+    "result": {
+      "text": "see [](https://x.y) here",
+      "start": 5,
+      "end": 5,
+      "ok": true
+    }
+  },
+  {
+    "name": "link unwrapped",
+    "op": "link",
+    "text": "a [docs](https://x.y) b",
+    "start": 2,
+    "end": 21,
+    "result": {
+      "text": "a docs b",
+      "start": 2,
+      "end": 6,
+      "ok": true
+    }
+  },
+  {
+    "name": "link on nothing",
+    "op": "link",
+    "text": "",
+    "start": 0,
+    "end": 0,
+    "result": {
+      "text": "[]()",
+      "start": 1,
+      "end": 1,
+      "ok": true
+    }
+  },
+  {
+    "name": "type opens a pair",
+    "op": "type",
+    "arg": "(",
+    "text": "a ",
+    "start": 2,
+    "end": 2,
+    "result": {
+      "text": "a ()",
+      "start": 3,
+      "end": 3,
+      "ok": true
+    }
+  },
+  {
+    "name": "type backtick",
+    "op": "type",
+    "arg": "`",
+    "text": "",
+    "start": 0,
+    "end": 0,
+    "result": {
+      "text": "``",
+      "start": 1,
+      "end": 1,
+      "ok": true
+    }
+  },
+  {
+    "name": "type bracket wraps selection",
+    "op": "type",
+    "arg": "[",
+    "text": "a word b",
+    "start": 2,
+    "end": 6,
+    "result": {
+      "text": "a [word] b",
+      "start": 3,
+      "end": 7,
+      "ok": true
+    }
+  },
+  {
+    "name": "type skips a closer",
+    "op": "type",
+    "arg": ")",
+    "text": "a ()",
+    "start": 3,
+    "end": 3,
+    "result": {
+      "text": "a ()",
+      "start": 4,
+      "end": 4,
+      "ok": true
+    }
+  },
+  {
+    "name": "type does not close before a word",
+    "op": "type",
+    "arg": "(",
+    "text": "word",
+    "start": 0,
+    "end": 0,
+    "result": {
+      "text": "word",
+      "start": 0,
+      "end": 0,
+      "ok": false
+    }
+  },
+  {
+    "name": "type third backtick is left alone",
+    "op": "type",
+    "arg": "`",
+    "text": "``",
+    "start": 2,
+    "end": 2,
+    "result": {
+      "text": "``",
+      "start": 2,
+      "end": 2,
+      "ok": false
+    }
+  },
+  {
+    "name": "type plain letter is left alone",
+    "op": "type",
+    "arg": "a",
+    "text": "",
+    "start": 0,
+    "end": 0,
+    "result": {
+      "text": "",
+      "start": 0,
+      "end": 0,
+      "ok": false
+    }
+  },
+  {
+    "name": "backspace removes an empty pair",
+    "op": "backspace",
+    "text": "a()",
+    "start": 2,
+    "end": 2,
+    "result": {
+      "text": "a",
+      "start": 1,
+      "end": 1,
+      "ok": true
+    }
+  },
+  {
+    "name": "backspace leaves a filled pair",
+    "op": "backspace",
+    "text": "a(x)",
+    "start": 2,
+    "end": 2,
+    "result": {
+      "text": "a(x)",
+      "start": 2,
+      "end": 2,
+      "ok": false
+    }
+  },
+  {
+    "name": "emoji selection bold",
+    "op": "bold",
+    "text": "😀 hi 😀",
+    "start": 3,
+    "end": 5,
+    "result": {
+      "text": "😀 **hi** 😀",
+      "start": 5,
+      "end": 9,
+      "ok": true
+    }
+  },
+  {
+    "name": "emoji enter",
+    "op": "enter",
+    "text": "- 😀 a",
+    "start": 6,
+    "end": 6,
+    "result": {
+      "text": "- 😀 a\n- ",
+      "start": 9,
+      "end": 9,
+      "ok": true
+    }
+  },
+  {
+    "name": "emoji indent keeps the cursor",
+    "op": "indent",
+    "text": "- 😀",
+    "start": 4,
+    "end": 4,
+    "result": {
+      "text": "  - 😀",
+      "start": 6,
+      "end": 6,
+      "ok": true
+    }
+  }
+]

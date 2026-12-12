@@ -13,9 +13,13 @@ import (
 )
 
 type call struct {
-	Call string `json:"call"`
-	Pid  string `json:"pid"`
-	Arg  string `json:"arg"`
+	Call  string `json:"call"`
+	Pid   string `json:"pid"`
+	Arg   string `json:"arg"`
+	Start int    `json:"start"`
+	End   int    `json:"end"`
+	Text  string `json:"text"`
+	Op    string `json:"op"`
 }
 
 type reply struct {
@@ -61,6 +65,14 @@ func run(c *ordocore.Core, req call) reply {
 		return reply{Out: c.Replay(req.Pid, req.Arg)}
 	case "project":
 		return reply{Out: c.Project(req.Pid)}
+	case "tokenize":
+		return reply{Out: c.Tokenize(req.Text)}
+	case "render":
+		return reply{Out: c.Render(req.Text)}
+	case "counts":
+		return reply{Out: c.Counts(req.Text)}
+	case "markdownEdit":
+		return reply{Out: c.MarkdownEdit(req.Op, req.Text, req.Start, req.End, req.Arg)}
 	case "close":
 		c.Close(req.Pid)
 		return reply{}
