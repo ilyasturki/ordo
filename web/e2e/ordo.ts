@@ -55,3 +55,28 @@ export async function fitsWidth(page: Page): Promise<void> {
 	const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 	expect(over).toBeLessThanOrEqual(0);
 }
+
+/** The task page's description while it is being edited. */
+export function editor(page: Page) {
+	return pane(page).getByRole('textbox', { name: 'Description' });
+}
+
+/** The task page's description as it reads, rendered. */
+export function reading(page: Page) {
+	return pane(page).getByRole('group', { name: 'Description' });
+}
+
+/** Opens the description for editing, from its placeholder or its rendered text. */
+export async function openDescription(page: Page) {
+	const field = editor(page);
+	if (!(await field.isVisible())) await pane(page).getByRole('button', { name: 'Add a description' }).or(reading(page)).click();
+	await expect(field).toBeFocused();
+	return field;
+}
+
+/** Replaces the description and leaves the field, which saves it. */
+export async function writeDescription(page: Page, text: string): Promise<void> {
+	const field = await openDescription(page);
+	await field.fill(text);
+	await field.blur();
+}

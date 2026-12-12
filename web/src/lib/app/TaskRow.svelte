@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { indent, type Row } from '#lib/model/board.ts';
 	import { finished, isNote, isSeparator, priorityLabel, priorityOf, priorityTone, statusLabel } from '#lib/model/project.ts';
+	import { progress } from '#lib/model/markdown.ts';
 	import Chip from './Chip.svelte';
 	import IconButton from './IconButton.svelte';
+	import Markdown from './Markdown.svelte';
 	import TagDot from './TagDot.svelte';
 	import { priorityIcon, statusIcon } from './icons';
 
@@ -26,6 +28,7 @@
 	const done = $derived(finished(t));
 	const priority = $derived(priorityOf(t));
 	const tag = $derived(t.tag_color ?? '');
+	const checks = $derived(row.preview || t.description ? progress(t.description ?? '') : { done: 0, total: 0 });
 	const heading = $derived(isNote(t) && row.under > 0);
 	const guide = 'pointer-events-none absolute w-px bg-outline-variant';
 </script>
@@ -67,9 +70,14 @@
 			<span class={['min-w-0 flex-1 py-3.5 break-words', heading ? 'text-title-small text-on-surface' : 'text-body-medium text-on-surface-variant']}>
 				<span class="block whitespace-pre-line">{t.title}</span>
 				{#if row.preview}
-					<span class="text-body-small line-clamp-2 whitespace-pre-line">{row.preview}</span>
+					<span class="text-body-small line-clamp-2 whitespace-pre-line"><Markdown text={row.preview} /></span>
 				{/if}
-				{#if row.images > 0}<span class="mt-1.5 flex"><Chip label={String(row.images)} icon="image" /></span>{/if}
+				{#if row.images > 0 || checks.total > 0}
+					<span class="mt-1.5 flex gap-1.5">
+						{#if checks.total > 0}<Chip label={`${checks.done}/${checks.total}`} icon={checks.done === checks.total ? 'check' : 'todo'} />{/if}
+						{#if row.images > 0}<Chip label={String(row.images)} icon="image" />{/if}
+					</span>
+				{/if}
 			</span>
 			{#if tag}<span class="grid h-12 place-items-center"><TagDot color={tag} /></span>{/if}
 		</a>
@@ -85,11 +93,12 @@
 			<span class="min-w-0 flex-1 py-3 pl-1">
 				<span class={['text-body-large line-clamp-2 break-words', done && 'text-on-surface-variant line-through']}>{t.title}</span>
 				{#if row.preview}
-					<span class="text-body-medium line-clamp-2 whitespace-pre-line text-on-surface-variant">{row.preview}</span>
+					<span class="text-body-medium line-clamp-2 whitespace-pre-line text-on-surface-variant"><Markdown text={row.preview} /></span>
 				{/if}
-				{#if priority || row.images > 0}
+				{#if priority || row.images > 0 || checks.total > 0}
 					<span class="mt-1.5 flex flex-wrap gap-1.5">
 						{#if priority}<Chip label={priorityLabel(priority)} icon={priorityIcon(priority)} tone={done ? '' : priorityTone(priority)} />{/if}
+						{#if checks.total > 0}<Chip label={`${checks.done}/${checks.total}`} icon={checks.done === checks.total ? 'check' : 'todo'} />{/if}
 						{#if row.images > 0}<Chip label={String(row.images)} icon="image" />{/if}
 					</span>
 				{/if}

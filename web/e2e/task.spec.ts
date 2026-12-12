@@ -1,5 +1,5 @@
 import { expect, shoot, test } from './fixtures';
-import { pane, phone, row, taskLink, withFerry } from './ordo';
+import { pane, phone, reading, row, taskLink, withFerry, writeDescription } from './ordo';
 
 // A 1×1 png: the bytes name it, whatever the file is called.
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -61,8 +61,7 @@ test('the task page edits title, description, status, priority, colour and subta
 	// Esc keeps what was typed.
 	await title.press('Escape');
 	await expect(title).not.toBeFocused();
-	await pane(page).getByRole('textbox', { name: 'Description' }).fill('Prints what would change.');
-	await pane(page).getByRole('textbox', { name: 'Description' }).blur();
+	await writeDescription(page, 'Prints what would change.');
 
 	await pane(page).getByRole('button', { name: 'Priority: Low' }).click();
 	await page.getByRole('menuitemradio', { name: 'Critical' }).click();
@@ -80,7 +79,7 @@ test('the task page edits title, description, status, priority, colour and subta
 
 	await page.reload();
 	await expect(title).toHaveValue('Dry-run flag for apply and sync');
-	await expect(pane(page).getByRole('textbox', { name: 'Description' })).toHaveValue('Prints what would change.');
+	await expect(reading(page)).toHaveText('Prints what would change.');
 	await expect(pane(page).getByRole('button', { name: 'Priority: Critical' })).toBeVisible();
 
 	await pane(page).getByRole('button', { name: 'Mark done' }).click();
@@ -111,17 +110,14 @@ test('a task turns into a note and back from its menu, with an Undo', async ({ p
 test('a note keeps its description from the task it was, and takes another and an image', async ({ page, app }, info) => {
 	await withFerry(page, app());
 	await taskLink(page, 'Shell completions').click();
-	const description = pane(page).getByRole('textbox', { name: 'Description' });
-	await description.fill('Said Sam');
-	await description.blur();
+	await writeDescription(page, 'Said Sam');
 	await pane(page).getByRole('button', { name: 'More' }).click();
 	await page.getByRole('menuitem', { name: 'Turn into note' }).click();
 	await expect(page.getByRole('status')).toContainText('Turned into a note');
 	await expect(pane(page).getByRole('button', { name: 'Mark done' })).toBeHidden();
-	await expect(description).toHaveValue('Said Sam');
+	await expect(reading(page)).toHaveText('Said Sam');
 
-	await description.fill('Said Sam, twice');
-	await description.blur();
+	await writeDescription(page, 'Said Sam, twice');
 	const chooser = page.waitForEvent('filechooser');
 	await pane(page).getByRole('button', { name: 'Add an image' }).click();
 	await (await chooser).setFiles({ name: 'fish prompt.png', mimeType: 'image/png', buffer: png });
@@ -129,7 +125,7 @@ test('a note keeps its description from the task it was, and takes another and a
 	await shoot(page, 'note-description', info.project.name);
 
 	await page.reload();
-	await expect(description).toHaveValue('Said Sam, twice');
+	await expect(reading(page)).toHaveText('Said Sam, twice');
 	if (!phone(info)) await expect(page.getByRole('list', { name: 'ferry' })).toContainText('Said Sam, twice');
 });
 

@@ -4,13 +4,20 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- On the web, a task's description is markdown: while you type, headings, bold, code, links and checkboxes are coloured and the markers fade, and Enter continues a list or a checkbox (and ends it on an empty item). `Tab` and `Shift+Tab` indent a list item, `Ctrl/⌘+B`, `I`, `K` and `E` make bold, italic, a link and code (on a selection or the word under the cursor), `Alt+X` toggles a checkbox, and `(`, `[` and `` ` `` close themselves. A row of buttons does the same on a phone. `Ctrl/⌘+Enter` saves
+- On the web, a description reads rendered on the task page and in the list, with no backticks or dashes, and a task with checkboxes shows `1/3` beside its priority
+
 ### Changed
 
+- On the web, "Add a description" on an empty task is a small quiet line, no longer text the size of a description
 - In the TUI, a row that holds rows stands out: a note shows `▼` or `▶` in place of its dash, a task ends with `▼ 1/3` or `▶ 1/3` (done out of all the tasks under it), and its title is bold, folded or not. A priority mark on a parent never moves its children
 - In the TUI, `H` and `L` un-nest and nest like `<` and `>`, on a row and on a visual range
 
 ### Fixed
 
+- Wrapping a word in bold, italic or code leaves it selected without the closing marker, so wrapping it again takes the markers off instead of doubling them
 - In the TUI, while "Delete N rows?" is open, the rows it takes stay highlighted, the rows nested under them included, and the dialog sits below them or above, no longer over them
 ### Added
 

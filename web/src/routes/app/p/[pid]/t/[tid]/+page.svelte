@@ -10,12 +10,15 @@
 	import TagDot from '#lib/app/TagDot.svelte';
 	import Thumbnail from '#lib/app/Thumbnail.svelte';
 	import { autosize } from '#lib/app/autosize.ts';
+	import DescriptionEditor from '#lib/app/DescriptionEditor.svelte';
+	import Markdown from '#lib/app/Markdown.svelte';
 	import { priorityIcon, statusIcon } from '#lib/app/icons.ts';
 	import { shift } from '#lib/app/keys.ts';
 	import { gotoInPlace, openTask, ui, wide } from '#lib/app/ui.svelte.ts';
 	import type { Op, Task } from '#lib/core/types.ts';
 	import { blockEnd, depths, indent } from '#lib/model/board.ts';
 	import { fields, join, refs, type ImageRef } from '#lib/model/description.ts';
+	import { progress } from '#lib/model/markdown.ts';
 	import {
 		find,
 		finished,
@@ -51,6 +54,7 @@
 	let editingTitle = $state(false);
 	let editingDetails = $state(false);
 	let titleField: HTMLTextAreaElement | undefined = $state();
+	let detailsField: HTMLTextAreaElement | undefined = $state();
 	let menu = $state('');
 	let anchors: Record<string, HTMLElement | undefined> = $state({});
 	let more: HTMLButtonElement | undefined = $state();
@@ -96,6 +100,21 @@
 		titleBase = next;
 		const a = await local.perform(pid, { action: 'task.title', ids: [task.id], title: next, base }, { quiet: true });
 		if (a.status !== 'applied' && a.status !== 'unchanged') titleBase = base;
+	}
+
+	function editDetails() {
+		editingDetails = true;
+		void tick().then(() => {
+			detailsField?.focus();
+			detailsField?.setSelectionRange(details.length, details.length);
+		});
+	}
+
+	function readKey(e: KeyboardEvent) {
+		if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+			e.preventDefault();
+			editDetails();
+		}
 	}
 
 	async function saveDetails() {
@@ -295,20 +314,41 @@
 				]}
 			></textarea>
 			{#if !isSeparator(task)}
-				<textarea
-					bind:value={details}
-					use:autosize={details}
-					rows="1"
-					aria-label="Description"
-					placeholder="Add a description"
-					onfocus={() => (editingDetails = true)}
-					onblur={() => {
-						editingDetails = false;
-						void saveDetails();
-					}}
-					onkeydown={(e) => fieldKey(e, false)}
-					class="text-body-large block w-full resize-none overflow-hidden bg-transparent px-4 py-2 outline-none placeholder:text-on-surface-variant"
-				></textarea>
+				{#if editingDetails}
+					<DescriptionEditor
+						bind:value={details}
+						bind:el={detailsField}
+						onblur={() => {
+							editingDetails = false;
+							void saveDetails();
+						}}
+						onkeydown={(e) => fieldKey(e, false)}
+					/>
+				{:else if details.trim() === ''}
+					<button
+						type="button"
+						onclick={editDetails}
+						class="text-body-medium flex w-full cursor-pointer items-center gap-2 px-4 py-2 text-left text-on-surface-variant/70 outline-primary hover:text-on-surface-variant focus-visible:outline-2"
+					>
+						<Icon name="notes" class="size-4" />Add a description
+					</button>
+				{:else}
+					{@const checks = progress(details)}
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+					<div
+						role="group"
+						aria-label="Description"
+						tabindex="0"
+						onclick={editDetails}
+						onkeydown={readKey}
+						class="text-body-large block w-full cursor-text px-4 py-2 break-words whitespace-pre-wrap outline-primary focus-visible:outline-2"
+					>
+						<Markdown text={details} links />
+					</div>
+					{#if checks.total > 0}
+						<div class="px-4 pb-1"><Chip label={`${checks.done}/${checks.total}`} icon={checks.done === checks.total ? 'check' : 'todo'} name="Checklist" /></div>
+					{/if}
+				{/if}
 				{#if images.length}
 					<div class="flex flex-wrap gap-2 px-4 py-2">
 						{#each images as image (image.target)}

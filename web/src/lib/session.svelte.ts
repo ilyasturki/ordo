@@ -1,5 +1,6 @@
 import { loadCore } from '#lib/core/core.ts';
 import { Local } from '#lib/local.svelte.ts';
+import { useMarkdown } from '#lib/model/markdown.ts';
 import { site } from '#lib/paths.ts';
 import { openStore } from '#lib/store.ts';
 import { readSession, syncedStore } from '#lib/sync/session.ts';
@@ -44,6 +45,7 @@ export function openSession(): Promise<void> {
 				return;
 			}
 			const [core, db] = await Promise.all([loadCore(), openStore(saved ? syncedStore : 'ordo')]);
+			useMarkdown(core);
 			if (!saved) {
 				session.local = await Local.open(core, db);
 				return;
