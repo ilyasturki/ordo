@@ -13,6 +13,13 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 - On the web, "Add a description" on an empty task is a small quiet line, no longer text the size of a description
 - In the TUI, the project picker lists pinned projects first, then by last change, newest first, instead of by what you opened last on this device. The groups stay
+- In the TUI, a description is markdown. The editor highlights it as you type, with the markers dimmed and headings, code, links and checkboxes in colour. `shift+enter` starts a new line and carries a list or a checkbox on, an empty item ends the list, `tab` and `shift+tab` indent and outdent a list item, `alt+x` ticks or unticks a checkbox, and `ctrl+o` then `b`, `i`, `c` or `k` wraps the selection in bold, italic, code or a link, `1`, `2` or `3` makes a heading and `-` a bullet. Typing `*`, `_`, a backtick, `[` or `(` over a selection wraps it, `[`, `(` and a backtick close themselves, and a URL pasted over a selection makes a link
+- In the TUI, `ctrl+l` in the description editor swaps the dialog for a page that fills the screen and back, and the next editor opens as the one you left
+
+### Changed
+
+- In the TUI, the description editor is a calm dialog: the task's title and the keys sit in its border, its height never changes as you type or move, and the list behind is dimmed with no band from the selected row. On the page, a line under the text shows the cursor's line and column and the word count
+- In the TUI, a collapsed row with a description ends with a chip of its checkboxes, `☑ 1/3` or `☐ 0/4`, with `▣ 2` for images, and an expanded description shows its markdown without the markers, with no italic and no priority colour, blank lines left out and each image as a chip
 - In the TUI, a row that holds rows stands out: a note shows `▼` or `▶` in place of its dash, a task ends with `▼ 1/3` or `▶ 1/3` (done out of all the tasks under it), and its title is bold, folded or not. A priority mark on a parent never moves its children
 - In the TUI, `H` and `L` un-nest and nest like `<` and `>`, on a row and on a visual range
 
