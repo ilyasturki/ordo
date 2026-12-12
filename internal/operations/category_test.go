@@ -267,12 +267,15 @@ func TestCategoryClashProposals(t *testing.T) {
 		up, down  string
 		noClash   bool
 	}{
-		{name: "1 to 2 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 0, typed: "2", shiftUp: "3>4, 2>3, 1>2", up: "4"},
-		{name: "3 to 2 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 2, typed: "2", up: "4"},
-		{name: "2 to 3 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 1, typed: "3", shiftUp: "3>4, 2>3", up: "4"},
-		{name: "2 to 1 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 1, typed: "1", up: "4"},
-		{name: "versions", cats: []string{"0.16.1", "0.16.2", "0.16.3"}, edit: 0, typed: "0.16.2", shiftUp: "0.16.3>0.16.4, 0.16.2>0.16.3, 0.16.1>0.16.2", up: "0.16.4"},
-		{name: "v1 to v2", cats: []string{"v1", "v2"}, edit: 0, typed: "v2", shiftUp: "v2>v3, v1>v2", up: "v3"},
+		{name: "1 to 2 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 0, typed: "2", shiftUp: "3>4, 2>3, 1>2", shiftDown: "2>1, 1>2", up: "4"},
+		{name: "3 to 2 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 2, typed: "2", shiftUp: "2>3, 3>2", up: "4"},
+		{name: "2 to 3 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 1, typed: "3", shiftUp: "3>4, 2>3", shiftDown: "3>2, 2>3", up: "4"},
+		{name: "2 to 1 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 1, typed: "1", shiftUp: "1>2, 2>1", up: "4"},
+		{name: "3 to 1 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 2, typed: "1", shiftUp: "2>3, 1>2, 3>1", up: "4"},
+		{name: "1 to 3 among 1 2 3", cats: []string{"1", "2", "3"}, edit: 0, typed: "3", shiftUp: "3>4, 1>3", shiftDown: "2>1, 3>2, 1>3", up: "4"},
+		{name: "versions", cats: []string{"0.16.1", "0.16.2", "0.16.3"}, edit: 0, typed: "0.16.2", shiftUp: "0.16.3>0.16.4, 0.16.2>0.16.3, 0.16.1>0.16.2", shiftDown: "0.16.2>0.16.1, 0.16.1>0.16.2", up: "0.16.4"},
+		{name: "version down", cats: []string{"0.16.1", "0.16.2"}, edit: 1, typed: "0.16.1", shiftUp: "0.16.1>0.16.2, 0.16.2>0.16.1", up: "0.16.3"},
+		{name: "v1 to v2", cats: []string{"v1", "v2"}, edit: 0, typed: "v2", shiftUp: "v2>v3, v1>v2", shiftDown: "v2>v1, v1>v2", up: "v3"},
 		{name: "down cascade", cats: []string{"Sprint 1", "Sprint 2", "Sprint 3", "Sprint 9"}, edit: 3, typed: "Sprint 2", shiftUp: "Sprint 3>Sprint 4, Sprint 2>Sprint 3, Sprint 9>Sprint 2", up: "Sprint 4"},
 		{name: "shift down", cats: []string{"5", "6", "9"}, edit: 2, typed: "6", shiftUp: "6>7, 9>6", shiftDown: "5>4, 6>5, 9>6", up: "7", down: "4"},
 		{name: "down stops at one", cats: []string{"Sprint 1", "Sprint 9"}, edit: 1, typed: "Sprint 1", shiftUp: "Sprint 1>Sprint 2, Sprint 9>Sprint 1", up: "Sprint 2"},
@@ -311,19 +314,50 @@ func TestCategoryClashProposals(t *testing.T) {
 	}
 }
 
-func TestEveryCascadeAppliesAsRenamesInOrder(t *testing.T) {
-	p := projectWithCategories("1", "2", "3")
-	clash := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories[0].ID, Title: "2"})
-	for _, r := range clash.ShiftUp {
-		if _, err := operations.Apply(p, operations.Op{Action: "category.rename", Cat: r.Cat, Title: r.To}); err != nil {
-			t.Fatalf("%+v: %v", r, err)
+func TestEveryProposalAppliesAndFreesTheName(t *testing.T) {
+	cases := []struct {
+		cats  []string
+		edit  int
+		typed string
+	}{
+		{[]string{"1", "2", "3"}, 0, "2"}, {[]string{"1", "2", "3"}, 2, "2"}, {[]string{"1", "2", "3"}, 1, "1"},
+		{[]string{"1", "2", "3"}, 2, "1"}, {[]string{"1", "2", "3"}, 0, "3"}, {[]string{"0.16.1", "0.16.2"}, 1, "0.16.1"},
+	}
+	for _, c := range cases {
+		p := projectWithCategories(c.cats...)
+		clash := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories[c.edit].ID, Title: c.typed})
+		for _, steps := range [][]operations.Rename{clash.ShiftUp, clash.ShiftDown} {
+			q := operations.Clone(*p)
+			if len(steps) == 0 {
+				continue
+			}
+			if err := operations.ApplyRenames(&q, steps); err != nil {
+				t.Fatalf("%v %q: %v", c.cats, c.typed, err)
+			}
+			if q.Categories[c.edit].Name != c.typed {
+				t.Errorf("%v: edited is %q, want %q", c.cats, q.Categories[c.edit].Name, c.typed)
+			}
 		}
 	}
-	var names []string
-	for _, c := range p.Categories {
-		names = append(names, c.Name)
+}
+
+func TestClashLabelsUseFullNames(t *testing.T) {
+	p := projectWithCategories("0.16.1", "0.16.2")
+	got := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories[1].ID, Title: "0.16.1"})
+	if got.ShiftUpLabel != "0.16.1 → 0.16.2, then 0.16.2 → 0.16.1" {
+		t.Fatalf("label = %q", got.ShiftUpLabel)
 	}
-	if strings.Join(names, ",") != "2,3,4" {
-		t.Fatalf("names = %v", names)
+	p = projectWithCategories("v1", "v2")
+	got = operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories[0].ID, Title: "v2"})
+	if got.ShiftUpLabel != "v2 → v3, then v1 → v2" {
+		t.Fatalf("label = %q", got.ShiftUpLabel)
+	}
+}
+
+func TestApplyRenamesRefusesADuplicateAndChangesNothing(t *testing.T) {
+	p := projectWithCategories("1", "2")
+	err := operations.ApplyRenames(p, []operations.Rename{{Cat: p.Categories[0].ID, To: "2"}})
+	if err == nil || p.Categories[0].Name != "1" {
+		t.Fatalf("err %v, names %q", err, p.Categories[0].Name)
 	}
 }

@@ -3,7 +3,6 @@ package app
 import (
 	"fmt"
 	"strings"
-	"unicode"
 
 	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/operations"
@@ -54,10 +53,10 @@ func (m model) clashOptions() []clashOption {
 	}
 	var options []clashOption
 	if len(names.ShiftUp) > 0 {
-		options = append(options, clashOption{"U", clashShiftUp, "Shift up: " + describeRenames(names.ShiftUp)})
+		options = append(options, clashOption{"U", clashShiftUp, "Shift up: " + names.ShiftUpLabel})
 	}
 	if len(names.ShiftDown) > 0 {
-		options = append(options, clashOption{"D", clashShiftDown, "Shift down: " + describeRenames(names.ShiftDown)})
+		options = append(options, clashOption{"D", clashShiftDown, "Shift down: " + names.ShiftDownLabel})
 	}
 	if names.Up != "" {
 		options = append(options, clashOption{"u", clashStepUp, fmt.Sprintf("Up to “%s”", truncateText(names.Up, 30))})
@@ -70,41 +69,6 @@ func (m model) clashOptions() []clashOption {
 		options = append(options, clashOption{"o", clashRenameOther, fmt.Sprintf("Rename the other to “%s”", truncateText(names.Other, 30))})
 	}
 	return append(options, clashOption{"m", clashMerge, fmt.Sprintf("Merge into “%s”", taken)})
-}
-
-// describeRenames reads a cascade in words, the edited category's own rename last: "4 → 5, then 3 → 4".
-func describeRenames(rs []operations.Rename) string {
-	steps := make([]string, 0, len(rs))
-	for i, r := range rs {
-		from, to := changing(r.From, r.To)
-		step := truncateText(from, 14) + " → " + truncateText(to, 14)
-		if i == len(rs)-1 && i > 0 {
-			step = "then " + step
-		}
-		steps = append(steps, step)
-	}
-	return strings.Join(steps, ", ")
-}
-
-// changing is from and to without the text they share around the number that differs.
-func changing(from, to string) (string, string) {
-	a, b := []rune(from), []rune(to)
-	i := 0
-	for i < len(a) && i < len(b) && a[i] == b[i] {
-		i++
-	}
-	for i > 0 && unicode.IsDigit(a[i-1]) {
-		i--
-	}
-	a, b = a[i:], b[i:]
-	j := 0
-	for j < len(a) && j < len(b) && a[len(a)-1-j] == b[len(b)-1-j] {
-		j++
-	}
-	for j > 0 && unicode.IsDigit(a[len(a)-j]) {
-		j--
-	}
-	return string(a[:len(a)-j]), string(b[:len(b)-j])
 }
 
 func (m model) clashChoice() (ui.Choice, []clashOption) {
@@ -164,11 +128,7 @@ func (m *model) resolveClash(choice clashChoice) {
 		if choice == clashShiftDown {
 			steps = names.ShiftDown
 		}
-		for _, r := range steps {
-			if _, err = operations.RenameCategory(&m.project, r.Cat, r.To); err != nil {
-				break
-			}
-		}
+		err = operations.ApplyRenames(&m.project, steps)
 		m.ui.Screen.StatusMsg = fmt.Sprintf("Renamed %d categories", len(steps))
 	case clashRenameOther:
 		if _, err = operations.RenameCategory(&m.project, taken.ID, names.Other); err == nil {

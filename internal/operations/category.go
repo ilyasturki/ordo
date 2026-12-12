@@ -69,6 +69,9 @@ type Clash struct {
 	// or down a number until a free one, and the edited one takes the name.
 	ShiftUp   []Rename `json:"shift_up,omitempty"`
 	ShiftDown []Rename `json:"shift_down,omitempty"`
+	// The cascades in words, full names: "0.16.2 → 0.16.3, then 0.16.1 → 0.16.2".
+	ShiftUpLabel   string `json:"shift_up_label,omitempty"`
+	ShiftDownLabel string `json:"shift_down_label,omitempty"`
 }
 
 // CategoryClash is op's clash on p, nil when op names a free name or is no add or rename.
@@ -97,21 +100,70 @@ func CategoryClash(p *domain.Project, op Op) *Clash {
 		edited.Cat, edited.From = p.Categories[except].ID, p.Categories[except].Name
 	}
 	up, down := domain.SteppedCategoryNames(others, name, edited.From)
+	shiftUp, shiftDown := cascade(others, edited, 1), cascade(others, edited, -1)
 	return &Clash{
-		Taken:     p.Categories[ti].ID,
-		This:      domain.UniqueCategoryName(others, name),
-		Other:     domain.UniqueCategoryName(p.Categories, p.Categories[ti].Name),
-		Up:        up,
-		Down:      down,
-		ShiftUp:   cascade(others, edited, 1),
-		ShiftDown: cascade(others, edited, -1),
+		Taken:          p.Categories[ti].ID,
+		This:           domain.UniqueCategoryName(others, name),
+		Other:          domain.UniqueCategoryName(p.Categories, p.Categories[ti].Name),
+		Up:             up,
+		Down:           down,
+		ShiftUp:        shiftUp,
+		ShiftDown:      shiftDown,
+		ShiftUpLabel:   DescribeRenames(shiftUp),
+		ShiftDownLabel: DescribeRenames(shiftDown),
 	}
+}
+
+// DescribeRenames reads a cascade in words with full names, the edited category's own rename last.
+func DescribeRenames(rs []Rename) string {
+	steps := make([]string, 0, len(rs))
+	for i, r := range rs {
+		step := r.From + " → " + r.To
+		if r.From == "" {
+			step = "add " + r.To
+		}
+		if i == len(rs)-1 && i > 0 {
+			step = "then " + step
+		}
+		steps = append(steps, step)
+	}
+	return strings.Join(steps, ", ")
+}
+
+// ApplyRenames sets every step's name at once, so a swap lands; the project is untouched on an error.
+func ApplyRenames(p *domain.Project, steps []Rename) error {
+	before, stamp := Clone(*p).Categories, p.UpdatedAt
+	for _, r := range steps {
+		idx, err := p.FindCategoryByID(r.Cat)
+		if err != nil {
+			p.Categories, p.UpdatedAt = before, stamp
+			return err
+		}
+		p.Categories[idx].Name = strings.TrimSpace(r.To)
+	}
+	for i := range p.Categories {
+		if err := domain.ValidateLine(p.Categories[i].Name); err != nil {
+			p.Categories, p.UpdatedAt = before, stamp
+			return err
+		}
+		if domain.CategoryNameConflict(p.Categories, p.Categories[i].Name, i) >= 0 {
+			p.Categories, p.UpdatedAt = before, stamp
+			return domain.ErrDuplicateCategoryName
+		}
+	}
+	now := domain.NowTimestamp()
+	for _, r := range steps {
+		idx, _ := p.FindCategoryByID(r.Cat)
+		p.Categories[idx].UpdatedAt = now
+	}
+	p.UpdatedAt = now
+	return nil
 }
 
 // cascade moves each category holding the edited one's new name to the next number in dir, and
 // the one holding that to the next, down the line; the renames come last one first so no step
-// meets a name still held, the edited one's at the end. Nil when the name has no number, a step
-// goes below LowestNumber, or the line reaches the edited category's own name: that would be a swap.
+// meets a name still held, the edited one's at the end. The line ends at a free number, the edited
+// category's own included (a swap). Nil when the name has no number or a step goes below LowestNumber.
 func cascade(others []domain.Category, edited Rename, dir int) []Rename {
 	num, ok := domain.SplitNumber(edited.To)
 	if !ok {
@@ -130,9 +182,6 @@ func cascade(others []domain.Category, edited Rename, dir int) []Rename {
 		}
 		own, _ := domain.SplitNumber(others[held].Name)
 		to := own.At(k)
-		if edited.From != "" && domain.NormalizeName(to) == domain.NormalizeName(edited.From) {
-			return nil
-		}
 		chain = append(chain, Rename{Cat: others[held].ID, From: others[held].Name, To: to})
 		name = to
 	}

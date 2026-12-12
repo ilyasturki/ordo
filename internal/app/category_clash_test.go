@@ -168,10 +168,33 @@ func TestClashChooserShiftsTheOthersAsOneUndo(t *testing.T) {
 		pressKey(m, tea.KeyEnter)
 		assert.Equal(t, []string{"2", "3", "4"}, categoryNamesOf(m))
 	})
-	t.Run("no shift into its own name", func(t *testing.T) {
+	t.Run("a swap when the edited name is freed", func(t *testing.T) {
 		m := shiftModel(t, []string{"1", "2", "3"}, 2, "2")
+		assert.Contains(t, ansi.Strip(m.clashChooserView()), "Shift up: 2 → 3, then 3 → 2")
+		pressKey(m, 'U')
+		assert.Equal(t, []string{"1", "3", "2"}, categoryNamesOf(m))
+		m.undo()
+		assert.Equal(t, []string{"1", "2", "3"}, categoryNamesOf(m))
+	})
+	t.Run("down onto a lower name cascades up, as the whole chain", func(t *testing.T) {
+		m := shiftModel(t, []string{"1", "2", "3"}, 2, "1")
+		assert.Contains(t, ansi.Strip(m.clashChooserView()), "Shift up: 2 → 3, 1 → 2, then 3 → 1")
+		pressKey(m, 'U')
+		assert.Equal(t, []string{"2", "3", "1"}, categoryNamesOf(m))
+		m.undo()
+		assert.Equal(t, []string{"1", "2", "3"}, categoryNamesOf(m))
+	})
+	t.Run("up onto a higher name can shift the others down", func(t *testing.T) {
+		m := shiftModel(t, []string{"1", "2", "3"}, 0, "3")
 		view := ansi.Strip(m.clashChooserView())
-		assert.NotContains(t, view, "Shift")
-		assert.Contains(t, view, "Rename the other")
+		assert.Contains(t, view, "Shift down: 2 → 1, 3 → 2, then 1 → 3")
+		pressKey(m, 'D')
+		assert.Equal(t, []string{"3", "1", "2"}, categoryNamesOf(m))
+		m.undo()
+		assert.Equal(t, []string{"1", "2", "3"}, categoryNamesOf(m))
+	})
+	t.Run("versions read in full names", func(t *testing.T) {
+		m := shiftModel(t, []string{"0.16.1", "0.16.2"}, 1, "0.16.1")
+		assert.Contains(t, ansi.Strip(m.clashChooserView()), "Shift up: 0.16.1 → 0.16.2, then 0.16.2 → 0.16.1")
 	})
 }

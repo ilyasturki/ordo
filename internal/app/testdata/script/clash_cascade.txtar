@@ -36,12 +36,12 @@ saved undone again
   A category named "v2" already exists
     (no tasks)
 
-  ▼ v2
   ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
   │  “v2” is taken                                                           │
   │                                                                          │
-  │    Shift up: 3 → 4, 2 → 3, then 1 → 2                                    │
+  │    Shift up: v3 → v4, v2 → v3, then v1 → v2                              │
+  │    Shift down: v2 → v1, then v1 → v2                                     │
   │    Up to “v4”                                                            │
   │    Name this one “v2 (2)”                                                │
   │    Merge into “v2”                                                       │
