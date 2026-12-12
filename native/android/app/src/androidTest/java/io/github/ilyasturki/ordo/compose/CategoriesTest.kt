@@ -372,7 +372,7 @@ class CategoriesTest : AppFixture() {
         compose.onNode(hasSetTextAction()).performTextReplacement("Sprint 1")
         compose.onNodeWithText("Rename").performClick()
         compose.waitUntilAtLeastOneExists(hasText("“Sprint 1” is taken"), 20_000)
-        compose.onNodeWithText("Shift up: 2 → 3, 1 → 2, then Research → Sprint 1").assertExists()
+        compose.onNodeWithText("Shift up: Sprint 2 → Sprint 3, Sprint 1 → Sprint 2, then Research → Sprint 1").assertExists()
         compose.onNodeWithText("Shift down: ", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Shift up: ", substring = true).performClick()
         compose.waitUntil(20_000) { order().takeLast(3) == listOf("Sprint 1", "Sprint 2", "Sprint 3") }

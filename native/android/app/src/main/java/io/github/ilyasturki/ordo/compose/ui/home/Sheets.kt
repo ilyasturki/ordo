@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import io.github.ilyasturki.ordo.compose.model.Category
 import io.github.ilyasturki.ordo.compose.model.Clash
-import io.github.ilyasturki.ordo.compose.model.describeRenames
 import io.github.ilyasturki.ordo.compose.model.Filter
 import io.github.ilyasturki.ordo.compose.model.Ops
 import io.github.ilyasturki.ordo.compose.model.Priority
@@ -186,8 +185,8 @@ fun ClashDialog(takenName: String, clash: Clash, onPick: (ClashPick?) -> Unit) {
         text = { Text("Another category here has that name.") },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
-                if (clash.shiftUp.isNotEmpty()) TextButton(onClick = { onPick(ClashPick.SHIFT_UP) }) { Text("Shift up: ${describeRenames(clash.shiftUp)}") }
-                if (clash.shiftDown.isNotEmpty()) TextButton(onClick = { onPick(ClashPick.SHIFT_DOWN) }) { Text("Shift down: ${describeRenames(clash.shiftDown)}") }
+                if (clash.shiftUp.isNotEmpty()) TextButton(onClick = { onPick(ClashPick.SHIFT_UP) }) { Text("Shift up: ${clash.shiftUpLabel}") }
+                if (clash.shiftDown.isNotEmpty()) TextButton(onClick = { onPick(ClashPick.SHIFT_DOWN) }) { Text("Shift down: ${clash.shiftDownLabel}") }
                 clash.up?.let { TextButton(onClick = { onPick(ClashPick.UP) }) { Text("Up to “$it”") } }
                 clash.down?.let { TextButton(onClick = { onPick(ClashPick.DOWN) }) { Text("Down to “$it”") } }
                 TextButton(onClick = { onPick(ClashPick.MINE) }) { Text("Name it “${clash.mine}”") }

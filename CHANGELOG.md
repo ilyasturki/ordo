@@ -34,7 +34,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the app, projects rank the same as on the other devices: pinned first, then the most recently updated, and the tabs follow a change live instead of staying frozen until the app comes back to the front. A project's row in the drawer shows how long ago it was updated
 - In the app, the "Group" choice is now "Workspace", with an "Other" choice to take a project out of its group, and a new project joins the workspace you are in. Setting a workspace, a pin, an import or a rename saved from its own field no longer shows an Undo bar
 - In the app, the Undo bar goes away on a swipe to the left or the right, and stays 4 seconds
-- In the app, a rename that clashes with a numbered category lists what core proposes in words (`Shift up: 2 → 3, 3 → 4, then 1 → 2`), and applying one is a single Undo
+- In the app, a rename that clashes with a numbered category lists what core proposes in words (`Shift up: Sprint 2 → Sprint 3, then Sprint 1 → Sprint 2`), and applying one is a single Undo
 - In the TUI, a row that holds rows stands out: a note shows `▼` or `▶` in place of its dash, a task ends with `▼ 1/3` or `▶ 1/3` (done out of all the tasks under it), and its title is bold, folded or not. A priority mark on a parent never moves its children
 - In the TUI, `H` and `L` un-nest and nest like `<` and `>`, on a row and on a visual range
 - In the TUI, renaming a category to a number another one holds (`Sprint 3`, `v2`, `0.16.1 - polish`) first offers to shift the others up or down, as in `4 → 5, 3 → 4, then 1 → 3` (`U`, `D`), applied as one undo, then the next free number up and down (`u`, `d`). It no longer offers the name the category already has, or a 0

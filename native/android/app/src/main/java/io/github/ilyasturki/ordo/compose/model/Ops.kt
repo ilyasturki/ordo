@@ -34,6 +34,8 @@ data class Clash(
     val down: String? = null,
     @SerialName("shift_up") val shiftUp: List<ClashRename> = emptyList(),
     @SerialName("shift_down") val shiftDown: List<ClashRename> = emptyList(),
+    @SerialName("shift_up_label") val shiftUpLabel: String = "",
+    @SerialName("shift_down_label") val shiftDownLabel: String = "",
 )
 
 // One step of a clash's cascade; an empty cat is the edited category itself.
