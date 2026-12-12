@@ -103,7 +103,7 @@ var helpModeSections = []helpSection{
 		entries: []helpEntry{
 			{keys: "j / k", desc: "extend the selection"},
 			{keys: "J / K", desc: "move the selection down / up"},
-			{keys: "> / <", desc: "nest / un-nest the selection one level"},
+			{keys: "> / <  or  L / H", desc: "nest / un-nest the selection one level"},
 			{keys: "o", desc: "swap which end moves"},
 			{keys: "space", desc: "cycle status of every row"},
 			{keys: "c", desc: "turn the tasks into notes, or the notes into tasks"},

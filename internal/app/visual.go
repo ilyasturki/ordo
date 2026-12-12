@@ -715,10 +715,10 @@ func (m model) handleVisualKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "J":
 		m.visualMoveDown()
 		return m, nil
-	case ">":
+	case ">", "L":
 		m.visualNest(true)
 		return m, nil
-	case "<":
+	case "<", "H":
 		m.visualNest(false)
 		return m, nil
 	case "K":
