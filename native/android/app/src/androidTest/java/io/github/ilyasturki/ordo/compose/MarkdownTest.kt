@@ -12,7 +12,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ilyasturki.ordo.compose.model.Ops
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -48,6 +50,50 @@ class MarkdownTest : AppFixture() {
         compose.onNode(focused).assertTextEquals("- one\n- two\n- ")
         compose.onNode(focused).performTextInput("\n")
         compose.onNode(focused).assertTextEquals("- one\n- two\n")
+    }
+
+    private fun enter() {
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+        compose.waitForIdle()
+    }
+
+    private fun enterKeyEndsTheList(item: String, next: String) {
+        startTyping(item)
+        enter()
+        compose.onNode(focused).assertTextEquals("$item\n$next")
+        enter()
+        compose.onNode(focused).assertTextEquals("$item\n")
+    }
+
+    @Test
+    fun keysTypedLikeAdbEndAList() {
+        startTyping("")
+        InstrumentationRegistry.getInstrumentation().sendStringSync("- a")
+        compose.waitForIdle()
+        enter()
+        compose.onNode(focused).assertTextEquals("- a\n- ")
+        enter()
+        compose.onNode(focused).assertTextEquals("- a\n")
+    }
+
+    @Test
+    fun theEnterKeyEndsAnEmptyBullet() = enterKeyEndsTheList("- one", "- ")
+
+    @Test
+    fun theEnterKeyEndsAnEmptyNumberedItem() = enterKeyEndsTheList("1. one", "2. ")
+
+    @Test
+    fun theEnterKeyEndsAnEmptyCheckbox() = enterKeyEndsTheList("- [ ] one", "- [ ] ")
+
+    @Test
+    fun theEnterKeyEndsAnEmptyQuote() = enterKeyEndsTheList("> one", "> ")
+
+    @Test
+    fun anEnterTheKeyboardSendsAsTextEndsAnEmptyItemToo() {
+        startTyping("- [ ] one")
+        compose.onNode(focused).performTextInput("\n")
+        compose.onNode(focused).performTextInput("\n")
+        compose.onNode(focused).assertTextEquals("- [ ] one\n")
     }
 
     @Test

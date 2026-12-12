@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +58,7 @@ fun WorkspaceDrawer(
     val spaces = workspaces(all)
     val shown = spaces.firstOrNull { it.key == workspace }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(show) { if (!show) choosing = false }
     val projects = tabsOf(all, workspace)
     val now = remember(all) { Instant.now() }
     ModalDrawerSheet(Modifier.testTag("drawer")) {

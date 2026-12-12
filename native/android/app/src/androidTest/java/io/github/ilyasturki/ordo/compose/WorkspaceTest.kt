@@ -79,6 +79,31 @@ class WorkspaceTest : AppFixture(NAMES) {
     }
 
     @Test
+    fun theDrawerReopensOnTheProjectsOfTheWorkspace() {
+        openDrawer()
+        compose.onNodeWithTag("workspace").performClick()
+        compose.waitUntilAtLeastOneExists(row("Work"), 20_000)
+        compose.onNode(row("Work")).performClick()
+        compose.waitUntil(20_000) { engine.state.value.prefs.workspace == "work" }
+        closeDrawer()
+        openDrawer()
+        compose.waitUntilAtLeastOneExists(hasTestTag("drawer-projects"), 20_000)
+        compose.onNode(row("Garden")).assertExists()
+
+        compose.onNodeWithTag("workspace").performClick()
+        compose.waitUntilAtLeastOneExists(row("Perso"), 20_000)
+        closeDrawer()
+        openDrawer()
+        compose.waitUntilAtLeastOneExists(hasTestTag("drawer-projects"), 20_000)
+        compose.onNode(row("Garden")).assertExists()
+    }
+
+    private fun closeDrawer() {
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.waitUntilDoesNotExist(hasTestTag("workspace"), 20_000)
+    }
+
+    @Test
     fun backClosesTheDrawerBeforeLeavingTheApp() {
         openDrawer()
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)

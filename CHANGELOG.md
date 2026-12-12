@@ -9,6 +9,8 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - On the web, the workspace menu on a wide screen shows each project count as quiet text after the name, as on a phone, instead of after a comma
 - On the web, a pinned project shows its pin in the phone's tab row
 - On the web, a category rename that meets a clash hides its sheet while the clash dialog asks, and Cancel brings the sheet back with the name you typed
+- On the phone, Enter on an empty list item (`- `, `1. `, `- [ ] `, `> `) ends the list in a description instead of piling up newlines, with a hardware key or the keyboard's own
+- On the phone, the drawer reopens on the projects of your workspace, not on the workspace list
 
 ## [0.17.0] - 2026-12-12
 

@@ -201,7 +201,8 @@ fun TextFieldValue.markdown(op: String, arg: String = ""): TextFieldValue? {
 
 // A change the keyboard made, with the list gone on, the pair closed or the empty pair taken out; as it came when it is none of those.
 fun markdownChange(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
-    if (new.composition != null || !new.selection.collapsed) return new
+    if (!new.selection.collapsed) return new
+    if (new.composition != null && !(new.text.length == old.text.length - (old.selection.max - old.selection.min) + 1 && new.text.getOrNull(new.selection.start - 1) == '\n')) return new
     val e = Markdown.typed(old.text, old.selection.min, old.selection.max, new.text, new.selection.start) ?: return new
     return new.copy(text = e.text, selection = TextRange(e.start, e.end))
 }
@@ -216,6 +217,7 @@ fun Modifier.markdownKeys(value: () -> TextFieldValue, onValue: (TextFieldValue)
         ev.isCtrlPressed && ev.key == Key.K -> Markdown.LINK
         ev.key == Key.Tab && ev.isShiftPressed -> Markdown.OUTDENT
         ev.key == Key.Tab -> Markdown.INDENT
+        (ev.key == Key.Enter || ev.key == Key.NumPadEnter) && !ev.isShiftPressed && !ev.isCtrlPressed -> Markdown.ENTER
         else -> return@onPreviewKeyEvent false
     }
     val next = value().markdown(op) ?: return@onPreviewKeyEvent false

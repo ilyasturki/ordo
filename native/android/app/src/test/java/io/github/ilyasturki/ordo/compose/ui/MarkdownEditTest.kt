@@ -40,6 +40,21 @@ class MarkdownEditTest {
     }
 
     @Test
+    fun enterEndsAnEmptyItemWhateverTheKeyboardIsComposing() {
+        for ((item, empty) in listOf("- one\n- " to "- one\n", "1. one\n2. " to "1. one\n", "- [ ] one\n- [ ] " to "- [ ] one\n", "> one\n> " to "> one\n")) {
+            val old = at(item)
+            val composing = TextFieldValue(item + "\n", TextRange(item.length + 1), TextRange(item.length - 1, item.length + 1))
+            assertEquals(empty, markdownChange(old, composing).text)
+        }
+    }
+
+    @Test
+    fun aComposedWordIsLeftToTheKeyboard() {
+        val composing = TextFieldValue("- ab", TextRange(4), TextRange(2, 4))
+        assertEquals("- ab", markdownChange(at("- a"), composing).text)
+    }
+
+    @Test
     fun enterContinuesACheckboxAndANumberedItem() {
         assertEquals("- [x] done\n- [ ] ", type(at("- [x] done"), "\n").text)
         assertEquals("1. a\n2. ", type(at("1. a"), "\n").text)
