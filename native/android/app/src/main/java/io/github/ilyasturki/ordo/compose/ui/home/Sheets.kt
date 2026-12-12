@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import io.github.ilyasturki.ordo.compose.model.Category
 import io.github.ilyasturki.ordo.compose.model.Clash
+import io.github.ilyasturki.ordo.compose.model.describeRenames
 import io.github.ilyasturki.ordo.compose.model.Filter
 import io.github.ilyasturki.ordo.compose.model.Ops
 import io.github.ilyasturki.ordo.compose.model.Priority
@@ -174,7 +175,7 @@ fun ConfirmDialog(title: String, text: String, action: String, onDismiss: () -> 
     )
 }
 
-enum class ClashPick { MINE, UP, DOWN, OTHER }
+enum class ClashPick { SHIFT_UP, SHIFT_DOWN, UP, DOWN, MINE, OTHER }
 
 // The TUI's chooser for a taken category name (internal/app/category_clash.go), merge aside.
 @Composable
@@ -185,10 +186,14 @@ fun ClashDialog(takenName: String, clash: Clash, onPick: (ClashPick?) -> Unit) {
         text = { Text("Another category here has that name.") },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
-                TextButton(onClick = { onPick(ClashPick.MINE) }) { Text("Name it “${clash.mine}”") }
+                if (clash.shiftUp.isNotEmpty()) TextButton(onClick = { onPick(ClashPick.SHIFT_UP) }) { Text("Shift up: ${describeRenames(clash.shiftUp)}") }
+                if (clash.shiftDown.isNotEmpty()) TextButton(onClick = { onPick(ClashPick.SHIFT_DOWN) }) { Text("Shift down: ${describeRenames(clash.shiftDown)}") }
                 clash.up?.let { TextButton(onClick = { onPick(ClashPick.UP) }) { Text("Up to “$it”") } }
                 clash.down?.let { TextButton(onClick = { onPick(ClashPick.DOWN) }) { Text("Down to “$it”") } }
-                TextButton(onClick = { onPick(ClashPick.OTHER) }) { Text("Rename the other to “${clash.other}”") }
+                TextButton(onClick = { onPick(ClashPick.MINE) }) { Text("Name it “${clash.mine}”") }
+                if (clash.shiftUp.isEmpty() && clash.shiftDown.isEmpty()) {
+                    TextButton(onClick = { onPick(ClashPick.OTHER) }) { Text("Rename the other to “${clash.other}”") }
+                }
                 TextButton(onClick = { onPick(null) }) { Text("Cancel") }
             }
         },

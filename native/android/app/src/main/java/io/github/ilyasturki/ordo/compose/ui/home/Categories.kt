@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ilyasturki.ordo.compose.model.Board
 import io.github.ilyasturki.ordo.compose.model.Category
 import io.github.ilyasturki.ordo.compose.model.Clash
+import io.github.ilyasturki.ordo.compose.model.ClashRename
 import io.github.ilyasturki.ordo.compose.model.Filter
 import io.github.ilyasturki.ordo.compose.model.Ops
 import io.github.ilyasturki.ordo.compose.model.hasVersion
@@ -103,12 +104,19 @@ fun CategorySheets(
     val dismiss = { onSheet(null) }
     var clash by remember { mutableStateOf<Pair<Clash, CompletableDeferred<ClashPick?>>?>(null) }
     // A taken name asks what frees it, and the sheet stays open until a pick lands or is cancelled.
+    suspend fun shifted(renames: List<ClashRename>, edit: (String) -> JsonObject): Boolean {
+        val ops = renames.map { if (it.cat == "") edit(it.to) else Ops.categoryRename(it.cat, it.to) }
+        val n = renames.size - 1
+        return engine.editAll(pid, ops, if (n == 1) "Renamed 1 other category" else "Renamed $n other categories")
+    }
     suspend fun named(name: String, quiet: Boolean, edit: (String) -> JsonObject): Boolean {
         val a = engine.edit(pid, edit(name), quiet = quiet)
         val taken = a.clash ?: return a.applied
         val pick = CompletableDeferred<ClashPick?>()
         clash = taken to pick
         return when (pick.await()) {
+            ClashPick.SHIFT_UP -> shifted(taken.shiftUp, edit)
+            ClashPick.SHIFT_DOWN -> shifted(taken.shiftDown, edit)
             ClashPick.MINE -> engine.edit(pid, edit(taken.mine), quiet = quiet).applied
             ClashPick.UP -> engine.edit(pid, edit(taken.up.orEmpty()), quiet = quiet).applied
             ClashPick.DOWN -> engine.edit(pid, edit(taken.down.orEmpty()), quiet = quiet).applied

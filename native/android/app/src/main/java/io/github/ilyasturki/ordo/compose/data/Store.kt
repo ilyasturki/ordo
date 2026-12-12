@@ -47,8 +47,8 @@ data class Prefs(
     val current: String = "",
     // Where older builds kept each project's filter: boot moves them to the views.
     val filters: Map<String, Filter> = emptyMap(),
-    // When each project was last the page shown or edited here, in epoch milliseconds.
-    val opened: Map<String, Long> = emptyMap(),
+    // The group of the tabs shown, kept for when the project on screen is gone; "" is Other.
+    val workspace: String = "",
 )
 
 @Serializable

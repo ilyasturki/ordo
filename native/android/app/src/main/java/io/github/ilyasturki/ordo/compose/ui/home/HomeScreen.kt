@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +24,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -74,8 +79,11 @@ import io.github.ilyasturki.ordo.compose.model.Board
 import io.github.ilyasturki.ordo.compose.model.Filter
 import io.github.ilyasturki.ordo.compose.model.Ops
 import io.github.ilyasturki.ordo.compose.sync.Entry
-import io.github.ilyasturki.ordo.compose.sync.groupKey
+import io.github.ilyasturki.ordo.compose.sync.OTHER
 import io.github.ilyasturki.ordo.compose.sync.projectGroups
+import io.github.ilyasturki.ordo.compose.sync.shownWorkspace
+import io.github.ilyasturki.ordo.compose.sync.tabsOf
+import io.github.ilyasturki.ordo.compose.sync.workspaces
 import io.github.ilyasturki.ordo.compose.ui.CategoriesKey
 import io.github.ilyasturki.ordo.compose.ui.Icons
 import io.github.ilyasturki.ordo.compose.ui.LocalEngine
@@ -87,6 +95,7 @@ import io.github.ilyasturki.ordo.compose.ui.SnackScaffold
 import io.github.ilyasturki.ordo.compose.ui.TaskKey
 import io.github.ilyasturki.ordo.compose.ui.rememberFeedback
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -128,8 +137,12 @@ private sealed interface Confirm {
 fun HomeScreen(open: (NavKey) -> Unit) {
     val engine = LocalEngine.current
     val state by engine.state.collectAsStateWithLifecycle()
-    val projects = state.projects
+    val all = state.projects
+    val workspace = shownWorkspace(all, state.prefs.current, state.prefs.workspace)
+    val projects = tabsOf(all, workspace)
     val scope = rememberCoroutineScope()
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    LaunchedEffect(workspace) { engine.followWorkspace() }
     val feedback = rememberFeedback()
     var sheet by rememberSaveable(stateSaver = sheetSaver) { mutableStateOf<HomeSheet?>(null) }
     var adding by remember { mutableStateOf(false) }
@@ -142,6 +155,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
         query = ""
     }
     BackHandler(searching, closeSearch)
+    BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
     val uis = remember { mutableStateMapOf<String, ListUi>() }
     val focus = remember { mutableStateMapOf<String, String?>() }
     val jumps = LocalJump.current
@@ -162,8 +176,9 @@ fun HomeScreen(open: (NavKey) -> Unit) {
         if (i >= 0 && i != pager.currentPage) pager.scrollToPage(i)
     }
     LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }.distinctUntilChanged().drop(1).collect { page ->
-            val id = latest.getOrNull(page)?.id ?: return@collect
+        // The page's key, not its index: tabs that reorder under a still page move the index and not the project.
+        snapshotFlow { pager.layoutInfo.visiblePagesInfo.firstOrNull { it.index == pager.settledPage }?.key as? String }
+            .filterNotNull().distinctUntilChanged().drop(1).collect { id ->
             uis.keys.filter { it != id }.forEach(uis::remove)
             if (id != engine.state.value.prefs.current) {
                 feedback.tick()
@@ -217,147 +232,178 @@ fun HomeScreen(open: (NavKey) -> Unit) {
         MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "bar",
     )
-    SnackScaffold(
-        topBar = {
-            Column(Modifier.background(barColor).statusBarsPadding()) {
-                if (searching && current != null) {
-                    ProjectSearchBar(current.name, query, { query = it }, closeSearch)
-                } else {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                        title = {
-                            Text(
-                                current?.let { targetOf(it) }?.name.orEmpty(),
-                                modifier = Modifier.padding(start = 4.dp).testTag("focus"),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        actions = {
-                            if (state.trouble != null) {
-                                IconButton(onClick = { sheet = HomeSheet.Sync }) {
-                                    Icon(Icons.CloudOff, "Not synced", tint = MaterialTheme.colorScheme.error)
-                                }
-                            }
-                            if (current != null) {
-                                val filter = filterOf(current)
-                                IconButton(onClick = { searching = true }) {
-                                    Icon(Icons.Search, "Search", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                IconButton(onClick = { sheet = HomeSheet.Filters(current.id) }) {
-                                    when {
-                                        filter.active -> Icon(Icons.Filter, "Filter, on", tint = MaterialTheme.colorScheme.primary)
-                                        filter.hasValues -> Icon(Icons.FilterOff, "Filter, off", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        else -> Icon(Icons.Filter, "Filter", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            }
-                            HomeMenu(
-                                current,
-                                onRename = { sheet = HomeSheet.ProjectMenu(it) },
-                                onGroup = { sheet = HomeSheet.Group(it) },
-                                onNewCategory = { sheet = HomeSheet.OfCategory(it, CategorySheet.New) },
-                                onCategories = { open(CategoriesKey(it)) },
-                                onDelete = { confirm = Confirm.DeleteProject(it) },
-                                onSettings = { open(SettingsKey) },
-                            )
-                        },
-                    )
-                    PrimaryScrollableTabRow(
-                        selectedTabIndex = pager.currentPage.coerceIn(0, projects.lastIndex.coerceAtLeast(0)),
-                        containerColor = Color.Transparent,
-                        edgePadding = 4.dp,
-                        divider = {},
-                        indicator = { PagerIndicator(pager, projects.size) },
-                        minTabWidth = 0.dp,
-                    ) {
-                        val grouped = projects.any { groupKey(it) != "" }
-                        projects.forEachIndexed { i, p ->
-                            ProjectTab(
-                                p.name,
-                                selected = i == pager.currentPage,
-                                groupStart = grouped && i > 0 && groupKey(projects[i - 1]) != groupKey(p),
-                                onClick = {
-                                    if (i == pager.currentPage) sheet = HomeSheet.ProjectMenu(p.id)
-                                    else scope.launch { pager.animateScrollToPage(i) }
-                                },
-                                onLongClick = {
-                                    scope.launch {
-                                        if (i != pager.currentPage) pager.scrollToPage(i)
-                                        open(CategoriesKey(p.id))
-                                    }
-                                },
-                            )
-                        }
-                        NewProjectTab { sheet = HomeSheet.NewProject }
-                    }
-                }
-            }
-        },
-        floatingActionButton = {
-            if (!searching && current != null) {
-                val empty = current.project.categories.isEmpty()
-                AddButton(
-                    if (empty) "New category" else "Add a task",
-                    if (empty) listOf(AddKind.CATEGORY, AddKind.PROJECT) else AddKind.entries.reversed(),
-                    adding,
-                    onOpen = { adding = it },
-                    onTap = { sheet = if (empty) HomeSheet.OfCategory(current.id, CategorySheet.New) else HomeSheet.Add(current.id, targetOf(current)?.id.orEmpty()) },
-                    onPick = { kind -> sheet = sheetFor(current, kind) },
-                )
-            }
-        },
-    ) { pad ->
-        if (projects.isEmpty()) {
-            val waiting = state.lastSync == 0L
-            when {
-                waiting && state.error != "" -> EmptyState("Can't load your projects yet: ${state.error}", Modifier.padding(pad), action = "Retry") { scope.launch { engine.sync() } }
-                waiting -> EmptyState("Loading your projects…", Modifier.padding(pad))
-                else -> EmptyState("No projects yet", Modifier.padding(pad), action = "New project") { sheet = HomeSheet.NewProject }
-            }
-        } else {
-            HorizontalPager(
-                state = pager,
-                key = { latest.getOrNull(it)?.id ?: it },
-                modifier = Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).then(if (searching) Modifier.imePadding() else Modifier),
-                beyondViewportPageCount = 1,
-                userScrollEnabled = !searching,
-            ) { page ->
-                val entry = projects.getOrNull(page) ?: return@HorizontalPager
-                ProjectList(
-                    entry = entry,
-                    filter = filterOf(entry),
-                    folds = state.views[entry.id]?.folds.orEmpty(),
-                    ui = uis[entry.id] ?: NoUi,
-                    onUi = { uis[entry.id] = it },
-                    onOpen = { open(TaskKey(entry.id, it)) },
-                    onHeader = { sheet = HomeSheet.OfCategory(entry.id, CategorySheet.Menu(it.id)) },
-                    onCategories = { open(CategoriesKey(entry.id)) },
-                    onNewCategory = { sheet = HomeSheet.OfCategory(entry.id, CategorySheet.New) },
-                    onFocus = { focus[entry.id] = it },
-                    onScrolled = { scrolled[entry.id] = it },
-                    jump = landing[entry.id],
-                    onJumped = { landing.remove(entry.id) },
-                    added = added[entry.id],
-                    onShown = { added.remove(entry.id) },
-                    query = query,
-                )
-            }
-        }
-        // A touch anywhere on the list closes the + menu, and only that.
-        if (adding) {
-            Box(
-                Modifier.fillMaxSize().pointerInput(Unit) {
-                    awaitEachGesture {
-                        awaitFirstDown(pass = PointerEventPass.Initial).consume()
-                        adding = false
+    ModalNavigationDrawer(
+        drawerContent = {
+            WorkspaceDrawer(
+                drawer.currentValue == DrawerValue.Open || drawer.targetValue == DrawerValue.Open || drawer.isAnimationRunning,
+                all,
+                workspace,
+                state.prefs.current,
+                onWorkspace = { scope.launch { engine.setWorkspace(it) } },
+                onProject = {
+                    scope.launch {
+                        engine.setCurrent(it.id)
+                        drawer.close()
                     }
                 },
+                onMenu = { sheet = HomeSheet.ProjectMenu(it.id) },
+                onNew = {
+                    scope.launch { drawer.close() }
+                    sheet = HomeSheet.NewProject
+                },
             )
+        },
+        drawerState = drawer,
+        gesturesEnabled = drawer.isOpen,
+    ) {
+        SnackScaffold(
+            topBar = {
+                Column(Modifier.background(barColor).statusBarsPadding()) {
+                    if (searching && current != null) {
+                        ProjectSearchBar(current.name, query, { query = it }, closeSearch)
+                    } else {
+                        TopAppBar(
+                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                            navigationIcon = {
+                                IconButton(onClick = { scope.launch { drawer.open() } }) {
+                                    Icon(Icons.Menu, "Workspaces and projects", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            },
+                            title = {
+                                Text(
+                                    current?.let { targetOf(it) }?.name.orEmpty(),
+                                    modifier = Modifier.testTag("focus"),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            actions = {
+                                if (state.trouble != null) {
+                                    IconButton(onClick = { sheet = HomeSheet.Sync }) {
+                                        Icon(Icons.CloudOff, "Not synced", tint = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                                if (current != null) {
+                                    val filter = filterOf(current)
+                                    IconButton(onClick = { searching = true }) {
+                                        Icon(Icons.Search, "Search", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    IconButton(onClick = { sheet = HomeSheet.Filters(current.id) }) {
+                                        when {
+                                            filter.active -> Icon(Icons.Filter, "Filter, on", tint = MaterialTheme.colorScheme.primary)
+                                            filter.hasValues -> Icon(Icons.FilterOff, "Filter, off", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            else -> Icon(Icons.Filter, "Filter", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                                HomeMenu(
+                                    current,
+                                    onRename = { sheet = HomeSheet.ProjectMenu(it) },
+                                    onGroup = { sheet = HomeSheet.Group(it) },
+                                    onPin = { e -> scope.launch { engine.edit(e.id, Ops.projectPin(!e.project.pinned), quiet = true) } },
+                                    onReverse = { e -> scope.launch { engine.edit(e.id, Ops.categoryReverse(e.project.reversedCategories())) } },
+                                    onNewCategory = { sheet = HomeSheet.OfCategory(it, CategorySheet.New) },
+                                    onCategories = { open(CategoriesKey(it)) },
+                                    onDelete = { confirm = Confirm.DeleteProject(it) },
+                                    onSettings = { open(SettingsKey) },
+                                )
+                            },
+                        )
+                        PrimaryScrollableTabRow(
+                            selectedTabIndex = pager.currentPage.coerceIn(0, projects.lastIndex.coerceAtLeast(0)),
+                            containerColor = Color.Transparent,
+                            edgePadding = 4.dp,
+                            divider = {},
+                            indicator = { PagerIndicator(pager, projects.size) },
+                            minTabWidth = 0.dp,
+                        ) {
+                            projects.forEachIndexed { i, p ->
+                                ProjectTab(
+                                    p.name,
+                                    selected = i == pager.currentPage,
+                                    pinned = p.project.pinned,
+                                    onClick = {
+                                        if (i == pager.currentPage) sheet = HomeSheet.ProjectMenu(p.id)
+                                        else scope.launch { pager.animateScrollToPage(i) }
+                                    },
+                                    onLongClick = {
+                                        scope.launch {
+                                            if (i != pager.currentPage) pager.scrollToPage(i)
+                                            open(CategoriesKey(p.id))
+                                        }
+                                    },
+                                )
+                            }
+                            NewProjectTab { sheet = HomeSheet.NewProject }
+                        }
+                    }
+                }
+            },
+            floatingActionButton = {
+                if (!searching && current != null) {
+                    val empty = current.project.categories.isEmpty()
+                    AddButton(
+                        if (empty) "New category" else "Add a task",
+                        if (empty) listOf(AddKind.CATEGORY, AddKind.PROJECT) else AddKind.entries.reversed(),
+                        adding,
+                        onOpen = { adding = it },
+                        onTap = { sheet = if (empty) HomeSheet.OfCategory(current.id, CategorySheet.New) else HomeSheet.Add(current.id, targetOf(current)?.id.orEmpty()) },
+                        onPick = { kind -> sheet = sheetFor(current, kind) },
+                    )
+                }
+            },
+        ) { pad ->
+            if (projects.isEmpty()) {
+                val waiting = state.lastSync == 0L
+                when {
+                    waiting && state.error != "" -> EmptyState("Can't load your projects yet: ${state.error}", Modifier.padding(pad), action = "Retry") { scope.launch { engine.sync() } }
+                    waiting -> EmptyState("Loading your projects…", Modifier.padding(pad))
+                    else -> EmptyState("No projects yet", Modifier.padding(pad), action = "New project") { sheet = HomeSheet.NewProject }
+                }
+            } else {
+                HorizontalPager(
+                    state = pager,
+                    key = { latest.getOrNull(it)?.id ?: it },
+                    modifier = Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).then(if (searching) Modifier.imePadding() else Modifier),
+                    beyondViewportPageCount = 1,
+                    userScrollEnabled = !searching,
+                ) { page ->
+                    val entry = projects.getOrNull(page) ?: return@HorizontalPager
+                    ProjectList(
+                        entry = entry,
+                        filter = filterOf(entry),
+                        folds = state.views[entry.id]?.folds.orEmpty(),
+                        ui = uis[entry.id] ?: NoUi,
+                        onUi = { uis[entry.id] = it },
+                        onOpen = { open(TaskKey(entry.id, it)) },
+                        onHeader = { sheet = HomeSheet.OfCategory(entry.id, CategorySheet.Menu(it.id)) },
+                        onCategories = { open(CategoriesKey(entry.id)) },
+                        onNewCategory = { sheet = HomeSheet.OfCategory(entry.id, CategorySheet.New) },
+                        onFocus = { focus[entry.id] = it },
+                        onScrolled = { scrolled[entry.id] = it },
+                        jump = landing[entry.id],
+                        onJumped = { landing.remove(entry.id) },
+                        added = added[entry.id],
+                        onShown = { added.remove(entry.id) },
+                        query = query,
+                    )
+                }
+            }
+            // A touch anywhere on the list closes the + menu, and only that.
+            if (adding) {
+                Box(
+                    Modifier.fillMaxSize().pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(pass = PointerEventPass.Initial).consume()
+                            adding = false
+                        }
+                    },
+                )
+            }
         }
     }
 
-    fun entry(pid: String): Entry? = projects.firstOrNull { it.id == pid }
+    fun entry(pid: String): Entry? = all.firstOrNull { it.id == pid }
 
     when (val s = sheet) {
         null -> {}
@@ -374,7 +420,14 @@ fun HomeScreen(open: (NavKey) -> Unit) {
             NameSheet(e.name, "Project name", "Rename", onDismiss = { sheet = null }, onDone = { name, quiet ->
                 name == e.name || engine.edit(e.id, Ops.projectRename(name), quiet = quiet).applied
             }) { leave ->
-                SheetAction(Icons.Group, "Group") { leave { sheet = HomeSheet.Group(e.id) } }
+                SheetAction(Icons.Pin, if (e.project.pinned) "Unpin" else "Pin") {
+                    leave {
+                        sheet = null
+                        feedback.commit()
+                        scope.launch { engine.edit(e.id, Ops.projectPin(!e.project.pinned), quiet = true) }
+                    }
+                }
+                SheetAction(Icons.Group, "Workspace") { leave { sheet = HomeSheet.Group(e.id) } }
                 SheetAction(Icons.NewFolder, "New category") { leave { sheet = HomeSheet.OfCategory(e.id, CategorySheet.New) } }
                 SheetAction(Icons.Delete, "Delete project", danger = true) {
                     sheet = null
@@ -384,12 +437,12 @@ fun HomeScreen(open: (NavKey) -> Unit) {
         }
         is HomeSheet.Group -> entry(s.pid)?.let { e ->
             val group = e.project.group
-            NameSheet(group, "Group", "Set", onDismiss = { sheet = null }, blankAllowed = true, onDone = { name, _ ->
-                name == group || engine.edit(e.id, Ops.projectGroup(name)).applied
+            NameSheet(group, "Workspace", "Set", onDismiss = { sheet = null }, blankAllowed = true, onDone = { name, _ ->
+                name == group || engine.edit(e.id, Ops.projectGroup(name), quiet = true).applied
             }) {
-                GroupChoices(projectGroups(projects), group) { pick ->
+                GroupChoices(projectGroups(all), group) { pick ->
                     sheet = null
-                    if (pick != group) scope.launch { engine.edit(e.id, Ops.projectGroup(pick)) }
+                    if (pick != group) scope.launch { engine.edit(e.id, Ops.projectGroup(pick), quiet = true) }
                 }
             }
         }
@@ -400,7 +453,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
             }) { next -> sheet = next?.let { HomeSheet.OfCategory(e.id, it) } }
         }
         HomeSheet.NewProject -> NameSheet("", "New project", "Add", onDismiss = { sheet = null }, onDone = { name, _ ->
-            val pid = engine.createProject(name)
+            val pid = engine.createProject(name, workspaces(all).firstOrNull { it.key == workspace }?.takeIf { it.key != "" }?.name.orEmpty())
             if (pid != null) {
                 feedback.commit()
                 engine.setCurrent(pid)
@@ -426,7 +479,8 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                 val wasCurrent = current?.id == e.id
                 scope.launch {
                     if (engine.edit(e.id, Ops.projectDelete()).applied && wasCurrent) {
-                        engine.state.value.projects.firstOrNull()?.let { engine.setCurrent(it.id) }
+                        val left = engine.state.value.projects
+                        (tabsOf(left, workspace).firstOrNull() ?: left.firstOrNull())?.let { engine.setCurrent(it.id) }
                     }
                 }
             }
@@ -468,6 +522,8 @@ private fun HomeMenu(
     current: Entry?,
     onRename: (String) -> Unit,
     onGroup: (String) -> Unit,
+    onPin: (Entry) -> Unit,
+    onReverse: (Entry) -> Unit,
     onNewCategory: (String) -> Unit,
     onCategories: (String) -> Unit,
     onDelete: (String) -> Unit,
@@ -491,9 +547,11 @@ private fun HomeMenu(
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (current != null) {
                 Item("Rename project", Icons.Edit) { onRename(current.id) }
-                Item("Group", Icons.Group) { onGroup(current.id) }
+                Item(if (current.project.pinned) "Unpin project" else "Pin project", Icons.Pin) { onPin(current) }
+                Item("Workspace", Icons.Group) { onGroup(current.id) }
                 Item("New category", Icons.NewFolder) { onNewCategory(current.id) }
                 Item("Categories", Icons.Categories) { onCategories(current.id) }
+                if (current.project.categories.size > 1) Item("Reverse category order", Icons.Reverse) { onReverse(current) }
                 Item("Delete project", Icons.Delete, danger = true) { onDelete(current.id) }
                 HorizontalDivider()
             }
@@ -511,28 +569,23 @@ private fun GroupChoices(groups: List<String>, current: String, onPick: (String)
             val on = g.equals(current.trim(), ignoreCase = true)
             FilterChip(selected = on, onClick = { onPick(if (on) "" else g) }, label = { Text(g) })
         }
+        FilterChip(selected = current.isBlank(), onClick = { onPick("") }, label = { Text(OTHER) })
     }
 }
 
-// groupStart draws the divider between two groups on the tab's leading edge, so the tab row's positions stay one per page.
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ProjectTab(name: String, selected: Boolean, groupStart: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ProjectTab(name: String, selected: Boolean, pinned: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    val divider = MaterialTheme.colorScheme.outlineVariant
-    Box(
+    Row(
         Modifier
             .height(48.dp)
-            .drawBehind {
-                if (groupStart) {
-                    val h = 20.dp.toPx()
-                    drawLine(divider, Offset(0f, (size.height - h) / 2), Offset(0f, (size.height + h) / 2), strokeWidth = 1.dp.toPx())
-                }
-            }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Tab)
             .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (pinned) Icon(Icons.Pin, "Pinned", Modifier.size(14.dp), tint = color)
         Text(name, style = MaterialTheme.typography.titleMedium, color = color, maxLines = 1)
     }
 }

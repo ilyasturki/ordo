@@ -8,6 +8,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarData
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +28,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+
+@Composable
+private fun SwipeAway(data: SnackbarData) {
+    key(data) {
+        val state = rememberSwipeToDismissBoxState()
+        LaunchedEffect(state.currentValue) {
+            if (state.currentValue != SwipeToDismissBoxValue.Settled) data.dismiss()
+        }
+        SwipeToDismissBox(state, backgroundContent = {}) { Snackbar(data) }
+    }
+}
 
 // Scaffold's own slot floats the snackbar above the +: here it sits on the bottom edge and the + rises above it while it shows.
 @Composable
@@ -45,6 +63,6 @@ fun SnackScaffold(
         SnackbarHost(
             LocalSnackbar.current,
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().onSizeChanged { snack = it.height }.testTag("snackbar"),
-        )
+        ) { data -> SwipeAway(data) }
     }
 }

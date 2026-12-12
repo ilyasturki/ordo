@@ -1,0 +1,125 @@
+package io.github.ilyasturki.ordo.compose
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.ilyasturki.ordo.compose.model.Ops
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+private val NAMES = listOf("Ab", "Home", "Garden", "Ferry", "Loose")
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class WorkspaceTest : AppFixture(NAMES) {
+    private fun id(name: String) = if (NAMES.indexOf(name) == 0) PID else "$PID-${NAMES.indexOf(name)}"
+
+    private fun entry(name: String) = engine.state.value.project(id(name))!!
+
+    private fun group(name: String, group: String) {
+        runBlocking {
+            engine.edit(id(name), Ops.projectGroup(group), quiet = true)
+            // An edit takes the seed file's name: it goes back to the fixture's.
+            engine.edit(id(name), Ops.projectRename(name), quiet = true)
+        }
+    }
+
+    private fun openDrawer() {
+        compose.waitUntilAtLeastOneExists(hasTestTag("indicator"), 20_000)
+        compose.onNodeWithContentDescription("Workspaces and projects").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("workspace"), 20_000)
+    }
+
+    private fun tab(name: String) = compose.onAllNodesWithText(name, useUnmergedTree = true)
+
+    @Before
+    fun grouped() {
+        group("Ab", "Perso")
+        group("Home", "Perso")
+        group("Garden", "Work")
+        group("Ferry", "Work")
+        runBlocking { engine.setCurrent(PID) }
+        compose.waitUntil(20_000) { tab("Home").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun row(name: String) = hasText(name) and hasClickAction() and hasAnyAncestor(hasTestTag("drawer")) and !hasTestTag("workspace")
+
+    @Test
+    fun theDrawerOpensTheWorkspaceListAndASwitchChangesTheTabs() {
+        openDrawer()
+        compose.onNodeWithTag("workspace").assertExists()
+        compose.onNodeWithTag("workspace").performClick()
+        compose.waitUntilAtLeastOneExists(row("Work"), 20_000)
+        compose.onNode(row("Other")).assertExists()
+        compose.onNode(row("Work")).performClick()
+        compose.waitUntil(20_000) { engine.state.value.prefs.workspace == "work" }
+
+        compose.waitUntilAtLeastOneExists(hasTestTag("drawer-projects"), 20_000)
+        compose.onNode(row("Garden")).performClick()
+        compose.waitUntil(20_000) { engine.state.value.prefs.current == id("Garden") }
+        compose.waitUntil(20_000) { tab("Ab").fetchSemanticsNodes().isEmpty() }
+        tab("Garden").assertCountEquals(1)
+        tab("Ferry").assertCountEquals(1)
+    }
+
+    @Test
+    fun backClosesTheDrawerBeforeLeavingTheApp() {
+        openDrawer()
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.waitUntilDoesNotExist(hasTestTag("workspace"), 20_000)
+        compose.onNodeWithContentDescription("Workspaces and projects").assertExists()
+    }
+
+    @Test
+    fun otherHoldsTheUngroupedProjects() {
+        openDrawer()
+        compose.onNodeWithTag("workspace").performClick()
+        compose.waitUntilAtLeastOneExists(row("Other"), 20_000)
+        compose.onNode(row("Other")).performClick()
+        compose.waitUntil(20_000) { engine.state.value.prefs.current == id("Loose") }
+        compose.waitUntil(20_000) { tab("Home").fetchSemanticsNodes().isEmpty() }
+        assertEquals("", entry("Loose").project.group)
+    }
+
+    @Test
+    fun pinningFromTheMenuMarksTheTabAndLeadsItsWorkspace() {
+        tab("Home").onFirst().performClick()
+        compose.waitUntil(20_000) { engine.state.value.prefs.current == id("Home") }
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Pin project"), 20_000)
+        compose.onNodeWithText("Pin project").performClick()
+        compose.waitUntil(20_000) { entry("Home").project.pinned }
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Pinned"), 20_000)
+        compose.onAllNodesWithText("Undo").assertCountEquals(0)
+        assertEquals(id("Home"), engine.state.value.projects.first().id)
+
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Unpin project"), 20_000)
+        compose.onNodeWithText("Unpin project").performClick()
+        compose.waitUntil(20_000) { !entry("Home").project.pinned }
+    }
+
+    @Test
+    fun aHeldDrawerRowOpensItsProjectSheet() {
+        openDrawer()
+        compose.onNode(row("Home")).performTouchInput { longClick() }
+        compose.waitUntilAtLeastOneExists(hasText("Pin"), 20_000)
+        compose.onNodeWithText("Workspace").assertExists()
+    }
+}

@@ -1,34 +1,60 @@
 package io.github.ilyasturki.ordo.compose.sync
 
-import java.text.Collator
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.Locale
 
-val projectsByName: Comparator<Entry> = Collator.getInstance().apply { strength = Collator.PRIMARY }
-    .let { c -> Comparator<Entry> { a, b -> c.compare(a.name, b.name) }.thenBy { it.id } }
+private fun edited(e: Entry): Long = runCatching { OffsetDateTime.parse(e.project.updatedAt).toInstant().toEpochMilli() }.getOrDefault(0)
 
-// As recent as the later of its last open here and its last edit anywhere: the TUI picker's rule.
-fun recency(e: Entry, opened: Map<String, Long>): Long {
-    val edited = runCatching { OffsetDateTime.parse(e.project.updatedAt).toInstant().toEpochMilli() }.getOrDefault(0)
-    return maxOf(opened[e.id] ?: 0, edited)
-}
+// internal/app RankProjects, the order every device shares: pinned first, then the last change newest first, then the name.
+val projectRank: Comparator<Entry> = compareByDescending<Entry> { it.project.pinned }
+    .thenByDescending(::edited)
+    .thenBy { it.name.lowercase(Locale.ROOT) }
+    .thenBy { it.id }
 
-// The TUI picker's grouping: groups match trimmed and case-insensitive, "" is no group.
+fun rankProjects(entries: List<Entry>): List<Entry> = entries.sortedWith(projectRank)
+
+// Groups match trimmed and case-insensitive; "" is no group.
 fun groupKey(e: Entry): String = e.project.group.trim().lowercase(Locale.ROOT)
 
-// Most recently used first, a tie by name, gathered into groups: each group where its most recent project
-// stands, the projects without one last.
-fun rankProjects(entries: List<Entry>, opened: Map<String, Long>): List<Entry> =
-    gatherGroups(entries.sortedWith(compareByDescending<Entry> { recency(it, opened) }.then(projectsByName)))
+data class Workspace(val key: String, val name: String, val count: Int)
 
-// Each group where its first project stands, the projects without one last, the order kept within.
-fun gatherGroups(entries: List<Entry>): List<Entry> {
-    val lead = HashMap<String, Int>()
-    entries.forEachIndexed { i, e -> lead.putIfAbsent(groupKey(e), i) }
-    lead[""] = entries.size
-    return entries.sortedBy { lead.getValue(groupKey(it)) }
+const val OTHER = "Other"
+
+fun workspaces(entries: List<Entry>): List<Workspace> {
+    if (entries.none { groupKey(it) != "" }) return emptyList()
+    val named = entries.filter { groupKey(it) != "" }.groupBy(::groupKey)
+        .map { (key, es) -> Workspace(key, es.first().project.group.trim(), es.size) }
+        .sortedBy { it.key }
+    val loose = entries.count { groupKey(it) == "" }
+    return if (loose > 0) named + Workspace("", OTHER, loose) else named
 }
 
-// The groups in use, the most recent first, each spelt as its first project in entries has it.
-fun projectGroups(entries: List<Entry>): List<String> =
-    entries.filter { groupKey(it) != "" }.distinctBy(::groupKey).map { it.project.group.trim() }
+fun shownWorkspace(entries: List<Entry>, current: String, remembered: String): String {
+    val all = workspaces(entries)
+    if (all.isEmpty()) return ""
+    entries.firstOrNull { it.id == current }?.let { return groupKey(it) }
+    return all.firstOrNull { it.key == remembered }?.key ?: all.first().key
+}
+
+fun tabsOf(entries: List<Entry>, workspace: String): List<Entry> =
+    rankProjects(if (workspaces(entries).isEmpty()) entries else entries.filter { groupKey(it) == workspace })
+
+fun projectGroups(entries: List<Entry>): List<String> = workspaces(entries).filter { it.key != "" }.map { it.name }
+
+fun ago(updatedAt: String, now: Instant): String {
+    val then = runCatching { OffsetDateTime.parse(updatedAt).toInstant() }.getOrNull() ?: return ""
+    val minutes = (now.epochSecond - then.epochSecond).coerceAtLeast(0) / 60
+    val hours = minutes / 60
+    val days = hours / 24
+    return when {
+        minutes < 1 -> "now"
+        minutes < 60 -> "$minutes min"
+        hours < 24 -> "$hours h"
+        days == 1L -> "Yesterday"
+        days < 7 -> "$days d"
+        days < 30 -> "${days / 7} w"
+        days < 365 -> "${days / 30} mo"
+        else -> "${days / 365} y"
+    }
+}

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -353,6 +354,60 @@ class CategoriesTest : AppFixture() {
         compose.waitUntilAtLeastOneExists(hasText("Down to “Sprint 2”"), 20_000)
         compose.onNodeWithText("Up to “Sprint 4”").performClick()
         compose.waitUntil(20_000) { order().last() == "Sprint 4" }
+    }
+
+    private fun numbered() {
+        runBlocking {
+            engine.edit(PID, Ops.categoryAdd("Sprint 1"), quiet = true)
+            engine.edit(PID, Ops.categoryAdd("Sprint 2"), quiet = true)
+        }
+    }
+
+    @Test
+    fun aShiftReadsInWordsAndOneUndoPutsEveryNameBack() {
+        numbered()
+        scrollTo("Research")
+        research().performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Rename"), 20_000)
+        compose.onNode(hasSetTextAction()).performTextReplacement("Sprint 1")
+        compose.onNodeWithText("Rename").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("“Sprint 1” is taken"), 20_000)
+        compose.onNodeWithText("Shift up: 2 → 3, 1 → 2, then Research → Sprint 1").assertExists()
+        compose.onNodeWithText("Shift down: ", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Shift up: ", substring = true).performClick()
+        compose.waitUntil(20_000) { order().takeLast(3) == listOf("Sprint 1", "Sprint 2", "Sprint 3") }
+        compose.waitUntilAtLeastOneExists(hasText("Renamed 2 other categories"), 20_000)
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitUntil(20_000) { order().takeLast(3) == listOf("Research", "Sprint 1", "Sprint 2") }
+    }
+
+    @Test
+    fun aSwipeSendsTheUndoBarAway() {
+        numbered()
+        scrollTo("Research")
+        research().performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Rename"), 20_000)
+        compose.onNode(hasSetTextAction()).performTextReplacement("Sprint 1")
+        compose.onNodeWithText("Rename").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Shift up: ", substring = true), 20_000)
+        compose.onNodeWithText("Shift up: ", substring = true).performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Undo"), 20_000)
+        compose.onNodeWithTag("snackbar").performTouchInput { swipeLeft() }
+        compose.waitUntilDoesNotExist(hasText("Undo"), 20_000)
+        assertEquals(listOf("Sprint 1", "Sprint 2", "Sprint 3"), order().takeLast(3))
+    }
+
+    @Test
+    fun theMenuReversesTheCategoriesAndUndoReturnsThem() {
+        compose.waitUntilAtLeastOneExists(hasTestTag("list"), 20_000)
+        val before = order()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Reverse category order"), 20_000)
+        compose.onNodeWithText("Reverse category order").performClick()
+        compose.waitUntil(20_000) { order() == before.reversed() }
+        compose.waitUntilAtLeastOneExists(hasText("Undo"), 20_000)
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitUntil(20_000) { order() == before }
     }
 
     @Test

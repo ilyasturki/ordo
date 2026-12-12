@@ -163,10 +163,6 @@ class SyncEngine(
     private var reconnectIn = 0L
     private var streamGen = 0
 
-    // The tabs' order, frozen while the app stays in front: boot and a return to the front rank it again, and
-    // an edit, a sync or a new project only add or drop a tab, so none moves under a finger.
-    private var order: List<String> = emptyList()
-
     private inline fun publish(f: SyncState.() -> SyncState) = _state.update(f)
 
     private val session: Session? get() = _state.value.session
@@ -205,8 +201,7 @@ class SyncEngine(
         )
         if (shown != null) publish { booted(this, listOf(shown), false) }
         val entries = stored.mapNotNull { (meta, raw) -> if (meta.id == shown?.id) shown else load(meta, raw) }
-        order = rankProjects(entries, prefs.opened).map(Entry::id)
-        publish { booted(this, arranged(entries), true) }
+        publish { booted(this, rankProjects(entries), true) }
         booted.complete(Unit)
         if (session?.expired == false) scope.launch { sync() }
     }
@@ -265,6 +260,25 @@ class SyncEngine(
         a
     }
 
+    // The ops are one undo step: Undo takes them back last first; a failing step takes back those before it.
+    suspend fun editAll(pid: String, ops: List<JsonObject>, said: String): Boolean = withContext(lane) {
+        _state.value.project(pid)?.let(::ensureOpen)
+        val undo = ArrayList<JsonObject>()
+        for (op in ops) {
+            val a = core.perform(pid, op)
+            val queued = a.queue
+            if (!a.applied || queued == null) {
+                if (undo.isNotEmpty()) replay(pid, undo)
+                if (a.msg != "") snack(a.msg)
+                return@withContext false
+            }
+            land(pid, listOf(queued))
+            undo.addAll(0, a.undo)
+        }
+        snack(said, "Undo") { replay(pid, undo) }
+        true
+    }
+
     // The bytes are on the phone before this op: a crash between the two leaves a file to upload, never a line the server can't show.
     suspend fun attach(pid: String, tid: String, kept: List<Kept>): Answer = withContext(lane) {
         tracked()
@@ -301,9 +315,11 @@ class SyncEngine(
         if (landed.isNotEmpty()) land(pid, landed)
     }
 
-    suspend fun createProject(name: String): String? {
+    suspend fun createProject(name: String, group: String = ""): String? {
         val pid = Ops.newId()
-        return if (edit(pid, Ops.projectCreate(name), quiet = true).applied) pid else null
+        if (!edit(pid, Ops.projectCreate(name), quiet = true).applied) return null
+        if (group != "") edit(pid, Ops.projectGroup(group), quiet = true)
+        return pid
     }
 
     private fun land(pid: String, ops: List<JsonObject>) {
@@ -314,9 +330,8 @@ class SyncEngine(
             opened -= pid
             viewEdits = viewEdits - pid
             val views = _state.value.views - pid
-            publish { copy(projects = projects.filter { it.id != pid }, pending = queue.size, prefs = prefs.forgetting(pid), views = views, viewsWaiting = viewEdits.size) }
+            publish { copy(projects = projects.filter { it.id != pid }, pending = queue.size, views = views, viewsWaiting = viewEdits.size) }
             store.saveQueue(queue)
-            store.savePrefs(_state.value.prefs)
             store.saveViews(Views(views, viewEdits))
             store.deleteProject(pid)
         } else {
@@ -325,8 +340,7 @@ class SyncEngine(
             val prev = _state.value.project(pid)
             opened += pid
             val e = Entry(pid, p.name, prev?.stamp.orEmpty(), raw, p, prev?.error)
-            publish { copy(projects = arranged(projects.filter { it.id != pid } + e), pending = queue.size) }
-            if (ops.any { it.action != "project.group" && it.action != "project.pin" }) stamp(pid)
+            publish { copy(projects = rankProjects(projects.filter { it.id != pid } + e), pending = queue.size) }
             // The queue first: an op that is queued brings the server's copy back, a copy saved without its op stays behind.
             store.saveQueue(queue)
             store.saveProject(StoredProject(pid, p.name, e.stamp, e.error), raw)
@@ -494,12 +508,11 @@ class SyncEngine(
             opened -= p.id
             gone += p.id
         }
-        val arranged = arranged(next)
+        val arranged = rankProjects(next)
         if (arranged != mine || queue.size != _state.value.pending || gone.isNotEmpty()) {
-            publish { copy(projects = arranged, pending = queue.size, prefs = gone.fold(prefs) { p, id -> p.forgetting(id) }) }
+            publish { copy(projects = arranged, pending = queue.size) }
         }
         if (queue.size != sent) store.saveQueue(queue)
-        if (gone.isNotEmpty()) store.savePrefs(_state.value.prefs)
         for (e in saves) store.saveProject(StoredProject(e.id, e.name, e.stamp, e.error), e.raw)
         for (id in gone) store.deleteProject(id)
     }
@@ -558,10 +571,7 @@ class SyncEngine(
         awaitBoot()
         val front = withContext(lane) {
             foreground = wanted
-            if (foreground) {
-                reorder()
-                reconnectIn = 0
-            }
+            if (foreground) reconnectIn = 0
             listen(foreground)
             if (!foreground) {
                 if (!waiting) {
@@ -719,39 +729,30 @@ class SyncEngine(
         opened.clear()
         queue = emptyList()
         unsent = emptyList()
-        order = emptyList()
         viewEdits = emptyMap()
         publish { copy(projects = emptyList(), pending = 0, uploads = 0, prefs = Prefs(), views = emptyMap(), viewsWaiting = 0, lastSync = 0) }
     }
 
     suspend fun setCurrent(pid: String) = withContext(lane) {
-        val prefs = _state.value.prefs.copy(current = pid, opened = _state.value.prefs.opened + (pid to clock()))
+        val prefs = _state.value.prefs.copy(current = pid, workspace = _state.value.project(pid)?.let(::groupKey) ?: _state.value.prefs.workspace)
         publish { copy(prefs = prefs) }
         store.savePrefs(prefs)
     }
 
-    // The tabs in the frozen order, a project it doesn't know after, the best ranked first, then gathered into groups again: a regrouped project joins its group.
-    private fun arranged(entries: List<Entry>): List<Entry> {
-        val at = order.withIndex().associate { it.value to it.index }
-        val (known, fresh) = entries.partition { it.id in at }
-        val next = gatherGroups(known.sortedBy { at.getValue(it.id) } + rankProjects(fresh, _state.value.prefs.opened))
-        order = next.map(Entry::id)
-        return next
+    suspend fun followWorkspace() = withContext(lane) {
+        val state = _state.value
+        val key = state.project(state.prefs.current)?.let(::groupKey) ?: return@withContext
+        if (key == state.prefs.workspace) return@withContext
+        val prefs = state.prefs.copy(workspace = key)
+        publish { copy(prefs = prefs) }
+        store.savePrefs(prefs)
     }
 
-    // The app came to the front: the project on screen counts as opened now, and the tabs rank again.
-    private fun reorder() {
-        val prefs = _state.value.prefs
-        val shown = prefs.current.takeIf { id -> _state.value.project(id) != null }
-        val next = if (shown == null) prefs else prefs.copy(opened = prefs.opened + (shown to clock()))
-        order = rankProjects(_state.value.projects, next.opened).map(Entry::id)
-        publish { copy(projects = arranged(projects), prefs = next) }
-        if (next !== prefs) store.savePrefs(next)
-    }
-
-    // An edit made here keeps the project at the front of the next ranking.
-    private fun stamp(pid: String) {
-        val prefs = _state.value.prefs.let { it.copy(opened = it.opened + (pid to clock())) }
+    suspend fun setWorkspace(key: String) = withContext(lane) {
+        val state = _state.value
+        val stay = state.project(state.prefs.current)?.takeIf { groupKey(it) == key }
+        val pid = stay?.id ?: tabsOf(state.projects, key).firstOrNull()?.id ?: state.prefs.current
+        val prefs = state.prefs.copy(current = pid, workspace = key)
         publish { copy(prefs = prefs) }
         store.savePrefs(prefs)
     }
@@ -777,4 +778,3 @@ class SyncEngine(
 
 private fun JsonObject.with(key: String, value: String): JsonObject = JsonObject(this + (key to JsonPrimitive(value)))
 
-private fun Prefs.forgetting(pid: String) = copy(opened = opened - pid)

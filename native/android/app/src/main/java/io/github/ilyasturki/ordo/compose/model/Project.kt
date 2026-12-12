@@ -52,6 +52,10 @@ data class Project(
     val group: String = "",
     val pinned: Boolean = false,
 ) {
+    // The order category.reverse carries: the pinned run and the unpinned run each flipped.
+    fun reversedCategories(): List<String> =
+        categories.partition { it.pinned }.let { (pinned, rest) -> pinned.reversed() + rest.reversed() }.map { it.id }
+
     fun category(id: String): Category? = categories.firstOrNull { it.id == id }
 
     fun find(taskId: String): Pair<Category, Task>? {

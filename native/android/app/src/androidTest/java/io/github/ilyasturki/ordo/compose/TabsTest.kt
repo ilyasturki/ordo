@@ -2,12 +2,14 @@ package io.github.ilyasturki.ordo.compose
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -87,35 +89,24 @@ class TabsTest : AppFixture(NAMES) {
 
     // An edited project takes its file's name, the seed's "Ordo": the tabs left unedited are the ones to tap.
     @Test
-    fun theMenuSetsAGroupAndOffersItToTheNextProject() {
+    fun theMenuSetsAWorkspaceQuietlyAndTheTabsKeepToIt() {
         settled()
         tap("Zed")
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.waitUntilAtLeastOneExists(hasText("Group"), 20_000)
-        compose.onNodeWithText("Group").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Workspace"), 20_000)
+        compose.onNodeWithText("Workspace").performClick()
         compose.waitUntilAtLeastOneExists(hasSetTextAction(), 20_000)
         compose.onNode(hasSetTextAction()).performTextInput("Work")
         compose.onNodeWithText("Set").performClick()
         compose.waitUntil(20_000) { group("Zed") == "Work" }
         waitSheetGone()
-        val zedFirst = listOf("Zed") + NAMES.filter { it != "Zed" }
-        compose.waitUntil(20_000) { engine.state.value.projects.map { it.id } == zedFirst.map(::id) }
+        compose.onAllNodesWithText("Undo").assertCountEquals(0)
 
-        // The tab sheet's Group offers the groups in use, and a project put in one joins it.
-        tap("Ab")
-        tap("Ab")
-        compose.onNodeWithText("Group").performClick()
-        compose.waitUntilAtLeastOneExists(hasText("Work") and hasClickAction(), 20_000)
-        compose.onNode(hasText("Work") and hasClickAction()).performClick()
-        compose.waitUntil(20_000) { group("Ab") == "Work" }
-        settled()
-        assertEquals(zedFirst.map(::id), engine.state.value.projects.map { it.id })
-
-        // A divider now stands before Ordo app; the underline still sits under the tab.
-        for (name in listOf("Ordo app", "Zulu field notes", "Planning the next big release")) {
-            tap(name)
-            assertUnder(name)
-        }
+        // Zed's workspace is the one on screen: the others left its tabs.
+        compose.waitUntil(20_000) { compose.onAllNodesWithText("Ab", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntilAtLeastOneExists(hasTestTag("indicator"), 20_000)
+        compose.waitUntil(20_000) { engine.state.value.prefs.workspace == "work" }
+        assertUnder("Ordo")
     }
 
     @Test
