@@ -10,7 +10,7 @@ import (
 
 var syncDelay atomic.Int64
 
-// SetSyncDelay makes every fsync here wait d first, standing in for a slow disk in tests. It returns what restores the old delay.
+// SetSyncDelay makes every fsync wait d first, for tests of a slow disk.
 func SetSyncDelay(d time.Duration) (restore func()) {
 	old := syncDelay.Swap(int64(d))
 	return func() { syncDelay.Store(old) }

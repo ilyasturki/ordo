@@ -18,14 +18,11 @@ import (
 	"github.com/ilyasturki/ordo/internal/fsutil"
 )
 
-// frameBudget is what a key may take on the event loop before the screen stutters.
 const frameBudget = 16 * time.Millisecond
 
-// slowFsync is what a WSL2 virtual disk or a busy network mount can take per fsync.
 const slowFsync = 50 * time.Millisecond
 
-// sonarSized builds a board the size of the project the slowness was seen on:
-// 15 categories and about 400 rows, a third of them nested, a fifth with a description.
+// sonarSized is the size of the project the slowness was seen on: 15 categories, 420 rows.
 func sonarSized(id string) domain.Project {
 	return sonarNamed(id, "Perf board")
 }
@@ -61,11 +58,10 @@ func sonarNamed(id, name string) domain.Project {
 }
 
 type perfRun struct {
-	t     *testing.T
-	m     model
-	dir   string
-	close func() error
-	// worst is the slowest Update since the last reset, with the key that took it.
+	t        *testing.T
+	m        model
+	dir      string
+	close    func() error
 	worst    time.Duration
 	worstKey string
 }
@@ -115,7 +111,6 @@ func (r *perfRun) view() time.Duration {
 	return time.Since(start)
 }
 
-// press sends each key through Update and View, as the program would, and returns the slowest Update.
 func (r *perfRun) press(keys ...string) time.Duration {
 	var worst time.Duration
 	for _, k := range keys {
@@ -133,7 +128,6 @@ func (r *perfRun) press(keys ...string) time.Duration {
 
 func (r *perfRun) resetWorst() { r.worst, r.worstKey = 0, "" }
 
-// actions are the keys that wrote to disk on the event loop, each ending back in normal mode.
 var perfActions = []struct {
 	name string
 	keys []string
@@ -218,7 +212,6 @@ func TestPerfCursorFlushNeverBlocksUpdate(t *testing.T) {
 	r := startPerf(t, dataDir, p.ID, t.TempDir())
 	defer fsutil.SetSyncDelay(slowFsync)()
 
-	// Two seconds of walking spans four flushes of the 500 ms cursor saver, each holding fsyncs.
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		r.press("j")
@@ -274,6 +267,7 @@ func TestPerfStartupWithFiftyProjects(t *testing.T) {
 	r := &perfRun{t: t, m: m, dir: dataDir, close: closeSession}
 	r.update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	r.press("ctrl+p")
+	require.True(t, r.m.ui.Modes.IsProjectPicker())
 	assert.Less(t, time.Since(picker), 2*time.Second, "opening the picker with 50 projects")
 }
 
@@ -307,7 +301,7 @@ func TestPerfReport(t *testing.T) {
 	}
 }
 
-func TestPerfSwitchProjectUnderSlowFsync(t *testing.T) {
+func TestPerfSwitchProjectAfterSavesLandUnderSlowFsync(t *testing.T) {
 	dataDir := perfDataDir(t)
 	a := importPerfProject(t, dataDir, sonarNamed("boarda", "Board A"))
 	importPerfProject(t, dataDir, sonarNamed("boardb", "Board B"))
@@ -318,6 +312,7 @@ func TestPerfSwitchProjectUnderSlowFsync(t *testing.T) {
 
 	r.resetWorst()
 	r.press("ctrl+p")
+	require.True(t, r.m.ui.Modes.IsProjectPicker())
 	r.press("j", "enter")
 	require.Equal(t, "boardb", r.m.project.ID)
 	r.press("tab", "ctrl+p", "j", "enter")
@@ -325,7 +320,7 @@ func TestPerfSwitchProjectUnderSlowFsync(t *testing.T) {
 	assert.Less(t, r.worst, frameBudget, "slowest Update was on %q", r.worstKey)
 }
 
-// Leaving a project waits for its own queued save, which is how the leave learns whether the edits reached the disk.
+// A switch waits for the open project's queued save: it has to know whether those edits reached the disk before it lets go of them.
 func TestPerfLeavingWaitsForTheOpenProjectsSave(t *testing.T) {
 	dataDir := perfDataDir(t)
 	a := importPerfProject(t, dataDir, sonarNamed("boarda", "Board A"))
@@ -347,9 +342,8 @@ func TestPerfOutsideChangeUnderSlowFsync(t *testing.T) {
 	dataDir := perfDataDir(t)
 	p := importPerfProject(t, dataDir, sonarSized("perfboard"))
 	r := startPerf(t, dataDir, p.ID, t.TempDir())
-	r.press("space")
-	r.m.deps.Saver.Drain()
 	defer fsutil.SetSyncDelay(slowFsync)()
+	r.press("space")
 
 	outside := data.NewStore(dataDir)
 	for i := range 3 {

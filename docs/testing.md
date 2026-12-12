@@ -44,8 +44,8 @@ The TUI must never wait on the disk: a key's `Update` stays under one frame (16 
 | `TestPerfSlowFsyncKeepsKeysUnderAFrame` | with a 50 ms fsync, no key's `Update` takes 16 ms, over every action twice and 100 `j`/`k` pairs |
 | `TestPerfCursorFlushNeverBlocksUpdate` | the 500 ms cursor flush runs while keys arrive and none stalls |
 | `TestPerfTwoSessionsOneDataDir` | two sessions on one data dir, moving and polling the disk, each stays under a frame and both cursors survive |
-| `TestPerfSwitchProjectUnderSlowFsync`, `TestPerfLeavingWaitsForTheOpenProjectsSave` | switching project with a save in flight stays under a frame |
-| `TestPerfOutsideChangeUnderSlowFsync` | an outside change picked up by the disk tick stays under a frame |
+| `TestPerfSwitchProjectAfterSavesLandUnderSlowFsync`, `TestPerfLeavingWaitsForTheOpenProjectsSave` | switching project stays under a frame once the saves have landed; with a save in flight it waits for that save, on purpose |
+| `TestPerfOutsideChangeUnderSlowFsync` | an outside change picked up by the disk tick, with a save in flight, stays under a frame |
 | `TestPerfStartupWithFiftyProjects`, `TestPerfIdleTick` | start-up and the picker with 50 projects, and the cost of a tick when nothing changed |
 
 `ORDO_PERF_REPORT=1 go test ./internal/app -run TestPerfReport -v` prints each action's slowest `Update` with no delay and with 50 ms; run it before and after a change that touches a write path.

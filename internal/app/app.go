@@ -1080,10 +1080,7 @@ func linkDirIfUnset(sm data.StateRepository, projectID string) {
 }
 
 func Run(dataDir, projectSelector, taskSelector string, cfgManager config.Reader, workingDir string, forcePicker bool, pickerQuery string) (err error) {
-	// SIGHUP ends a terminal's session without a word to the program: Bubble Tea
-	// leaves it to the runtime, which kills the process before the queued writes
-	// land. Holding all three signals until closeSession returns also keeps a
-	// second one from doing the same mid-drain.
+	// Bubble Tea ignores SIGHUP, and a second signal must not kill the process mid-drain.
 	sig := make(chan os.Signal, 4)
 	signal.Notify(sig, syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(sig)
@@ -1121,7 +1118,6 @@ func Run(dataDir, projectSelector, taskSelector string, cfgManager config.Reader
 	return err
 }
 
-// runOptions lets a test give the program the size and streams a terminal would.
 var runOptions []tea.ProgramOption
 
 // newSession builds the model Run hands to Bubble Tea, which the script tests drive too.
@@ -1168,8 +1164,6 @@ func newSession(dataDir, projectSelector, taskSelector string, cfgManager config
 	if err := stateManager.Load(); err != nil {
 		return model{}, nil, err
 	}
-	// Folds, filters, open times and cursors land on a goroutine of their own, so a
-	// slow disk never stalls a key; closeSession lands what is queued.
 	stateManager.StartWriter()
 
 	// Records the focused row as it moves, so the cursor is already on disk when

@@ -94,14 +94,8 @@ type StateRepository interface {
 // file — the TUI, the CLI, a second TUI on the same data dir — and every save
 // rewrites it whole, so writes go through update: reload, apply, save.
 //
-// A writer started with StartWriter takes the TUI's writes off its event loop:
-// each setter queues its change and returns, one goroutine lands the queue, and
-// the getters read the file with the queued changes laid over it. Without one
-// the setters write before they return, which is what the CLI wants.
-//
-// mu guards the in-memory fields and is never held across I/O: the event loop
-// takes it on every key. ioMu serializes the read-modify-write of state.json
-// among goroutines, and the event loop never takes it.
+// With StartWriter the setters queue and return, and the getters lay the queue over the file; without it they write at once.
+// mu is never held across I/O, since the event loop takes it on every key; ioMu serializes state.json's read-modify-write and the event loop never takes it.
 type StateManager struct {
 	mu         sync.Mutex
 	ioMu       sync.Mutex
@@ -123,8 +117,6 @@ type StateManager struct {
 
 var _ StateRepository = (*StateManager)(nil)
 
-// stateQueue holds changes not yet on disk: a view change per project, coalesced
-// field by field, and the state.json edits in the order they were made.
 type stateQueue struct {
 	views map[string]ViewChange
 	state []func(*State) bool
@@ -164,8 +156,6 @@ func NewStateManager(stateDir, currentDir string) *StateManager {
 	return m
 }
 
-// StartWriter moves the setters' disk writes onto a goroutine of their own. Call
-// Close to land what is queued and stop it.
 func (m *StateManager) StartWriter() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -177,7 +167,6 @@ func (m *StateManager) StartWriter() {
 	go m.runWriter(w)
 }
 
-// Flush returns once every change queued so far is on disk or has failed.
 func (m *StateManager) Flush() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -186,7 +175,6 @@ func (m *StateManager) Flush() {
 	}
 }
 
-// Close lands the queue and stops the writer; setters write directly afterwards.
 func (m *StateManager) Close() {
 	m.mu.Lock()
 	w := m.writer
@@ -219,7 +207,7 @@ func (m *StateManager) runWriter(w *stateWriter) {
 	}
 }
 
-// land writes a batch. A failed write is dropped: the queued setters had nobody left to tell.
+// land drops a failed write: the setter that queued it has already returned.
 func (m *StateManager) land(batch stateQueue) {
 	for id, change := range batch.views {
 		_ = m.writeViewNow(id, change)
@@ -237,7 +225,6 @@ func (m *StateManager) land(batch stateQueue) {
 	}
 }
 
-// queueView returns false when no writer runs, and the caller writes itself.
 func (m *StateManager) queueView(id string, change ViewChange) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -267,7 +254,6 @@ func (m *StateManager) wake() {
 	}
 }
 
-// edit runs fn on state.json now, or queues it for the writer.
 func (m *StateManager) edit(fn func(*State) bool) error {
 	if m.queueState(fn) {
 		return nil
@@ -325,8 +311,7 @@ func (m *StateManager) migrate(s *State) {
 	}
 }
 
-// read parses state.json without taking any lock. On any error the caller keeps
-// what it had, so a transient read failure degrades to stale data rather than to empty data.
+// read takes no lock; on an error the caller keeps what it had.
 func (m *StateManager) read() (State, error) {
 	data, err := os.ReadFile(m.path)
 	if err != nil {
@@ -348,7 +333,6 @@ func (m *StateManager) remember(s State) {
 	m.mu.Unlock()
 }
 
-// fresh is the file as it is now with the queued edits laid over it, the way the next write will leave it.
 func (m *StateManager) fresh() State {
 	st, err := m.read()
 	m.mu.Lock()
@@ -375,7 +359,6 @@ func (m *StateManager) Save() error {
 	return m.write(st)
 }
 
-// write puts s on disk whole. Callers hold ioMu.
 func (m *StateManager) write(s State) error {
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
@@ -478,7 +461,6 @@ func (m *StateManager) SetFoldedCategories(projectID string, categoryIDs []strin
 	return m.writeView(projectID, ViewChange{Folds: &categoryIDs})
 }
 
-// view is the project's view file with the queued changes laid over it.
 func (m *StateManager) view(projectID string) View {
 	view, _ := m.views.View(projectID)
 	m.mu.Lock()

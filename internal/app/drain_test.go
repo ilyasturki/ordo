@@ -53,8 +53,7 @@ func (r *perfRun) keep(next tea.Model) {
 	}
 }
 
-// TestRunHelper is the ordo process TestSignalsLandTheQueuedWrites starts: Run on a
-// data dir, with slow fsyncs, reading keys from a pipe.
+// TestRunHelper is the process TestSignalsLandTheQueuedWrites starts.
 func TestRunHelper(t *testing.T) {
 	dir := os.Getenv("ORDO_RUN_HELPER")
 	if dir == "" {
@@ -70,7 +69,6 @@ func TestRunHelper(t *testing.T) {
 	os.Exit(0)
 }
 
-// lockedBuffer is what the helper's output lands in while the test polls it.
 type lockedBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -131,7 +129,6 @@ func TestSignalsLandTheQueuedWrites(t *testing.T) {
 			_, err = stdin.Write([]byte("\tjj"))
 			require.NoError(t, err)
 
-			// The temp file exists while the writer sleeps in its first fsync: the fold is on its way and not yet on disk.
 			viewTmp := filepath.Join(dataDir, p.ID+".view.json.tmp")
 			require.Eventually(t, func() bool { _, err := os.Stat(viewTmp); return err == nil },
 				10*time.Second, 5*time.Millisecond, "the fold's write starting: %s", out.String())
