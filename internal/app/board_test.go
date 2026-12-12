@@ -1,11 +1,14 @@
 package app
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/ilyasturki/ordo/internal/app/selection"
 )
 
 func TestBoardFitPacksThreeColumnsAt120AndFiveAt200(t *testing.T) {
@@ -57,7 +60,7 @@ func TestBoardGivesWayToTheListUnder60Columns(t *testing.T) {
 	assert.True(t, m.ui.Board.On, "the choice stays")
 	assert.False(t, m.boardOn(), "but the list is what shows")
 	assert.Equal(t, 59, m.contentWidth())
-	assert.Equal(t, "Board needs 60 columns: showing the list", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Board needs 60 columns", m.ui.Screen.StatusMsg)
 }
 
 func TestShiftArrowsNeedTheBoardToCarry(t *testing.T) {
@@ -104,4 +107,17 @@ func TestTheBoardShortcutBarOffersTheListBackAndTheCarry(t *testing.T) {
 	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "B board")
 	m, _ = pressKeys(m, "B")
 	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry")
+}
+
+func TestBoardWidthMessageFitsBesideTheMoreAboveRow(t *testing.T) {
+	m := newTestModel(t, longProject())
+	withStubStateManager(m)
+	m.ui.Screen.Width, m.ui.Screen.Height = 50, 12
+	selectRow(t, m, selection.FocusTask, "t35")
+	m.ensureVisible()
+	require.Positive(t, m.ui.Screen.TopRow)
+
+	m, _ = pressKeys(m, "B")
+
+	assert.Contains(t, ansi.Strip(m.View().Content), "↑ more above"+strings.Repeat(" ", 14)+"Board needs 60 columns")
 }

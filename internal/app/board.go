@@ -453,7 +453,7 @@ func (m model) boardFitStatus(announce bool) string {
 	var fit, msg string
 	switch perBand, _ := boardFit(m.ui.Screen.Width); {
 	case m.ui.Screen.Width < boardMinWidth:
-		fit, msg = "list", fmt.Sprintf("Board needs %d columns: showing the list", boardMinWidth)
+		fit, msg = "list", fmt.Sprintf("Board needs %d columns", boardMinWidth)
 	case perBand < 3:
 		fit, msg = fmt.Sprint(perBand), fmt.Sprintf("Narrow terminal: %d %s per band", perBand, plural(perBand, "column", "columns"))
 	}

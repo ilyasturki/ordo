@@ -5,7 +5,7 @@ keys B
 status "Narrow terminal: 2 columns per band"
 frame two to a band at 80
 size 59 24
-status "Board needs 60 columns: showing the list"
+status "Board needs 60 columns"
 frame the list under 60
 keys left
 size 100 24
@@ -39,7 +39,7 @@ status ""
   band 1 of 2   ▼ Done                                                2 per band
 ? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category
 -- frame the list under 60 --
-  ■ Board          Board needs 60 columns: showing the list
+  ■ Board                            Board needs 60 columns
 
   ▼ Inbox [/]
 >   [ ] Alpha
