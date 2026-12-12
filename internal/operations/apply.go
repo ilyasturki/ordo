@@ -81,6 +81,7 @@ var appliers = map[string]applier{
 	"category.add":     addCategory,
 	"version.next":     nextVersion,
 	"category.rename":  renameCategory,
+	"category.renames": renameCategories,
 	"category.place":   placeCategory,
 	"category.pin":     pinCategory,
 	"category.reverse": reverseCategories,
@@ -673,6 +674,29 @@ func renameCategory(p *domain.Project, op Op) (Outcome, error) {
 		return Outcome{}, err
 	}
 	return Outcome{Msg: "Renamed to " + quote(cat.Name)}, nil
+}
+
+func renameCategories(p *domain.Project, op Op) (Outcome, error) {
+	if len(op.IDs) == 0 || len(op.IDs) != len(op.Lines) {
+		return Outcome{}, ErrNoChange
+	}
+	steps := make([]Rename, 0, len(op.IDs))
+	for i, id := range op.IDs {
+		ci, err := p.FindCategoryByID(id)
+		if err != nil {
+			return Outcome{}, err
+		}
+		if p.Categories[ci].Name != strings.TrimSpace(op.Lines[i]) {
+			steps = append(steps, Rename{Cat: id, To: op.Lines[i]})
+		}
+	}
+	if len(steps) == 0 {
+		return Outcome{}, ErrNoChange
+	}
+	if err := ApplyRenames(p, steps); err != nil {
+		return Outcome{}, err
+	}
+	return Outcome{Msg: fmt.Sprintf("Renamed %d categories", len(steps))}, nil
 }
 
 func placeCategory(p *domain.Project, op Op) (Outcome, error) {

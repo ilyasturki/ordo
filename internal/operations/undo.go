@@ -36,6 +36,15 @@ func Undo(before, after domain.Project, op Op) []Op {
 		if ci, err := before.FindCategoryByID(op.Cat); err == nil {
 			return []Op{{Action: "category.rename", Cat: op.Cat, Title: before.Categories[ci].Name}}
 		}
+	case "category.renames":
+		back := Op{Action: "category.renames"}
+		for _, id := range op.IDs {
+			if ci, err := before.FindCategoryByID(id); err == nil {
+				back.IDs = append(back.IDs, id)
+				back.Lines = append(back.Lines, before.Categories[ci].Name)
+			}
+		}
+		return []Op{back}
 	case "category.place":
 		if ci, err := before.FindCategoryByID(op.Cat); err == nil {
 			return []Op{{Action: "category.place", Cat: op.Cat, Before: nextCategory(before.Categories, ci)}}

@@ -361,3 +361,25 @@ func TestApplyRenamesRefusesADuplicateAndChangesNothing(t *testing.T) {
 		t.Fatalf("err %v, names %q", err, p.Categories[0].Name)
 	}
 }
+
+func TestRenamesApplyAsASwapAndUndoAsOne(t *testing.T) {
+	p := projectWithCategories("1", "2", "3")
+	ids := []string{p.Categories[0].ID, p.Categories[1].ID, p.Categories[2].ID}
+	op := operations.Op{Action: "category.renames", IDs: ids, Lines: []string{"2", "3", "1"}}
+	before := operations.Clone(*p)
+	if _, err := operations.Apply(p, op); err != nil {
+		t.Fatal(err)
+	}
+	if got := []string{p.Categories[0].Name, p.Categories[1].Name, p.Categories[2].Name}; got[0] != "2" || got[1] != "3" || got[2] != "1" {
+		t.Fatalf("names = %v", got)
+	}
+	back := operations.Undo(before, operations.Clone(*p), op)
+	for _, b := range back {
+		if _, err := operations.Apply(p, b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if p.Categories[0].Name != "1" || p.Categories[1].Name != "2" || p.Categories[2].Name != "3" {
+		t.Fatalf("after undo: %v", p.Categories)
+	}
+}

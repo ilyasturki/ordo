@@ -46,6 +46,7 @@ var Actions = []Action{
 	{"version.next", "Add the next version", Both},
 	{"category.add", "Add category", Both},
 	{"category.rename", "Rename category", Both},
+	{"category.renames", "Rename several categories at once", Both},
 	{"category.merge", "Merge categories", TUI},
 	{"category.delete", "Delete category", Both},
 	{"category.shift", "Move category", TUI},

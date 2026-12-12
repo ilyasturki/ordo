@@ -94,6 +94,13 @@ var opGens = map[string]func(r *rand.Rand, p *domain.Project) operations.Op{
 	"category.rename": func(r *rand.Rand, p *domain.Project) operations.Op {
 		return operations.Op{Action: "category.rename", Cat: pickCat(r, p), Title: pick(r, "Docs", "Later", "v1.3", "Fix")}
 	},
+	"category.renames": func(r *rand.Rand, p *domain.Project) operations.Op {
+		a, b := pickCat(r, p), pickCat(r, p)
+		if a == b {
+			return operations.Op{Action: "category.renames", IDs: []string{a}, Lines: []string{pick(r, "v1", "v2", "Docs")}}
+		}
+		return operations.Op{Action: "category.renames", IDs: []string{a, b}, Lines: []string{pick(r, "v1", "v2", "Docs"), pick(r, "v1", "v2", "Later")}}
+	},
 	"category.delete": func(r *rand.Rand, p *domain.Project) operations.Op {
 		return operations.Op{Action: "category.delete", Cat: pickCat(r, p)}
 	},
