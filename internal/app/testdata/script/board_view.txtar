@@ -1,0 +1,176 @@
+B lays the project out as columns in bands: three to a band at 120 columns, five at 200.
+-- seed internal/app/testdata/script/board_wide.json --
+-- script --
+size 120 40
+keys B
+frame board at 120
+keys right right
+frame cursor on Review
+size 200 40
+frame board at 200
+keys B
+frame back to the list
+-- frame board at 120 --
+  ■ Wide   board · Backlog · column 1/7
+
+    ▼ Backlog [/]                          ▼ Doing [/]                            ▼ Review [ ]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+  >   [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
+      [ ] Write the key table                [/] ▲ Carry rows across
+      [/] ▲ Pick a column width
+      [ ] Think about narrow screens
+       └─ [ ] Fall back to the list
+
+
+
+
+
+
+
+
+
+
+
+    ▼ Long column [/]                      ▼ Docs [/]                             ▼ Bugs [/]
+  ─────────────────────────────────────  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Row number 1                       [ ] README key table                   [ ] Cursor jumps on resize
+      [ ] Row number 2                       [x] Changelog bullets                  [/] ▲ Status line clipped
+      [x] Row number 3
+      [ ] Row number 4
+      [ ] Row number 5
+      [x] Row number 6
+      [ ] Row number 7
+      [ ] Row number 8
+      [x] Row number 9
+      [ ] Row number 10
+      [ ] Row number 11
+      [x] Row number 12
+      [ ] Row number 13
+      [ ] Row number 14
+    ▼ 2 more
+
+  bands 1-2 of 3   ▼ Done                                                                                     3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame cursor on Review --
+  ■ Wide   board · Review · column 3/7
+
+    ▼ Backlog [/]                          ▼ Doing [/]                            ▼ Review [ ]
+  ─────────────────────────────────────  ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      [ ] Sketch the board                   [/] Render the grid                >   [ ] Check the golden frames
+      [ ] Write the key table                [/] ▲ Carry rows across
+      [/] ▲ Pick a column width
+      [ ] Think about narrow screens
+       └─ [ ] Fall back to the list
+
+
+
+
+
+
+
+
+
+
+
+    ▼ Long column [/]                      ▼ Docs [/]                             ▼ Bugs [/]
+  ─────────────────────────────────────  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Row number 1                       [ ] README key table                   [ ] Cursor jumps on resize
+      [ ] Row number 2                       [x] Changelog bullets                  [/] ▲ Status line clipped
+      [x] Row number 3
+      [ ] Row number 4
+      [ ] Row number 5
+      [x] Row number 6
+      [ ] Row number 7
+      [ ] Row number 8
+      [x] Row number 9
+      [ ] Row number 10
+      [ ] Row number 11
+      [x] Row number 12
+      [ ] Row number 13
+      [ ] Row number 14
+    ▼ 2 more
+
+  bands 1-2 of 3   ▼ Done                                                                                     3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame board at 200 --
+  ■ Wide   board · Review · column 3/7
+
+    ▼ Backlog [/]                          ▼ Doing [/]                            ▼ Review [ ]                           ▼ Long column [/]                      ▼ Docs [/]
+  ─────────────────────────────────────  ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Sketch the board                   [/] Render the grid                >   [ ] Check the golden frames            [ ] Row number 1                       [ ] README key table
+      [ ] Write the key table                [/] ▲ Carry rows across                                                       [ ] Row number 2                       [x] Changelog bullets
+      [/] ▲ Pick a column width                                                                                            [x] Row number 3
+      [ ] Think about narrow screens                                                                                       [ ] Row number 4
+       └─ [ ] Fall back to the list                                                                                        [ ] Row number 5
+                                                                                                                           [x] Row number 6
+                                                                                                                           [ ] Row number 7
+                                                                                                                           [ ] Row number 8
+                                                                                                                           [x] Row number 9
+                                                                                                                           [ ] Row number 10
+                                                                                                                           [ ] Row number 11
+                                                                                                                           [x] Row number 12
+                                                                                                                           [ ] Row number 13
+                                                                                                                           [ ] Row number 14
+                                                                                                                         ▼ 2 more
+
+    ▼ Bugs [/]                             ▼ Done [x]
+  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Cursor jumps on resize             [x] Persist the choice
+      [/] ▲ Status line clipped              [x] Help screen
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                                                                                                              5 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search  ·  v visual  ·  -/_ note/separator  ·  gA heading  ·  y/x/p copy/cut/paste
+-- frame back to the list --
+  ■ Wide
+
+  ▼ Backlog [/]
+    [ ] Sketch the board
+    [ ] Write the key table
+    [/] ▲ Pick a column width
+    [ ] Think about narrow screens
+     └─ [ ] Fall back to the list
+
+  ▼ Doing [/]
+    [/] Render the grid
+    [/] ▲ Carry rows across
+
+  ▼ Review [ ]
+>   [ ] Check the golden frames
+
+  ▼ Long column [/]
+    [ ] Row number 1
+    [ ] Row number 2
+    [x] Row number 3
+    [ ] Row number 4
+    [ ] Row number 5
+    [x] Row number 6
+    [ ] Row number 7
+    [ ] Row number 8
+    [x] Row number 9
+    [ ] Row number 10
+    [ ] Row number 11
+    [x] Row number 12
+    [ ] Row number 13
+    [ ] Row number 14
+    [x] Row number 15
+    [ ] Row number 16
+
+  ▼ Docs [/]
+    [ ] README key table
+    [x] Changelog bullets
+
+  ↓ more below
+? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search  ·  v visual  ·  B board  ·  -/_ note/separator  ·  gA heading  ·  y/x/p copy/cut/paste  ·  u/^r undo/redo  ·  , options  ·  q quit

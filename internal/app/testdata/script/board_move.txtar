@@ -1,0 +1,212 @@
+In the board ←/→ and { } change column on the same row rank, j/k stay in the column,
+gg and G reach its ends and ctrl+d / ctrl+u go a band down / up.
+-- seed internal/app/testdata/script/board_wide.json --
+-- script --
+size 120 20
+keys B j j j
+frame third row of Backlog
+keys right
+frame rank bounded by the shorter column
+keys left
+frame back on the rank it had
+keys j j j j j
+frame j stops at the column end
+keys k k k k k k k k
+frame k stops at the header
+keys } }
+frame braces change column
+keys ctrl+d
+frame ctrl+d goes down a band
+keys G
+frame G is the last row of the column
+keys ctrl+u g g
+frame ctrl+u goes up a band
+-- frame third row of Backlog --
+  ■ Wide   board · Backlog · column 1/7
+
+    ▼ Backlog [/]                          ▼ Doing [/]                            ▼ Review [ ]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
+      [ ] Write the key table                [/] ▲ Carry rows across
+      [/] ▲ Pick a column width
+  >   [ ] Think about narrow screens
+       └─ [ ] Fall back to the list
+
+
+
+
+
+
+
+
+
+  band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame rank bounded by the shorter column --
+  ■ Wide   board · Doing · column 2/7
+
+    ▼ Backlog [/]                          ▼ Doing [/]                            ▼ Review [ ]
+  ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
+      [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
+      [ ] Write the key table            >   [/] ▲ Carry rows across
+      [/] ▲ Pick a column width
+      [ ] Think about narrow screens
+       └─ [ ] Fall back to the list
+
+
+
+
+
+
+
+
+
+  band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame back on the rank it had --
+  ■ Wide   board · Backlog · column 1/7
+
+    ▼ Backlog [/]                          ▼ Doing [/]                            ▼ Review [ ]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
+      [ ] Write the key table                [/] ▲ Carry rows across
+      [/] ▲ Pick a column width
+  >   [ ] Think about narrow screens
+       └─ [ ] Fall back to the list
+
+
+
+
+
+
+
+
+
+  band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame j stops at the column end --
+  ■ Wide   board · Backlog · column 1/7
+
+    ▼ Backlog [/]                          ▼ Doing [/]                            ▼ Review [ ]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
+      [ ] Write the key table                [/] ▲ Carry rows across
+      [/] ▲ Pick a column width
+      [ ] Think about narrow screens
+  >    └─ [ ] Fall back to the list
+
+
+
+
+
+
+
+
+
+  band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame k stops at the header --
+  ■ Wide   board · Backlog · column 1/7
+
+  > ▼ Backlog [/]                          ▼ Doing [/]                            ▼ Review [ ]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
+      [ ] Write the key table                [/] ▲ Carry rows across
+      [/] ▲ Pick a column width
+      [ ] Think about narrow screens
+       └─ [ ] Fall back to the list
+
+
+
+
+
+
+
+
+
+  band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame braces change column --
+  ■ Wide   board · Review · column 3/7
+
+    ▼ Backlog [/]                          ▼ Doing [/]                          > ▼ Review [ ]
+  ─────────────────────────────────────  ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
+      [ ] Write the key table                [/] ▲ Carry rows across
+      [/] ▲ Pick a column width
+      [ ] Think about narrow screens
+       └─ [ ] Fall back to the list
+
+
+
+
+
+
+
+
+
+  band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame ctrl+d goes down a band --
+  ■ Wide   board · Bugs · column 6/7
+
+    ▼ Long column [/]                      ▼ Docs [/]                           > ▼ Bugs [/]
+  ─────────────────────────────────────  ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      [ ] Row number 1                       [ ] README key table                   [ ] Cursor jumps on resize
+      [ ] Row number 2                       [x] Changelog bullets                  [/] ▲ Status line clipped
+      [x] Row number 3
+      [ ] Row number 4
+      [ ] Row number 5
+      [x] Row number 6
+      [ ] Row number 7
+      [ ] Row number 8
+      [x] Row number 9
+      [ ] Row number 10
+      [ ] Row number 11
+      [x] Row number 12
+    ▼ 4 more
+
+  band 2 of 3   ▲ Backlog · Doing · Review   ▼ Done                                                           3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame G is the last row of the column --
+  ■ Wide   board · Bugs · column 6/7
+
+    ▼ Long column [/]                      ▼ Docs [/]                             ▼ Bugs [/]
+  ─────────────────────────────────────  ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      [ ] Row number 1                       [ ] README key table                   [ ] Cursor jumps on resize
+      [ ] Row number 2                       [x] Changelog bullets              >   [/] ▲ Status line clipped
+      [x] Row number 3
+      [ ] Row number 4
+      [ ] Row number 5
+      [x] Row number 6
+      [ ] Row number 7
+      [ ] Row number 8
+      [x] Row number 9
+      [ ] Row number 10
+      [ ] Row number 11
+      [x] Row number 12
+    ▼ 4 more
+
+  band 2 of 3   ▲ Backlog · Doing · Review   ▼ Done                                                           3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame ctrl+u goes up a band --
+  ■ Wide   board · Review · column 3/7
+
+    ▼ Backlog [/]                          ▼ Doing [/]                          > ▼ Review [ ]
+  ─────────────────────────────────────  ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
+      [ ] Write the key table                [/] ▲ Carry rows across
+      [/] ▲ Pick a column width
+      [ ] Think about narrow screens
+       └─ [ ] Fall back to the list
+
+
+
+
+
+
+
+
+
+  band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search

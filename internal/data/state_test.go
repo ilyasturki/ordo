@@ -260,6 +260,32 @@ func TestFilterRoundTripsThroughDisk(t *testing.T) {
 	}
 }
 
+func TestBoardRoundTripsThroughDiskAndClears(t *testing.T) {
+	dir := stateDirWithP1(t)
+	m := newLoadedStateManager(t, dir, "")
+
+	if err := m.SetBoard("p1", true); err != nil {
+		t.Fatalf("set board: %v", err)
+	}
+	fresh := newLoadedStateManager(t, dir, "")
+	if !fresh.GetBoard("p1") || fresh.GetBoard("p2") {
+		t.Fatalf("board: want p1 on and p2 off, got p1=%v p2=%v", fresh.GetBoard("p1"), fresh.GetBoard("p2"))
+	}
+	if err := fresh.SetBoard("p1", false); err != nil {
+		t.Fatalf("clear board: %v", err)
+	}
+	if again := newLoadedStateManager(t, dir, ""); again.GetBoard("p1") {
+		t.Fatal("a project switched back to the list should not stay on the board")
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "boards") {
+		t.Fatalf("an empty board set should not be written, got %s", raw)
+	}
+}
+
 func TestSetFilterEmptyClearsProject(t *testing.T) {
 	dir := stateDirWithP1(t)
 	m := newLoadedStateManager(t, dir, "")

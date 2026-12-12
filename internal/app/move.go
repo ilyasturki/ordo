@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"slices"
 
 	"github.com/ilyasturki/ordo/internal/app/modes"
@@ -64,13 +65,33 @@ func (v unfoldingView) Folded(id string) bool {
 	return false
 }
 
+// columnView keeps a row on the board inside its column: a neighbouring category reads as closed to it.
+type columnView struct {
+	operations.View
+	left *bool
+}
+
+func (v columnView) Folded(string) bool {
+	*v.left = true
+	return true
+}
+
 func (m *model) shiftTasks(ids []string, dir int) {
 	back := m.ui.Unfolded
 	m.ui.Unfolded = nil
 	m.recordHistory()
 	moved := m.movedRows(ids)
 	var opened []string
-	if !m.applied(operations.ShiftTasks(&m.project, ids, dir, unfoldingView{tuiView{m}, &opened})) {
+	var view operations.View = unfoldingView{tuiView{m}, &opened}
+	left := false
+	if m.boardOn() {
+		view = columnView{view, &left}
+	}
+	err := operations.ShiftTasks(&m.project, ids, dir, view)
+	if err != nil && m.boardOn() && (left || err.Error() == operations.EdgeRefusal(dir, false).Error()) {
+		err = errors.New(map[bool]string{true: "Already at the bottom of the column", false: "Already at the top of the column"}[dir > 0])
+	}
+	if !m.applied(err) {
 		return
 	}
 	entry := &m.ui.History.undo[len(m.ui.History.undo)-1]

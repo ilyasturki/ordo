@@ -194,9 +194,15 @@ func (m *model) visualMoveCursor(delta int) {
 	if delta < 0 {
 		step = -1
 	}
+	lo, hi := 0, len(positions)-1
+	if m.boardOn() && m.ui.Visual.Kind != selection.FocusCategory {
+		cols := m.boardColumns()
+		col := cols[m.cursorColumn(cols)]
+		lo, hi = col.first, col.last
+	}
 	for i := 0; i < abs(delta); i++ {
 		next := nextVisualPosition(positions, cur, step, m.inVisualDomain)
-		if next == cur {
+		if next == cur || next < lo || next > hi {
 			break
 		}
 		cur = next
@@ -714,6 +720,12 @@ func (m model) handleVisualKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "J":
 		m.visualMoveDown()
+		return m, nil
+	case "shift+right":
+		m.visualCarry(1)
+		return m, nil
+	case "shift+left":
+		m.visualCarry(-1)
 		return m, nil
 	case ">", "L":
 		m.visualNest(true)

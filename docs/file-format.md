@@ -23,7 +23,7 @@ Version 0.9.0, released as phasionary, carried its own sync, made of a change jo
 └── web.json                     devices paired with `ordo serve` and who paired them, mode 0600
 ```
 
-Only `projects/` travels between devices, `attachments/` included, and with it each project's folds and filter and the directory links. `state.json` holds cursor positions and when each project was last opened there; it belongs to one device and stays there, and so do `writes/`, `recovery/` and `web.json`, which holds hashes of the paired devices' tokens and of the pending pairing codes, and which device paired which so that revoking one revokes those it paired. The config file, `~/.config/ordo/config.json`, is per device too.
+Only `projects/` travels between devices, `attachments/` included, and with it each project's folds and filter and the directory links. `state.json` holds cursor positions, when each project was last opened there and which projects this device shows as a board (`boards`); it belongs to one device and stays there, and so do `writes/`, `recovery/` and `web.json`, which holds hashes of the paired devices' tokens and of the pending pairing codes, and which device paired which so that revoking one revokes those it paired. The config file, `~/.config/ordo/config.json`, is per device too.
 
 A file in `projects/` is a project only when its name is `<id>.json`, `<id>` is a valid ID, and the `id` inside the file is that same `<id>`. An ID holds no dot, so `<id>.view.json` and `.directories.json` are never projects. Ordo reads those two by their exact names and ignores every other file in the directory, from the `.tmp` and `.lock` sidecars to renamed and conflict copies.
 

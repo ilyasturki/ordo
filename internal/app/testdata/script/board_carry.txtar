@@ -1,0 +1,197 @@
+⇧→ / ⇧← carry the row, with its children, to the end of the next / previous column and
+the cursor follows it; one undo takes it back. J/K stay inside the column.
+-- seed internal/app/testdata/script/board_wide.json --
+-- script --
+size 120 20
+keys B j j j
+keys shift+right
+status "Carried 2 rows to Doing"
+saved carried with its child
+frame cursor followed the row
+keys u
+saved one undo
+keys shift+left
+status "No column to the left"
+keys down
+keys shift+right shift+right
+status "Carried 1 row to Review"
+saved two carries
+keys u u
+saved two undos
+keys g g j j j j J
+status "Already at the bottom of the column"
+keys g g j K
+status "Already at the top of the column"
+-- saved carried with its child --
+# Backlog
+  [ ] Sketch the board
+  [ ] Write the key table
+  [~] Pick a column width !high
+# Doing
+  [~] Render the grid
+  [~] Carry rows across !high
+  [ ] Think about narrow screens
+    [ ] Fall back to the list
+# Review
+  [ ] Check the golden frames
+# Long column
+  [ ] Row number 1
+  [ ] Row number 2
+  [x] Row number 3
+  [ ] Row number 4
+  [ ] Row number 5
+  [x] Row number 6
+  [ ] Row number 7
+  [ ] Row number 8
+  [x] Row number 9
+  [ ] Row number 10
+  [ ] Row number 11
+  [x] Row number 12
+  [ ] Row number 13
+  [ ] Row number 14
+  [x] Row number 15
+  [ ] Row number 16
+# Docs
+  [ ] README key table
+  [x] Changelog bullets
+# Bugs
+  [ ] Cursor jumps on resize
+  [~] Status line clipped !high
+# Done
+  [x] Persist the choice
+  [x] Help screen
+-- frame cursor followed the row --
+  ■ Wide   board · Doing · column 2/7                                                            Carried 2 rows to Doing
+
+    ▼ Backlog [/]                          ▼ Doing [/]                            ▼ Review [ ]
+  ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
+      [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
+      [ ] Write the key table                [/] ▲ Carry rows across
+      [/] ▲ Pick a column width          >   [ ] Think about narrow screens
+                                              └─ [ ] Fall back to the list
+
+
+
+
+
+
+
+
+
+
+  band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- saved one undo --
+# Backlog
+  [ ] Sketch the board
+  [ ] Write the key table
+  [~] Pick a column width !high
+  [ ] Think about narrow screens
+    [ ] Fall back to the list
+# Doing
+  [~] Render the grid
+  [~] Carry rows across !high
+# Review
+  [ ] Check the golden frames
+# Long column
+  [ ] Row number 1
+  [ ] Row number 2
+  [x] Row number 3
+  [ ] Row number 4
+  [ ] Row number 5
+  [x] Row number 6
+  [ ] Row number 7
+  [ ] Row number 8
+  [x] Row number 9
+  [ ] Row number 10
+  [ ] Row number 11
+  [x] Row number 12
+  [ ] Row number 13
+  [ ] Row number 14
+  [x] Row number 15
+  [ ] Row number 16
+# Docs
+  [ ] README key table
+  [x] Changelog bullets
+# Bugs
+  [ ] Cursor jumps on resize
+  [~] Status line clipped !high
+# Done
+  [x] Persist the choice
+  [x] Help screen
+-- saved two carries --
+# Backlog
+  [ ] Sketch the board
+  [ ] Write the key table
+  [~] Pick a column width !high
+  [ ] Think about narrow screens
+# Doing
+  [~] Render the grid
+  [~] Carry rows across !high
+# Review
+  [ ] Check the golden frames
+  [ ] Fall back to the list
+# Long column
+  [ ] Row number 1
+  [ ] Row number 2
+  [x] Row number 3
+  [ ] Row number 4
+  [ ] Row number 5
+  [x] Row number 6
+  [ ] Row number 7
+  [ ] Row number 8
+  [x] Row number 9
+  [ ] Row number 10
+  [ ] Row number 11
+  [x] Row number 12
+  [ ] Row number 13
+  [ ] Row number 14
+  [x] Row number 15
+  [ ] Row number 16
+# Docs
+  [ ] README key table
+  [x] Changelog bullets
+# Bugs
+  [ ] Cursor jumps on resize
+  [~] Status line clipped !high
+# Done
+  [x] Persist the choice
+  [x] Help screen
+-- saved two undos --
+# Backlog
+  [ ] Sketch the board
+  [ ] Write the key table
+  [~] Pick a column width !high
+  [ ] Think about narrow screens
+    [ ] Fall back to the list
+# Doing
+  [~] Render the grid
+  [~] Carry rows across !high
+# Review
+  [ ] Check the golden frames
+# Long column
+  [ ] Row number 1
+  [ ] Row number 2
+  [x] Row number 3
+  [ ] Row number 4
+  [ ] Row number 5
+  [x] Row number 6
+  [ ] Row number 7
+  [ ] Row number 8
+  [x] Row number 9
+  [ ] Row number 10
+  [ ] Row number 11
+  [x] Row number 12
+  [ ] Row number 13
+  [ ] Row number 14
+  [x] Row number 15
+  [ ] Row number 16
+# Docs
+  [ ] README key table
+  [x] Changelog bullets
+# Bugs
+  [ ] Cursor jumps on resize
+  [~] Status line clipped !high
+# Done
+  [x] Persist the choice
+  [x] Help screen

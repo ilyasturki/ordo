@@ -257,6 +257,7 @@ func (m *model) confirmDeleteProject() {
 	}
 	_ = m.deps.StateManager.DeleteLastOpened(deleteID)
 	_ = m.deps.StateManager.DeleteCursor(deleteID)
+	_ = m.deps.StateManager.SetBoard(deleteID, false)
 	m.forgetPendingCursor(deleteID)
 
 	if m.project.ID == deleteID {
@@ -280,6 +281,7 @@ func (m *model) confirmDeleteProject() {
 			m.linkDirIfUnset(m.project.ID)
 			m.ui.Filter = loadFilterState(m.deps.StateManager, m.project)
 			m.ui.Fold = loadFoldState(m.deps.StateManager, m.project)
+			m.loadBoard()
 			m.ui.History.Reset()
 			m.rebuildPositions()
 			m.applyStoredCursor()
@@ -388,6 +390,7 @@ func (m *model) createPickedProject(name string) {
 	m.checkSaves()
 	m.ui.Filter = NewFilterState()
 	m.ui.Fold = NewFoldState()
+	m.loadBoard()
 	m.ui.History.Reset()
 	m.rebuildPositions()
 	m.ui.Selection.SetSelected(findFirstTaskIndex(m.ui.Selection.Positions()))
@@ -448,6 +451,7 @@ func (m *model) switchToPicked(status string) {
 	m.checkSaves()
 	m.ui.Filter = loadFilterState(m.deps.StateManager, project)
 	m.ui.Fold = loadFoldState(m.deps.StateManager, project)
+	m.loadBoard()
 	m.ui.History.Reset()
 	m.rebuildPositions()
 	m.applyStoredCursor()

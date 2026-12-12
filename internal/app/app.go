@@ -144,6 +144,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		updated.dropEmptyVisual()
 		updated.releaseFilteredOut()
 		updated.releasePeek()
+		updated.settleBoardCursor()
 		updated.trackCursor()
 		if read := updated.refreshPathSuggest(); read != nil {
 			cmd = tea.Batch(cmd, read)
@@ -172,6 +173,9 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.centerOnSelected()
 		} else {
 			m.ensureVisible()
+		}
+		if note := m.boardFitStatus(false); note != "" {
+			m.ui.Screen.StatusMsg = note
 		}
 		if m.ui.Modes.IsProjectPicker() {
 			m.ui.Picker.ensureVisible(m.pickerVisibleCount())
@@ -808,49 +812,13 @@ func (m model) renderView() string {
 		return m.projectPickerView()
 	}
 
-	layout := m.buildLayout()
-	viewport := NewViewport(layout, m.ui.Screen.Height, m.layoutConfig())
-	viewport.ComputeVisibility(m.ui.Screen.TopRow)
-
 	var lines []string
-
-	if viewport.HasMoreAbove {
-		lines = append(lines, withStatus(withUnsavedMark(ui.MutedStyle.Render(scrollMoreAbove), m.ui.Save.mark()), m.statusText(), m.ui.Screen.Width))
-	}
-
-	// Only the first item drawn can be entered partway through; if none fit at
-	// all, the partial below is that item and inherits the offset.
-	top := viewport.RowOffset
 	editLine, editSkip := -1, 0
 	rangeFirst, rangeLast := -1, -1
-	for i := viewport.VisibleStart; i < viewport.VisibleEnd; i++ {
-		if layout.Items[i].PositionIndex == m.selected() && m.ui.Edit.paths.open() {
-			editLine, editSkip = lineCount(lines), top
-		}
-		first := lineCount(lines)
-		lines = append(lines, m.renderLayoutItemWindow(layout.Items[i], top, 0))
-		if m.inDeleteRange(layout.Items[i]) {
-			if rangeFirst < 0 {
-				rangeFirst = first
-			}
-			rangeLast = lineCount(lines) - 1
-		}
-		top = 0
-	}
-
-	if viewport.HasMoreBelow && viewport.VisibleEnd < len(layout.Items) {
-		if remaining := viewport.RemainingContentHeight(); remaining > 0 {
-			if layout.Items[viewport.VisibleEnd].PositionIndex == m.selected() && m.ui.Edit.paths.open() {
-				editLine, editSkip = lineCount(lines), top
-			}
-			if partial := m.renderLayoutItemWindow(layout.Items[viewport.VisibleEnd], top, remaining); partial != "" {
-				lines = append(lines, partial)
-			}
-		}
-	}
-
-	if viewport.HasMoreBelow {
-		lines = append(lines, ui.MutedStyle.Render(scrollMoreBelow))
+	if m.boardOn() {
+		lines = []string{m.renderBoard()}
+	} else {
+		lines, editLine, editSkip, rangeFirst, rangeLast = m.renderListLines()
 	}
 
 	content := m.withEmptyHint(strings.Join(lines, "\n"))
@@ -953,6 +921,51 @@ func (m model) inDeleteRange(item LayoutItem) bool {
 	return false
 }
 
+func (m model) renderListLines() (lines []string, editLine, editSkip, rangeFirst, rangeLast int) {
+	layout := m.buildLayout()
+	viewport := NewViewport(layout, m.ui.Screen.Height, m.layoutConfig())
+	viewport.ComputeVisibility(m.ui.Screen.TopRow)
+
+	if viewport.HasMoreAbove {
+		lines = append(lines, withStatus(withUnsavedMark(ui.MutedStyle.Render(scrollMoreAbove), m.ui.Save.mark()), m.statusText(), m.ui.Screen.Width))
+	}
+
+	// Only the first item drawn can be entered partway through; if none fit at
+	// all, the partial below is that item and inherits the offset.
+	top := viewport.RowOffset
+	editLine, editSkip, rangeFirst, rangeLast = -1, 0, -1, -1
+	for i := viewport.VisibleStart; i < viewport.VisibleEnd; i++ {
+		if layout.Items[i].PositionIndex == m.selected() && m.ui.Edit.paths.open() {
+			editLine, editSkip = lineCount(lines), top
+		}
+		first := lineCount(lines)
+		lines = append(lines, m.renderLayoutItemWindow(layout.Items[i], top, 0))
+		if m.inDeleteRange(layout.Items[i]) {
+			if rangeFirst < 0 {
+				rangeFirst = first
+			}
+			rangeLast = lineCount(lines) - 1
+		}
+		top = 0
+	}
+
+	if viewport.HasMoreBelow && viewport.VisibleEnd < len(layout.Items) {
+		if remaining := viewport.RemainingContentHeight(); remaining > 0 {
+			if layout.Items[viewport.VisibleEnd].PositionIndex == m.selected() && m.ui.Edit.paths.open() {
+				editLine, editSkip = lineCount(lines), top
+			}
+			if partial := m.renderLayoutItemWindow(layout.Items[viewport.VisibleEnd], top, remaining); partial != "" {
+				lines = append(lines, partial)
+			}
+		}
+	}
+
+	if viewport.HasMoreBelow {
+		lines = append(lines, ui.MutedStyle.Render(scrollMoreBelow))
+	}
+	return lines, editLine, editSkip, rangeFirst, rangeLast
+}
+
 func (m model) isConfirmingProjectDelete() bool {
 	return m.ui.Modes.IsConfirmDelete() && m.ui.ConfirmDelete.Kind == ConfirmDeleteProject
 }
@@ -983,7 +996,7 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 		cut := m.categoryRowCut(m.project.Categories[item.CategoryIndex])
 		header := headerOf(&m.project, item.CategoryIndex, &m.ui.Fold, cut, m.deps.CfgManager.Get().ShowCategoryCounts)
 		header.filtered = m.ui.Filter.HasOwn(m.project.Categories[item.CategoryIndex].ID)
-		return renderCategoryLine(header, isSelected, m.ui.Screen.Width, m.rowLimits().lineCap, focused, inVisualRange, isCursor, m.searchQuery(), m.searchMatchStyle(isCursor))
+		return renderCategoryLine(header, isSelected, m.contentWidth(), m.rowLimits().lineCap, focused, inVisualRange, isCursor, m.searchQuery(), m.searchMatchStyle(isCursor))
 
 	case LayoutTask:
 		task := m.project.Categories[item.CategoryIndex].Tasks[item.TaskIndex]
@@ -991,7 +1004,7 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 			return m.renderEditTaskLine(task, m.rowIndent(item.CategoryIndex, item.TaskIndex), item.Guide.lead)
 		}
 		cut := m.taskRowCut(task)
-		return m.renderTaskLine(item.CategoryIndex, item.TaskIndex, item.Guide, isSelected, m.ui.Screen.Width, focused, inVisualRange, isCursor, cut)
+		return m.renderTaskLine(item.CategoryIndex, item.TaskIndex, item.Guide, isSelected, m.contentWidth(), focused, inVisualRange, isCursor, cut)
 
 	case LayoutSeparator:
 		indent := m.rowIndent(item.CategoryIndex, item.TaskIndex)
@@ -1005,13 +1018,13 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 		if m.editorOpen() && isCursor {
 			return m.renderEditSeparatorLine(sep, indent)
 		}
-		return m.renderSeparatorLine(sep, sectionHidden(m.project.Categories[item.CategoryIndex], &m.ui.Filter, item.TaskIndex), indent, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep), m.ui.Screen.Width, m.searchQuery(), m.searchMatchStyle(isCursor))
+		return m.renderSeparatorLine(sep, sectionHidden(m.project.Categories[item.CategoryIndex], &m.ui.Filter, item.TaskIndex), indent, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep), m.contentWidth(), m.searchQuery(), m.searchMatchStyle(isCursor))
 
 	case LayoutDescription:
 		task := m.project.Categories[item.CategoryIndex].Tasks[item.TaskIndex]
 		cut := m.taskRowCut(task)
 		rows := m.rowLimits().descriptionRows(task.ID)
-		return m.renderTaskDescription(item.CategoryIndex, item.TaskIndex, item.Guide, rows, isSelected, m.ui.Screen.Width, focused, visualMode, isCursor, cut)
+		return m.renderTaskDescription(item.CategoryIndex, item.TaskIndex, item.Guide, rows, isSelected, m.contentWidth(), focused, visualMode, isCursor, cut)
 
 	case LayoutEmptyCategory:
 		return ui.MutedStyle.Render(placeholderIndent(m.rowIndent(item.CategoryIndex, -1)) + "(no tasks)")
@@ -1019,7 +1032,7 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 	case LayoutHidden:
 		cat := m.project.Categories[item.CategoryIndex]
 		hidden := hiddenByFilter(cat, &m.ui.Filter)
-		return renderHiddenLine(hidden, m.ui.Filter.peeksRows(cat.ID), rowLead, isSelected, focused, m.ui.Screen.Width)
+		return renderHiddenLine(hidden, m.ui.Filter.peeksRows(cat.ID), rowLead, isSelected, focused, m.contentWidth())
 
 	case LayoutSpacing:
 		return strings.Repeat("\n", item.Height-1)
@@ -1170,6 +1183,7 @@ func newSession(dataDir, projectSelector, taskSelector string, cfgManager config
 		deps:    deps,
 	}
 	m.ui.Fold = foldState
+	m.loadBoard()
 	m.ui.Filter = filterState
 	m.ui.Screen.ExpandDescriptions = expandDescriptions
 	if startMode == modes.ModeNormal {

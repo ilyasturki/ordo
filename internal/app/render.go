@@ -94,7 +94,7 @@ func (m model) withEditError(rows string, overhead int) string {
 	if m.ui.Edit.err == "" {
 		return rows
 	}
-	msg := truncateText(m.ui.Edit.err, safeWidth(m.ui.Screen.Width, overhead))
+	msg := truncateText(m.ui.Edit.err, safeWidth(m.contentWidth(), overhead))
 	return rows + "\n" + strings.Repeat(" ", overhead) + ui.ErrorStyle.Render(msg)
 }
 
@@ -335,7 +335,7 @@ func (m model) renderEditCategoryLine(indent int) string {
 	if m.ui.Edit.isAdding && m.ui.Edit.input.Value() == "" {
 		placeholder := ui.MutedStyle.Render("Enter category name...")
 		styledText := cursorStyle.Render(" ") + placeholder
-		return prefixLine(styledText, m.ui.Screen.Width, prefixWidth+indent, prefix)
+		return prefixLine(styledText, m.contentWidth(), prefixWidth+indent, prefix)
 	}
 	return m.withEditError(renderEditRows(m.editRows(prefixWidth+indent), prefixWidth+indent, prefix, ui.CategoryStyle, cursorStyle), prefixWidth+indent)
 }
@@ -363,7 +363,7 @@ func (m model) renderEditTaskLine(task domain.Task, indent int, lead string) str
 	if m.ui.Edit.isAdding && m.ui.Edit.input.Value() == "" {
 		placeholder := ui.MutedStyle.Render("Enter task title...")
 		styledText := cursorStyle.Render(" ") + placeholder
-		return prefixLine(styledText, m.ui.Screen.Width, overhead, prefixPart)
+		return prefixLine(styledText, m.contentWidth(), overhead, prefixPart)
 	}
 	return renderEditRows(m.editRows(overhead), overhead, prefixPart, titleStyle, cursorStyle)
 }
@@ -514,7 +514,7 @@ func (m model) renderEditSeparatorLine(sep domain.Task, indent int) string {
 	if m.ui.Edit.input.Value() == "" {
 		placeholder := ui.MutedStyle.Render("Enter separator label...")
 		styledText := cursorStyle.Render(" ") + placeholder
-		return prefixLine(styledText, m.ui.Screen.Width, overhead, styledPrefix)
+		return prefixLine(styledText, m.contentWidth(), overhead, styledPrefix)
 	}
 	return renderEditRows(m.editRows(overhead), overhead, styledPrefix, ui.HeaderStyle, cursorStyle)
 }
@@ -564,7 +564,7 @@ func (m model) renderNoteLine(catIdx, taskIdx int, guide rowGuide, selected, foc
 	cat := m.project.Categories[catIdx]
 	note := cat.Tasks[taskIdx]
 	indent := m.rowIndent(catIdx, taskIdx)
-	width := m.ui.Screen.Width
+	width := m.contentWidth()
 	statusDisplay := m.deps.CfgManager.Get().StatusDisplay
 	lead := guideText(guide.lead, indent)
 	mark := noteMark(cat, taskIdx, &m.ui.Fold)
@@ -649,7 +649,7 @@ func (m model) renderEditNoteLine(note domain.Task, indent int, lead string) str
 	cursorStyle := ui.GetCursorStyle(m.ui.Screen.WindowFocused)
 	if m.ui.Edit.input.Value() == "" {
 		placeholder := ui.MutedStyle.Render("Enter note text...")
-		return prefixLine(cursorStyle.Render(" ")+placeholder, m.ui.Screen.Width, overhead, prefix)
+		return prefixLine(cursorStyle.Render(" ")+placeholder, m.contentWidth(), overhead, prefix)
 	}
 	return renderEditRows(m.editRows(overhead), overhead, prefix, lipgloss.NewStyle(), cursorStyle)
 }

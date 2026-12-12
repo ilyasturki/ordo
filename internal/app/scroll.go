@@ -10,10 +10,18 @@ const wheelScrollStep = 1
 const wheelScrollDivisor = 4
 
 func (m *model) scrollUp(amount int) {
+	if m.boardOn() {
+		m.boardScroll(-amount)
+		return
+	}
 	m.ui.Screen.TopRow = max(m.ui.Screen.TopRow-amount, 0)
 }
 
 func (m *model) scrollDown(amount int) {
+	if m.boardOn() {
+		m.boardScroll(amount)
+		return
+	}
 	layout := m.buildLayout()
 	viewport := NewViewport(layout, m.ui.Screen.Height, m.layoutConfig())
 	viewport.ComputeVisibility(m.ui.Screen.TopRow)
@@ -32,6 +40,10 @@ func (m model) availableHeight() int {
 }
 
 func (m *model) ensureVisible() {
+	if m.boardOn() {
+		m.ensureBoardVisible()
+		return
+	}
 	if m.ui.Selection.IsEmpty() || m.selected() < 0 {
 		m.ui.Screen.TopRow = 0
 		return
@@ -97,6 +109,11 @@ func (m *model) centerOnSelected() {
 	if m.ui.Selection.IsEmpty() || m.selected() < 0 {
 		return
 	}
+	if m.boardOn() {
+		m.ensureBoardVisible()
+		m.boardColTop("center")
+		return
+	}
 	layout := m.buildLayout()
 	viewport := NewViewport(layout, m.ui.Screen.Height, m.layoutConfig())
 	m.ui.Screen.TopRow = viewport.CenterOnPosition(m.selected())
@@ -106,6 +123,10 @@ func (m *model) topOnSelected() {
 	if m.ui.Selection.IsEmpty() || m.selected() < 0 {
 		return
 	}
+	if m.boardOn() {
+		m.boardColTop("top")
+		return
+	}
 	if start, _, ok := m.buildLayout().rowRange(m.selected()); ok {
 		m.ui.Screen.TopRow = start
 	}
@@ -113,6 +134,10 @@ func (m *model) topOnSelected() {
 
 func (m *model) bottomOnSelected() {
 	if m.ui.Selection.IsEmpty() || m.selected() < 0 {
+		return
+	}
+	if m.boardOn() {
+		m.boardColTop("bottom")
 		return
 	}
 	layout := m.buildLayout()

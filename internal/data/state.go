@@ -65,6 +65,8 @@ type State struct {
 
 	LastOpened map[string]string `json:"last_opened,omitempty"`
 	Cursors    map[string]Cursor `json:"cursors,omitempty"`
+	// Boards lists the projects this device shows as a board.
+	Boards map[string]bool `json:"boards,omitempty"`
 }
 
 // StateRepository abstracts persistence of UI state. Implemented by *StateManager.
@@ -80,6 +82,8 @@ type StateRepository interface {
 	GetCursor(projectID string) Cursor
 	SetCursor(projectID string, cursor Cursor) error
 	DeleteCursor(projectID string) error
+	GetBoard(projectID string) bool
+	SetBoard(projectID string, on bool) error
 	GetFilter(projectID string) Filter
 	SetFilter(projectID string, filter Filter) error
 	ViewChanged(projectID string) bool
@@ -387,6 +391,30 @@ func (m *StateManager) DeleteCursor(projectID string) error {
 			return false
 		}
 		delete(s.Cursors, projectID)
+		return true
+	})
+}
+
+func (m *StateManager) GetBoard(projectID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_ = m.load()
+	return m.state.Boards[projectID]
+}
+
+func (m *StateManager) SetBoard(projectID string, on bool) error {
+	return m.update(func(s *State) bool {
+		if s.Boards[projectID] == on {
+			return false
+		}
+		if !on {
+			delete(s.Boards, projectID)
+			return true
+		}
+		if s.Boards == nil {
+			s.Boards = make(map[string]bool)
+		}
+		s.Boards[projectID] = true
 		return true
 	})
 }

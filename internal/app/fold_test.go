@@ -15,6 +15,7 @@ type stubStateManager struct {
 	cursors map[string]data.Cursor
 	filters map[string]data.Filter
 	opened  map[string]string
+	boards  map[string]bool
 }
 
 func newStubStateManager() *stubStateManager {
@@ -25,6 +26,14 @@ func newStubStateManager() *stubStateManager {
 	}
 }
 
+func (s *stubStateManager) GetBoard(projectID string) bool { return s.boards[projectID] }
+func (s *stubStateManager) SetBoard(projectID string, on bool) error {
+	if s.boards == nil {
+		s.boards = make(map[string]bool)
+	}
+	s.boards[projectID] = on
+	return nil
+}
 func (s *stubStateManager) GetProjectForDir() string         { return "" }
 func (s *stubStateManager) SetProjectForDir(id string) error { return nil }
 func (s *stubStateManager) UnlinkDir() (string, error)       { return "", nil }

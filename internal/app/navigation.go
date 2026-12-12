@@ -9,12 +9,27 @@ func (m *model) moveSelection(delta int) {
 	if !m.ui.Modes.CanPerformAction(modes.ActionNavigate) || m.ui.Selection.IsEmpty() {
 		return
 	}
+	if m.boardOn() {
+		m.boardStep(delta)
+		return
+	}
 	m.ui.Selection.MoveBy(delta)
 	m.ensureVisible()
 }
 
 func (m *model) moveSelectionByPage(factor float64) {
 	if !m.ui.Modes.CanPerformAction(modes.ActionNavigate) || m.ui.Selection.IsEmpty() {
+		return
+	}
+	if m.boardOn() {
+		switch factor {
+		case 0.5:
+			m.boardBand(1)
+		case -0.5:
+			m.boardBand(-1)
+		default:
+			m.boardPage(factor)
+		}
 		return
 	}
 	step := 1
@@ -49,6 +64,10 @@ func (m *model) jumpToFirst() {
 	if !m.ui.Modes.CanPerformAction(modes.ActionNavigate) || m.ui.Selection.IsEmpty() {
 		return
 	}
+	if m.boardOn() {
+		m.boardJump(false)
+		return
+	}
 	m.ui.Selection.JumpToFirst()
 	m.ensureVisible()
 }
@@ -57,12 +76,20 @@ func (m *model) jumpToLast() {
 	if !m.ui.Modes.CanPerformAction(modes.ActionNavigate) || m.ui.Selection.IsEmpty() {
 		return
 	}
+	if m.boardOn() {
+		m.boardJump(true)
+		return
+	}
 	m.ui.Selection.JumpToLast()
 	m.ensureVisible()
 }
 
 func (m *model) jumpToNextCategory() {
 	if !m.ui.Modes.CanPerformAction(modes.ActionNavigate) || m.ui.Selection.IsEmpty() {
+		return
+	}
+	if m.boardOn() {
+		m.boardMoveColumn(1)
 		return
 	}
 	positions := m.ui.Selection.Positions()
@@ -78,6 +105,10 @@ func (m *model) jumpToNextCategory() {
 
 func (m *model) jumpToPrevCategory() {
 	if !m.ui.Modes.CanPerformAction(modes.ActionNavigate) || m.ui.Selection.IsEmpty() {
+		return
+	}
+	if m.boardOn() {
+		m.boardMoveColumn(-1)
 		return
 	}
 	positions := m.ui.Selection.Positions()

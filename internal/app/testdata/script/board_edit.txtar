@@ -1,0 +1,105 @@
+Adding a row wraps inside the column, a fold makes the column thin, and a search finds a row in any column.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+size 120 24
+keys B j a
+type "A new row that is long enough to wrap around the width of the column it sits in"
+frame typing
+keys enter
+saved added
+keys right tab
+frame later folded
+keys left /
+type Echo
+keys enter
+frame search lands in the next column
+-- frame typing --
+  ■ Board   board · Inbox · column 1/3
+
+    ▼ Inbox [/]                            ▼ Later [/]                            ▼ Done [x]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Alpha                              [ ] Echo                               [x] Golf
+      [/] ▲ Beta                             [x] Foxtrot
+  >   [ ] A new row that is long enough
+          to wrap around the width of
+          the column it sits in
+      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      [x] Gamma
+       -  A note
+      [ ] Delta
+       └─ [x] Delta child
+
+
+
+
+
+
+
+
+
+                                                                                                              3 per band
+-- saved added --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  [ ] A new row that is long enough to wrap around the width of the column it sits in
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- frame later folded --
+  ■ Board   board · Later · column 2/3
+
+    ▼ Inbox [/]                          > ▶ Later [/]         ▼ Done [x]
+  ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
+      [ ] Alpha                                                  [x] Golf
+      [/] ▲ Beta
+      [ ] A new row that is long enough
+          to wrap around the width of
+          the column it sits in
+      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      [x] Gamma
+       -  A note
+      [ ] Delta
+       └─ [x] Delta child
+
+
+
+
+
+
+
+
+                                                                                                              3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- frame search lands in the next column --
+  ■ Board   board · Later · column 2/3
+
+    ▼ Inbox [/]                            ▼ Later [/]                            ▼ Done [x]
+  ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
+      [ ] Alpha                          >   [ ] Echo                               [x] Golf
+      [/] ▲ Beta                             [x] Foxtrot
+      [ ] A new row that is long enough
+          to wrap around the width of
+          the column it sits in
+      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      [x] Gamma
+       -  A note
+      [ ] Delta
+       └─ [x] Delta child
+
+
+
+
+
+
+
+
+                                                                                                              3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search

@@ -1,0 +1,65 @@
+A narrow terminal gets fewer columns per band, then the list, and the status line says so.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys B
+status "Narrow terminal: 2 columns per band"
+frame two to a band at 80
+size 59 24
+status "Board needs 60 columns: showing the list"
+frame the list under 60
+keys left
+size 100 24
+status "Narrow terminal: 2 columns per band"
+size 120 24
+keys B
+status ""
+-- frame two to a band at 80 --
+  ■ Board   board · Inbox · column 1/3       Narrow terminal: 2 columns per band
+
+    ▼ Inbox [/]                            ▼ Later [/]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
+  >   [ ] Alpha                              [ ] Echo
+      [/] ▲ Beta                             [x] Foxtrot
+      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      [x] Gamma
+       -  A note
+      [ ] Delta
+       └─ [x] Delta child
+
+
+
+
+
+
+
+
+
+
+
+  band 1 of 2   ▼ Done                                                2 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category
+-- frame the list under 60 --
+  ■ Board          Board needs 60 columns: showing the list
+
+  ▼ Inbox [/]
+>   [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+     -  A note
+    [ ] Delta
+     └─ [x] Delta child
+
+  ▼ Later [/]
+    [ ] Echo
+    [x] Foxtrot
+
+  ▼ Done [x]
+    [x] Golf
+
+
+
+
+
+
+? help  ·  a add  ·  A category  ·  m move  ·  f filter

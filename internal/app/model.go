@@ -122,6 +122,7 @@ type UIState struct {
 	Options       OptionsState
 	Filter        FilterState
 	Fold          FoldState
+	Board         BoardState
 	// Unfolded is the fold the last J/K opened to move in; the opposite J/K right after closes it again.
 	Unfolded     *autoUnfold
 	ExternalEdit ExternalEditState

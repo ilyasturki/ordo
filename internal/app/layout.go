@@ -220,7 +220,7 @@ func (b *LayoutBuilder) countCategoryLines(project *domain.Project, catIdx int) 
 }
 
 func (m *model) buildLayout() *Layout {
-	w := m.ui.Screen.Width
+	w := m.contentWidth()
 	limits := m.rowLimits()
 	editPos, editHeight := m.editOverlay()
 	cut := m.cutKey()

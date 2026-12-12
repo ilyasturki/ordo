@@ -1,0 +1,95 @@
+In visual mode ←/→ do nothing, j/k stay in the column and ⇧→ carries the whole range
+in one step; the filter and a fold keep their say about where rows may go.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+size 120 24
+keys B j v j j
+frame range in the column
+keys right
+frame arrows are inert
+keys shift+right
+status "Carried 3 rows to Later"
+saved range carried
+keys u
+saved one undo
+keys right tab
+keys left j shift+right
+status "Can't carry into a folded column"
+-- frame range in the column --
+  ■ Board   board · Inbox · column 1/3                                        -- VISUAL -- 2 tasks, 1 separator selected
+
+    ▼ Inbox [/]                            ▼ Later [/]                            ▼ Done [x]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Alpha                              [ ] Echo                               [x] Golf
+  >   [/] ▲ Beta                             [x] Foxtrot
+  >   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  >   [x] Gamma
+       -  A note
+      [ ] Delta
+       └─ [x] Delta child
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                              3 per band
+⇧←/⇧→ carry  ·  J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete  ·  c task/note  ·  esc exit
+-- frame arrows are inert --
+  ■ Board   board · Inbox · column 1/3                                        -- VISUAL -- 2 tasks, 1 separator selected
+
+    ▼ Inbox [/]                            ▼ Later [/]                            ▼ Done [x]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Alpha                              [ ] Echo                               [x] Golf
+  >   [/] ▲ Beta                             [x] Foxtrot
+  >   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  >   [x] Gamma
+       -  A note
+      [ ] Delta
+       └─ [x] Delta child
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                              3 per band
+⇧←/⇧→ carry  ·  J/K move  ·  m move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete  ·  c task/note  ·  esc exit
+-- saved range carried --
+# Inbox
+  [ ] Alpha
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+  [~] Beta !high
+  ---
+  [x] Gamma
+# Done
+  [x] Golf
+-- saved one undo --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf

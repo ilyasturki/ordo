@@ -53,6 +53,8 @@ func (r *recordingRepo) SetFoldedCategories(string, []string) error { return nil
 func (r *recordingRepo) GetFilter(string) Filter                    { return Filter{} }
 func (r *recordingRepo) SetFilter(string, Filter) error             { return nil }
 func (r *recordingRepo) ViewChanged(string) bool                    { return false }
+func (r *recordingRepo) GetBoard(string) bool                       { return false }
+func (r *recordingRepo) SetBoard(string, bool) error                { return nil }
 
 func (r *recordingRepo) GetCursor(projectID string) Cursor {
 	r.mu.Lock()

@@ -1,0 +1,202 @@
+{
+  "id": "wide",
+  "name": "Wide",
+  "categories": [
+    {
+      "id": "backlog",
+      "name": "Backlog",
+      "tasks": [
+        {
+          "id": "b1",
+          "title": "Sketch the board",
+          "status": "todo"
+        },
+        {
+          "id": "b2",
+          "title": "Write the key table",
+          "status": "todo"
+        },
+        {
+          "id": "b3",
+          "title": "Pick a column width",
+          "status": "in_progress",
+          "priority": "high"
+        },
+        {
+          "id": "b4",
+          "title": "Think about narrow screens",
+          "status": "todo"
+        },
+        {
+          "id": "b4c",
+          "title": "Fall back to the list",
+          "status": "todo",
+          "parent_id": "b4"
+        }
+      ]
+    },
+    {
+      "id": "doing",
+      "name": "Doing",
+      "tasks": [
+        {
+          "id": "d1",
+          "title": "Render the grid",
+          "status": "in_progress"
+        },
+        {
+          "id": "d2",
+          "title": "Carry rows across",
+          "status": "in_progress",
+          "priority": "high"
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "name": "Review",
+      "tasks": [
+        {
+          "id": "r1",
+          "title": "Check the golden frames",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "tall",
+      "name": "Long column",
+      "tasks": [
+        {
+          "id": "l1",
+          "title": "Row number 1",
+          "status": "todo"
+        },
+        {
+          "id": "l2",
+          "title": "Row number 2",
+          "status": "todo"
+        },
+        {
+          "id": "l3",
+          "title": "Row number 3",
+          "status": "completed"
+        },
+        {
+          "id": "l4",
+          "title": "Row number 4",
+          "status": "todo"
+        },
+        {
+          "id": "l5",
+          "title": "Row number 5",
+          "status": "todo"
+        },
+        {
+          "id": "l6",
+          "title": "Row number 6",
+          "status": "completed"
+        },
+        {
+          "id": "l7",
+          "title": "Row number 7",
+          "status": "todo"
+        },
+        {
+          "id": "l8",
+          "title": "Row number 8",
+          "status": "todo"
+        },
+        {
+          "id": "l9",
+          "title": "Row number 9",
+          "status": "completed"
+        },
+        {
+          "id": "l10",
+          "title": "Row number 10",
+          "status": "todo"
+        },
+        {
+          "id": "l11",
+          "title": "Row number 11",
+          "status": "todo"
+        },
+        {
+          "id": "l12",
+          "title": "Row number 12",
+          "status": "completed"
+        },
+        {
+          "id": "l13",
+          "title": "Row number 13",
+          "status": "todo"
+        },
+        {
+          "id": "l14",
+          "title": "Row number 14",
+          "status": "todo"
+        },
+        {
+          "id": "l15",
+          "title": "Row number 15",
+          "status": "completed"
+        },
+        {
+          "id": "l16",
+          "title": "Row number 16",
+          "status": "todo"
+        }
+      ]
+    },
+    {
+      "id": "docs",
+      "name": "Docs",
+      "tasks": [
+        {
+          "id": "o1",
+          "title": "README key table",
+          "status": "todo"
+        },
+        {
+          "id": "o2",
+          "title": "Changelog bullets",
+          "status": "completed"
+        }
+      ]
+    },
+    {
+      "id": "bugs",
+      "name": "Bugs",
+      "tasks": [
+        {
+          "id": "g1",
+          "title": "Cursor jumps on resize",
+          "status": "todo"
+        },
+        {
+          "id": "g2",
+          "title": "Status line clipped",
+          "status": "in_progress",
+          "priority": "high"
+        }
+      ]
+    },
+    {
+      "id": "done",
+      "name": "Done",
+      "tasks": [
+        {
+          "id": "x1",
+          "title": "Persist the choice",
+          "status": "completed"
+        },
+        {
+          "id": "x2",
+          "title": "Help screen",
+          "status": "completed"
+        }
+      ]
+    }
+  ]
+}

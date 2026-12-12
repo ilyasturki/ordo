@@ -20,6 +20,7 @@ var normalShortcuts = []ui.Hint{
 	{Key: "f", Label: "filter"},
 	{Key: "/", Label: "search"},
 	{Key: "v", Label: "visual"},
+	{Key: "B", Label: "board"},
 	{Key: "-/_", Label: "note/separator"},
 	{Key: "gA", Label: "heading"},
 	{Key: "y/x/p", Label: "copy/cut/paste"},
@@ -75,6 +76,9 @@ func (m model) renderShortcutBar() string {
 	switch {
 	case m.ui.Modes.IsVisual():
 		hints = visualShortcuts
+		if m.boardOn() {
+			hints = slices.Insert(slices.Clone(visualShortcuts), 0, ui.Hint{Key: "⇧←/⇧→", Label: "carry"})
+		}
 	case m.ui.Clipboard.IsCut:
 		hints = cutShortcuts
 		if hide, ok := m.peekEscHint(); ok {
@@ -95,6 +99,10 @@ func (m model) renderShortcutBar() string {
 
 func (m model) normalHints() []ui.Hint {
 	hints := slices.Clone(normalShortcuts)
+	if m.boardOn() {
+		hints = slices.DeleteFunc(hints, func(h ui.Hint) bool { return h.Key == "B" })
+		hints = slices.Insert(hints, 1, ui.Hint{Key: "B", Label: "list"}, ui.Hint{Key: "←/→", Label: "column"}, ui.Hint{Key: "⇧←/⇧→", Label: "carry"})
+	}
 	if m.onVersion() {
 		a := slices.IndexFunc(hints, func(h ui.Hint) bool { return h.Key == "A" })
 		hints = slices.Insert(hints, a+1, ui.Hint{Key: "gn", Label: "next version"})

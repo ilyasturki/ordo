@@ -226,7 +226,7 @@ func locateEditCursor(text string, rows []ui.LineSpan, cursor, available int) ed
 }
 
 func (m *model) editRows(overhead int) editLayout {
-	available := safeWidth(m.ui.Screen.Width, overhead)
+	available := safeWidth(m.contentWidth(), overhead)
 	value := m.ui.Edit.input.Value()
 	return locateEditCursor(value, m.ui.Edit.wrapFor(value, available), m.ui.Edit.input.Position(), available)
 }
