@@ -4,6 +4,8 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-12
+
 ### Fixed
 
 - On the web, the workspace menu on a wide screen shows each project count as quiet text after the name, as on a phone, instead of after a comma
@@ -798,7 +800,8 @@ phasionary is now ordo. The binary, the Go module, the `ORDO_*` variables and th
 
 First tagged release: a TUI and CLI over one JSON file per project, with categories, priorities, statuses, time estimates, a project picker, markdown import and export, and a Nix flake.
 
-[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.17.1...HEAD
+[0.17.1]: https://github.com/ilyasturki/ordo/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/ilyasturki/ordo/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/ilyasturki/ordo/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/ilyasturki/ordo/compare/v0.16.0...v0.16.1
