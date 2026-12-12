@@ -8,6 +8,9 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 - On the web, a task's description is markdown: while you type, headings, bold, code, links and checkboxes are coloured and the markers fade, and Enter continues a list or a checkbox (and ends it on an empty item). `Tab` and `Shift+Tab` indent a list item, `Ctrl/⌘+B`, `I`, `K` and `E` make bold, italic, a link and code (on a selection or the word under the cursor), `Alt+X` toggles a checkbox, and `(`, `[` and `` ` `` close themselves. A row of buttons does the same on a phone. `Ctrl/⌘+Enter` saves
 - On the web, a description reads rendered on the task page and in the list, with no backticks or dashes, and a task with checkboxes shows `1/3` beside its priority
+- On the web, the projects sit in a drawer opened from the bar's menu button, and in a sidebar from 68 rem wide: a block on top names the workspace you are in, with its project count, and a tap swaps to the other workspaces (a group of projects is a workspace, and "Other" shows only while some project has no group). Below it, "Pinned" and "Recent" list the projects with the time of their last change (`2 h`, `Yesterday`, `1 w`), New project sits at the foot, and the workspace you chose is still there at the next visit. A link to a project in another workspace switches to it. The group headers and the line between groups in the phone's tabs are gone
+- On the web, a project's sheet pins and unpins it, and the project menu has Reverse category order, one step you can undo
+- On the web, a category name that clashes with a numbered one lists core's answers in order, including shifting the other numbered categories up or down as in `4 → 5, 3 → 4, then new → Sprint 3`, applied as one step with one Undo
 
 ### Changed
 
@@ -15,6 +18,9 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the TUI, the project picker lists pinned projects first, then by last change, newest first, instead of by what you opened last on this device. The groups stay
 - In the TUI, a description is markdown. The editor highlights it as you type, with the markers dimmed and headings, code, links and checkboxes in colour. `shift+enter` starts a new line and carries a list or a checkbox on, an empty item ends the list, `tab` and `shift+tab` indent and outdent a list item, `alt+x` ticks or unticks a checkbox, and `ctrl+o` then `b`, `i`, `c` or `k` wraps the selection in bold, italic, code or a link, `1`, `2` or `3` makes a heading and `-` a bullet. Typing `*`, `_`, a backtick, `[` or `(` over a selection wraps it, `[`, `(` and a backtick close themselves, and a URL pasted over a selection makes a link
 - In the TUI, `ctrl+l` in the description editor swaps the dialog for a page that fills the screen and back, and the next editor opens as the one you left
+- On the web, the project menu no longer has Rename and Group: tap the open project's name, in the tabs or the sidebar, for its sheet, which opens on the name with a Rename row, as the category sheet does. The filter switch says On or Off beside it, and the disabled Pair button says what it waits for
+- On the web, a screen that already shows a change (a rename, a group, a pin, an import) no longer adds a bar saying it, and the bar that stays, with its Undo, goes after 4 seconds instead of 6
+- On the web, with no task open the list takes a readable width beside the projects instead of leaving a blank pane, and a task opens beside it as before. The + sits at the foot of the list and never over its last row. Below 68 rem the projects stay behind the bar's button
 
 ### Changed
 
@@ -26,18 +32,15 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - Wrapping a word in bold, italic or code leaves it selected without the closing marker, so wrapping it again takes the markers off instead of doubling them
-- On the web, the project menu is no longer cut off on a phone, and the top bar of a project with no category yet shows the project's name instead of nothing
 - In the TUI, while "Delete N rows?" is open, the rows it takes stay highlighted, the rows nested under them included, and the dialog sits below them or above, no longer over them
 - In the TUI, folding, filtering, nesting, searching and moving the cursor no longer wait for the disk: the writes of the fold, the filter, the cursor and the open time happen in the background, in order, and a quit by `q`, Ctrl+C, a closed terminal or a stop signal lands them first. On a slow disk, such as a Windows-hosted one under WSL, each of these keys used to take a tenth of a second or more
+- On the web, the project menu is no longer cut off on a phone, and the top bar of a project with no category yet shows the project's name instead of nothing
 ### Added
 
 - In the TUI, `M` moves the row under the cursor, or a visual selection with the rows nested under it, to another project: pick the project, then the category or note there. `u` brings them back in both projects at once
 - In the TUI project picker, `p` pins the project under the cursor to the top, or unpins it, and pinned projects are marked
 - `ordo project pin <project>` and `ordo project unpin <project>` pin a project so it lists first, and `ordo project list` marks the pinned ones (`pinned` in `-j`). The phone, the web and the TUI picker follow
 - In the TUI, `B` shows the project as a board: one column per category in bands, `←`/`→` between columns, `shift+→`/`shift+←` carrying the row to the next or previous column, and every other key working on the cursor row. A narrow terminal shows fewer columns, then the list, and says so
-- On the web, the projects sit in a drawer opened from the bar's menu button, and in a sidebar from 68 rem wide: a block on top names the workspace you are in, with its project count, and a tap swaps to the other workspaces (a group of projects is a workspace, and "Other" shows only while some project has no group). Below it, "Pinned" and "Recent" list the projects with the time of their last change (`2 h`, `Yesterday`, `1 w`), New project sits at the foot, and the workspace you chose is still there at the next visit. A link to a project in another workspace switches to it. The group headers and the line between groups in the phone's tabs are gone
-- On the web, a project's sheet pins and unpins it, and the project menu has Reverse category order, one step you can undo
-- On the web, a category name that clashes with a numbered one lists core's answers in order, including shifting the other numbered categories up or down as in `4 → 5, 3 → 4, then new → Sprint 3`, applied as one step with one Undo
 
 ### Changed
 
@@ -46,9 +49,6 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the TUI, a row that holds rows stands out: a note shows `▼` or `▶` in place of its dash, a task ends with `▼ 1/3` or `▶ 1/3` (done out of all the tasks under it), and its title is bold, folded or not. A priority mark on a parent never moves its children
 - In the TUI, `H` and `L` un-nest and nest like `<` and `>`, on a row and on a visual range
 - In the TUI, renaming a category to a number another one holds (`Sprint 3`, `v2`, `0.16.1 - polish`) first offers to shift the others up or down, as in `4 → 5, 3 → 4, then 1 → 3` (`U`, `D`), applied as one undo, then the next free number up and down (`u`, `d`). It no longer offers the name the category already has, or a 0
-- On the web, the project menu no longer has Rename and Group: tap the open project's name, in the tabs or the sidebar, for its sheet, which opens on the name with a Rename row, as the category sheet does. The filter switch says On or Off beside it, and the disabled Pair button says what it waits for
-- On the web, a screen that already shows a change (a rename, a group, a pin, an import) no longer adds a bar saying it, and the bar that stays, with its Undo, goes after 4 seconds instead of 6
-- On the web, with no task open the list takes a readable width beside the projects instead of leaving a blank pane, and a task opens beside it as before. The + sits at the foot of the list and never over its last row. Below 68 rem the projects stay behind the bar's button
 
 ### Fixed
 
