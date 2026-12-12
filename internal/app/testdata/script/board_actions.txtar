@@ -1,0 +1,258 @@
+List actions work on the cursor row in the board: status, priority, edit, description, delete with one undo, cut and paste into another column, and move to a category.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+size 120 24
+keys B j
+frame cursor on Beta
+keys space
+saved status cycled
+keys l
+saved priority up
+keys enter
+type " edited"
+keys enter
+saved title edited
+keys shift+enter
+type "a description"
+keys enter
+frame description shown
+keys j j j d
+saved row deleted
+keys u
+saved row back
+keys g g j x right p
+frame cut and paste into Later
+saved pasted
+keys u
+saved paste undone
+keys esc g g j m
+frame move picker over the board
+keys down enter
+saved moved to Done
+keys u
+saved move undone
+-- frame cursor on Beta --
+  ■ Board   board · Inbox · column 1/3
+
+    ▼ Inbox [/]                            ▼ Later [/]                            ▼ Done [x]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Alpha                              [ ] Echo                               [x] Golf
+  >   [/] ▲ Beta                             [x] Foxtrot
+      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      [x] Gamma
+       -  A note
+      [ ] Delta  ▼ 1/1
+       └─ [x] Delta child
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                              3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- saved status cycled --
+# Inbox
+  [ ] Alpha
+  [x] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved priority up --
+# Inbox
+  [ ] Alpha
+  [x] Beta !critical
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved title edited --
+# Inbox
+  [ ] Alpha
+  [x] Beta edited !critical
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- frame description shown --
+  ■ Board   board · Inbox · column 1/3                                                                 Description added
+
+    ▼ Inbox [/]                            ▼ Later [/]                            ▼ Done [x]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Alpha                              [ ] Echo                               [x] Golf
+  >   [x] ⇈ Beta edited ¶ a description      [x] Foxtrot
+      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      [x] Gamma
+       -  A note
+      [ ] Delta  ▼ 1/1
+       └─ [x] Delta child
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                              3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- saved row deleted --
+# Inbox
+  [ ] Alpha
+  [x] Beta edited !critical ¶ a description
+  ---
+  [x] Gamma
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved row back --
+# Inbox
+  [ ] Alpha
+  [x] Beta edited !critical ¶ a description
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- frame cut and paste into Later --
+  ■ Board   board · Later · column 2/3                                                                            Moved!
+
+    ▼ Inbox [/]                            ▼ Later [/]                            ▼ Done [x]
+  ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
+      [x] ⇈ Beta edited ¶ a description      [ ] Echo                               [x] Golf
+      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  >   [ ] Alpha
+      [x] Gamma                              [x] Foxtrot
+       -  A note
+      [ ] Delta  ▼ 1/1
+       └─ [x] Delta child
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                              3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+-- saved pasted --
+# Inbox
+  [x] Beta edited !critical ¶ a description
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [ ] Alpha
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved paste undone --
+# Inbox
+  [ ] Alpha
+  [x] Beta edited !critical ¶ a description
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- frame move picker over the board --
+  ■ Board   board · Later · column 2/3
+
+    ▼ Inbox [/]                            ▼ Later [/]                            ▼ Done [x]
+  ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
+      [ ] Alpha                          >   [ ] Echo                               [x] Golf
+      [x] ⇈ Beta edited ¶ a description      [x] Foxtrot
+      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      [x] Gamma
+       -  A note      ╭──────────────────────────────────────────────────────────────────────────╮
+      [ ] Delta  ▼ 1/1│                                                                          │
+       └─ [x] Delta ch│  Move to                                                                 │
+                      │                                                                          │
+                      │    1  Inbox                                                              │
+                      │    2  Done                                                               │
+                      │                                                                          │
+                      ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+                                                                                                              3 per band
+-- saved moved to Done --
+# Inbox
+  [ ] Alpha
+  [x] Beta edited !critical ¶ a description
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [x] Foxtrot
+# Done
+  [x] Golf
+  [ ] Echo
+-- saved move undone --
+# Inbox
+  [ ] Alpha
+  [x] Beta edited !critical ¶ a description
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
