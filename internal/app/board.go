@@ -572,8 +572,11 @@ func (m *model) boardColTop(mode string) {
 	}
 	col := g.cols[m.cursorColumn(g.cols)]
 	body := boardBodies(m.buildLayout())[col.cat]
+	if body == nil {
+		return
+	}
 	start, end, ok := body.rangeOf(m.selected())
-	if body == nil || !ok {
+	if !ok {
 		return
 	}
 	var top int

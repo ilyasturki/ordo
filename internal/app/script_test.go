@@ -52,6 +52,7 @@ type scriptRun struct {
 	line    int
 	golden  map[string]string
 	got     []txtarFile
+	closeFn func() error
 }
 
 func runScript(t *testing.T, file string) {
@@ -128,7 +129,7 @@ func (r *scriptRun) start(seed, other []byte) {
 	if err := json.Unmarshal(seed, &p); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	dataDir := filepath.Join(r.dir, "data")
+	dataDir := filepath.Join(r.dir, "projects")
 	store := data.NewStore(dataDir)
 	if err := store.Ensure(); err != nil {
 		t.Fatal(err)
@@ -150,13 +151,18 @@ func (r *scriptRun) start(seed, other []byte) {
 		r.other = q.ID
 	}
 
-	m, closeSession, err := newSession(dataDir, p.ID, "", &stubConfigReader{cfg: config.DefaultConfig()}, r.dir, false, "")
+	t.Cleanup(func() { _ = r.closeFn() })
+	r.launch(80, 24)
+}
+
+func (r *scriptRun) launch(w, h int) {
+	m, closeSession, err := newSession(filepath.Join(r.dir, "projects"), r.project, "", &stubConfigReader{cfg: config.DefaultConfig()}, r.dir, false, "")
 	if err != nil {
-		t.Fatal(err)
+		r.t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = closeSession() })
+	r.closeFn = closeSession
 	r.m = m
-	r.send(tea.WindowSizeMsg{Width: 80, Height: 24})
+	r.send(tea.WindowSizeMsg{Width: w, Height: h})
 }
 
 func (r *scriptRun) exec(n int, line string, args []string) {
@@ -176,6 +182,12 @@ func (r *scriptRun) exec(n int, line string, args []string) {
 			t.Fatalf("line %d: size W H", n)
 		}
 		r.send(tea.WindowSizeMsg{Width: w, Height: h})
+	case "relaunch":
+		w, h := r.m.ui.Screen.Width, r.m.ui.Screen.Height
+		if err := r.closeFn(); err != nil {
+			t.Fatalf("line %d: %v", n, err)
+		}
+		r.launch(w, h)
 	case "keys":
 		for _, k := range args[1:] {
 			r.send(scriptKey(k))

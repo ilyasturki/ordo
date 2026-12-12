@@ -17,6 +17,7 @@ A script is a txtar file: a comment saying what it checks, then sections. It run
 - `-- seed <path> --` imports a project file, its path from the repo root; `-- seed.json --` holds one inline. `internal/app/testdata/script/board.json` is the shared board. A `-- other.json --` section seeds a second project beside it.
 - `-- script --` holds one command per line:
   - `size W H` resizes the terminal.
+  - `relaunch` closes the session and opens a new one on the same data and state, at the same size.
   - `keys j J ctrl+r enter esc space tab ...` presses keys in order.
   - `type "text"` types into the open field.
   - `outside "Old" "New"` retitles a task from another process, as the web or phone would; `disk` then makes ordo look at the file.

@@ -1,0 +1,49 @@
+A project saved with the board on and every category folded reopens without a panic, and the board's column scrolling keys leave the folded columns alone.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+size 120 40
+keys B z c
+relaunch
+keys z z z t z b j k right left
+frame relaunched
+-- frame relaunched --
+  ■ Board   board · Inbox · column 1/3
+
+  > ▶ Inbox [/]         ▶ Later [/]         ▶ Done [x]
+  ━━━━━━━━━━━━━━━━━━  ──────────────────  ──────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                              3 per band
+? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
