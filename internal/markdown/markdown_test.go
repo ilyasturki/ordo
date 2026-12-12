@@ -126,3 +126,18 @@ func BenchmarkEnter5KB(b *testing.B) {
 		Apply(OpEnter, text, n, n, "", true)
 	}
 }
+
+func TestToggleCheckboxLeavesHeadingLinesAlone(t *testing.T) {
+	cases := []struct{ name, text, want string }{
+		{"heading only", "# Title", "# Title"},
+		{"heading among lines", "# Title\nplain\n- item", "# Title\n- [ ] plain\n- [ ] item"},
+		{"deeper heading", "### Title", "### Title"},
+		{"hash without space is text", "#tag", "- [ ] #tag"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e := Apply(OpCheckbox, c.text, 0, len([]rune(c.text)), "", false)
+			assert.Equal(t, c.want, e.Text)
+		})
+	}
+}

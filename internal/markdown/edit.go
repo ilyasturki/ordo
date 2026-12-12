@@ -234,6 +234,7 @@ func Indent(rs []rune, s, e int, out bool) Edit {
 }
 
 // ToggleCheckbox turns the touched lines into open checkboxes, an open one into done, and a done one back to open.
+// A heading line is left alone.
 func ToggleCheckbox(rs []rune, s, e int) Edit {
 	starts := lines(rs, s, e)
 	first := rs[starts[0]:lineEnd(rs, starts[0])]
@@ -245,6 +246,9 @@ func ToggleCheckbox(rs []rune, s, e int) Edit {
 	for _, at := range starts {
 		row := rs[at:lineEnd(rs, at)]
 		it, ok := parseItem(row)
+		if n, _ := headingPrefix(row); n > 0 {
+			continue
+		}
 		switch {
 		case ok && !it.quote && it.task:
 			ps = append(ps, patch{at: at + it.box + 1, del: 1, ins: target})
