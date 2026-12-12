@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"math"
 	"strings"
 
@@ -41,36 +42,20 @@ func (m *model) startDescriptionInlineEdit(catIdx, taskIdx int) tea.Cmd {
 	km.Paste.SetEnabled(false)
 	km.CopySelection.SetEnabled(false)
 	ta.KeyMap = km
-	// No current-line highlight: the block cursor alone marks the position.
-	// Instead a ">" gutter (via the prompt func below) points at the cursor's row.
+	// descView draws the text and the cursor itself, so the widget's never show or blink.
 	styles := ta.Styles()
-	styles.Focused.CursorLine = lipgloss.NewStyle()
-	// Clear the cursor's fixed gray so its reverse block swaps the terminal's
-	// real fg/bg — a high-contrast, theme-adaptive cursor matching the app's
-	// other edit cursors (ui.SelectedStyle) instead of a washed-out gray box.
-	styles.Cursor.Color = nil
-	styles.Cursor.Blink = cursorBlinks
+	styles.Cursor.Blink = false
 	ta.SetStyles(styles)
 	ta.ShowLineNumbers = false
-	cursorRow := new(int)
-	// A 2-wide gutter on every line keeps text aligned; the cursor's row shows
-	// "> ", the rest "  ". *cursorRow is refreshed each render (descriptionEditView).
-	ta.SetPromptFunc(2, func(info textarea.PromptInfo) string {
-		if info.LineNumber == *cursorRow {
-			return "> "
-		}
-		return "  "
-	})
+	ta.SetPromptFunc(0, func(textarea.PromptInfo) string { return "" })
 	ta.CharLimit = 0
-	ta.DynamicHeight = true
-	// Without it MaxHeight also caps the description at that many lines.
 	ta.MaxContentHeight = math.MaxInt32
-	// Sized after SetPromptFunc so the width reserves the gutter.
+	ta.MaxHeight = descriptionEditorCache
 	m.fitDescriptionEditor(&ta)
 	ta.SetValue(task.Description)
 	cmd := ta.Focus()
 	ta.CursorEnd()
-	*cursorRow = descriptionCursorDisplayRow(ta)
+	ta, _ = ta.Update(nil)
 
 	m.ui.DescriptionEdit = DescriptionEditState{
 		textarea:      areaField{Model: ta},
@@ -78,7 +63,6 @@ func (m *model) startDescriptionInlineEdit(catIdx, taskIdx int) tea.Cmd {
 		taskIndex:     taskIdx,
 		original:      task.Description,
 		creating:      task.Description == "",
-		cursorRow:     cursorRow,
 	}
 	if !m.ui.Modes.ToDescriptionEdit() {
 		return nil
@@ -86,56 +70,52 @@ func (m *model) startDescriptionInlineEdit(catIdx, taskIdx int) tea.Cmd {
 	return cmd
 }
 
-// descriptionCursorDisplayRow returns the display row the textarea cursor sits
-// on, accounting for soft-wrapping of the logical lines above it. The prompt
-// func keys the ">" gutter off this value so the marker follows the cursor even
-// when earlier lines wrap.
-func descriptionCursorDisplayRow(ta textarea.Model) int {
-	width := ta.Width()
-	row := ta.Line()
-	lines := strings.Split(ta.Value(), "\n")
-	display := 0
-	for i := 0; i < row && i < len(lines); i++ {
-		display += wrappedRowCount(lines[i], width)
+// descriptionEditorCache is the textarea's wrap cache size, which MaxHeight sets.
+const descriptionEditorCache = 400
+
+// The modal's own rows: top and bottom borders.
+const descriptionModalOwnRows = 2
+
+const (
+	descriptionModalMinRows = 6
+	descriptionModalMaxRows = 16
+	descriptionPageMaxWidth = 110
+)
+
+// descriptionTextSize is the text area's size: fixed for a screen, so focus and typing never move it.
+func (m model) descriptionTextSize() (width, height int) {
+	if m.ui.Screen.DescriptionFullPage {
+		return max(min(m.ui.Screen.Width-4, descriptionPageMaxWidth), 10), max(m.ui.Screen.Height-4, 1)
 	}
-	return display + ta.LineInfo().RowOffset
+	rows := m.ui.Screen.Height - descriptionModalOwnRows - 2*descriptionDialogMargin - 2
+	return m.dialogWidth(), min(max(rows, descriptionModalMinRows), descriptionModalMaxRows)
 }
 
-// wrappedRowCount reports how many display rows a single logical line occupies
-// when soft-wrapped to width.
-func wrappedRowCount(line string, width int) int {
-	if width <= 0 || line == "" {
-		return 1
-	}
-	return strings.Count(ansi.Wrap(line, width, ""), "\n") + 1
-}
-
-// The dialog's rows besides the textarea: heading, task title, blank, blank, hints.
-const descriptionDialogOwnRows = 5
-
-const descriptionEditorMinHeight = 12
-
-// A row of the list stays visible above and below the tallest dialog.
+// A row of the list stays visible above and below the modal.
 const descriptionDialogMargin = 1
 
-func descriptionEditorMaxHeight(screenHeight int) int {
-	return ui.DialogBodyHeight(screenHeight, descriptionDialogOwnRows+2*descriptionDialogMargin, 3)
-}
-
 func (m *model) fitDescriptionEditor(ta *textarea.Model) {
-	ta.MaxHeight = descriptionEditorMaxHeight(m.ui.Screen.Height)
-	ta.MinHeight = min(descriptionEditorMinHeight, ta.MaxHeight)
-	ta.SetWidth(m.dialogWidth())
+	width, height := m.descriptionTextSize()
+	ta.SetWidth(width)
+	ta.SetHeight(height)
 }
 
-// The tallest box's centred top, so the box grows downward from it.
+// The modal's centred top.
 func (m model) descriptionDialogTop() int {
-	tallest := descriptionEditorMaxHeight(m.ui.Screen.Height) + descriptionDialogOwnRows + ui.DialogChromeHeight
-	return max(0, (m.ui.Screen.Height-tallest)/2)
+	_, h := m.descriptionTextSize()
+	return max(0, (m.ui.Screen.Height-h-descriptionModalOwnRows)/2)
 }
 
 func (m *model) handleDescriptionEditKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.ui.DescriptionEdit.paths.key(msg.String(), &m.ui.DescriptionEdit.textarea, &m.ui.DescriptionEdit.textarea.edits) {
+		return m, nil
+	}
+	if m.ui.DescriptionEdit.menu {
+		m.ui.DescriptionEdit.menu = false
+		m.descriptionFormatKey(msg.String())
+		return m, nil
+	}
+	if m.descriptionMarkdownKey(msg) {
 		return m, nil
 	}
 	switch msg.String() {
@@ -240,31 +220,79 @@ func (m *model) selectRowOf(id string) {
 
 func (m model) descriptionEditView() string {
 	state := m.ui.DescriptionEdit
-	// Refresh the cursor row so the prompt func's ">" gutter tracks the cursor.
-	if state.cursorRow != nil {
-		*state.cursorRow = descriptionCursorDisplayRow(state.textarea.Model)
+	ta := state.textarea.Model
+	width, height := m.descriptionTextSize()
+	layout := newDescLayout(ta.Value(), ta.Width())
+	cursorRow, cursorX := layout.locate(ta.Line(), ta.Column())
+	top := descTop(ta.ScrollYOffset(), cursorRow, height, len(layout.rows))
+	selFrom, selTo := -1, -1
+	if from, to, ok := ta.Selection(); ok {
+		selFrom, selTo = layout.offset(from.Row, from.Col), layout.offset(to.Row, to.Col)
 	}
+	body := descBody(layout, descMarks(ta.Value()), top, height, ta.Width(), layout.offset(ta.Line(), ta.Column()), selFrom, selTo, true)
+
 	title := "Edit Description"
 	if state.creating {
 		title = "Add Description"
 	}
-	body := state.textarea.View()
-	lines := []string{
-		ui.DialogTitleStyle.Render(title),
-		ui.MutedStyle.Render(ansi.Truncate(m.descriptionEditTaskTitle(), m.dialogWidth(), "…")),
-		"",
-		body,
-		"",
-		ui.RenderHints([]ui.Hint{
+	title = ui.DialogTitleStyle.Render(title)
+	full := m.ui.Screen.DescriptionFullPage
+	pathRow, pathX := cursorRow-top, cursorX-ansi.StringWidth(state.paths.typed)
+
+	var content string
+	if full {
+		content = m.descriptionPage(title, body, descPosition(ta.Line(), ta.Column()), wordCount(ta.Value()))
+		pathRow, pathX = pathRow+2, pathX+2
+	} else {
+		taskTitle := ansi.Truncate(m.descriptionEditTaskTitle(), max(width-ansi.StringWidth("Add Description · "), 1), "…")
+		label := title + ui.MutedStyle.Render(" · "+taskTitle)
+		content = descFrame(label, m.descriptionHints(width), body, width)
+		pathRow, pathX = pathRow+1, pathX+2
+	}
+	if state.paths.open() {
+		content = placePathList(content, &state.paths, pathRow, pathRow, max(pathX, 0), strings.Count(content, "\n")+1, lipgloss.Width(content))
+	}
+	return content
+}
+
+// descriptionPage is the editor over the whole screen: a header, the text between two rules, a footer.
+func (m model) descriptionPage(title string, body []string, position string, words int) string {
+	screen := m.ui.Screen.Width
+	rule := ui.MutedStyle.Render(strings.Repeat("─", screen))
+	taskTitle := ansi.Truncate(m.descriptionEditTaskTitle(), max(screen-24, 1), "…")
+	lines := []string{"  " + title + ui.MutedStyle.Render(" · "+taskTitle), rule}
+	for _, row := range body {
+		lines = append(lines, "  "+row)
+	}
+	status := ui.MutedStyle.Render(fmt.Sprintf("%s · %d words", position, words))
+	lines = append(lines, rule, "  "+ui.SplitRow(m.descriptionHints(screen-4-ansi.StringWidth(status)-2), status, screen-4))
+	return strings.Join(lines, "\n")
+}
+
+func (m model) descriptionHints(width int) string {
+	if m.ui.DescriptionEdit.menu {
+		return ui.RenderHintsToWidth([]ui.Hint{
+			{Key: "b", Label: "bold"}, {Key: "i", Label: "italic"}, {Key: "c", Label: "code"}, {Key: "k", Label: "link"},
+			{Key: "1-3", Label: "heading"}, {Key: "-", Label: "list"}, {Key: "esc", Label: "cancel"},
+		}, width)
+	}
+	if m.ui.Screen.DescriptionFullPage {
+		return ui.RenderHintsToWidth([]ui.Hint{
 			{Key: "enter/esc", Label: "save"},
 			{Key: "shift+enter", Label: "newline"},
-		}),
+			{Key: "ctrl+o", Label: "format"},
+			{Key: "tab", Label: "indent"},
+			{Key: "alt+x", Label: "check"},
+			{Key: "ctrl+g", Label: "nvim"},
+			{Key: "ctrl+l", Label: "dialog"},
+		}, width)
 	}
-	content := strings.Join(lines, "\n")
-	if state.paths.open() {
-		content = descriptionPathList(content, &state.paths, state.textarea.Model)
-	}
-	return m.dialogStyle().Render(content)
+	return ui.RenderHintsToWidth([]ui.Hint{
+		{Key: "enter", Label: "save"},
+		{Key: "shift+enter", Label: "newline"},
+		{Key: "ctrl+o", Label: "format"},
+		{Key: "ctrl+l", Label: "page"},
+	}, width-1)
 }
 
 func (m model) descriptionEditTask() (domain.Task, bool) {

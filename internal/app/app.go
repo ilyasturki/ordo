@@ -876,7 +876,10 @@ func (m model) renderView() string {
 	case modes.ModeYankPicker:
 		return modal.Render(content, m.yankPickerView())
 	case modes.ModeDescriptionEdit:
-		return modal.RenderAt(content, m.descriptionEditView(), m.descriptionDialogTop())
+		if m.ui.Screen.DescriptionFullPage {
+			return m.descriptionEditView()
+		}
+		return modal.RenderAt(dimmed(content), m.descriptionEditView(), m.descriptionDialogTop())
 	case modes.ModeTagEdit:
 		return modal.Render(content, m.tagEditView())
 	case modes.ModePasteChooser:

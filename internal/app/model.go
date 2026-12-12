@@ -16,11 +16,9 @@ type DescriptionEditState struct {
 	taskIndex     int
 	original      string
 	creating      bool // true when the task had no description before this edit
-	// cursorRow holds the textarea cursor's current display row, shared by
-	// pointer with the prompt func so it can draw the ">" gutter on that line.
-	// Refreshed each render in descriptionEditView.
-	cursorRow *int
-	paths     pathSuggest
+	paths         pathSuggest
+	// menu is set after ctrl+o, which waits for the format key.
+	menu bool
 }
 
 // A cut moves the live rows its IDs name, not the snapshots.
@@ -75,7 +73,9 @@ type Screen struct {
 	PendingKey         rune
 	WindowFocused      bool
 	ExpandDescriptions bool
-	HelpExpanded       bool
+	// DescriptionFullPage is the description editor drawn over the whole screen instead of a dialog; it lasts the session.
+	DescriptionFullPage bool
+	HelpExpanded        bool
 	// ExpandedTaskID is shown in full by `ze` until the cursor leaves it.
 	ExpandedTaskID string
 	// LineCapStep indexes lineCapSteps, for this session only.

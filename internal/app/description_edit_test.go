@@ -16,25 +16,17 @@ import (
 	"github.com/ilyasturki/ordo/internal/ui"
 )
 
-// descriptionMarkerRow renders the description textarea and returns the index of
-// the single display row whose ">" gutter is drawn (i.e. the cursor's row).
+// descriptionMarkerRow is the index, among the rows the editor shows, of the one the cursor is on.
 func descriptionMarkerRow(t *testing.T, m *model) int {
 	t.Helper()
-	require.NotNil(t, m.ui.DescriptionEdit.cursorRow)
-	*m.ui.DescriptionEdit.cursorRow = descriptionCursorDisplayRow(m.ui.DescriptionEdit.textarea.Model)
-	rows := strings.Split(ansi.Strip(m.ui.DescriptionEdit.textarea.View()), "\n")
-	found := -1
-	for i, r := range rows {
-		if strings.HasPrefix(r, "> ") {
-			require.Equal(t, -1, found, "expected one gutter marker, found rows %d and %d", found, i)
-			found = i
-		}
-	}
-	require.NotEqual(t, -1, found, "no > gutter marker in:\n%s", strings.Join(rows, "\n"))
-	return found
+	ta := m.ui.DescriptionEdit.textarea
+	layout := newDescLayout(ta.Value(), ta.Width())
+	row, _ := layout.locate(ta.Line(), ta.Column())
+	_, height := m.descriptionTextSize()
+	return row - descTop(ta.ScrollYOffset(), row, height, len(layout.rows))
 }
 
-func TestDescriptionEdit_GutterMarkerFollowsCursor(t *testing.T) {
+func TestDescriptionEdit_CursorRowFollowsTheCursor(t *testing.T) {
 	p := sampleProject()
 	p.Categories[0].Tasks[0].Description = "alpha\nbeta\ngamma"
 	m := newTestModel(t, p)
@@ -327,17 +319,16 @@ func rowContaining(rows []string, text string) int {
 	return -1
 }
 
-func TestDescriptionEdit_ShowsTheTaskTitleUnderTheHeading(t *testing.T) {
+func TestDescriptionEdit_ShowsTheTaskTitleInTheTopBorder(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	_ = m.startDescriptionInlineEdit(0, 1)
 
 	rows := strings.Split(ansi.Strip(m.descriptionEditView()), "\n")
-	heading := rowContaining(rows, "Add Description")
-	require.GreaterOrEqual(t, heading, 0)
-	assert.Contains(t, rows[heading+1], "Beta")
+	assert.Contains(t, rows[0], "Add Description")
+	assert.Contains(t, rows[0], "Beta")
 }
 
-func TestDescriptionEdit_CutsALongTitleToOneRow(t *testing.T) {
+func TestDescriptionEdit_CutsALongTitleIntoTheTopBorder(t *testing.T) {
 	p := sampleProject()
 	p.Categories[0].Tasks[0].Title = strings.Repeat("渡し船の時刻表 ", 20) + "END"
 	m := newTestModel(t, p)
@@ -346,48 +337,47 @@ func TestDescriptionEdit_CutsALongTitleToOneRow(t *testing.T) {
 
 	view := ansi.Strip(m.descriptionEditView())
 	rows := strings.Split(view, "\n")
-	heading := rowContaining(rows, "Add Description")
-	require.GreaterOrEqual(t, heading, 0)
-	assert.Contains(t, rows[heading+1], "…")
+	assert.Contains(t, rows[0], "Add Description")
+	assert.Contains(t, rows[0], "…")
 	assert.NotContains(t, view, "END")
-	assert.Empty(t, strings.Trim(rows[heading+2], "│ "), "the title takes a single row")
 	for _, r := range rows {
 		assert.Equal(t, ansi.StringWidth(rows[0]), ansi.StringWidth(r), "a wide title keeps the box rectangular")
 	}
 }
 
-func TestDescriptionEdit_GrowsWithItsTextUpToTheScreen(t *testing.T) {
+func TestDescriptionEdit_KeepsItsHeightWhateverTheText(t *testing.T) {
 	p := sampleProject()
 	p.Categories[0].Tasks[0].Description = "short"
 	p.Categories[0].Tasks[1].Description = numberedLines(100)
 	m := newTestModel(t, p)
 
 	_ = m.startDescriptionInlineEdit(0, 0)
-	assert.Equal(t, descriptionEditorMinHeight, m.ui.DescriptionEdit.textarea.Height(), "short text keeps the usual height")
+	short := m.ui.DescriptionEdit.textarea.Height()
+	shortRows := ansi.Strip(m.descriptionEditView())
 	shortTop := rowContaining(descriptionScreen(m), "Edit Description")
 	m.finishDescriptionEdit()
 
 	_ = m.startDescriptionInlineEdit(0, 1)
-	assert.Equal(t, descriptionEditorMaxHeight(40), m.ui.DescriptionEdit.textarea.Height(), "long text takes the screen")
-	rows := descriptionScreen(m)
-	assert.Equal(t, shortTop, rowContaining(rows, "Edit Description"), "the dialog's top stays put as it grows")
-	assert.Len(t, rows, 40)
-	assert.Equal(t, 3, rowContaining(rows, "Edit Description"), "a row of the list stays above the tallest dialog")
-	assert.Equal(t, 36, rowContaining(rows, "newline"), "and one below it")
+	assert.Equal(t, short, m.ui.DescriptionEdit.textarea.Height(), "long text scrolls inside the same box")
+	assert.Equal(t, strings.Count(shortRows, "\n"), strings.Count(ansi.Strip(m.descriptionEditView()), "\n"))
+	assert.Equal(t, shortTop, rowContaining(descriptionScreen(m), "Edit Description"), "the dialog's top stays put")
+	assert.Len(t, descriptionScreen(m), 40)
 }
 
-func TestDescriptionEdit_GrowsAsLinesAreTyped(t *testing.T) {
+func TestDescriptionEdit_DoesNotGrowAsLinesAreTyped(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	_ = m.startDescriptionInlineEdit(0, 0)
 	top := rowContaining(descriptionScreen(m), "Add Description")
+	height := m.ui.DescriptionEdit.textarea.Height()
 
-	for range 20 {
+	for range 30 {
 		_, _ = m.handleDescriptionEditKey(tea.KeyPressMsg{Code: 'x', Text: "x"})
 		_, _ = m.handleDescriptionEditKey(tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModShift})
 	}
 
-	assert.Equal(t, 21, m.ui.DescriptionEdit.textarea.Height())
+	assert.Equal(t, height, m.ui.DescriptionEdit.textarea.Height())
 	assert.Equal(t, top, rowContaining(descriptionScreen(m), "Add Description"))
+	assert.Equal(t, height-1, descriptionMarkerRow(t, m), "the window follows the cursor to the bottom")
 }
 
 func TestDescriptionEdit_FollowsATerminalResize(t *testing.T) {
@@ -400,8 +390,10 @@ func TestDescriptionEdit_FollowsATerminalResize(t *testing.T) {
 	resized := asModel(next)
 
 	ta := resized.ui.DescriptionEdit.textarea
-	assert.Equal(t, descriptionEditorMaxHeight(24), ta.Height())
-	assert.Equal(t, ui.DialogContentWidth(50), ta.Width()+2, "the width follows, less the gutter")
+	width, height := resized.descriptionTextSize()
+	assert.Equal(t, height, ta.Height())
+	assert.Equal(t, ui.DialogContentWidth(50), ta.Width())
+	assert.Equal(t, width, ta.Width())
 	assert.Len(t, descriptionScreen(&resized), 24)
 }
 

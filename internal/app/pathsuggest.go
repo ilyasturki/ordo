@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"charm.land/bubbles/v2/textarea"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -272,13 +271,6 @@ func (m model) withTitlePathList(content string, editLine, skip int) string {
 		painted += strings.Repeat("\n", short)
 	}
 	return painted
-}
-
-// The dialog's textarea starts on its fourth line, behind a 2-wide gutter.
-func descriptionPathList(content string, s *pathSuggest, ta textarea.Model) string {
-	row := 3 + descriptionCursorDisplayRow(ta) - ta.ScrollYOffset()
-	x := 2 + max(0, ta.LineInfo().CharOffset-ansi.StringWidth(s.typed))
-	return placePathList(content, s, row, row, x, strings.Count(content, "\n")+1, lipgloss.Width(content))
 }
 
 var pathListStyle = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(0, 1)

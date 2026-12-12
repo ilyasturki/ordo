@@ -50,7 +50,7 @@ func TestShiftBackspaceDeletesInDescriptionEditor(t *testing.T) {
 	m := newTestModel(t, p)
 	selectFirstTask(m)
 
-	require.NotNil(t, m.startDescriptionInlineEdit(0, 0))
+	m.startDescriptionInlineEdit(0, 0)
 	require.True(t, m.ui.Modes.IsDescriptionEdit())
 	m.ui.DescriptionEdit.textarea.SetValue("abc")
 	m.ui.DescriptionEdit.textarea.CursorEnd()

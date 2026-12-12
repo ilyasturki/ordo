@@ -384,13 +384,12 @@ func TestEditOrFocusDescription_TaskWithDescription_JumpsToDescriptionRow(t *tes
 }
 
 func TestEditOrFocusDescription_TaskWithoutDescription_OpensEditor(t *testing.T) {
-	// t1 has no description here; shift+enter should produce a non-nil tea.Cmd
-	// (the external editor launch) instead of a focus jump.
+	// t1 has no description here; shift+enter should open the editor instead of a focus jump.
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(2) // t1
 
-	cmd := m.editOrFocusDescription()
-	assert.NotNil(t, cmd, "should launch editor when description is empty")
+	m.editOrFocusDescription()
+	assert.True(t, m.ui.Modes.IsDescriptionEdit(), "should open the editor when description is empty")
 	// Selection unchanged.
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)

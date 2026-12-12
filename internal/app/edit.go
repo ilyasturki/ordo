@@ -670,6 +670,9 @@ func (m *model) handlePaste(text string) tea.Cmd {
 		if paths, ok := droppedImages(text); ok {
 			return m.attachImagesInEditor(imageFiles(paths))
 		}
+		if m.linkSelectionTo(text) {
+			return nil
+		}
 		m.ui.DescriptionEdit.textarea, cmd = m.ui.DescriptionEdit.textarea.Update(tea.PasteMsg{Content: text})
 	case modes.ModeSearch:
 		m.ui.Search.input, cmd = m.ui.Search.input.Update(flat)

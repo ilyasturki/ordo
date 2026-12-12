@@ -160,9 +160,10 @@ func TestCtrlG_LongDescriptionShowsTheCursorAtTheEnd(t *testing.T) {
 
 	m, _ = pressCtrlG(t, m)
 
-	view := ansi.Strip(m.ui.DescriptionEdit.textarea.View())
+	view := ansi.Strip(m.descriptionEditView())
 	assert.Contains(t, view, "line30", "the editor window follows the cursor to the last line")
-	assert.Equal(t, descriptionEditorMaxHeight(24)-1, descriptionMarkerRow(t, m))
+	_, height := m.descriptionTextSize()
+	assert.Equal(t, height-1, descriptionMarkerRow(t, m))
 }
 
 func TestCtrlG_DescriptionSavesWithEnter(t *testing.T) {

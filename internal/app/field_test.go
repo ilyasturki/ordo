@@ -254,7 +254,8 @@ func TestDescriptionEditUndoesThroughTheKeyHandler(t *testing.T) {
 	p.Categories[0].Tasks[0].Description = "line one\nline two"
 	m := newTestModel(t, p)
 	selectFirstTask(m)
-	require.NotNil(t, m.startDescriptionInlineEdit(0, 0))
+	m.startDescriptionInlineEdit(0, 0)
+	require.True(t, m.ui.Modes.IsDescriptionEdit())
 
 	m.handleKeyMsg(fieldKey(t, "ctrl+w"))
 	assert.Equal(t, "line one\nline ", m.ui.DescriptionEdit.textarea.Value())
