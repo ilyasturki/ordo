@@ -15,13 +15,11 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Added
 
 - `ordo project pin <project>` and `ordo project unpin <project>` pin a project so it lists first, and `ordo project list` marks the pinned ones (`pinned` in `-j`). The phone, the web and the TUI picker follow
+- In the TUI, `B` shows the project as a board: one column per category in bands, `←`/`→` between columns, `shift+→`/`shift+←` carrying the row to the next or previous column, and every other key working on the cursor row. A narrow terminal shows fewer columns, then the list, and says so
 
 ### Changed
 
 - In the TUI, renaming a category to a number another one holds (`Sprint 3`, `v2`, `0.16.1 - polish`) first offers to shift the others up or down, as in `4 → 5, 3 → 4, then 1 → 3` (`U`, `D`), applied as one undo, then the next free number up and down (`u`, `d`). It no longer offers the name the category already has, or a 0
-### Added
-
-- In the TUI, `B` shows the project as a board: one column per category in bands, `←`/`→` between columns, `shift+→`/`shift+←` carrying the row to the next or previous column, and every other key working on the cursor row. A narrow terminal shows fewer columns, then the list, and says so
 
 ## [0.16.2] - 2026-12-10
 

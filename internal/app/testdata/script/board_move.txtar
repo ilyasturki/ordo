@@ -29,9 +29,9 @@ frame ctrl+u goes up a band
       [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
       [ ] Write the key table                [/] ▲ Carry rows across
       [/] ▲ Pick a column width
-  >   [ ] Think about narrow screens
+  >   [ ] Think about narrow
+       │  screens  ▼ 0/1
        └─ [ ] Fall back to the list
-
 
 
 
@@ -50,9 +50,9 @@ frame ctrl+u goes up a band
       [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
       [ ] Write the key table            >   [/] ▲ Carry rows across
       [/] ▲ Pick a column width
-      [ ] Think about narrow screens
+      [ ] Think about narrow
+       │  screens  ▼ 0/1
        └─ [ ] Fall back to the list
-
 
 
 
@@ -71,9 +71,9 @@ frame ctrl+u goes up a band
       [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
       [ ] Write the key table                [/] ▲ Carry rows across
       [/] ▲ Pick a column width
-  >   [ ] Think about narrow screens
+  >   [ ] Think about narrow
+       │  screens  ▼ 0/1
        └─ [ ] Fall back to the list
-
 
 
 
@@ -92,9 +92,9 @@ frame ctrl+u goes up a band
       [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
       [ ] Write the key table                [/] ▲ Carry rows across
       [/] ▲ Pick a column width
-      [ ] Think about narrow screens
+      [ ] Think about narrow
+       │  screens  ▼ 0/1
   >    └─ [ ] Fall back to the list
-
 
 
 
@@ -113,9 +113,9 @@ frame ctrl+u goes up a band
       [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
       [ ] Write the key table                [/] ▲ Carry rows across
       [/] ▲ Pick a column width
-      [ ] Think about narrow screens
+      [ ] Think about narrow
+       │  screens  ▼ 0/1
        └─ [ ] Fall back to the list
-
 
 
 
@@ -134,9 +134,9 @@ frame ctrl+u goes up a band
       [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
       [ ] Write the key table                [/] ▲ Carry rows across
       [/] ▲ Pick a column width
-      [ ] Think about narrow screens
+      [ ] Think about narrow
+       │  screens  ▼ 0/1
        └─ [ ] Fall back to the list
-
 
 
 
@@ -197,9 +197,9 @@ frame ctrl+u goes up a band
       [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
       [ ] Write the key table                [/] ▲ Carry rows across
       [/] ▲ Pick a column width
-      [ ] Think about narrow screens
+      [ ] Think about narrow
+       │  screens  ▼ 0/1
        └─ [ ] Fall back to the list
-
 
 
 

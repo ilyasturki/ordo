@@ -25,7 +25,7 @@ status "Can't carry into a folded column"
   >   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   >   [x] Gamma
        -  A note
-      [ ] Delta
+      [ ] Delta  ▼ 1/1
        └─ [x] Delta child
 
 
@@ -50,7 +50,7 @@ status "Can't carry into a folded column"
   >   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   >   [x] Gamma
        -  A note
-      [ ] Delta
+      [ ] Delta  ▼ 1/1
        └─ [x] Delta child
 
 

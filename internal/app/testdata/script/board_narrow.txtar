@@ -23,7 +23,7 @@ status ""
       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
       [x] Gamma
        -  A note
-      [ ] Delta
+      [ ] Delta  ▼ 1/1
        └─ [x] Delta child
 
 
@@ -47,7 +47,7 @@ status ""
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     [x] Gamma
      -  A note
-    [ ] Delta
+    [ ] Delta  ▼ 1/1
      └─ [x] Delta child
 
   ▼ Later [/]
