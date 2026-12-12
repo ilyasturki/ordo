@@ -76,6 +76,8 @@ export type Answer = {
 		down?: string;
 		shift_up?: ClashRename[];
 		shift_down?: ClashRename[];
+		shift_up_label?: string;
+		shift_down_label?: string;
 	};
 	/** The op that carries the edit to a server, set when it applied. */
 	queue?: Op;

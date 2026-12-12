@@ -189,8 +189,8 @@ export type ClashOption = { label: string; renames: ClashRename[] };
 /** What frees a taken category name, in the TUI chooser's order; a rename with no cat is the edited category's own. */
 export function clashOptions(clash: NonNullable<Answer['clash']>, name: string): ClashOption[] {
 	const options: ClashOption[] = [];
-	if (clash.shift_up?.length) options.push({ label: `Shift up: ${describeRenames(clash.shift_up)}`, renames: clash.shift_up });
-	if (clash.shift_down?.length) options.push({ label: `Shift down: ${describeRenames(clash.shift_down)}`, renames: clash.shift_down });
+	if (clash.shift_up?.length) options.push({ label: `Shift up: ${clash.shift_up_label}`, renames: clash.shift_up });
+	if (clash.shift_down?.length) options.push({ label: `Shift down: ${clash.shift_down_label}`, renames: clash.shift_down });
 	if (clash.up) options.push({ label: `Up to “${clash.up}”`, renames: [{ to: clash.up }] });
 	if (clash.down) options.push({ label: `Down to “${clash.down}”`, renames: [{ to: clash.down }] });
 	options.push({ label: `Name it “${clash.this}”`, renames: [{ to: clash.this }] });
@@ -198,36 +198,4 @@ export function clashOptions(clash: NonNullable<Answer['clash']>, name: string):
 		options.push({ label: `Rename the other to “${clash.other}”`, renames: [{ cat: clash.taken, to: clash.other }, { to: name }] });
 	}
 	return options;
-}
-
-/** A cascade in words, the edited category's own rename last: "4 → 5, then 3 → 4". */
-export function describeRenames(renames: ClashRename[]): string {
-	return renames
-		.map((r, i) => {
-			const [from, to] = r.from ? changing(r.from, r.to) : ['new', r.to];
-			const step = `${shorten(from)} → ${shorten(to)}`;
-			return i === renames.length - 1 && i > 0 ? `then ${step}` : step;
-		})
-		.join(', ');
-}
-
-function shorten(s: string): string {
-	const runes = [...s];
-	return runes.length <= 14 ? s : runes.slice(0, 14).join('') + '…';
-}
-
-/** The two names without the text they share around the number that differs. */
-function changing(from: string, to: string): [string, string] {
-	const a = [...from];
-	const b = [...to];
-	const digit = (c: string | undefined) => c !== undefined && c >= '0' && c <= '9';
-	let i = 0;
-	while (i < a.length && i < b.length && a[i] === b[i]) i++;
-	while (i > 0 && digit(a[i - 1])) i--;
-	const ra = a.slice(i);
-	const rb = b.slice(i);
-	let j = 0;
-	while (j < ra.length && j < rb.length && ra[ra.length - 1 - j] === rb[rb.length - 1 - j]) j++;
-	while (j > 0 && digit(ra[ra.length - j])) j--;
-	return [ra.slice(0, ra.length - j).join(''), rb.slice(0, rb.length - j).join('')];
 }

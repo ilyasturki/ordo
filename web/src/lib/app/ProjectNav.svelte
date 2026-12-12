@@ -46,7 +46,7 @@
 		if (id === pid) {
 			e.preventDefault();
 			if (drawer) ui.drawer = false;
-			else ui.sheet = { kind: 'project', pid };
+			ui.sheet = { kind: 'project', pid };
 		} else if (drawer) {
 			e.preventDefault();
 			ui.drawer = false;

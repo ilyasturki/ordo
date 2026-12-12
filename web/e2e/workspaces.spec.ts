@@ -105,3 +105,28 @@ test('the phone has a drawer, the wide screen a sidebar, and between them a butt
 	await page.keyboard.press('Escape');
 	await expect(drawer).toBeHidden();
 });
+
+test('between the phone and the sidebar the drawer reaches the project sheet and the workspaces', async ({ page, app }, info) => {
+	const id = await threeProjects(page, info, app);
+	await page.setViewportSize({ width: 960, height: 800 });
+	await page.goto(app(`/p/${id.Beta}`));
+	await expect(page.getByRole('navigation', { name: 'Projects' })).toBeHidden();
+
+	const drawer = page.getByRole('dialog', { name: 'Projects' });
+	await page.getByRole('button', { name: 'Projects', exact: true }).click();
+	await expect(drawer).toHaveCSS('translate', 'none');
+	await drawer.getByRole('link', { name: 'Beta' }).click();
+	await expect(drawer).toBeHidden();
+	const sheet = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Beta' }) });
+	for (const action of ['Rename', 'Pin', 'Group']) await expect(sheet.getByRole('button', { name: action })).toBeVisible();
+	await shoot(page, 'sheet-960', info.project.name);
+	await sheet.getByRole('button', { name: 'Pin' }).click();
+	await expect(page.getByRole('status')).toHaveCount(0);
+
+	await page.getByRole('button', { name: 'Projects', exact: true }).click();
+	await expect(drawer).toHaveCSS('translate', 'none');
+	await expect(drawer.getByRole('heading', { name: 'Pinned' })).toBeVisible();
+	await drawer.getByRole('button', { name: /^Workspace: / }).click();
+	await drawer.getByRole('list', { name: 'Workspaces' }).getByRole('button', { name: 'Perso' }).click();
+	await expect(page).toHaveURL(new RegExp(`/p/${id.Alpha}$`));
+});

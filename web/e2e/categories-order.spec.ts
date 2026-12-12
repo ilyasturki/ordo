@@ -49,7 +49,7 @@ test('a clash on a numbered name offers the shift, applied as one step', async (
 	await page.keyboard.press('Enter');
 	const dialog = page.getByRole('dialog', { name: '“Sprint 2” is taken' });
 	const choices = dialog.getByRole('button');
-	await expect(choices.first()).toHaveText(/^Shift up: 3 → 4, 2 → 3, then new → Sprint 2$/);
+	await expect(choices.first()).toHaveText(/^Shift up: Sprint 3 → Sprint 4, Sprint 2 → Sprint 3, then add Sprint 2$/);
 	await expect(choices.nth(1)).toHaveText('Up to “Sprint 4”');
 	await shoot(page, 'clash', info.project.name);
 
@@ -71,8 +71,45 @@ test('renaming into a taken number can shift the others down', async ({ page, ap
 	await page.getByRole('textbox', { name: 'Category name' }).fill('Sprint 3');
 	await page.keyboard.press('Enter');
 	const dialog = page.getByRole('dialog', { name: '“Sprint 3” is taken' });
-	await dialog.getByRole('button', { name: /^Shift down: 2 → 1, 3 → 2, then 4 → 3$/ }).click();
+	await dialog.getByRole('button', { name: /^Shift down: Sprint 2 → Sprint 1, Sprint 3 → Sprint 2, then Sprint 4 → Sprint 3$/ }).click();
 	await expect(names(page)).toHaveText(['Sprint 1', 'Sprint 2', 'Sprint 3']);
 	await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
 	await expect(names(page)).toHaveText(['Sprint 2', 'Sprint 3', 'Sprint 4']);
+});
+
+test('the shift offers the core\'s full names, and one Undo takes the whole cascade back', async ({ page, app }) => {
+	await page.goto(app());
+	await empty(page);
+	await createProject(page, 'Versions');
+	for (const [i, name] of ['0.16.2', '0.16.3'].entries()) await addCategory(page, name, i === 0);
+
+	await page.getByRole('button', { name: '0.16.2, category menu' }).click();
+	await page.getByRole('button', { name: 'Rename' }).click();
+	await page.getByRole('textbox', { name: 'Category name' }).fill('0.16.3');
+	await page.keyboard.press('Enter');
+	const dialog = page.getByRole('dialog', { name: '“0.16.3” is taken' });
+	await expect(dialog.getByRole('button').first()).toHaveText('Shift up: 0.16.3 → 0.16.4, then 0.16.2 → 0.16.3');
+	await dialog.getByRole('button').first().click();
+	await expect(names(page)).toHaveText(['0.16.3', '0.16.4']);
+	await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+	await expect(names(page)).toHaveText(['0.16.2', '0.16.3']);
+});
+
+test('moving the last number to the first offers the shift up through every name between', async ({ page, app }) => {
+	await page.goto(app());
+	await empty(page);
+	await createProject(page, 'Numbers');
+	for (const [i, name] of ['1', '2', '3'].entries()) await addCategory(page, name, i === 0);
+
+	await page.getByRole('button', { name: '3, category menu' }).click();
+	await page.getByRole('button', { name: 'Rename' }).click();
+	await page.getByRole('textbox', { name: 'Category name' }).fill('1');
+	await page.keyboard.press('Enter');
+	const dialog = page.getByRole('dialog', { name: '“1” is taken' });
+	const shift = dialog.getByRole('button', { name: /^Shift up/ });
+	await expect(shift).toHaveText('Shift up: 2 → 3, 1 → 2, then 3 → 1');
+	await shift.click();
+	await expect(names(page)).toHaveText(['2', '3', '1']);
+	await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+	await expect(names(page)).toHaveText(['1', '2', '3']);
 });

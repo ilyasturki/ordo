@@ -40,6 +40,11 @@
 		});
 		clash = undefined;
 		if (!pick) return false;
+		if (mine.action === 'category.rename' && pick.renames.length > 1) {
+			const all = pick.renames.map((r) => ({ id: r.cat ?? mine.cat!, to: r.to }));
+			const op: Op = { action: 'category.renames', ids: all.map((r) => r.id), lines: all.map((r) => r.to) };
+			return local.performAll(pid, [op], `Renamed ${all.length} categories`);
+		}
 		const ops = pick.renames.map((r): Op => (r.cat && r.cat !== mine.cat ? { action: 'category.rename', cat: r.cat, title: r.to } : edit(r.to)));
 		return local.performAll(pid, ops, ops.length > 1 ? `Renamed ${ops.length} categories` : '');
 	}
