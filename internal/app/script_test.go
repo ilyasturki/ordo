@@ -287,6 +287,9 @@ func (r *scriptRun) run(cmd tea.Cmd) {
 // settle lands the queued writes and hands a failed one to the model, as the
 // saver's listener does; the listener it re-arms is dropped, like the disk tick's.
 func (r *scriptRun) settle() {
+	if f, ok := r.m.deps.StateManager.(interface{ Flush() }); ok {
+		f.Flush()
+	}
 	if r.m.deps.Saver == nil {
 		return
 	}

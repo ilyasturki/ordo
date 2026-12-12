@@ -92,10 +92,19 @@ type StateRepository interface {
 // StateManager reads and writes state.json, and the view files and directory links
 // beside the projects. Multiple processes may share that
 // file — the TUI, the CLI, a second TUI on the same data dir — and every save
-// rewrites it whole, so writes go through update: reload, apply, save. The
-// mutex covers concurrent goroutines within one process.
+// rewrites it whole, so writes go through update: reload, apply, save.
+//
+// A writer started with StartWriter takes the TUI's writes off its event loop:
+// each setter queues its change and returns, one goroutine lands the queue, and
+// the getters read the file with the queued changes laid over it. Without one
+// the setters write before they return, which is what the CLI wants.
+//
+// mu guards the in-memory fields and is never held across I/O: the event loop
+// takes it on every key. ioMu serializes the read-modify-write of state.json
+// among goroutines, and the event loop never takes it.
 type StateManager struct {
 	mu         sync.Mutex
+	ioMu       sync.Mutex
 	path       string
 	currentDir string
 	state      State
@@ -104,36 +113,184 @@ type StateManager struct {
 	watchedView string
 	viewWatch   *FileWatch
 	viewOutside bool
+
+	writer   *stateWriter
+	pending  stateQueue
+	inflight stateQueue
+	busy     bool
+	idle     *sync.Cond
 }
 
 var _ StateRepository = (*StateManager)(nil)
+
+// stateQueue holds changes not yet on disk: a view change per project, coalesced
+// field by field, and the state.json edits in the order they were made.
+type stateQueue struct {
+	views map[string]ViewChange
+	state []func(*State) bool
+}
+
+func (q stateQueue) empty() bool { return len(q.views) == 0 && len(q.state) == 0 }
+
+func (q *stateQueue) addView(id string, change ViewChange) {
+	if q.views == nil {
+		q.views = make(map[string]ViewChange)
+	}
+	held := q.views[id]
+	if change.Folds != nil {
+		held.Folds = change.Folds
+	}
+	if change.Filter != nil {
+		held.Filter = change.Filter
+	}
+	q.views[id] = held
+}
+
+type stateWriter struct {
+	wake chan struct{}
+	done chan struct{}
+}
 
 // NewStateManager creates a state manager that persists to <stateDir>/state.json,
 // with the view files and directory links in <stateDir>/projects.
 // currentDir is the working directory that owns the linked project; pass "" for no directory.
 func NewStateManager(stateDir, currentDir string) *StateManager {
-	return &StateManager{
+	m := &StateManager{
 		path:       filepath.Join(stateDir, "state.json"),
 		currentDir: currentDir,
 		views:      NewStore(filepath.Join(stateDir, "projects")),
 	}
+	m.idle = sync.NewCond(&m.mu)
+	return m
+}
+
+// StartWriter moves the setters' disk writes onto a goroutine of their own. Call
+// Close to land what is queued and stop it.
+func (m *StateManager) StartWriter() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.writer != nil {
+		return
+	}
+	w := &stateWriter{wake: make(chan struct{}, 1), done: make(chan struct{})}
+	m.writer = w
+	go m.runWriter(w)
+}
+
+// Flush returns once every change queued so far is on disk or has failed.
+func (m *StateManager) Flush() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for m.busy || !m.pending.empty() {
+		m.idle.Wait()
+	}
+}
+
+// Close lands the queue and stops the writer; setters write directly afterwards.
+func (m *StateManager) Close() {
+	m.mu.Lock()
+	w := m.writer
+	m.mu.Unlock()
+	if w == nil {
+		return
+	}
+	m.Flush()
+	m.mu.Lock()
+	m.writer = nil
+	m.mu.Unlock()
+	close(w.wake)
+	<-w.done
+}
+
+func (m *StateManager) runWriter(w *stateWriter) {
+	defer close(w.done)
+	for range w.wake {
+		m.mu.Lock()
+		batch := m.pending
+		m.pending, m.inflight, m.busy = stateQueue{}, batch, true
+		m.mu.Unlock()
+
+		m.land(batch)
+
+		m.mu.Lock()
+		m.inflight, m.busy = stateQueue{}, false
+		m.idle.Broadcast()
+		m.mu.Unlock()
+	}
+}
+
+// land writes a batch. A failed write is dropped: the queued setters had nobody left to tell.
+func (m *StateManager) land(batch stateQueue) {
+	for id, change := range batch.views {
+		_ = m.writeViewNow(id, change)
+	}
+	if len(batch.state) > 0 {
+		_ = m.update(func(s *State) bool {
+			changed := false
+			for _, edit := range batch.state {
+				if edit(s) {
+					changed = true
+				}
+			}
+			return changed
+		})
+	}
+}
+
+// queueView returns false when no writer runs, and the caller writes itself.
+func (m *StateManager) queueView(id string, change ViewChange) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.writer == nil {
+		return false
+	}
+	m.pending.addView(id, change)
+	m.wake()
+	return true
+}
+
+func (m *StateManager) queueState(edit func(*State) bool) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.writer == nil {
+		return false
+	}
+	m.pending.state = append(m.pending.state, edit)
+	m.wake()
+	return true
+}
+
+func (m *StateManager) wake() {
+	select {
+	case m.writer.wake <- struct{}{}:
+	default:
+	}
+}
+
+// edit runs fn on state.json now, or queues it for the writer.
+func (m *StateManager) edit(fn func(*State) bool) error {
+	if m.queueState(fn) {
+		return nil
+	}
+	return m.update(fn)
 }
 
 func (m *StateManager) Load() error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := m.load(); err != nil {
+	m.ioMu.Lock()
+	defer m.ioMu.Unlock()
+	st, err := m.read()
+	if err != nil {
 		return err
 	}
-	m.migrate()
+	m.migrate(&st)
+	m.remember(st)
 	return nil
 }
 
 // migrate moves what older builds kept in state.json. The file is saved last, so a
 // crash on the way repeats the move; an entry that can't move yet, for a project
 // not on disk or a write that failed, waits for the next start.
-func (m *StateManager) migrate() {
-	s := &m.state
+func (m *StateManager) migrate(s *State) {
 	if len(s.DirectoryProjects)+len(s.FoldedCategories)+len(s.Filters) == 0 {
 		return
 	}
@@ -164,40 +321,63 @@ func (m *StateManager) migrate() {
 		moved = true
 	}
 	if moved {
-		_ = m.save()
+		_ = m.write(*s)
 	}
 }
 
-// load refreshes the in-memory state from disk. Callers hold m.mu. On any error
-// the cached state is left untouched, so a transient read failure degrades to
-// stale data rather than to empty data.
-func (m *StateManager) load() error {
+// read parses state.json without taking any lock. On any error the caller keeps
+// what it had, so a transient read failure degrades to stale data rather than to empty data.
+func (m *StateManager) read() (State, error) {
 	data, err := os.ReadFile(m.path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			m.state = State{}
-			return nil
+			return State{}, nil
 		}
-		return err
+		return State{}, err
 	}
-
 	var fresh State
 	if err := json.Unmarshal(data, &fresh); err != nil {
-		return err
+		return State{}, err
 	}
-	m.state = fresh
-	return nil
+	return fresh, nil
+}
+
+func (m *StateManager) remember(s State) {
+	m.mu.Lock()
+	m.state = s
+	m.mu.Unlock()
+}
+
+// fresh is the file as it is now with the queued edits laid over it, the way the next write will leave it.
+func (m *StateManager) fresh() State {
+	st, err := m.read()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err != nil {
+		st = m.state
+		st.LastOpened, st.Cursors = maps.Clone(st.LastOpened), maps.Clone(st.Cursors)
+	}
+	for _, edit := range m.inflight.state {
+		edit(&st)
+	}
+	for _, edit := range m.pending.state {
+		edit(&st)
+	}
+	return st
 }
 
 func (m *StateManager) Save() error {
+	m.ioMu.Lock()
+	defer m.ioMu.Unlock()
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.save()
+	st := m.state
+	m.mu.Unlock()
+	return m.write(st)
 }
 
-// save writes the whole cached state to disk. Callers hold m.mu.
-func (m *StateManager) save() error {
-	data, err := json.MarshalIndent(m.state, "", "  ")
+// write puts s on disk whole. Callers hold ioMu.
+func (m *StateManager) write(s State) error {
+	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -218,15 +398,18 @@ func (m *StateManager) save() error {
 // startup would drop keys another process wrote in the meantime, because each
 // save rewrites the entire file.
 func (m *StateManager) update(fn func(*State) bool) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := m.load(); err != nil {
+	m.ioMu.Lock()
+	defer m.ioMu.Unlock()
+	st, err := m.read()
+	if err != nil {
 		return err
 	}
-	if !fn(&m.state) {
+	changed := fn(&st)
+	m.remember(st)
+	if !changed {
 		return nil
 	}
-	return m.save()
+	return m.write(st)
 }
 
 // GetProjectForDir returns the project ID owned by the manager's current
@@ -260,14 +443,11 @@ func (m *StateManager) UnlinkDir() (string, error) {
 // may have opened a project since this manager last loaded. The values are
 // RFC 3339 timestamps, the format of a project's updated_at.
 func (m *StateManager) GetLastOpened() map[string]string {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	_ = m.load()
-	return maps.Clone(m.state.LastOpened)
+	return maps.Clone(m.fresh().LastOpened)
 }
 
 func (m *StateManager) SetLastOpened(projectID, at string) error {
-	return m.update(func(s *State) bool {
+	return m.edit(func(s *State) bool {
 		if s.LastOpened[projectID] == at {
 			return false
 		}
@@ -280,7 +460,7 @@ func (m *StateManager) SetLastOpened(projectID, at string) error {
 }
 
 func (m *StateManager) DeleteLastOpened(projectID string) error {
-	return m.update(func(s *State) bool {
+	return m.edit(func(s *State) bool {
 		if _, ok := s.LastOpened[projectID]; !ok {
 			return false
 		}
@@ -291,19 +471,45 @@ func (m *StateManager) DeleteLastOpened(projectID string) error {
 
 // GetFoldedCategories returns the folded category and task IDs for a project.
 func (m *StateManager) GetFoldedCategories(projectID string) []string {
-	view, _ := m.views.View(projectID)
-	return view.Folds
+	return m.view(projectID).Folds
 }
 
 func (m *StateManager) SetFoldedCategories(projectID string, categoryIDs []string) error {
 	return m.writeView(projectID, ViewChange{Folds: &categoryIDs})
 }
 
-// writeView sees past its own write, but not past an outside one that landed just
+// view is the project's view file with the queued changes laid over it.
+func (m *StateManager) view(projectID string) View {
+	view, _ := m.views.View(projectID)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, q := range []stateQueue{m.inflight, m.pending} {
+		change, ok := q.views[projectID]
+		if !ok {
+			continue
+		}
+		if change.Folds != nil {
+			view.Folds = cleanIDs(*change.Folds)
+		}
+		if change.Filter != nil {
+			view.Filter = change.Filter.cleaned()
+		}
+	}
+	return view
+}
+
+func (m *StateManager) writeView(projectID string, change ViewChange) error {
+	if m.queueView(projectID, change) {
+		return nil
+	}
+	return m.writeViewNow(projectID, change)
+}
+
+// writeViewNow sees past its own write, but not past an outside one that landed just
 // before it: that one's fields are in the file and not yet on screen. Both checks
 // run under the project's lock, so a writer holding it can't land between them.
 // A project deleted while it was open gets no file back.
-func (m *StateManager) writeView(projectID string, change ViewChange) error {
+func (m *StateManager) writeViewNow(projectID string, change ViewChange) error {
 	lock, err := m.views.acquireProjectLock(projectID)
 	if err != nil {
 		return err
@@ -313,15 +519,16 @@ func (m *StateManager) writeView(projectID string, change ViewChange) error {
 		return nil
 	}
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	watched := m.viewWatch != nil && m.watchedView == projectID
-	if watched && m.viewWatch.Changed() {
+	if m.viewWatch != nil && m.watchedView == projectID && m.viewWatch.Changed() {
 		m.viewOutside = true
 	}
+	m.mu.Unlock()
 	err = m.views.mergeViewLocked(projectID, change)
-	if watched {
+	m.mu.Lock()
+	if m.viewWatch != nil && m.watchedView == projectID {
 		m.viewWatch.Changed()
 	}
+	m.mu.Unlock()
 	return err
 }
 
@@ -345,22 +552,14 @@ func (m *StateManager) ViewChanged(projectID string) bool {
 // reads this at project open, and a second TUI instance may have written its own
 // cursor since this manager last loaded.
 func (m *StateManager) GetCursor(projectID string) Cursor {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	// A failed reload leaves the cache intact; a stale cursor beats no cursor,
-	// and there is no error channel here to report on.
-	_ = m.load()
-	if m.state.Cursors == nil {
-		return Cursor{}
-	}
-	return m.state.Cursors[projectID]
+	return m.fresh().Cursors[projectID]
 }
 
 // SetCursor stores the focused row for a project. A zero Cursor clears the
 // entry, so a project left with nothing selected does not pin the next session
 // to a row that no longer means anything.
 func (m *StateManager) SetCursor(projectID string, cursor Cursor) error {
-	return m.update(func(s *State) bool {
+	return m.edit(func(s *State) bool {
 		if cursor.IsZero() {
 			if s.Cursors == nil {
 				return false
@@ -383,7 +582,7 @@ func (m *StateManager) SetCursor(projectID string, cursor Cursor) error {
 }
 
 func (m *StateManager) DeleteCursor(projectID string) error {
-	return m.update(func(s *State) bool {
+	return m.edit(func(s *State) bool {
 		if s.Cursors == nil {
 			return false
 		}
@@ -420,8 +619,7 @@ func (m *StateManager) SetBoard(projectID string, on bool) error {
 }
 
 func (m *StateManager) GetFilter(projectID string) Filter {
-	view, _ := m.views.View(projectID)
-	return view.Filter
+	return m.view(projectID).Filter
 }
 
 // SetFilter writes the whole filter, per_category included even when empty.

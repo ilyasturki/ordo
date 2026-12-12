@@ -3,9 +3,14 @@ package app
 import (
 	"errors"
 	"fmt"
+	"os"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -1075,14 +1080,49 @@ func linkDirIfUnset(sm data.StateRepository, projectID string) {
 }
 
 func Run(dataDir, projectSelector, taskSelector string, cfgManager config.Reader, workingDir string, forcePicker bool, pickerQuery string) (err error) {
+	// SIGHUP ends a terminal's session without a word to the program: Bubble Tea
+	// leaves it to the runtime, which kills the process before the queued writes
+	// land. Holding all three signals until closeSession returns also keeps a
+	// second one from doing the same mid-drain.
+	sig := make(chan os.Signal, 4)
+	signal.Notify(sig, syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM)
+	defer signal.Stop(sig)
+	var running atomic.Pointer[tea.Program]
+	var early atomic.Bool
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		for {
+			select {
+			case s := <-sig:
+				switch p := running.Load(); {
+				case p == nil:
+					early.Store(true)
+				case s == syscall.SIGHUP:
+					p.Send(tea.Quit())
+				}
+			case <-done:
+				return
+			}
+		}
+	}()
+
 	m, closeSession, err := newSession(dataDir, projectSelector, taskSelector, cfgManager, workingDir, forcePicker, pickerQuery)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, closeSession()) }()
-	_, err = tea.NewProgram(m).Run()
+	if early.Load() {
+		return nil
+	}
+	program := tea.NewProgram(m, runOptions...)
+	running.Store(program)
+	_, err = program.Run()
 	return err
 }
+
+// runOptions lets a test give the program the size and streams a terminal would.
+var runOptions []tea.ProgramOption
 
 // newSession builds the model Run hands to Bubble Tea, which the script tests drive too.
 func newSession(dataDir, projectSelector, taskSelector string, cfgManager config.Reader, workingDir string, forcePicker bool, pickerQuery string) (_ model, closeSession func() error, err error) {
@@ -1102,22 +1142,35 @@ func newSession(dataDir, projectSelector, taskSelector string, cfgManager config
 	// come back as the error ordo exits with.
 	saver := data.NewSaver(store)
 	var cursorSaver *data.CursorSaver
-	closeSession = func() error {
-		if cursorSaver != nil {
-			cursorSaver.Close()
-		}
-		return saver.Close()
+	var stateManager *data.StateManager
+	var closeOnce sync.Once
+	var closeErr error
+	land := func() error {
+		closeOnce.Do(func() {
+			if cursorSaver != nil {
+				cursorSaver.Close()
+			}
+			if stateManager != nil {
+				stateManager.Close()
+			}
+			closeErr = saver.Close()
+		})
+		return closeErr
 	}
+	closeSession = land
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, closeSession())
+			err = errors.Join(err, land())
 		}
 	}()
 
-	stateManager := data.NewStateManager(filepath.Dir(dataDir), workingDir)
+	stateManager = data.NewStateManager(filepath.Dir(dataDir), workingDir)
 	if err := stateManager.Load(); err != nil {
 		return model{}, nil, err
 	}
+	// Folds, filters, open times and cursors land on a goroutine of their own, so a
+	// slow disk never stalls a key; closeSession lands what is queued.
+	stateManager.StartWriter()
 
 	// Records the focused row as it moves, so the cursor is already on disk when
 	// the process dies without running any exit code. Close flushes the last

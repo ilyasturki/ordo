@@ -3,8 +3,24 @@ package fsutil
 import (
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"syscall"
+	"time"
 )
+
+var syncDelay atomic.Int64
+
+// SetSyncDelay makes every fsync here wait d first, standing in for a slow disk in tests. It returns what restores the old delay.
+func SetSyncDelay(d time.Duration) (restore func()) {
+	old := syncDelay.Swap(int64(d))
+	return func() { syncDelay.Store(old) }
+}
+
+func slowSync() {
+	if d := syncDelay.Load(); d > 0 {
+		time.Sleep(time.Duration(d))
+	}
+}
 
 // WriteAtomic writes data to path via "<path>.tmp": an fsync'd temp file,
 // renamed into place, then a directory fsync so the rename survives a crash. A
@@ -49,6 +65,7 @@ func WriteAtomicUnique(path string, data []byte, perm os.FileMode) error {
 		_, err = f.Write(data)
 	}
 	if err == nil {
+		slowSync()
 		err = f.Sync()
 	}
 	if cerr := f.Close(); err == nil {
@@ -67,6 +84,7 @@ func renameSynced(tmp, path string) error {
 		return err
 	}
 	if dir, derr := os.Open(filepath.Dir(path)); derr == nil {
+		slowSync()
 		_ = dir.Sync()
 		_ = dir.Close()
 	}
@@ -82,6 +100,7 @@ func writeSync(path string, data []byte, perm os.FileMode) error {
 		_ = f.Close()
 		return err
 	}
+	slowSync()
 	if err := f.Sync(); err != nil {
 		_ = f.Close()
 		return err
