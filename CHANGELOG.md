@@ -37,7 +37,17 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ### Changed
 
+- On the web, "Add a description" on an empty task is a small quiet line, no longer text the size of a description
+- In the TUI, the project picker lists pinned projects first, then by last change, newest first, instead of by what you opened last on this device. The groups stay
+- In the TUI, a row that holds rows stands out: a note shows `▼` or `▶` in place of its dash, a task ends with `▼ 1/3` or `▶ 1/3` (done out of all the tasks under it), and its title is bold, folded or not. A priority mark on a parent never moves its children
+- In the TUI, `H` and `L` un-nest and nest like `<` and `>`, on a row and on a visual range
 - In the TUI, renaming a category to a number another one holds (`Sprint 3`, `v2`, `0.16.1 - polish`) first offers to shift the others up or down, as in `4 → 5, 3 → 4, then 1 → 3` (`U`, `D`), applied as one undo, then the next free number up and down (`u`, `d`). It no longer offers the name the category already has, or a 0
+
+### Fixed
+
+- Wrapping a word in bold, italic or code leaves it selected without the closing marker, so wrapping it again takes the markers off instead of doubling them
+- In the TUI, while "Delete N rows?" is open, the rows it takes stay highlighted, the rows nested under them included, and the dialog sits below them or above, no longer over them
+- In the TUI, folding, filtering, nesting, searching and moving the cursor no longer wait for the disk: the writes of the fold, the filter, the cursor and the open time happen in the background, in order, and a quit by `q`, Ctrl+C, a closed terminal or a stop signal lands them first. On a slow disk, such as a Windows-hosted one under WSL, each of these keys used to take a tenth of a second or more
 
 ## [0.16.2] - 2026-12-10
 
