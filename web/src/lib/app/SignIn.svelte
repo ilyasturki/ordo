@@ -92,9 +92,13 @@
 		<button
 			class="text-label-large h-10 cursor-pointer rounded-full bg-primary px-6 text-on-primary outline-primary hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:bg-on-surface/12 disabled:text-on-surface/38 disabled:shadow-none"
 			disabled={busy !== '' || link.trim() === ''}
+			aria-describedby={link.trim() === '' ? 'pair-missing' : undefined}
 		>
 			{busy === 'pair' ? 'Pairing…' : 'Pair'}
 		</button>
+		{#if link.trim() === ''}
+			<p id="pair-missing" class="text-body-small -mt-2 text-on-surface-variant">Paste the pairing link or code above to pair.</p>
+		{/if}
 	</form>
 
 	{#if offering}
@@ -109,9 +113,13 @@
 			<button
 				class="text-label-large h-10 cursor-pointer rounded-full bg-secondary-container px-6 text-on-secondary-container outline-primary hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:bg-on-surface/12 disabled:text-on-surface/38 disabled:shadow-none"
 				disabled={busy !== '' || passphrase === ''}
+				aria-describedby={passphrase === '' ? 'login-missing' : undefined}
 			>
 				{busy === 'login' ? 'Signing in…' : 'Sign in'}
 			</button>
+			{#if passphrase === ''}
+				<p id="login-missing" class="text-body-small -mt-2 text-on-surface-variant">Type the passphrase above to sign in.</p>
+			{/if}
 		</form>
 	{/if}
 </main>

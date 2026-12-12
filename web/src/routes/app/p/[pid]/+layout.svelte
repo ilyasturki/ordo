@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
+	import Drawer from '#lib/app/Drawer.svelte';
 	import IconButton from '#lib/app/IconButton.svelte';
 	import Icon from '#lib/app/Icon.svelte';
 	import ProjectList from '#lib/app/ProjectList.svelte';
@@ -13,6 +14,7 @@
 	import { resetList, ui } from '#lib/app/ui.svelte.ts';
 	import { lines, search, target } from '#lib/model/board.ts';
 	import { active, hasValues, toFile } from '#lib/model/filter.ts';
+	import { groupKey } from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
 	import { session } from '#lib/session.svelte.ts';
 
@@ -30,7 +32,8 @@
 		return lines(project, view.filter, { peek: ui.peek, held, folds: new Set(view.folds) });
 	});
 	const taskOpen = $derived(page.route.id !== '/app/p/[pid]');
-	const title = $derived(project ? (target(project, view.filter, ui.focus)?.name ?? '') : '');
+	const title = $derived(project ? (target(project, view.filter, ui.focus)?.name ?? project.name) : '');
+	const space = $derived(project ? groupKey(project) : undefined);
 
 	let list: HTMLElement | undefined = $state();
 	let bar: HTMLElement | undefined = $state();
@@ -52,6 +55,13 @@
 	$effect(() => {
 		filterKey;
 		resetList();
+	});
+
+	// Opening a project, from a link or a regroup, takes its workspace along.
+	$effect(() => {
+		const key = space;
+		if (key !== undefined) untrack(() => void local.setWorkspace(key));
+		ui.drawer = false;
 	});
 
 	const awaitingSync = $derived(!project && session.sync !== undefined && session.sync.lastSync === 0 && !session.sync.trouble);
@@ -127,8 +137,15 @@
 <svelte:window onkeydown={keydown} onscroll={onScroll} onresize={onScroll} />
 
 {#if project}
-	<div class="wide:grid wide:h-dvh wide:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1fr)] wide:overflow-hidden">
-		<div class="hidden border-r border-outline-variant wide:block wide:min-h-0">
+	<div
+		class={[
+			'wide:grid wide:h-dvh wide:overflow-hidden',
+			taskOpen
+				? 'wide:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] side:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1fr)]'
+				: 'wide:grid-cols-[minmax(0,48rem)] side:grid-cols-[15rem_minmax(0,48rem)]'
+		]}
+	>
+		<div class="hidden border-r border-outline-variant side:block side:min-h-0">
 			<ProjectNav {local} {pid} />
 		</div>
 
@@ -136,7 +153,7 @@
 			bind:this={list}
 			onscroll={onScroll}
 			aria-label="Tasks"
-			class={['relative min-w-0 wide:min-h-0 wide:overflow-y-auto', taskOpen && 'max-wide:hidden']}
+			class={['relative min-w-0 wide:flex wide:min-h-0 wide:flex-col wide:overflow-y-auto', taskOpen && 'max-wide:hidden']}
 		>
 			<header
 				bind:this={bar}
@@ -165,9 +182,10 @@
 						</label>
 					</div>
 				{:else}
-					<div class="flex h-16 items-center pr-1 pl-4">
-						<h1 class="text-title-large min-w-0 flex-1 truncate" aria-live="polite">
-							<span class="sr-only">{project.name}: </span>{title}
+					<div class="flex h-16 items-center pr-1 pl-1 side:pl-4">
+						<IconButton icon="menu" label="Projects" class="side:hidden" tone="plain" onclick={() => (ui.drawer = true)} />
+						<h1 class="text-title-large min-w-0 flex-1 truncate pl-2 side:pl-0" aria-live="polite">
+							{#if title !== project.name}<span class="sr-only">{project.name}: </span>{/if}{title}
 						</h1>
 						{#if session.sync?.trouble || local.broken[pid]}
 							<IconButton icon="cloudOff" label="Not synced" tone="error" onclick={() => (ui.sheet = { kind: 'sync' })} />
@@ -185,7 +203,9 @@
 				{/if}
 			</header>
 
-			<ProjectList {local} {project} lines={shown} top={() => bar?.getBoundingClientRect().bottom ?? 0} />
+			<div class="wide:flex-1">
+				<ProjectList {local} {project} lines={shown} top={() => bar?.getBoundingClientRect().bottom ?? 0} />
+			</div>
 
 			{#if project.categories.length > 0 && !ui.searching}
 				<button
@@ -193,7 +213,7 @@
 					aria-label="Add a task"
 					title="Add a task (a)"
 					class={[
-						'fixed right-4 z-30 grid size-14 cursor-pointer place-items-center rounded-lg bg-primary-container text-on-primary-container shadow-md transition-[bottom] outline-primary hover:shadow-lg focus-visible:outline-2 wide:sticky wide:ml-auto wide:mr-4 wide:-mt-14',
+						'fixed right-4 z-30 grid size-14 cursor-pointer place-items-center rounded-lg bg-primary-container text-on-primary-container shadow-md transition-[bottom] outline-primary hover:shadow-lg focus-visible:outline-2 wide:sticky wide:my-4 wide:mr-4 wide:ml-auto wide:shrink-0',
 						local.snack ? 'bottom-20' : 'bottom-[max(1rem,env(safe-area-inset-bottom))]',
 						'wide:bottom-4'
 					]}
@@ -207,11 +227,14 @@
 			{/if}
 		</section>
 
-		<div class={['min-w-0 wide:min-h-0 wide:p-2 wide:pl-0', !taskOpen && 'max-wide:hidden']}>
-			{@render children()}
-		</div>
+		{#if taskOpen}
+			<div class="min-w-0 wide:min-h-0 wide:p-2 wide:pl-0">
+				{@render children()}
+			</div>
+		{/if}
 	</div>
 
+	{#if ui.drawer}<Drawer {local} {pid} />{/if}
 	<Sheets {local} />
 {:else if awaitingSync}
 	<p class="text-body-large p-4 text-on-surface-variant" aria-busy="true">Opening…</p>

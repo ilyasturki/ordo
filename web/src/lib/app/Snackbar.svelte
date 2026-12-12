@@ -10,7 +10,7 @@
 		if (!shown) return;
 		const timer = setTimeout(() => {
 			if (local.snack === shown) local.snack = undefined;
-		}, 6000);
+		}, 4000);
 		return () => clearTimeout(timer);
 	});
 </script>

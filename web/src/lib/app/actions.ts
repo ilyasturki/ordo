@@ -13,7 +13,6 @@ export function importProject(local: Local): void {
 		if (!file) return;
 		try {
 			const id = await local.import(await file.text());
-			local.say(`Imported ${local.project(id)?.name ?? file.name}`);
 			await goto(app(`/p/${id}`));
 		} catch (error) {
 			local.say(`Can't import ${file.name}: ${error instanceof Error ? error.message : String(error)}`);

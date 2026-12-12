@@ -80,7 +80,7 @@
 	aria-label={label}
 	onkeydown={keydown}
 	onclick={click}
-	class="m-0 max-h-[min(28rem,80dvh)] min-w-48 overflow-y-auto rounded-xs bg-surface-container py-2 text-on-surface shadow-lg"
+	class="m-0 max-h-[80dvh] min-w-48 overflow-y-auto rounded-xs bg-surface-container py-2 text-on-surface shadow-lg"
 >
 	{@render children()}
 </div>

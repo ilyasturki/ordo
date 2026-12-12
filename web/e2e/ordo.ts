@@ -80,3 +80,31 @@ export async function writeDescription(page: Page, text: string): Promise<void> 
 	await field.fill(text);
 	await field.blur();
 }
+
+/** Makes a project from whichever "New project" the screen offers, and waits for its page. */
+export async function createProject(page: Page, name: string): Promise<string> {
+	await page.getByRole('button', { name: 'New project' }).filter({ visible: true }).first().click();
+	await page.getByRole('textbox', { name: 'New project' }).fill(name);
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
+	return new URL(page.url()).pathname.split('/').pop()!;
+}
+
+/** The projects of the workspace: the sidebar on a wide screen, the drawer on a phone, opened by its button. */
+export async function projects(page: Page, info: TestInfo) {
+	if (!phone(info)) return page.getByRole('navigation', { name: 'Projects' });
+	const drawer = page.getByRole('dialog', { name: 'Projects' });
+	if (!(await drawer.isVisible())) await page.getByRole('button', { name: 'Projects', exact: true }).click();
+	await expect(drawer).toBeVisible();
+	return drawer;
+}
+
+/** Puts the open project in a workspace, from its sheet. */
+export async function groupOpen(page: Page, info: TestInfo, project: string, group: string): Promise<void> {
+	const open = phone(info) ? page.getByRole('navigation', { name: 'Projects' }).filter({ visible: true }) : await projects(page, info);
+	await open.getByRole('link', { name: project }).first().click();
+	await page.getByRole('button', { name: 'Group' }).click();
+	await page.getByRole('textbox', { name: 'Group' }).fill(group);
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('textbox', { name: 'Group' })).toBeHidden();
+}

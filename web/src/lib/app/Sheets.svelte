@@ -3,7 +3,7 @@
 	import type { Answer, Op } from '#lib/core/types.ts';
 	import type { Local } from '#lib/local.svelte.ts';
 	import { addedLineShows, lineAfter } from '#lib/model/board.ts';
-	import { category as findCategory, deletedWith, find, groupKey, hasVersion, projectDeletedWith, projectGroups } from '#lib/model/project.ts';
+	import { category as findCategory, clashOptions, deletedWith, find, groupKey, hasVersion, projectDeletedWith, projectGroups, type ClashOption } from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import AddSheet from './AddSheet.svelte';
@@ -23,8 +23,7 @@
 	// A handler reads its sheet's values before this: they are gone after it.
 	const close = () => (ui.sheet = undefined);
 
-	type ClashPick = { name: string } | 'other' | undefined;
-	let clash: { taken: string; mine: string; up?: string; down?: string; other: string; pick: (p: ClashPick) => void } | undefined = $state();
+	let clash: { taken: string; options: ClashOption[]; pick: (o: ClashOption | undefined) => void } | undefined = $state();
 
 	/** A taken category name asks what frees it; the sheet stays open until a pick lands or is cancelled. */
 	async function named(pid: string, name: string, edit: (name: string) => Op): Promise<boolean> {
@@ -33,19 +32,16 @@
 			if (a.status !== 'applied' && a.status !== 'unchanged') local.say(a.msg ?? '');
 			return a.status === 'applied';
 		}
-		const taken = a.clash;
-		const pick = await new Promise<ClashPick>((resolve) => {
-			clash = { taken: findCategory(local.project(pid)!, taken.taken)?.name ?? '', mine: taken.this, up: taken.up, down: taken.down, other: taken.other, pick: resolve };
+		const found = a.clash;
+		const mine = edit(name);
+		const options = clashOptions(found, name);
+		const pick = await new Promise<ClashOption | undefined>((resolve) => {
+			clash = { taken: findCategory(local.project(pid)!, found.taken)?.name ?? '', options, pick: resolve };
 		});
 		clash = undefined;
-		if (typeof pick === 'object') return applied(await local.perform(pid, edit(pick.name), { quiet: true }));
-		if (pick === 'other') {
-			return (
-				applied(await local.perform(pid, { action: 'category.rename', cat: taken.taken, title: taken.other }, { quiet: true })) &&
-				applied(await local.perform(pid, edit(name), { quiet: true }))
-			);
-		}
-		return false;
+		if (!pick) return false;
+		const ops = pick.renames.map((r): Op => (r.cat && r.cat !== mine.cat ? { action: 'category.rename', cat: r.cat, title: r.to } : edit(r.to)));
+		return local.performAll(pid, ops, ops.length > 1 ? `Renamed ${ops.length} categories` : '');
 	}
 
 	function applied(a: Answer): boolean {
@@ -85,6 +81,8 @@
 		onDone={async (name) => {
 			const a = await local.perform('', { action: 'project.create', title: name }, { quiet: true });
 			if (!applied(a)) return false;
+			const space = local.workspaces.find((w) => w.key === local.workspace && w.key !== '');
+			if (space) await local.perform(a.row!, { action: 'project.group', value: space.name }, { quiet: true });
 			await goto(app(`/p/${a.row}`));
 			return true;
 		}}
@@ -98,10 +96,19 @@
 		initial={p.name}
 		placeholder="Project name"
 		action="Rename"
+		plain
 		onclose={close}
 		onDone={async (name) => applied(await local.perform(pid, { action: 'project.rename', title: name }, { quiet: true }))}
 	>
 		{#snippet extra()}
+			<SheetAction
+				icon="pin"
+				label={p.pinned ? 'Unpin' : 'Pin'}
+				onclick={() => {
+					void local.perform(pid, { action: 'project.pin', value: String(!p.pinned) }, { quiet: true });
+					close();
+				}}
+			/>
 			<SheetAction icon="group" label="Group" onclick={() => (ui.sheet = { kind: 'group', pid })} />
 			<SheetAction icon="newFolder" label="New category" onclick={() => (ui.sheet = { kind: 'newCategory', pid })} />
 			<SheetAction icon="delete" label="Delete project" danger onclick={() => (ui.sheet = { kind: 'deleteProject', pid })} />
@@ -119,7 +126,7 @@
 		action="Set"
 		blankAllowed
 		onclose={close}
-		onDone={async (name) => name === group || applied(await local.perform(pid, { action: 'project.group', value: name }))}
+		onDone={async (name) => name === group || applied(await local.perform(pid, { action: 'project.group', value: name }, { quiet: true }))}
 	>
 		{#snippet extra()}
 			{@const groups = projectGroups(local.projects)}
@@ -136,7 +143,7 @@
 							]}
 							onclick={() => {
 								const pick = on ? '' : g;
-								if (pick !== group) void local.perform(pid, { action: 'project.group', value: pick });
+								if (pick !== group) void local.perform(pid, { action: 'project.group', value: pick }, { quiet: true });
 								close();
 							}}
 						>
@@ -157,6 +164,7 @@
 		initial={cat.name}
 		placeholder="Category name"
 		action="Rename"
+		plain
 		onclose={close}
 		onDone={(name) => named(pid, name, (title) => ({ action: 'category.rename', cat: cat.id, title }))}
 	>
@@ -282,16 +290,9 @@
 		Another category here has that name.
 		{#snippet actions()}
 			<div class="flex flex-col items-end gap-1">
-				<TextButton onclick={() => c.pick({ name: c.mine })}>Name it “{c.mine}”</TextButton>
-				{#if c.up}
-					{@const up = c.up}
-					<TextButton onclick={() => c.pick({ name: up })}>Up to “{up}”</TextButton>
-				{/if}
-				{#if c.down}
-					{@const down = c.down}
-					<TextButton onclick={() => c.pick({ name: down })}>Down to “{down}”</TextButton>
-				{/if}
-				<TextButton onclick={() => c.pick('other')}>Rename the other to “{c.other}”</TextButton>
+				{#each c.options as o (o.label)}
+					<TextButton onclick={() => c.pick(o)}>{o.label}</TextButton>
+				{/each}
 				<TextButton onclick={() => c.pick(undefined)}>Cancel</TextButton>
 			</div>
 		{/snippet}

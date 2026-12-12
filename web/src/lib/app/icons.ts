@@ -1,6 +1,8 @@
 // Paths from Google's Material Icons (Apache 2.0) on a 24×24 grid, as the phone's Icons.kt draws them.
 export const icons = {
 	add: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
+	menu: 'M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z',
+	reverse: 'M9 3L5 7l4 4V8h7v6h2V8c0-1.1-.9-2-2-2H9V3zm6 18l4-4-4-4v3H8v-6H6v6c0 1.1.9 2 2 2h7v3z',
 	back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
 	close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
 	check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',

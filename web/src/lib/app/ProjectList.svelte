@@ -104,7 +104,7 @@
 		{@attach drag.surface}
 		role="list"
 		aria-label={project.name}
-		class={['pb-28 select-none [-webkit-touch-callout:none] wide:pb-24', drag.key && 'cursor-grabbing [&_*]:cursor-grabbing']}
+		class={['pb-28 select-none [-webkit-touch-callout:none] wide:pb-2', drag.key && 'cursor-grabbing [&_*]:cursor-grabbing']}
 	>
 		{#each shown as line (line.key)}
 			<div

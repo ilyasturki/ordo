@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import type { Local } from '#lib/local.svelte.ts';
+	import { reversedCategories } from '#lib/model/project.ts';
 	import { app, site } from '#lib/paths.ts';
 	import { exportProject, importProject } from './actions';
 	import IconButton from './IconButton.svelte';
@@ -11,15 +12,21 @@
 	let { local, pid }: { local: Local; pid: string } = $props();
 
 	let open = $state(false);
+
+	async function reverse() {
+		const project = local.project(pid);
+		if (project) await local.perform(pid, { action: 'category.reverse', ids: reversedCategories(project) });
+	}
 	let anchor: HTMLButtonElement | undefined = $state();
 </script>
 
 <IconButton bind:el={anchor} icon="more" label="More options" onclick={() => (open = !open)} aria-haspopup="menu" aria-expanded={open} />
 <Menu bind:open {anchor} align="end" label="Project">
-	<MenuItem icon="edit" label="Rename project" onclick={() => (ui.sheet = { kind: 'project', pid })} />
-	<MenuItem icon="group" label="Group" onclick={() => (ui.sheet = { kind: 'group', pid })} />
 	<MenuItem icon="newFolder" label="New category" keys="A" onclick={() => (ui.sheet = { kind: 'newCategory', pid })} />
 	<MenuItem icon="categories" label="Categories" onclick={() => void goto(app(`/p/${pid}/categories`))} />
+	{#if (local.project(pid)?.categories.length ?? 0) > 1}
+		<MenuItem icon="reverse" label="Reverse category order" onclick={() => void reverse()} />
+	{/if}
 	<MenuItem icon="download" label="Export project" onclick={() => exportProject(local, pid)} />
 	<MenuItem icon="upload" label="Import a project" onclick={() => importProject(local)} />
 	<MenuItem icon="delete" label="Delete project" danger onclick={() => (ui.sheet = { kind: 'deleteProject', pid })} />

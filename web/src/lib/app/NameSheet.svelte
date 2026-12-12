@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Sheet from './Sheet.svelte';
+	import SheetAction from './SheetAction.svelte';
 
 	// A sheet around one name. Enter, Esc and a click outside all keep what was typed; empty text adds nothing.
 	let {
@@ -10,6 +11,7 @@
 		placeholder,
 		action,
 		blankAllowed = false,
+		plain = false,
 		onDone,
 		onclose,
 		extra
@@ -20,6 +22,8 @@
 		placeholder: string;
 		action: string;
 		blankAllowed?: boolean;
+		/** Opens on the name as a title with a Rename row; the field comes with the row. */
+		plain?: boolean;
 		onDone: (name: string) => Promise<boolean>;
 		onclose: () => void;
 		extra?: Snippet;
@@ -28,12 +32,17 @@
 	let text = $state('');
 	let input: HTMLInputElement | undefined = $state();
 	let busy = false;
+	let editing = $state(false);
 
 	$effect(() => {
 		if (open) {
 			text = initial;
-			queueMicrotask(() => input?.select());
+			editing = !plain;
 		}
+	});
+
+	$effect(() => {
+		if (open && editing) queueMicrotask(() => input?.select());
 	});
 
 	// Leaving a new row's sheet empty adds nothing; Enter adds a blank one where blank is allowed.
@@ -58,6 +67,10 @@
 </script>
 
 <Sheet {open} {label} onclose={() => done(true)}>
+	{#if !editing}
+		<h2 class="text-title-large truncate px-4 pt-5 pb-2">{initial}</h2>
+		<SheetAction icon="edit" label="Rename" onclick={() => (editing = true)} />
+	{:else}
 	<form
 		class="flex items-center gap-2 py-2 pr-2 pl-4"
 		onsubmit={(e) => {
@@ -81,5 +94,6 @@
 			{action}
 		</button>
 	</form>
+	{/if}
 	{@render extra?.()}
 </Sheet>

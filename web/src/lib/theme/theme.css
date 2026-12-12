@@ -79,3 +79,8 @@ body {
 @theme {
 	--breakpoint-wide: 52.5rem;
 }
+
+/* Where the projects stay beside the list instead of behind the bar's menu button. */
+@theme {
+	--breakpoint-side: 68rem;
+}

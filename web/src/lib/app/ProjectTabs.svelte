@@ -1,18 +1,18 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import type { Local } from '#lib/local.svelte.ts';
-	import { groupKey } from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
 	import Icon from './Icon.svelte';
 	import { ui } from './ui.svelte';
 
-	// The phone's row of projects: a tap on the open one opens its sheet, the + adds one.
+	// The phone's row of the workspace's projects: a tap on the open one opens its sheet, the + adds one.
 	let { local, pid }: { local: Local; pid: string } = $props();
 
 	let row: HTMLElement;
-	const grouped = $derived(local.projects.some((p) => groupKey(p) !== ''));
 
 	$effect(() => {
+		pid;
+		local.inWorkspace;
 		row.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	});
 
@@ -25,18 +25,14 @@
 </script>
 
 <nav bind:this={row} aria-label="Projects" class="flex overflow-x-auto px-1 [scrollbar-width:none]">
-	{#each local.projects as p, i (p.id)}
+	{#each local.inWorkspace as p (p.id)}
 		<a
 			href={app(`/p/${p.id}`)}
 			aria-current={p.id === pid ? 'page' : undefined}
 			onclick={(e) => tap(e, p.id)}
 			class={[
 				'text-title-medium relative flex h-12 shrink-0 items-center px-4 whitespace-nowrap outline-primary focus-visible:outline-2 focus-visible:-outline-offset-2',
-				p.id === pid ? 'text-primary' : 'text-on-surface-variant',
-				grouped &&
-					i > 0 &&
-					groupKey(local.projects[i - 1]) !== groupKey(p) &&
-					'before:absolute before:top-3.5 before:left-0 before:h-5 before:w-px before:bg-outline-variant'
+				p.id === pid ? 'text-primary' : 'text-on-surface-variant'
 			]}
 		>
 			{p.name}

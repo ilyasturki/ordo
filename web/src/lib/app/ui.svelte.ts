@@ -32,11 +32,13 @@ export const ui: {
 	held: string[];
 	/** A category to bring into sight once the list draws it. */
 	jump?: string;
+	/** The projects drawer is open, where the sidebar isn't shown. */
+	drawer: boolean;
 	/** The task opening next starts with its title in edit. */
 	editTitle: boolean;
 	/** The note or separator added last, which a category's menu adds the next one after. */
 	lastLine: string;
-} = $state({ cursor: '', searching: false, query: '', held: [], editTitle: false, lastLine: '' });
+} = $state({ cursor: '', searching: false, query: '', held: [], drawer: false, editTitle: false, lastLine: '' });
 
 export function resetList(): void {
 	ui.peek = undefined;
@@ -61,6 +63,7 @@ export function gotoInPlace(url: string, replace = false, keepFocus = false): Pr
 export function wide(): boolean {
 	return matchMedia('(width >= 52.5rem)').matches;
 }
+
 
 export function download(name: string, text: string): void {
 	const link = document.createElement('a');

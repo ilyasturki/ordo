@@ -47,7 +47,8 @@
 	<div class="px-5 pt-4 pb-5">
 		<div class="flex items-center gap-2">
 			<h2 class="text-title-large flex-1">Filter</h2>
-			<label class="relative flex items-center">
+			<label class="relative flex items-center gap-2">
+				<span class="text-label-large text-on-surface-variant">{active(filter) ? 'On' : 'Off'}</span>
 				<input
 					type="checkbox"
 					role="switch"

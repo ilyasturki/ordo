@@ -18,18 +18,21 @@ test('a project is created, renamed, grouped and deleted in the browser', async 
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('button', { name: 'Beds, category menu' })).toBeVisible();
 
-	await page.getByRole('button', { name: 'More options' }).click();
-	await page.getByRole('menuitem', { name: 'Rename project' }).click();
+	await page.getByRole('navigation', { name: 'Projects' }).filter({ visible: true }).getByRole('link', { name: 'Garden' }).click();
+	await expect(page.getByRole('dialog').getByRole('heading', { name: 'Garden' })).toBeVisible();
+	await expect(page.getByRole('textbox', { name: 'Project name' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Rename' }).click();
 	const name = page.getByRole('textbox', { name: 'Project name' });
 	await name.fill('Allotment');
 	// Esc keeps a name, as Enter does.
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('navigation', { name: 'Projects' }).getByRole('link', { name: 'Allotment' }).first()).toBeAttached();
 
-	await page.getByRole('button', { name: 'More options' }).click();
-	await page.getByRole('menuitem', { name: 'Group' }).click();
+	await page.getByRole('navigation', { name: 'Projects' }).filter({ visible: true }).getByRole('link', { name: 'Allotment' }).first().click();
+	await page.getByRole('button', { name: 'Group' }).click();
 	await page.getByRole('textbox', { name: 'Group' }).fill('Home');
 	await page.keyboard.press('Enter');
+	await expect(page.getByRole('status')).toHaveCount(0);
 
 	await page.getByRole('button', { name: 'More options' }).click();
 	await page.getByRole('menuitem', { name: 'New category' }).click();
@@ -41,7 +44,7 @@ test('a project is created, renamed, grouped and deleted in the browser', async 
 
 	await page.reload();
 	await expect(page.getByRole('button', { name: 'beds (2), category menu' })).toBeVisible();
-	if (!phone(info)) await expect(page.getByRole('navigation', { name: 'Projects' }).getByText('Home')).toBeVisible();
+	if (!phone(info)) await expect(page.getByRole('button', { name: 'Workspace: Home' })).toBeVisible();
 	await shoot(page, 'project', info.project.name);
 
 	await page.getByRole('button', { name: 'More options' }).click();
@@ -92,17 +95,15 @@ test('projects switch from the tabs on a phone and the side list on a wide scree
 	await page.goto(app());
 	await expect(page.getByRole('list', { name: 'ferry' })).toBeVisible();
 
-	if (phone(info)) {
-		// A tap on the open tab opens its sheet.
-		await nav.getByRole('link', { name: 'ferry' }).click();
-		await expect(page.getByRole('textbox', { name: 'Project name' })).toHaveValue('ferry');
-		await page.keyboard.press('Escape');
-	}
+	// A tap on the open project opens its sheet, on its name with a Rename row.
+	await nav.getByRole('link', { name: 'ferry' }).click();
+	await expect(page.getByRole('dialog').getByRole('heading', { name: 'ferry' })).toBeVisible();
+	await page.keyboard.press('Escape');
 });
 
 test('a project file imports, and exports as ordo writes it', async ({ page, app }) => {
 	await withFerry(page, app());
-	await expect(page.getByRole('status')).toHaveText('Imported ferry');
+	await expect(page.getByRole('status')).toHaveCount(0);
 
 	await page.getByRole('button', { name: 'More options' }).click();
 	const download = page.waitForEvent('download');
@@ -128,30 +129,3 @@ test('a link to a project this browser lacks lands on the app', async ({ page, a
 	await expect(page).toHaveURL(app());
 });
 
-test('a regrouped project joins its group in the list of projects', async ({ page, app }, info) => {
-	await page.goto(app());
-	const nav = page.getByRole('navigation', { name: 'Projects' }).filter({ visible: true });
-	for (const name of ['Alpha', 'Beta', 'Gamma']) {
-		await page.getByRole('button', { name: 'New project' }).filter({ visible: true }).first().click();
-		await page.getByRole('textbox', { name: 'New project' }).fill(name);
-		await page.keyboard.press('Enter');
-		await expect(nav.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
-	}
-	const group = async (name: string, value: string) => {
-		await nav.getByRole('link', { name }).click();
-		await expect(nav.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
-		await page.getByRole('button', { name: 'More options' }).click();
-		await page.getByRole('menuitem', { name: 'Group' }).click();
-		await page.getByRole('textbox', { name: 'Group' }).fill(value);
-		await page.keyboard.press('Enter');
-	};
-	await group('Alpha', 'Perso');
-	await group('Beta', 'Work');
-	const projects = nav.locator('a[href*="/p/"]');
-	await expect(projects).toHaveText(['Alpha', 'Beta', 'Gamma']);
-
-	await group('Gamma', 'perso');
-	await expect(projects).toHaveText(['Alpha', 'Gamma', 'Beta']);
-	if (!phone(info)) await expect(nav.getByRole('listitem').filter({ hasNot: page.getByRole('link') })).toHaveText(['Perso', 'Work']);
-	await shoot(page, 'regrouped', info.project.name);
-});
