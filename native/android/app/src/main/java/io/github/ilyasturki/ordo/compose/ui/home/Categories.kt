@@ -66,6 +66,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -105,7 +106,10 @@ fun CategorySheets(
     var clash by remember { mutableStateOf<Pair<Clash, CompletableDeferred<ClashPick?>>?>(null) }
     // A taken name asks what frees it, and the sheet stays open until a pick lands or is cancelled.
     suspend fun shifted(renames: List<ClashRename>, edit: (String) -> JsonObject): Boolean {
-        val ops = renames.map { if (it.cat == "") edit(it.to) else Ops.categoryRename(it.cat, it.to) }
+        val own = edit(renames.last().to)
+        val editedId = own["cat"]?.jsonPrimitive?.content.orEmpty()
+        val steps = if (editedId == "") renames.filter { it.cat != "" } else renames.map { if (it.cat == "") it.copy(cat = editedId) else it }
+        val ops = listOfNotNull(Ops.categoryRenames(steps.map { it.cat }, steps.map { it.to }).takeIf { steps.isNotEmpty() }, own.takeIf { editedId == "" })
         val n = renames.size - 1
         return engine.editAll(pid, ops, if (n == 1) "Renamed 1 other category" else "Renamed $n other categories")
     }

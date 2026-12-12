@@ -84,6 +84,7 @@ object Ops {
     fun categoryAdd(title: String) = op("category.add", "title" to title)
     fun versionNext(cat: String) = op("version.next", "cat" to cat)
     fun categoryRename(cat: String, title: String) = op("category.rename", "cat" to cat, "title" to title)
+    fun categoryRenames(ids: List<String>, lines: List<String>) = op("category.renames", "ids" to ids, "lines" to lines)
     fun categoryPlace(cat: String, before: String) = op("category.place", "cat" to cat, "before" to before)
     fun categoryPin(cat: String, pinned: Boolean) = op("category.pin", "cat" to cat, "value" to pinned.toString())
     fun categoryReverse(ids: List<String>) = op("category.reverse", "ids" to ids)

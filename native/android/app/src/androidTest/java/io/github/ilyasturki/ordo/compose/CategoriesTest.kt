@@ -382,6 +382,23 @@ class CategoriesTest : AppFixture() {
     }
 
     @Test
+    fun aSwapCascadeLandsAsOneStepAndOneUndoRestoresEveryName() {
+        numbered()
+        runBlocking { engine.edit(PID, Ops.categoryAdd("Sprint 3"), quiet = true) }
+        scrollTo("Sprint 3")
+        header("Sprint 3").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Rename"), 20_000)
+        compose.onNode(hasSetTextAction()).performTextReplacement("Sprint 1")
+        compose.onNodeWithText("Rename").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("“Sprint 1” is taken"), 20_000)
+        compose.onNodeWithText("Shift up: Sprint 2 → Sprint 3, Sprint 1 → Sprint 2, then Sprint 3 → Sprint 1").performClick()
+        compose.waitUntil(20_000) { order().takeLast(3) == listOf("Sprint 2", "Sprint 3", "Sprint 1") }
+        compose.waitUntilAtLeastOneExists(hasText("Renamed 2 other categories"), 20_000)
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitUntil(20_000) { order().takeLast(3) == listOf("Sprint 1", "Sprint 2", "Sprint 3") }
+    }
+
+    @Test
     fun aSwipeSendsTheUndoBarAway() {
         numbered()
         scrollTo("Research")
