@@ -17,7 +17,7 @@ Not supported: tables, HTML, footnotes, reference links, nested quotes, setext h
 
 `Tokenize` gives one `Line` per `\n`-separated line: its block kind, level, task state, block markers and inline spans, each with its marker ranges (`**`, `#`, `[ ]`, `](url)`) so a surface can dim them. `Render` returns the text without markers, bullets and checkboxes drawn as `•`, `☐`, `☑`, with styled spans over it. `Counts` gives the checkboxes done and in all, fenced ones left out.
 
-The edit helpers take a text and a selection and return a text and a selection, with `ok` false when the surface should run the key's own behaviour: `enter` (continue or end a list, checkbox or quote item), `indent` and `outdent` (list items), `checkbox` (toggle, or turn a line into one), `bold`, `italic`, `code` and `link` (wrap or unwrap the selection or the word at the cursor), `type` (auto-close `(`, `[` and `` ` ``, wrap a selection in them, step over a closer) and `backspace` (drop an empty pair). Each surface binds its own keys.
+The edit helpers take a text and a selection and return a text and a selection, with `ok` false when the surface should run the key's own behaviour: `enter` (continue or end a list, checkbox or quote item), `indent` and `outdent` (list items), `checkbox` (toggle, or turn a line into one), `bullet` (make the lines bullet items, or take the marker off), `bold`, `italic`, `code` and `link` (wrap or unwrap the selection or the word at the cursor), `type` (auto-close `(`, `[` and `` ` ``, wrap a selection in them, step over a closer) and `backspace` (drop an empty pair). Each surface binds its own keys.
 
 ## Offsets
 

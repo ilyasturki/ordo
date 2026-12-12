@@ -616,5 +616,70 @@
       "end": 6,
       "ok": true
     }
+  },
+  {
+    "name": "bullet on plain line",
+    "op": "bullet",
+    "text": "one",
+    "start": 3,
+    "end": 3,
+    "result": {
+      "text": "- one",
+      "start": 5,
+      "end": 5,
+      "ok": true
+    }
+  },
+  {
+    "name": "bullet off a list item",
+    "op": "bullet",
+    "text": "- one",
+    "start": 5,
+    "end": 5,
+    "result": {
+      "text": "one",
+      "start": 3,
+      "end": 3,
+      "ok": true
+    }
+  },
+  {
+    "name": "bullet off a checkbox",
+    "op": "bullet",
+    "text": "  - [x] one",
+    "start": 9,
+    "end": 9,
+    "result": {
+      "text": "  one",
+      "start": 3,
+      "end": 3,
+      "ok": true
+    }
+  },
+  {
+    "name": "bullet on several lines",
+    "op": "bullet",
+    "text": "one\n- two\nthree",
+    "start": 0,
+    "end": 15,
+    "result": {
+      "text": "- one\n- two\n- three",
+      "start": 2,
+      "end": 19,
+      "ok": true
+    }
+  },
+  {
+    "name": "bullet keeps indent",
+    "op": "bullet",
+    "text": "  one",
+    "start": 5,
+    "end": 5,
+    "result": {
+      "text": "  - one",
+      "start": 7,
+      "end": 7,
+      "ok": true
+    }
   }
 ]

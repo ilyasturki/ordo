@@ -20,6 +20,7 @@ const (
 	OpIndent    = "indent"
 	OpOutdent   = "outdent"
 	OpCheckbox  = "checkbox"
+	OpBullet    = "bullet"
 	OpBold      = "bold"
 	OpItalic    = "italic"
 	OpCode      = "code"
@@ -50,6 +51,8 @@ func Apply(op, text string, start, end int, arg string, utf16 bool) Edit {
 		e = Indent(rs, start, end, true)
 	case OpCheckbox:
 		e = ToggleCheckbox(rs, start, end)
+	case OpBullet:
+		e = ToggleBullet(rs, start, end)
 	case OpBold:
 		e = Wrap(rs, start, end, "**")
 	case OpItalic:
@@ -254,6 +257,34 @@ func ToggleCheckbox(rs []rune, s, e int) Edit {
 			}
 			ps = append(ps, patch{at: at + indent, ins: "- [" + target + "] "})
 		}
+	}
+	return patched(rs, ps, s, e)
+}
+
+// ToggleBullet turns the touched lines into bullet items, or takes the marker off when the first one is a list item.
+func ToggleBullet(rs []rune, s, e int) Edit {
+	starts := lines(rs, s, e)
+	first, ok := parseItem(rs[starts[0]:lineEnd(rs, starts[0])])
+	strip := ok && !first.quote
+	var ps []patch
+	for _, at := range starts {
+		row := rs[at:lineEnd(rs, at)]
+		it, isItem := parseItem(row)
+		switch {
+		case strip && isItem && !it.quote:
+			ps = append(ps, patch{at: at + it.indent, del: it.content - it.indent})
+		case strip:
+		case isItem && !it.quote:
+		default:
+			indent := 0
+			for indent < len(row) && (row[indent] == ' ' || row[indent] == '\t') {
+				indent++
+			}
+			ps = append(ps, patch{at: at + indent, ins: "- "})
+		}
+	}
+	if len(ps) == 0 {
+		return Edit{}
 	}
 	return patched(rs, ps, s, e)
 }
