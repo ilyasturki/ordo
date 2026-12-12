@@ -5,6 +5,7 @@
 
 	let {
 		label,
+		detail = '',
 		icon,
 		danger = false,
 		checked,
@@ -13,6 +14,8 @@
 		onclick
 	}: {
 		label: string;
+		/** Quiet text after the label. */
+		detail?: string;
 		icon?: IconName;
 		danger?: boolean;
 		/** Set on a picker's choices: the one that holds now. */
@@ -41,5 +44,6 @@
 		<Icon name={icon} class={['size-6', danger ? 'text-error' : 'text-on-surface-variant']} />
 	{/if}
 	<span class="flex-1 truncate">{label}</span>
+	{#if detail}<small class="text-label-medium shrink-0 text-on-surface-variant">{detail}</small>{/if}
 	{#if keys}<kbd class="text-label-medium hidden font-sans text-on-surface-variant wide:inline">{keys}</kbd>{/if}
 </button>

@@ -113,3 +113,28 @@ test('moving the last number to the first offers the shift up through every name
 	await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
 	await expect(names(page)).toHaveText(['1', '2', '3']);
 });
+
+test('a clash on a rename hides the sheet while it asks, and Cancel brings it back with the typed name', async ({ page, app }, info) => {
+	await page.goto(app());
+	await empty(page);
+	await createProject(page, 'Clashes');
+	for (const [i, name] of ['Beds', 'Pots'].entries()) await addCategory(page, name, i === 0);
+
+	await page.getByRole('button', { name: 'Pots, category menu' }).click();
+	await page.getByRole('button', { name: 'Rename' }).click();
+	await page.getByRole('textbox', { name: 'Category name' }).fill('Beds');
+	await page.keyboard.press('Enter');
+	const dialog = page.getByRole('dialog', { name: '“Beds” is taken' });
+	await expect(dialog).toBeVisible();
+	await expect(page.getByRole('dialog', { name: 'Category' })).toBeHidden();
+	await shoot(page, 'clash-over-sheet', info.project.name);
+
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page.getByRole('textbox', { name: 'Category name' })).toHaveValue('Beds');
+
+	await page.keyboard.press('Enter');
+	await page.getByRole('dialog', { name: '“Beds” is taken' }).getByRole('button', { name: 'Name it “Beds (2)”' }).click();
+	await expect(page.getByRole('dialog', { name: 'Category' })).toBeHidden();
+	await expect(names(page)).toHaveText(['Beds', 'Beds (2)']);
+});

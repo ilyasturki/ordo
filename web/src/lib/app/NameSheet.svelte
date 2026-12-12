@@ -12,6 +12,7 @@
 		action,
 		blankAllowed = false,
 		plain = false,
+		paused = false,
 		onDone,
 		onclose,
 		extra
@@ -24,6 +25,8 @@
 		blankAllowed?: boolean;
 		/** Opens on the name as a title with a Rename row; the field comes with the row. */
 		plain?: boolean;
+		/** Hides the sheet while a dialog answers it, keeping what was typed. */
+		paused?: boolean;
 		onDone: (name: string) => Promise<boolean>;
 		onclose: () => void;
 		extra?: Snippet;
@@ -68,7 +71,7 @@
 	}
 </script>
 
-<Sheet {open} {label} onclose={() => done(true)}>
+<Sheet open={open && !paused} {label} onclose={() => done(true)}>
 	{#if !editing}
 		<h2 class="text-title-large truncate px-4 pt-5 pb-2">{initial}</h2>
 		<SheetAction icon="edit" label="Rename" onclick={() => (editing = true)} />

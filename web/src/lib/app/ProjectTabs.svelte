@@ -36,6 +36,7 @@
 			]}
 		>
 			{p.name}
+			{#if p.pinned}<Icon name="pin" class="ml-1 size-[18px]" />{/if}
 			{#if p.id === pid}<span class="absolute inset-x-4 bottom-0 h-[3px] rounded-t-[3px] bg-primary"></span>{/if}
 		</a>
 	{/each}

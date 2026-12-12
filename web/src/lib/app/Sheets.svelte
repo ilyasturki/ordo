@@ -170,6 +170,7 @@
 		placeholder="Category name"
 		action="Rename"
 		plain
+		paused={!!clash}
 		onclose={close}
 		onDone={(name) => named(pid, name, (title) => ({ action: 'category.rename', cat: cat.id, title }))}
 	>
@@ -204,6 +205,7 @@
 		label="New category"
 		placeholder="New category"
 		action="Add"
+		paused={!!clash}
 		onclose={close}
 		onDone={(name) => named(pid, name, (title) => ({ action: 'category.add', title }))}
 	/>

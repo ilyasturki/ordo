@@ -149,7 +149,7 @@
 {#if !drawer}
 	<Menu bind:open={menu} {anchor} label="Workspaces">
 		{#each local.workspaces as w (w.key)}
-			<MenuItem label={`${w.name}, ${w.count}`} checked={w.key === local.workspace} onclick={() => void pick(w.key)}>
+			<MenuItem label={w.name} detail={String(w.count)} checked={w.key === local.workspace} onclick={() => void pick(w.key)}>
 				{#snippet leading()}{@render avatar(w.key, w.name, 'size-6')}{/snippet}
 			</MenuItem>
 		{/each}

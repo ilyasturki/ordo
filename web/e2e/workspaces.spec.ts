@@ -48,6 +48,13 @@ test('workspaces list their projects, swap from the account block and are rememb
 		await other.getByRole('button', { name: /^Workspace: / }).click();
 		await expect(other.getByRole('list', { name: 'Workspaces' }).getByRole('button')).toHaveText([/Perso/, /Work/, /Other/]);
 		await shoot(page, 'workspace-list', info.project.name);
+	} else {
+		await other.getByRole('button', { name: /^Workspace: / }).click();
+		const menu = page.getByRole('menu', { name: 'Workspaces' });
+		await expect(menu.getByRole('menuitemradio')).toHaveText([/Perso\s+1\s*$/, /Work\s+1\s*$/, /Other\s+1\s*$/]);
+		await expect(menu.getByRole('menuitemradio', { name: 'Work 1' })).toBeVisible();
+		await expect(menu).not.toContainText(',');
+		await shoot(page, 'workspace-list', info.project.name);
 	}
 });
 
@@ -75,6 +82,15 @@ test('a pinned project leads the list, then the latest change', async ({ page, a
 	await expect(pinned.getByRole('heading', { name: 'Recent' })).toBeVisible();
 	await expect(links(pinned)).toHaveText([/^Gamma/, /^Delta/]);
 	await shoot(page, 'pinned', info.project.name);
+
+	if (phone(info)) {
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog', { name: 'Projects' })).toBeHidden();
+		const tabs = page.getByRole('navigation', { name: 'Projects' }).filter({ visible: true });
+		await expect(tabs.getByRole('link', { name: 'Gamma' }).locator('svg')).toHaveCount(1);
+		await expect(tabs.getByRole('link', { name: 'Delta' }).locator('svg')).toHaveCount(0);
+		await shoot(page, 'pinned-tab', info.project.name);
+	}
 });
 
 test('the phone has a drawer, the wide screen a sidebar, and between them a button', async ({ page, app }, info) => {
