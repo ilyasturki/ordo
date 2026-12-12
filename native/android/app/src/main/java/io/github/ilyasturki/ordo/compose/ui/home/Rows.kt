@@ -55,6 +55,7 @@ import io.github.ilyasturki.ordo.compose.model.Section
 import io.github.ilyasturki.ordo.compose.model.Status
 import io.github.ilyasturki.ordo.compose.ui.Icons
 import io.github.ilyasturki.ordo.compose.ui.marks
+import io.github.ilyasturki.ordo.compose.ui.rememberDescribed
 
 // The chevron is a target of its own: a tap or a long press anywhere else on the header is the header's, and a drag never starts from either.
 @Composable
@@ -174,9 +175,10 @@ fun TaskRow(row: Row, onCycle: () -> Unit, onOpen: () -> Unit, modifier: Modifie
                 overflow = TextOverflow.Ellipsis,
                 onTextLayout = { wrapped = it.lineCount > 1 },
             )
-            if (row.preview != "") {
+            val described = rememberDescribed(t.description)
+            if (described.preview != null) {
                 Text(
-                    row.preview,
+                    described.preview,
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                     maxLines = if (wrapped) 1 else 2,
@@ -184,13 +186,14 @@ fun TaskRow(row: Row, onCycle: () -> Unit, onOpen: () -> Unit, modifier: Modifie
                 )
             }
             val pri = t.priority.takeIf { it != "" }
-            if (pri != null || row.images > 0) {
+            if (pri != null || row.images > 0 || described.total > 0) {
                 FlowRow(
                     Modifier.padding(top = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (pri != null) PriorityChip(pri, done)
+                    if (described.total > 0) MarkChip("${described.done}/${described.total}", icon = Icons.Checklist)
                     if (row.images > 0) MarkChip(row.images.toString(), icon = Icons.Image)
                 }
             }
@@ -302,16 +305,22 @@ private fun NoteRow(row: Row, onOpen: () -> Unit, modifier: Modifier, onFold: ((
                 style = if (heading) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
                 color = ink,
             )
-            if (row.preview != "") {
+            val described = rememberDescribed(t.description)
+            if (described.preview != null) {
                 Text(
-                    row.preview,
+                    described.preview,
                     style = MaterialTheme.typography.bodySmall,
                     color = color,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (row.images > 0) MarkChip(row.images.toString(), icon = Icons.Image, modifier = Modifier.padding(top = 6.dp))
+            if (described.total > 0 || row.images > 0) {
+                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (described.total > 0) MarkChip("${described.done}/${described.total}", icon = Icons.Checklist)
+                    if (row.images > 0) MarkChip(row.images.toString(), icon = Icons.Image)
+                }
+            }
         }
         if (t.tagColor != "") {
             Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) { TagDot(t.tagColor) }

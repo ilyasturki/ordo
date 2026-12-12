@@ -1,0 +1,120 @@
+package io.github.ilyasturki.ordo.compose.ui
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
+import io.github.ilyasturki.ordo.compose.model.Markdown
+import io.github.ilyasturki.ordo.compose.sync.PipeCore
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+
+class MarkdownEditTest {
+    private val core = PipeCore()
+
+    @Before
+    fun use() = Markdown.use(core)
+
+    @After
+    fun close() = core.close()
+
+    private fun at(text: String, cursor: Int = text.length) = TextFieldValue(text, TextRange(cursor))
+
+    // What the keyboard hands over: the old value with one thing typed at its selection.
+    private fun type(old: TextFieldValue, typed: String): TextFieldValue {
+        val text = old.text.replaceRange(old.selection.min, old.selection.max, typed)
+        return markdownChange(old, at(text, old.selection.min + typed.length))
+    }
+
+    @Test
+    fun enterContinuesAListAndEndsItOnAnEmptyItem() {
+        val two = type(at("- one"), "\n")
+        assertEquals("- one\n- ", two.text)
+        assertEquals(TextRange(8), two.selection)
+        val ended = type(two, "\n")
+        assertEquals("- one\n", ended.text)
+    }
+
+    @Test
+    fun enterContinuesACheckboxAndANumberedItem() {
+        assertEquals("- [x] done\n- [ ] ", type(at("- [x] done"), "\n").text)
+        assertEquals("1. a\n2. ", type(at("1. a"), "\n").text)
+    }
+
+    @Test
+    fun enterOnPlainTextIsLeftAlone() {
+        assertEquals("plain\n", type(at("plain"), "\n").text)
+    }
+
+    @Test
+    fun typingAnOpenerClosesItAndTheCloserIsSteppedOver() {
+        val open = type(at("see "), "(")
+        assertEquals("see ()", open.text)
+        assertEquals(TextRange(5), open.selection)
+        val closed = type(open, ")")
+        assertEquals("see ()", closed.text)
+        assertEquals(TextRange(6), closed.selection)
+    }
+
+    @Test
+    fun typingOverASelectionWrapsIt() {
+        val old = TextFieldValue("a word here", TextRange(2, 6))
+        val wrapped = type(old, "`")
+        assertEquals("a `word` here", wrapped.text)
+    }
+
+    @Test
+    fun backspaceInAnEmptyPairTakesBothOut() {
+        val pair = at("x()", 2)
+        val next = markdownChange(pair, at("x)", 1))
+        assertEquals("x", next.text)
+    }
+
+    @Test
+    fun anOrdinaryLetterIsLeftAlone() {
+        assertEquals("abc", type(at("ab"), "c").text)
+    }
+
+    @Test
+    fun theBarsOpsWrapToggleAndIndent() {
+        assertEquals("a **word** b", TextFieldValue("a word b", TextRange(2, 6)).markdown(Markdown.BOLD)!!.text)
+        assertEquals("- [ ] item", at("item").markdown(Markdown.CHECKBOX)!!.text)
+        assertEquals("- [x] item", at("- [ ] item").markdown(Markdown.CHECKBOX)!!.text)
+        assertEquals("- item", at("item").markdown(Markdown.BULLET)!!.text)
+        assertEquals("  - item", at("- item").markdown(Markdown.INDENT)!!.text)
+        assertNull(at("plain").markdown(Markdown.INDENT))
+    }
+
+    @Test
+    fun theListPreviewDropsTheMarkersAndKeepsTheStyles() {
+        val styles = MdStyles(
+            mark = SpanStyle(), heading = SpanStyle(fontWeight = FontWeight.SemiBold), bold = SpanStyle(fontWeight = FontWeight.Bold),
+            italic = SpanStyle(), code = SpanStyle(), link = SpanStyle(), quote = SpanStyle(), boxOpen = SpanStyle(),
+            boxDone = SpanStyle(color = Color.Green), done = SpanStyle(),
+        )
+        val p = preview("# Dashboard v1\n\nTop **status** and `focus` here\nthird line", styles)!!
+        assertEquals("Dashboard v1\nTop status and focus here", p.text)
+        assertEquals(FontWeight.SemiBold, p.spanStyles.first { it.start == 0 }.item.fontWeight)
+        assertEquals(FontWeight.Bold, p.spanStyles.first { it.item.fontWeight == FontWeight.Bold }.item.fontWeight)
+        assertEquals("☑ wire it", preview("- [x] wire it", styles)!!.text.replace("• ", ""))
+        assertNull(preview("", styles))
+    }
+
+    @Test
+    fun theEditorHighlightKeepsTheTextAndDimsTheMarkers() {
+        val dim = SpanStyle(color = Color.Gray)
+        val styles = MdStyles(
+            mark = dim, heading = SpanStyle(), bold = SpanStyle(fontWeight = FontWeight.Bold), italic = SpanStyle(), code = SpanStyle(),
+            link = SpanStyle(), quote = SpanStyle(), boxOpen = SpanStyle(), boxDone = SpanStyle(), done = SpanStyle(),
+        )
+        val text = "a **b** 😀 `c`"
+        val h = highlight(text, styles)
+        assertEquals(text, h.text)
+        val marks = h.spanStyles.filter { it.item == dim }.map { it.start to it.end }
+        assertEquals(listOf(2 to 4, 5 to 7, 11 to 12, 13 to 14), marks.sortedBy { it.first })
+    }
+}

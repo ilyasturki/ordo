@@ -9,7 +9,6 @@ data class ImageRef(val name: String, val target: String) {
 
 object Description {
     private val ref = Regex("""!\[([^\[\]\n]*)]\(([^()\n]+)\)""")
-    private val space = Regex("\\s+")
 
     private fun isImage(target: String): Boolean {
         val t = target.trim()
@@ -35,14 +34,9 @@ object Description {
         }
     }
 
-    fun preview(description: String): String {
-        val stripped = ref.replace(description) { m -> if (isImage(m.groupValues[2])) " " else m.value }
-        return stripped.lineSequence()
-            .map { it.split(space).filter(String::isNotEmpty).joinToString(" ") }
-            .filter(String::isNotEmpty)
-            .take(2)
-            .joinToString("\n")
-    }
+    // Each stored image reference taken out: the list shows those as a count.
+    fun withoutImages(description: String): String =
+        if (!description.contains("![")) description else ref.replace(description) { m -> if (isImage(m.groupValues[2])) "" else m.value }
 
     private fun imageOnly(line: String): Boolean {
         val m = ref.findAll(line).toList()

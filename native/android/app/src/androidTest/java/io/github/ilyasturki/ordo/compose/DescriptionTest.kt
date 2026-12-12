@@ -94,7 +94,7 @@ class DescriptionTest : AppFixture() {
     // The cursor's line between the top bar and the keyboard's top.
     private fun cursorOnScreen(): Boolean = linesAboveKeyboard() != null
 
-    // How many lines lie between the cursor's line and the keyboard's top, the line on screen; null off it.
+    // How many lines lie between the cursor's line and the top of the keyboard's formatting bar, the line on screen; null off it.
     private fun linesAboveKeyboard(): Float? = runCatching {
         val node = compose.onNode(field).fetchSemanticsNode()
         val layouts = mutableListOf<TextLayoutResult>()
@@ -110,7 +110,9 @@ class DescriptionTest : AppFixture() {
             val ime = ViewCompat.getRootWindowInsets(view)?.getInsets(WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
             bottom = view.height - ime
         }
-        if (y - cursor.height >= bar - 1 && y <= bottom) (bottom - y) / cursor.height else null
+        val formatBar = compose.onAllNodes(hasContentDescription("Bold")).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.top
+        val floor = formatBar?.let { minOf(bottom.toFloat(), it) } ?: bottom.toFloat()
+        if (y - cursor.height >= bar - 1 && y <= floor) (floor - y) / cursor.height else null
     }.getOrNull()
 
     private fun lineEnd(line: Int) = "$long\n".indexOf("TEST line $line\n") + "TEST line $line".length

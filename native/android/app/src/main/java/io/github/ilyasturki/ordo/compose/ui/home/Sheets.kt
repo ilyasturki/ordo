@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -72,11 +73,15 @@ import io.github.ilyasturki.ordo.compose.model.Task
 import io.github.ilyasturki.ordo.compose.sync.Entry
 import io.github.ilyasturki.ordo.compose.sync.SyncState
 import io.github.ilyasturki.ordo.compose.sync.Trouble
+import io.github.ilyasturki.ordo.compose.ui.FormatBar
 import io.github.ilyasturki.ordo.compose.ui.Icons
 import io.github.ilyasturki.ordo.compose.ui.LocalAppScope
 import io.github.ilyasturki.ordo.compose.ui.LocalEngine
+import io.github.ilyasturki.ordo.compose.ui.markdownChange
+import io.github.ilyasturki.ordo.compose.ui.markdownKeys
 import io.github.ilyasturki.ordo.compose.ui.marks
 import io.github.ilyasturki.ordo.compose.ui.rememberFeedback
+import io.github.ilyasturki.ordo.compose.ui.rememberMarkdownTransformation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -231,6 +236,9 @@ fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> 
     val categories = entry.project.categories
     var title by rememberSaveable { mutableStateOf("") }
     var details by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailsSelection by rememberSaveable { mutableStateOf(0 to 0) }
+    var detailsFocused by remember { mutableStateOf(false) }
+    val markdown = rememberMarkdownTransformation()
     var cat by rememberSaveable { mutableStateOf(initialCat) }
     var priority by rememberSaveable { mutableStateOf("") }
     var tag by rememberSaveable { mutableStateOf("") }
@@ -307,16 +315,23 @@ fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> 
                 )
             }
             details?.let { d ->
+                val value = TextFieldValue(d, TextRange(detailsSelection.first.coerceAtMost(d.length), detailsSelection.second.coerceAtMost(d.length)))
+                val set = { next: TextFieldValue ->
+                    details = next.text
+                    detailsSelection = next.selection.start to next.selection.end
+                }
                 TextField(
-                    d,
-                    { details = it },
-                    modifier = Modifier.fillMaxWidth(),
+                    value,
+                    { set(markdownChange(value, it)) },
+                    modifier = Modifier.fillMaxWidth().markdownKeys({ value }, set).onFocusChanged { detailsFocused = it.isFocused },
                     placeholder = { Text("Add a description") },
                     textStyle = MaterialTheme.typography.bodyMedium,
                     colors = plainFieldColors(),
                     maxLines = 5,
+                    visualTransformation = markdown,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
+                if (detailsFocused) FormatBar(value, set)
             }
             AddBar(
                 categories, cat, details != null, priority, tag,

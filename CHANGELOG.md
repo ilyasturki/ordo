@@ -15,6 +15,9 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the TUI project picker, `p` pins the project under the cursor to the top, or unpins it, and pinned projects are marked
 - `ordo project pin <project>` and `ordo project unpin <project>` pin a project so it lists first, and `ordo project list` marks the pinned ones (`pinned` in `-j`). The phone, the web and the TUI picker follow
 - In the TUI, `B` shows the project as a board: one column per category in bands, `←`/`→` between columns, `shift+→`/`shift+←` carrying the row to the next or previous column, and every other key working on the cursor row. A narrow terminal shows fewer columns, then the list, and says so
+- In the app, a description is markdown: headings, bold, italic, code, links, quotes and lists are coloured as you type, with the markers dimmed
+- In the app, Enter in a list goes on with the next item or box and ends the list on an empty one, `(`, `[`, `*` and a backtick close themselves, and a bar above the keyboard wraps the selection in bold, italic, code or a link, toggles a checkbox or a bullet, and indents or outdents. A hardware keyboard has Ctrl+B, I, E and K, and Tab and Shift+Tab
+- In the app, a task's row in the list shows the start of its description rendered, without `**`, `#` or backticks, and a `1/3` chip counts its checkboxes done
 
 ### Changed
 

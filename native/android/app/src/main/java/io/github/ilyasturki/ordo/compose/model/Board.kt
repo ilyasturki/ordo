@@ -9,7 +9,6 @@ data class Row(
     val childTotal: Int = 0,
     val parent: Boolean = false,
     val images: Int = 0,
-    val preview: String = "",
     val muted: Boolean = false,
     val folded: Boolean = false,
     val rails: List<Boolean> = emptyList(),
@@ -192,7 +191,6 @@ object Board {
     private fun row(task: Task, cat: Category, filter: Filter, held: Set<String>, hidden: Boolean) = Row(
         task = task,
         images = Description.images(task.description),
-        preview = Description.preview(task.description),
         muted = !task.line && (hidden || (task.id in held && !filter.taskVisible(task, cat))),
     )
 

@@ -1,0 +1,95 @@
+package io.github.ilyasturki.ordo.compose
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.ilyasturki.ordo.compose.model.Ops
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+// Descriptions are markdown: the editor goes on with a list and has a bar of its own, and the list shows the text rendered.
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class MarkdownTest : AppFixture() {
+    private val focused = hasSetTextAction() and isFocused()
+
+    private fun waitFor(matcher: SemanticsMatcher) = compose.waitUntil(30_000) {
+        runCatching { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+    }
+
+    private fun startTyping(text: String) {
+        scrollTo("Tap a row to focus it")
+        compose.onNodeWithText("Tap a row to focus it").performClick()
+        waitFor(hasContentDescription("More"))
+        compose.onNodeWithText("Add a description").performClick()
+        waitFor(focused)
+        compose.onNode(focused).performTextReplacement(text)
+    }
+
+    @Test
+    fun enterGoesOnWithTheList() {
+        startTyping("- one")
+        compose.onNode(focused).performTextInput("\n")
+        compose.onNode(focused).assertTextEquals("- one\n- ")
+        compose.onNode(focused).performTextInput("two")
+        compose.onNode(focused).performTextInput("\n")
+        compose.onNode(focused).assertTextEquals("- one\n- two\n- ")
+        compose.onNode(focused).performTextInput("\n")
+        compose.onNode(focused).assertTextEquals("- one\n- two\n")
+    }
+
+    @Test
+    fun theBarTogglesABoxAndWrapsTheWord() {
+        startTyping("item")
+        compose.onNodeWithContentDescription("Checkbox").performClick()
+        compose.onNode(focused).assertTextEquals("- [ ] item")
+        compose.onNodeWithContentDescription("Checkbox").performClick()
+        compose.onNode(focused).assertTextEquals("- [x] item")
+        compose.onNodeWithContentDescription("Bold").performClick()
+        compose.onNode(focused).assertTextEquals("- [x] **item**")
+    }
+
+    @Test
+    fun anOpenerClosesItself() {
+        startTyping("see ")
+        compose.onNode(focused).performTextInput("(")
+        compose.onNode(focused).assertTextEquals("see ()")
+    }
+
+    @Test
+    fun theAddSheetGoesOnWithTheListAndHasTheBar() {
+        compose.waitUntilAtLeastOneExists(hasContentDescription("Add a task"), 20_000)
+        compose.onNodeWithContentDescription("Add a task").performClick()
+        compose.onNodeWithContentDescription("Description").performClick()
+        compose.onNodeWithText("Add a description").performClick()
+        waitFor(focused and hasText("Add a description"))
+        compose.onNode(focused).performTextInput("- TEST one")
+        compose.onNode(focused).performTextInput("\n")
+        compose.onNode(focused).assertTextEquals("- TEST one\n- ")
+        compose.onNodeWithContentDescription("Checkbox").performClick()
+        compose.onNode(focused).assertTextEquals("- TEST one\n- [ ] ")
+    }
+
+    @Test
+    fun theListShowsTheDescriptionRendered() {
+        val id = task("Tap a row to focus it")!!.id
+        runBlocking { engine.edit(PID, Ops.description(id, "# Dashboard\nWith **bold** and `code`\n- [x] a\n- [ ] b", ""), quiet = true) }
+        scrollTo("Tap a row to focus it")
+        waitFor(hasText("Dashboard\nWith bold and code"))
+        assertTrue(compose.onAllNodes(hasText("**", substring = true)).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodes(hasText("# ", substring = true)).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("1/2", useUnmergedTree = true).assertExists()
+    }
+}

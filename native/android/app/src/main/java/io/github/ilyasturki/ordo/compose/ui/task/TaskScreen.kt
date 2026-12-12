@@ -110,6 +110,7 @@ import io.github.ilyasturki.ordo.compose.model.Priority
 import io.github.ilyasturki.ordo.compose.model.Status
 import io.github.ilyasturki.ordo.compose.model.Tags
 import io.github.ilyasturki.ordo.compose.model.Task
+import io.github.ilyasturki.ordo.compose.ui.FormatBar
 import io.github.ilyasturki.ordo.compose.ui.Icons
 import io.github.ilyasturki.ordo.compose.ui.LocalAppScope
 import io.github.ilyasturki.ordo.compose.ui.LocalEngine
@@ -124,7 +125,12 @@ import io.github.ilyasturki.ordo.compose.ui.home.PriorityChip
 import io.github.ilyasturki.ordo.compose.ui.home.StatusIcon
 import io.github.ilyasturki.ordo.compose.ui.home.TagDot
 import io.github.ilyasturki.ordo.compose.ui.home.plainFieldColors
+import io.github.ilyasturki.ordo.compose.ui.highlight
+import io.github.ilyasturki.ordo.compose.ui.markdownChange
+import io.github.ilyasturki.ordo.compose.ui.markdownKeys
+import io.github.ilyasturki.ordo.compose.ui.rememberEditorStyles
 import io.github.ilyasturki.ordo.compose.ui.rememberFeedback
+import io.github.ilyasturki.ordo.compose.ui.rememberMarkdownTransformation
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -480,9 +486,11 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
         val measurer = rememberTextMeasurer()
         val bodyStyle = MaterialTheme.typography.bodyLarge
         var fieldWidth by remember { mutableIntStateOf(0) }
-        val layout = remember(details.text, fieldWidth, bodyStyle) {
+        val markdownStyles = rememberEditorStyles()
+        val markdown = rememberMarkdownTransformation()
+        val layout = remember(details.text, fieldWidth, bodyStyle, markdownStyles) {
             val width = fieldWidth - 2 * padTop.toInt()
-            if (width <= 0) null else measurer.measure(details.text, bodyStyle, constraints = Constraints(maxWidth = width))
+            if (width <= 0) null else measurer.measure(highlight(details.text, markdownStyles), bodyStyle, constraints = Constraints(maxWidth = width))
         }
         val laidOut by rememberUpdatedState(layout)
         // Where the user reads away from the cursor: the description's line at the screen's top, by its offset, and how far into it; -1 off the description.
@@ -548,12 +556,11 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
             anchor.settle(l, scroll)
         }
         val viewport = remember { intArrayOf(0) }
+        Column(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
         Column(
             Modifier
-                .fillMaxSize()
-                .padding(pad)
-                .consumeWindowInsets(pad)
-                .imePadding()
+                .weight(1f)
+                .fillMaxWidth()
                 .layout { m, c ->
                     viewport[0] = c.maxHeight
                     val p = m.measure(c)
@@ -596,11 +603,13 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                 TextField(
                     details,
                     {
-                        if (it.text != details.text || it.selection != details.selection) followCursor = true
-                        details = it
+                        val next = markdownChange(details, it)
+                        if (next.text != details.text || next.selection != details.selection) followCursor = true
+                        details = next
                     },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .markdownKeys({ details }, { details = it })
                         .bringIntoViewRequester(cursor)
                         .then(IgnoreOwnScrollElement)
                         .focusRequester(detailsFocus)
@@ -624,6 +633,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                     interactionSource = detailsTaps,
                     textStyle = bodyStyle,
                     colors = plainFieldColors(),
+                    visualTransformation = markdown,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 val refs = Description.refs(task.description)
@@ -636,6 +646,8 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                 Subtasks(pid, cat.id, task, under, open)
             }
             Spacer(Modifier.height(120.dp))
+        }
+        if (editingDetails && !task.separator) FormatBar(details, { details = it })
         }
     }
 }
