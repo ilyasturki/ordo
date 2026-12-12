@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/ilyasturki/ordo/internal/fsutil"
@@ -113,6 +114,8 @@ type StateManager struct {
 	inflight stateQueue
 	busy     bool
 	idle     *sync.Cond
+
+	viewWrites int
 }
 
 var _ StateRepository = (*StateManager)(nil)
@@ -120,6 +123,10 @@ var _ StateRepository = (*StateManager)(nil)
 type stateQueue struct {
 	views map[string]ViewChange
 	state []func(*State) bool
+}
+
+func (q stateQueue) clone() stateQueue {
+	return stateQueue{views: maps.Clone(q.views), state: slices.Clone(q.state)}
 }
 
 func (q stateQueue) empty() bool { return len(q.views) == 0 && len(q.state) == 0 }
@@ -333,18 +340,23 @@ func (m *StateManager) remember(s State) {
 	m.mu.Unlock()
 }
 
+// fresh snapshots the queues before it reads the file: a write that lands after the
+// snapshot is in it, and one that landed before is in the file.
 func (m *StateManager) fresh() State {
-	st, err := m.read()
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	inflight, pending := m.inflight, m.pending.clone()
+	m.mu.Unlock()
+	st, err := m.read()
 	if err != nil {
+		m.mu.Lock()
 		st = m.state
+		m.mu.Unlock()
 		st.LastOpened, st.Cursors = maps.Clone(st.LastOpened), maps.Clone(st.Cursors)
 	}
-	for _, edit := range m.inflight.state {
+	for _, edit := range inflight.state {
 		edit(&st)
 	}
-	for _, edit := range m.pending.state {
+	for _, edit := range pending.state {
 		edit(&st)
 	}
 	return st
@@ -462,10 +474,11 @@ func (m *StateManager) SetFoldedCategories(projectID string, categoryIDs []strin
 }
 
 func (m *StateManager) view(projectID string) View {
-	view, _ := m.views.View(projectID)
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, q := range []stateQueue{m.inflight, m.pending} {
+	inflight, pending := m.inflight, m.pending.clone()
+	m.mu.Unlock()
+	view, _ := m.views.View(projectID)
+	for _, q := range []stateQueue{inflight, pending} {
 		change, ok := q.views[projectID]
 		if !ok {
 			continue
@@ -501,6 +514,7 @@ func (m *StateManager) writeViewNow(projectID string, change ViewChange) error {
 		return nil
 	}
 	m.mu.Lock()
+	m.viewWrites++
 	if m.viewWatch != nil && m.watchedView == projectID && m.viewWatch.Changed() {
 		m.viewOutside = true
 	}
@@ -510,6 +524,7 @@ func (m *StateManager) writeViewNow(projectID string, change ViewChange) error {
 	if m.viewWatch != nil && m.watchedView == projectID {
 		m.viewWatch.Changed()
 	}
+	m.viewWrites--
 	m.mu.Unlock()
 	return err
 }
@@ -522,6 +537,9 @@ func (m *StateManager) ViewChanged(projectID string) bool {
 	if m.viewWatch == nil || m.watchedView != projectID {
 		m.watchedView, m.viewOutside = projectID, false
 		m.viewWatch = NewFileWatch(m.views.viewPath(projectID))
+		return false
+	}
+	if m.viewWrites > 0 {
 		return false
 	}
 	changed := m.viewWatch.Changed() || m.viewOutside

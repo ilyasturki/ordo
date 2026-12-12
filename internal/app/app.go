@@ -1114,6 +1114,9 @@ func Run(dataDir, projectSelector, taskSelector string, cfgManager config.Reader
 	}
 	program := tea.NewProgram(m, runOptions...)
 	running.Store(program)
+	if early.Load() {
+		return nil
+	}
 	_, err = program.Run()
 	return err
 }

@@ -159,6 +159,7 @@ func perfTyped(s string) []string {
 }
 
 func TestPerfKeysThresholds(t *testing.T) {
+	skipTimingUnderRace(t)
 	dataDir := perfDataDir(t)
 	p := importPerfProject(t, dataDir, sonarSized("perfboard"))
 	r := startPerf(t, dataDir, p.ID, t.TempDir())
@@ -188,6 +189,7 @@ func TestPerfKeysThresholds(t *testing.T) {
 }
 
 func TestPerfSlowFsyncKeepsKeysUnderAFrame(t *testing.T) {
+	skipTimingUnderRace(t)
 	dataDir := perfDataDir(t)
 	p := importPerfProject(t, dataDir, sonarSized("perfboard"))
 	r := startPerf(t, dataDir, p.ID, t.TempDir())
@@ -207,6 +209,7 @@ func TestPerfSlowFsyncKeepsKeysUnderAFrame(t *testing.T) {
 }
 
 func TestPerfCursorFlushNeverBlocksUpdate(t *testing.T) {
+	skipTimingUnderRace(t)
 	dataDir := perfDataDir(t)
 	p := importPerfProject(t, dataDir, sonarSized("perfboard"))
 	r := startPerf(t, dataDir, p.ID, t.TempDir())
@@ -221,6 +224,7 @@ func TestPerfCursorFlushNeverBlocksUpdate(t *testing.T) {
 }
 
 func TestPerfTwoSessionsOneDataDir(t *testing.T) {
+	skipTimingUnderRace(t)
 	dataDir := perfDataDir(t)
 	a := importPerfProject(t, dataDir, sonarNamed("boarda", "Board A"))
 	b := importPerfProject(t, dataDir, sonarNamed("boardb", "Board B"))
@@ -250,6 +254,7 @@ func TestPerfTwoSessionsOneDataDir(t *testing.T) {
 }
 
 func TestPerfStartupWithFiftyProjects(t *testing.T) {
+	skipTimingUnderRace(t)
 	dataDir := perfDataDir(t)
 	var last domain.Project
 	for i := range 50 {
@@ -272,6 +277,7 @@ func TestPerfStartupWithFiftyProjects(t *testing.T) {
 }
 
 func TestPerfIdleTick(t *testing.T) {
+	skipTimingUnderRace(t)
 	dataDir := perfDataDir(t)
 	p := importPerfProject(t, dataDir, sonarSized("perfboard"))
 	r := startPerf(t, dataDir, p.ID, t.TempDir())
@@ -302,6 +308,7 @@ func TestPerfReport(t *testing.T) {
 }
 
 func TestPerfSwitchProjectAfterSavesLandUnderSlowFsync(t *testing.T) {
+	skipTimingUnderRace(t)
 	dataDir := perfDataDir(t)
 	a := importPerfProject(t, dataDir, sonarNamed("boarda", "Board A"))
 	importPerfProject(t, dataDir, sonarNamed("boardb", "Board B"))
@@ -339,6 +346,7 @@ func TestPerfLeavingWaitsForTheOpenProjectsSave(t *testing.T) {
 }
 
 func TestPerfOutsideChangeUnderSlowFsync(t *testing.T) {
+	skipTimingUnderRace(t)
 	dataDir := perfDataDir(t)
 	p := importPerfProject(t, dataDir, sonarSized("perfboard"))
 	r := startPerf(t, dataDir, p.ID, t.TempDir())
@@ -358,4 +366,11 @@ func TestPerfOutsideChangeUnderSlowFsync(t *testing.T) {
 		assert.Less(t, r.worst, frameBudget, "round %d: slowest Update was on %q", i, r.worstKey)
 	}
 	assert.Contains(t, r.m.project.Categories[5].Tasks[1].Title, "Retitled from outside")
+}
+
+func skipTimingUnderRace(t *testing.T) {
+	t.Helper()
+	if raceEnabled {
+		t.Skip("the race detector slows every Update past the frame budgets")
+	}
 }
