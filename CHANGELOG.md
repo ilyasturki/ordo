@@ -37,6 +37,9 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Changed
 
 - In the TUI, renaming a category to a number another one holds (`Sprint 3`, `v2`, `0.16.1 - polish`) first offers to shift the others up or down, as in `4 → 5, 3 → 4, then 1 → 3` (`U`, `D`), applied as one undo, then the next free number up and down (`u`, `d`). It no longer offers the name the category already has, or a 0
+### Fixed
+
+- In the TUI, folding, filtering, nesting, searching and moving the cursor no longer wait for the disk: the writes of the fold, the filter, the cursor and the open time happen in the background, in order, and a quit by `q`, Ctrl+C, a closed terminal or a stop signal lands them first. On a slow disk, such as a Windows-hosted one under WSL, each of these keys used to take a tenth of a second or more
 
 ## [0.16.2] - 2026-12-10
 

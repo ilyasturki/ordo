@@ -33,3 +33,26 @@ A script is a txtar file: a comment saying what it checks, then sections. It run
 ## Markdown
 
 A change to `internal/markdown` (the tokenizer, `Render` or an edit helper) adds a case to `testdata/markdown/tokenize.json` or `edit.json`, inputs only, then `go test ./internal/markdown -update` fills the expected output; read the diff. The Go tests, `MarkdownTest.kt` and `markdown.test.ts` check the same files through each binding. See `docs/markdown.md`.
+
+## Performance
+
+The TUI must never wait on the disk: a key's `Update` stays under one frame (16 ms), whatever an fsync costs. `internal/app/perf_test.go` drives the real model (`newSession`) on a board the size of the sonar project, 15 categories and 420 nested rows with descriptions, and `fsutil.SetSyncDelay` makes every fsync wait, standing in for a slow disk (WSL, a network mount).
+
+| Test | What it holds |
+|---|---|
+| `TestPerfKeysThresholds` | on a fast disk, navigation `Update` under 5 ms, `View` under 20 ms, every other action (fold, nest, undo, search, filter, status) under 100 ms. These catch a 10x regression, not a 20% one, so they hold on a loaded CI machine |
+| `TestPerfSlowFsyncKeepsKeysUnderAFrame` | with a 50 ms fsync, no key's `Update` takes 16 ms, over every action twice and 100 `j`/`k` pairs |
+| `TestPerfCursorFlushNeverBlocksUpdate` | the 500 ms cursor flush runs while keys arrive and none stalls |
+| `TestPerfTwoSessionsOneDataDir` | two sessions on one data dir, moving and polling the disk, each stays under a frame and both cursors survive |
+| `TestPerfSwitchProjectUnderSlowFsync`, `TestPerfLeavingWaitsForTheOpenProjectsSave` | switching project with a save in flight stays under a frame |
+| `TestPerfOutsideChangeUnderSlowFsync` | an outside change picked up by the disk tick stays under a frame |
+| `TestPerfStartupWithFiftyProjects`, `TestPerfIdleTick` | start-up and the picker with 50 projects, and the cost of a tick when nothing changed |
+
+`ORDO_PERF_REPORT=1 go test ./internal/app -run TestPerfReport -v` prints each action's slowest `Update` with no delay and with 50 ms; run it before and after a change that touches a write path.
+
+The drain is tested apart: `internal/data/state_writer_test.go` holds the queue's order, coalescing and `Close`, and `internal/app/drain_test.go` checks that `q` and Ctrl+C land a queued fold, filter and cursor, and that a real `ordo` process (`TestRunHelper`, re-run by the test) lands them on SIGTERM, SIGINT, SIGHUP and two signals in a row, with fsyncs of 400 ms. These do not run under `-race`: its overhead makes the frame budgets flaky.
+
+```
+go test ./internal/app -run 'TestPerf|TestQuitLands|TestSignalsLand'
+go test ./internal/data -run 'TestQueued|TestClose'
+```
