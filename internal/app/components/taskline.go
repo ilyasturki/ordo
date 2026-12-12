@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
@@ -210,50 +211,24 @@ const DescriptionPreviewLines = 3
 // descriptionLine is one display row. An image's chip takes a row of its own,
 // cut to fit, so whether its file is there never changes a height.
 type descriptionLine struct {
-	text string
-	ref  *attachments.Ref
+	text  string
+	flags []mdFlag
+	ref   *attachments.Ref
 }
 
-// wrapDescriptionLines returns the description body as the plain wrapped lines
-// it renders as with `available` content columns (<= 0 disables wrapping, so
-// each \n-separated paragraph stays one line).
+// wrapDescriptionLines returns the description as the rows it renders as with
+// `available` content columns (<= 0 disables wrapping): markers dropped, blank
+// lines skipped, each image a chip row of its own.
 func wrapDescriptionLines(description string, available int) []descriptionLine {
-	if description == "" {
-		return nil
-	}
 	var lines []descriptionLine
-	for _, paragraph := range strings.Split(description, "\n") {
-		pieces := attachments.Split(paragraph)
-		for i, p := range pieces {
-			if p.Ref != nil {
-				lines = append(lines, descriptionLine{text: p.Ref.Label(), ref: p.Ref})
+	for _, l := range renderedLines(description) {
+		for _, p := range l.pieces() {
+			if p.ref != nil {
+				lines = append(lines, descriptionLine{text: p.ref.Label(), ref: p.ref})
 				continue
 			}
-			text := p.Text
-			if len(pieces) > 1 {
-				if i > 0 {
-					text = strings.TrimLeft(text, " \t")
-				}
-				if i < len(pieces)-1 {
-					text = strings.TrimRight(text, " \t")
-				}
-				if text == "" {
-					continue
-				}
-			}
-			lines = append(lines, wrapParagraph(text, available)...)
+			lines = append(lines, wrapPiece(p, available)...)
 		}
-	}
-	return lines
-}
-
-func wrapParagraph(text string, available int) []descriptionLine {
-	if text == "" || available <= 0 {
-		return []descriptionLine{{text: text}}
-	}
-	var lines []descriptionLine
-	for _, l := range strings.Split(ansi.Wrap(text, available, ""), "\n") {
-		lines = append(lines, descriptionLine{text: l})
 	}
 	return lines
 }
@@ -292,9 +267,8 @@ func DescriptionHeight(description string, width, indent, maxRows int) int {
 
 // RenderDescription renders a task description as a standalone, focusable block
 // with a blockquote-style left bar. The bar sits at `indent` columns (aligned
-// with the title on the task row) and text follows after it. The text mirrors
-// the title's color treatment (priority color, faint when completed/cancelled)
-// with italic on top so descriptions still read as a distinct element.
+// with the title on the task row) and text follows after it, its markdown drawn
+// without the markers; faint when the task is completed or cancelled.
 func (r *TaskLineRenderer) RenderDescription(task domain.Task, indent int, selected bool) string {
 	description := task.Description
 	if description == "" {
@@ -306,9 +280,12 @@ func (r *TaskLineRenderer) RenderDescription(task domain.Task, indent int, selec
 	}
 	available := descriptionAvailable(r.width, indent)
 
-	textStyle := ui.TaskTitleStyle(task.Priority, task.Status, r.priorityColor).Italic(true)
+	textStyle := lipgloss.NewStyle()
+	if task.Status == domain.StatusCompleted || task.Status == domain.StatusCancelled {
+		textStyle = textStyle.Faint(true)
+	}
 	barStyle := ui.DescriptionBarStyle
-	tailStyle := ui.MutedStyle.Italic(true)
+	tailStyle := ui.MutedStyle
 	chipStyle := ui.MutedStyle
 	if r.cut {
 		textStyle = ui.ApplyCut(textStyle)
@@ -331,10 +308,7 @@ func (r *TaskLineRenderer) RenderDescription(task domain.Task, indent int, selec
 		}
 	}
 	if start > 0 {
-		if available > 0 {
-			shown[0].text = ansi.Truncate(shown[0].text, available-1, "")
-		}
-		shown[0].text = ui.Ellipsis + shown[0].text
+		shown[0] = withEllipsis(shown[0], available)
 	}
 	out := make([]string, 0, len(shown)+1)
 	for _, l := range shown {
@@ -342,7 +316,7 @@ func (r *TaskLineRenderer) RenderDescription(task domain.Task, indent int, selec
 		if l.ref != nil {
 			style = chipStyle
 		}
-		out = append(out, r.styleDescriptionLine(indentStr, l.text, style, barStyle, selected, shouldPad))
+		out = append(out, r.styleDescriptionLine(indentStr, l, style, barStyle, selected, shouldPad))
 	}
 	if len(shown) < len(lines) {
 		tail := fmt.Sprintf("… +%d more lines", len(lines)-end)
@@ -352,7 +326,7 @@ func (r *TaskLineRenderer) RenderDescription(task domain.Task, indent int, selec
 		if r.isCursor {
 			tail += " · gi full view"
 		}
-		out = append(out, r.styleDescriptionLine(indentStr, fitWidth(tail, available), tailStyle, barStyle, selected, shouldPad))
+		out = append(out, r.styleDescriptionLine(indentStr, descriptionLine{text: fitWidth(tail, available)}, tailStyle, barStyle, selected, shouldPad))
 	}
 	return strings.Join(out, "\n")
 }
@@ -395,19 +369,19 @@ func fitWidth(s string, width int) string {
 	return ansi.Truncate(s, width, "")
 }
 
-func (r *TaskLineRenderer) styleDescriptionLine(indentStr, text string, textStyle, barStyle lipgloss.Style, selected, shouldPad bool) string {
+func (r *TaskLineRenderer) styleDescriptionLine(indentStr string, line descriptionLine, textStyle, barStyle lipgloss.Style, selected, shouldPad bool) string {
 	if selected {
 		sel := r.selectedStyle()
 		prefix := indentStr + descriptionBar
 		// Render the bar and text separately so a search match keeps its own
 		// styling inside the selection band; pad with the band style to width.
-		rendered := sel.Render(prefix) + r.highlightLine(text, sel)
+		rendered := sel.Render(prefix) + r.highlightLine(line.text, sel)
 		if shouldPad {
 			rendered = ui.PadToStyle(rendered, r.width, sel)
 		}
 		return rendered
 	}
-	return indentStr + barStyle.Render(descriptionBar) + r.highlightLine(text, textStyle)
+	return indentStr + barStyle.Render(descriptionBar) + r.renderMd(line.text, line.flags, textStyle)
 }
 
 func (r *TaskLineRenderer) renderUnselected(task domain.Task, prefix, priorityIcon string) string {
@@ -503,7 +477,10 @@ func (r *TaskLineRenderer) titleWidth(task domain.Task) int {
 		lead += icon + " "
 	}
 	_, cutText := r.formatCutBadge(false)
-	badges := cutText + r.progressBadgeText() + imageBadgeText(task) + r.filteredOutBadgeText() + r.descriptionBadgeText(task.Description)
+	badges := cutText + r.progressBadgeText() + r.imageBadgeText(task) + r.filteredOutBadgeText() + r.descriptionBadgeText(task.Description)
+	if chip := r.descriptionChipText(task.Title, task.Description); chip != "" {
+		badges += " " + chip
+	}
 	return safeWidth(r.width, ansi.StringWidth(lead+badges))
 }
 
@@ -533,7 +510,7 @@ func (r *TaskLineRenderer) wrapContentWithSuffix(task domain.Task, prefixPart, l
 		}
 		if i == last {
 			rendered += suffix
-			rendered += r.descriptionPreview(task.Description, rendered, selected)
+			rendered += r.descriptionPreview(task.Description, rendered, r.descriptionChipText(task.Title, task.Description), selected)
 		}
 		result[i] = rendered
 	}
@@ -638,29 +615,81 @@ func (r *TaskLineRenderer) formatDescriptionBadge(description string, selected b
 	return " " + r.muteFilteredOut(r.maybeCut(ui.DescriptionMarkStyle)).Render(descriptionMark)
 }
 
-func (r *TaskLineRenderer) descriptionPreview(description, rendered string, selected bool) string {
-	left := r.width - ansi.StringWidth(rendered)
-	if r.descriptionBadgeText(description) == "" || left < descriptionPreviewMin {
-		return ""
+// descriptionPreview is the first line of the description behind the title's last row, then chip flush right.
+func (r *TaskLineRenderer) descriptionPreview(description, rendered, chip string, selected bool) string {
+	chipWidth := ansi.StringWidth(chip)
+	reserved := 0
+	if chipWidth > 0 {
+		reserved = chipWidth + 1
 	}
-	text := ansi.Truncate(firstDescriptionLine(description), left-1, ui.Ellipsis)
-	if selected {
-		return r.selectedStyle().Render(" ") + r.highlightLine(text, r.selectedStyle())
-	}
-	return " " + r.highlightLine(text, r.maybeCut(ui.MutedStyle))
-}
-
-func firstDescriptionLine(description string) string {
-	for _, line := range strings.Split(attachments.Display(description), "\n") {
-		if line = strings.Join(strings.Fields(line), " "); line != "" {
-			return line
+	left := r.width - ansi.StringWidth(rendered) - reserved
+	out := ""
+	if r.descriptionBadgeText(description) != "" && left >= descriptionPreviewMin {
+		text, flags := firstDescriptionText(description)
+		text, flags = truncateEllipsis(text, flags, left-1)
+		if selected {
+			out = r.selectedStyle().Render(" ") + r.highlightLine(text, r.selectedStyle())
+		} else {
+			out = " " + r.renderMd(text, flags, r.maybeCut(ui.MutedStyle))
 		}
 	}
-	return ""
+	if chipWidth == 0 {
+		return out
+	}
+	gap := 1
+	if r.width > 0 {
+		gap = r.width - ansi.StringWidth(rendered) - ansi.StringWidth(out) - chipWidth
+	}
+	if gap < 1 {
+		return out
+	}
+	if selected {
+		return out + r.selectedStyle().Render(strings.Repeat(" ", gap)+chip)
+	}
+	return out + strings.Repeat(" ", gap) + r.maybeCut(ui.MutedStyle).Render(chip)
+}
+
+// firstDescriptionText is the first line of text the description renders, markers gone.
+func firstDescriptionText(description string) (string, []mdFlag) {
+	for _, l := range renderedLines(description) {
+		for _, p := range l.pieces() {
+			if p.ref != nil {
+				continue
+			}
+			var rs []rune
+			var flags []mdFlag
+			for i, r := range p.runes {
+				if unicode.IsSpace(r) {
+					if len(rs) == 0 || rs[len(rs)-1] == ' ' {
+						continue
+					}
+					r = ' '
+				}
+				rs, flags = append(rs, r), append(flags, p.flags[i])
+			}
+			return strings.TrimRight(string(rs), " "), flags[:len([]rune(strings.TrimRight(string(rs), " ")))]
+		}
+	}
+	return "", nil
+}
+
+// truncateEllipsis cuts text to width cells, an … in the last one when it cut.
+func truncateEllipsis(text string, flags []mdFlag, width int) (string, []mdFlag) {
+	if width < 1 {
+		return "", nil
+	}
+	if ansi.StringWidth(text) <= width {
+		return text, flags
+	}
+	cut, cutFlags := cutRunes(text, flags, width-1)
+	return cut + ui.Ellipsis, append(append([]mdFlag{}, cutFlags...), 0)
 }
 
 func (r *TaskLineRenderer) formatImageBadge(task domain.Task, selected bool) string {
-	text := imageBadgeText(task)
+	return r.styleImageBadge(r.imageBadgeText(task), selected)
+}
+
+func (r *TaskLineRenderer) styleImageBadge(text string, selected bool) string {
 	if text == "" {
 		return ""
 	}
@@ -668,6 +697,14 @@ func (r *TaskLineRenderer) formatImageBadge(task domain.Task, selected bool) str
 		return r.selectedStyle().Render(text)
 	}
 	return r.maybeCut(ui.MutedStyle).Render(text)
+}
+
+// imageBadgeText is the badge after the title, which a collapsed description's chip takes over.
+func (r *TaskLineRenderer) imageBadgeText(task domain.Task) string {
+	if r.chipHoldsImages(task.Description) {
+		return ""
+	}
+	return imageBadgeText(task)
 }
 
 // Shown with descriptions expanded too, unlike ¶, so a task carrying a
@@ -691,8 +728,8 @@ func NoteBadgesText(note domain.Task, descriptionExpanded bool) string {
 
 // RenderNoteBadges draws a note's badges behind its last row, rendered, then its description's first line where room is left.
 func (r *TaskLineRenderer) RenderNoteBadges(note domain.Task, rendered string, selected bool) string {
-	suffix := r.formatImageBadge(note, selected) + r.formatDescriptionBadge(note.Description, selected)
-	return suffix + r.descriptionPreview(note.Description, rendered+suffix, selected)
+	suffix := r.styleImageBadge(imageBadgeText(note), selected) + r.formatDescriptionBadge(note.Description, selected)
+	return suffix + r.descriptionPreview(note.Description, rendered+suffix, "", selected)
 }
 
 func (r *TaskLineRenderer) descriptionBadgeText(description string) string {

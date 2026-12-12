@@ -106,13 +106,12 @@ func TestTaskLineRenderer_RenderDescription(t *testing.T) {
 		assert.Equal(t, "", renderer.RenderDescription(domain.Task{}, 9, false))
 	})
 
-	t.Run("preserves paragraph breaks", func(t *testing.T) {
+	t.Run("drops blank lines between paragraphs", func(t *testing.T) {
 		renderer := NewTaskLineRenderer(80, "text", "full", true)
 		result := renderer.RenderDescription(domain.Task{Description: "First paragraph\n\nSecond paragraph"}, 9, false)
 		assert.Contains(t, result, "First paragraph")
 		assert.Contains(t, result, "Second paragraph")
-		// first para + blank + second para = 3 lines
-		assert.Equal(t, 3, len(strings.Split(result, "\n")))
+		assert.Equal(t, 2, len(strings.Split(result, "\n")))
 	})
 
 	t.Run("Render no longer appends description to task line", func(t *testing.T) {
@@ -192,8 +191,12 @@ func TestTaskLineRenderer_DescriptionPreview(t *testing.T) {
 		assert.NotContains(t, got, "First")
 	})
 
-	t.Run("an image line reads as its label", func(t *testing.T) {
+	t.Run("an image only description leaves the preview to the chip", func(t *testing.T) {
+		task.Title = "Test task"
 		task.Description = "![mock](" + shotTarget + ")"
-		assert.Contains(t, line(NewTaskLineRenderer(80, "text", "full", true), false), "¶ ▣")
+		got := line(NewTaskLineRenderer(80, "text", "full", true), false)
+		assert.Contains(t, got, "Test task ¶")
+		assert.True(t, strings.HasSuffix(strings.TrimRight(got, " "), "▣ 1"), got)
+		assert.NotContains(t, got, "mock")
 	})
 }
