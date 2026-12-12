@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import Sheet from './Sheet.svelte';
 	import SheetAction from './SheetAction.svelte';
 
@@ -36,8 +36,10 @@
 
 	$effect(() => {
 		if (open) {
-			text = initial;
-			editing = !plain;
+			untrack(() => {
+				text = initial;
+				editing = !plain;
+			});
 		}
 	});
 
@@ -71,29 +73,29 @@
 		<h2 class="text-title-large truncate px-4 pt-5 pb-2">{initial}</h2>
 		<SheetAction icon="edit" label="Rename" onclick={() => (editing = true)} />
 	{:else}
-	<form
-		class="flex items-center gap-2 py-2 pr-2 pl-4"
-		onsubmit={(e) => {
-			e.preventDefault();
-			void done(false);
-		}}
-	>
-		<input
-			bind:this={input}
-			bind:value={text}
-			{placeholder}
-			aria-label={placeholder}
-			enterkeyhint="done"
-			autocapitalize="sentences"
-			class="text-title-medium min-w-0 flex-1 bg-transparent py-3 outline-none placeholder:text-on-surface-variant"
-		/>
-		<button
-			class="text-label-large h-10 cursor-pointer rounded-full px-3 text-primary outline-primary hover:bg-primary/8 focus-visible:outline-2 disabled:cursor-default disabled:text-on-surface/38 disabled:hover:bg-transparent"
-			disabled={!blankAllowed && text.trim() === ''}
+		<form
+			class="flex items-center gap-2 py-2 pr-2 pl-4"
+			onsubmit={(e) => {
+				e.preventDefault();
+				void done(false);
+			}}
 		>
-			{action}
-		</button>
-	</form>
+			<input
+				bind:this={input}
+				bind:value={text}
+				{placeholder}
+				aria-label={placeholder}
+				enterkeyhint="done"
+				autocapitalize="sentences"
+				class="text-title-medium min-w-0 flex-1 bg-transparent py-3 outline-none placeholder:text-on-surface-variant"
+			/>
+			<button
+				class="text-label-large h-10 cursor-pointer rounded-full px-3 text-primary outline-primary hover:bg-primary/8 focus-visible:outline-2 disabled:cursor-default disabled:text-on-surface/38 disabled:hover:bg-transparent"
+				disabled={!blankAllowed && text.trim() === ''}
+			>
+				{action}
+			</button>
+		</form>
 	{/if}
 	{@render extra?.()}
 </Sheet>

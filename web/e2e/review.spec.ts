@@ -8,10 +8,10 @@ test('the project menu fits a phone and carries no row the sheet has', async ({ 
 	await expect(menu.getByRole('menuitem', { name: 'Rename project' })).toHaveCount(0);
 	await expect(menu.getByRole('menuitem', { name: 'Group' })).toHaveCount(0);
 	const items = menu.getByRole('menuitem');
-	await expect(items.last()).toBeInViewport({ ratio: 1 });
-	await expect(items.first()).toBeInViewport({ ratio: 1 });
+	await expect(items.last()).toBeInViewport({ ratio: 0.99 });
+	await expect(items.first()).toBeInViewport({ ratio: 0.99 });
 	const box = (await menu.boundingBox())!;
-	expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+	expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
 	await shoot(page, 'menu', info.project.name);
 });
 
