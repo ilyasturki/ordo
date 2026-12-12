@@ -4,6 +4,8 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-12
+
 ### Added
 
 - On the web, a task's description is markdown: while you type, headings, bold, code, links and checkboxes are coloured and the markers fade, and Enter continues a list or a checkbox (and ends it on an empty item). `Tab` and `Shift+Tab` indent a list item, `Ctrl/⌘+B`, `I`, `K` and `E` make bold, italic, a link and code (on a selection or the word under the cursor), `Alt+X` toggles a checkbox, and `(`, `[` and `` ` `` close themselves. A row of buttons does the same on a phone. `Ctrl/⌘+Enter` saves
@@ -18,6 +20,8 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the app, a description is markdown: headings, bold, italic, code, links, quotes and lists are coloured as you type, with the markers dimmed
 - In the app, Enter in a list goes on with the next item or box and ends the list on an empty one, `(`, `[`, `*` and a backtick close themselves, and a bar above the keyboard wraps the selection in bold, italic, code or a link, toggles a checkbox or a bullet, and indents or outdents. A hardware keyboard has Ctrl+B, I, E and K, and Tab and Shift+Tab
 - In the app, a task's row in the list shows the start of its description rendered, without `**`, `#` or backticks, and a `1/3` chip counts its checkboxes done
+- In the app, a project pins and unpins from the ⋮ menu, a long-pressed drawer row and the project sheet; a pinned tab shows a pin
+- In the app, the ⋮ menu has "Reverse category order" (when a project has more than one category), undone from the Undo bar
 
 ### Changed
 
@@ -35,28 +39,6 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the app, the "Group" choice is now "Workspace", with an "Other" choice to take a project out of its group, and a new project joins the workspace you are in. Setting a workspace, a pin, an import or a rename saved from its own field no longer shows an Undo bar
 - In the app, the Undo bar goes away on a swipe to the left or the right, and stays 4 seconds
 - In the app, a rename that clashes with a numbered category lists what core proposes in words (`Shift up: Sprint 2 → Sprint 3, then Sprint 1 → Sprint 2`), and applying one is a single Undo
-- In the TUI, a row that holds rows stands out: a note shows `▼` or `▶` in place of its dash, a task ends with `▼ 1/3` or `▶ 1/3` (done out of all the tasks under it), and its title is bold, folded or not. A priority mark on a parent never moves its children
-- In the TUI, `H` and `L` un-nest and nest like `<` and `>`, on a row and on a visual range
-- In the TUI, renaming a category to a number another one holds (`Sprint 3`, `v2`, `0.16.1 - polish`) first offers to shift the others up or down, as in `4 → 5, 3 → 4, then 1 → 3` (`U`, `D`), applied as one undo, then the next free number up and down (`u`, `d`). It no longer offers the name the category already has, or a 0
-
-### Fixed
-
-- Wrapping a word in bold, italic or code leaves it selected without the closing marker, so wrapping it again takes the markers off instead of doubling them
-- In the TUI, while "Delete N rows?" is open, the rows it takes stay highlighted, the rows nested under them included, and the dialog sits below them or above, no longer over them
-- In the TUI, folding, filtering, nesting, searching and moving the cursor no longer wait for the disk: the writes of the fold, the filter, the cursor and the open time happen in the background, in order, and a quit by `q`, Ctrl+C, a closed terminal or a stop signal lands them first. On a slow disk, such as a Windows-hosted one under WSL, each of these keys used to take a tenth of a second or more
-### Added
-
-- In the TUI, `M` moves the row under the cursor, or a visual selection with the rows nested under it, to another project: pick the project, then the category or note there. `u` brings them back in both projects at once
-- In the TUI project picker, `p` pins the project under the cursor to the top, or unpins it, and pinned projects are marked
-- In the app, a project pins and unpins from the ⋮ menu, a long-pressed drawer row and the project sheet; a pinned tab shows a pin
-- In the app, the ⋮ menu has "Reverse category order" (when a project has more than one category), undone from the Undo bar
-- `ordo project pin <project>` and `ordo project unpin <project>` pin a project so it lists first, and `ordo project list` marks the pinned ones (`pinned` in `-j`). The phone, the web and the TUI picker follow
-- In the TUI, `B` shows the project as a board: one column per category in bands, `←`/`→` between columns, `shift+→`/`shift+←` carrying the row to the next or previous column, and every other key working on the cursor row. A narrow terminal shows fewer columns, then the list, and says so
-
-### Changed
-
-- On the web, "Add a description" on an empty task is a small quiet line, no longer text the size of a description
-- In the TUI, the project picker lists pinned projects first, then by last change, newest first, instead of by what you opened last on this device. The groups stay
 - In the TUI, a row that holds rows stands out: a note shows `▼` or `▶` in place of its dash, a task ends with `▼ 1/3` or `▶ 1/3` (done out of all the tasks under it), and its title is bold, folded or not. A priority mark on a parent never moves its children
 - In the TUI, `H` and `L` un-nest and nest like `<` and `>`, on a row and on a visual range
 - In the TUI, renaming a category to a number another one holds (`Sprint 3`, `v2`, `0.16.1 - polish`) first offers to shift the others up or down, in whichever direction the rename goes and with full names, as in `0.16.2 → 0.16.3, then 0.16.1 → 0.16.2` or the swap `0.16.1 → 0.16.2, then 0.16.2 → 0.16.1` (`U`, `D`), applied as one undo, then the next free number up and down (`u`, `d`). It no longer offers the name the category already has, or a 0
@@ -808,7 +790,8 @@ phasionary is now ordo. The binary, the Go module, the `ORDO_*` variables and th
 
 First tagged release: a TUI and CLI over one JSON file per project, with categories, priorities, statuses, time estimates, a project picker, markdown import and export, and a Nix flake.
 
-[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.16.2...HEAD
+[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/ilyasturki/ordo/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/ilyasturki/ordo/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/ilyasturki/ordo/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/ilyasturki/ordo/compare/v0.15.2...v0.16.0
