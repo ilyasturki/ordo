@@ -3,7 +3,7 @@
 	import type { Task } from '#lib/core/types.ts';
 	import type { Local } from '#lib/local.svelte.ts';
 	import { taskVisible } from '#lib/model/filter.ts';
-	import { priorities, priorityLabel, priorityTone, tagLabel, tags } from '#lib/model/project.ts';
+	import { priorities, priorityLabel, priorityTone, tagLabel, tags, under } from '#lib/model/project.ts';
 	import Chip from './Chip.svelte';
 	import Icon from './Icon.svelte';
 	import IconButton from './IconButton.svelte';
@@ -47,7 +47,7 @@
 		if (text === '' || !into) return true;
 		if (hidden) return false;
 		title = '';
-		const a = await local.perform(pid, { action: 'task.insert', cat: into.id, ids: after ? [after] : [], title: text }, { quiet: true });
+		const a = await local.perform(pid, { action: 'task.insert', cat: under(into.id), ids: after ? [after] : into.last ? [into.last] : [], title: text }, { quiet: true });
 		if (a.status !== 'applied' || !a.row) {
 			title = text;
 			local.say(a.msg ?? '');

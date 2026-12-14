@@ -1,5 +1,7 @@
 import type { Answer, MarkdownDoc, MarkdownEdit, MarkdownOp, MarkdownRendered, Op } from './types';
 
+const rowsShape = 6;
+
 export type Exports = {
 	open(raw: string): string;
 	import(raw: string): string;
@@ -7,6 +9,7 @@ export type Exports = {
 	replay(pid: string, op: string): string;
 	project(pid: string): string | null;
 	export(pid: string): string | null;
+	setShape(shape: number): boolean;
 	close(pid: string): void;
 	tokenize(text: string): string;
 	render(text: string): string;
@@ -29,6 +32,11 @@ export class Core {
 
 	constructor(x: Exports) {
 		this.#x = x;
+	}
+
+	/** Has `project` and `export` answer in schema 6, the flat rows, instead of the categories the core starts in. */
+	rows(): void {
+		if (!this.#x.setShape(rowsShape)) throw new Error('ordo-wasm does not know the rows shape');
 	}
 
 	/** Holds a project as ordo reads its file; throws on one it can't. */
@@ -105,7 +113,9 @@ export async function start(go: InstanceType<typeof Go>, instance: WebAssembly.I
 	if (globalThis.ordoCore === undefined) {
 		throw new Error('ordo-wasm started without its calls');
 	}
-	return new Core(globalThis.ordoCore);
+	const core = new Core(globalThis.ordoCore);
+	core.rows();
+	return core;
 }
 
 let loading: Promise<Core> | undefined;

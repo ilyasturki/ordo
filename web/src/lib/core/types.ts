@@ -1,4 +1,4 @@
-/** A project file's shape, docs/file-format.md. */
+/** A project as the app reads it: a schema 6 file's rows (docs/file-format.md), cut into the groups the list draws. */
 export type Project = {
 	schema?: number;
 	id: string;
@@ -8,8 +8,15 @@ export type Project = {
 	created_at: string;
 	updated_at: string;
 	categories: Category[];
+	/** The file's rows in tree order, each top-level row followed by the rows under it. */
+	tasks?: Task[];
 };
 
+/**
+ * A group of the list: a top-level note and the rows under it, whose direct rows have no parent_id here, or
+ * a run of top-level rows between two notes, which has no header (`loose`, id `loose-<first row>`).
+ * `last` is the run's last top-level row and `next` the top-level row after it, "" at the end.
+ */
 export type Category = {
 	id: string;
 	name: string;
@@ -17,6 +24,9 @@ export type Category = {
 	updated_at?: string;
 	pinned?: boolean;
 	tasks: Task[];
+	loose?: boolean;
+	last?: string;
+	next?: string;
 };
 
 export type Status = 'todo' | 'in_progress' | 'completed' | 'cancelled';
@@ -33,6 +43,7 @@ export type Task = {
 	description?: string;
 	kind?: '' | 'note' | 'separator';
 	tag_color?: string;
+	pinned?: boolean;
 };
 
 /** operations.Op: one edit, by the IDs of the rows it touches. */

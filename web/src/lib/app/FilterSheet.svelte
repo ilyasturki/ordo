@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { Local } from '#lib/local.svelte.ts';
 	import { active, flip, hasValues, noFilter, type Filter } from '#lib/model/filter.ts';
-	import { isSeparator, priorities, priorityLabel, priorityTone, statusLabel, statuses, tagLabel, tags } from '#lib/model/project.ts';
+	import { isSeparator, noteGroups, priorities, priorityLabel, priorityTone, statusLabel, statuses, tagLabel, tags } from '#lib/model/project.ts';
 	import Icon from './Icon.svelte';
 	import Sheet from './Sheet.svelte';
 	import TagDot from './TagDot.svelte';
@@ -85,9 +85,9 @@
 		{/snippet}
 		{@render section('Priority', priorityChips)}
 
-		{#if project.categories.length}
+		{#if noteGroups(project).length}
 			{#snippet categoryChips()}
-				{#each project.categories as c (c.id)}
+				{#each noteGroups(project) as c (c.id)}
 					{@render toggle(c.name, filter.categories.includes(c.id), () =>
 						set({ ...filter, off: false, categories: flip(filter.categories, c.id) })
 					)}

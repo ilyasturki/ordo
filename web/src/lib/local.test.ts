@@ -7,6 +7,7 @@ import type { Op, Project } from '#lib/core/types.ts';
 import { Local } from '#lib/local.svelte.ts';
 import { lines, unshown } from '#lib/model/board.ts';
 import { noFilter } from '#lib/model/filter.ts';
+import { readProject } from '#lib/model/project.ts';
 import { openStore } from '#lib/store.ts';
 
 let stores = 0;
@@ -61,12 +62,49 @@ describe('Local', () => {
 		const id = await local.import(ferry);
 		const exported = local.export(id)!;
 		expect(exported).toContain('\n  "schema": ');
-		const titles = (raw: string) => (JSON.parse(raw) as Project).categories.flatMap((c) => c.tasks.map((t) => t.title));
+		const titles = (raw: string) => readProject(raw).categories.flatMap((c) => c.tasks.map((t) => t.title));
 		// The file's sub-category comes back as a note holding its rows.
 		expect(titles(exported).filter((t) => t !== 'docs')).toEqual(titles(ferry));
 		expect(titles(exported)).toContain('docs');
 		await expect(local.import(ferry)).rejects.toThrow('A project with that name already exists');
 		expect((await reopen()).project(id)?.name).toBe(JSON.parse(ferry).name);
+	});
+
+	it('moves a project stored with categories to rows when it opens', async () => {
+		const name = `test-${stores++}`;
+		const core = await nodeCore();
+		for (const p of last?.projects ?? []) core.close(p.id);
+		const db = await openStore(name);
+		const old = JSON.parse(drag) as { id: string; name: string; schema: number };
+		expect(old.schema).toBeLessThan(6);
+		await db.put('projects', { id: old.id, name: old.name, stamp: '', raw: drag });
+		db.close();
+		const local = await Local.open(core, await openStore(name));
+		last = local;
+		const shown = local.project(old.id)!;
+		expect(shown.categories.length).toBeGreaterThan(0);
+		expect(shown.categories.every((c) => !c.loose)).toBe(true);
+		const kept = await (await openStore(name)).get('projects', old.id);
+		expect((JSON.parse(kept!.raw) as { schema: number }).schema).toBeGreaterThanOrEqual(6);
+		expect(readProject(kept!.raw).categories.map((c) => c.name)).toEqual(shown.categories.map((c) => c.name));
+	});
+
+	it('keeps top-level tasks in a group without a header, and adds under it', async () => {
+		const { local } = await fresh();
+		const pid = (await local.perform('', { action: 'project.create', title: 'Ferry' })).row!;
+		const first = (await local.perform(pid, { action: 'task.add', title: 'Loose one' })).row!;
+		const note = (await local.perform(pid, { action: 'category.add', title: 'Docs' })).row!;
+		const second = (await local.perform(pid, { action: 'task.insert', cat: '', title: 'Loose two', ids: [first] })).row!;
+		const groups = local.project(pid)!.categories;
+		expect(groups.map((g) => [g.name, !!g.loose, g.tasks.map((t) => t.title)])).toEqual([
+			['Untitled', true, ['Loose one', 'Loose two']],
+			['Docs', false, []]
+		]);
+		expect(groups[0].last).toBe(second);
+		expect(groups[0].next).toBe(note);
+		const pinned = await local.perform(pid, { action: 'row.pin', ids: [first], value: 'true' });
+		expect(pinned.status).toBe('applied');
+		expect(local.project(pid)!.categories[0].tasks.find((t) => t.id === first)?.pinned).toBe(true);
 	});
 
 	it('forgets a deleted project', async () => {

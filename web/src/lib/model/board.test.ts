@@ -434,3 +434,20 @@ describe('nextTag', () => {
 		expect(round(worn)[0]).toBe('blue');
 	});
 });
+
+describe('a group of loose top-level rows', () => {
+	const loose: Category = { id: 'loose-x', name: 'Untitled', created_at: '', tasks: [task('x'), task('y')], loose: true, last: 'y', next: 'docs' };
+	const mixed = project([loose, cat('docs', 'Docs', [task('g')])]);
+
+	it('keeps its mark out of the cursor stops and the search names', () => {
+		const all = lines(mixed, noFilter);
+		expect(stops(all)).toEqual(['t:x', 't:y', 'c:docs', 't:g']);
+		expect(search(all, 'untitled')).toEqual([]);
+		expect(search(all, 'y').map((l) => l.key)).toContain('t:y');
+	});
+
+	it('is never folded or shown empty', () => {
+		const kept = lines(project([{ ...loose, tasks: [] }]), noFilter, { folds: new Set(['loose-x']) });
+		expect(kept.every((l) => l.kind === 'header')).toBe(true);
+	});
+});

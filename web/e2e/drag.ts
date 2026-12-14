@@ -1,5 +1,6 @@
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import type { Project } from '../src/lib/core/types';
+import { readProject } from '../src/lib/model/project';
 import { expect } from './fixtures';
 import { empty, phone } from './ordo';
 
@@ -28,16 +29,20 @@ export const header = (page: Page, name: string) => list(page).getByRole('button
 export const section = (page: Page, text: string) => list(page).getByRole('button', { name: text, exact: true });
 
 /** The project as this browser keeps it. */
-export function file(page: Page): Promise<Project> {
+export async function file(page: Page): Promise<Project> {
+	return readProject(await stored(page));
+}
+
+function stored(page: Page): Promise<string> {
 	return page.evaluate(
 		(pid) =>
-			new Promise<Project>((ok) => {
+			new Promise<string>((ok) => {
 				const open = indexedDB.open('ordo');
 				open.onsuccess = () => {
 					const get = open.result.transaction('projects').objectStore('projects').get(pid);
 					get.onsuccess = () => {
 						open.result.close();
-						ok(JSON.parse(get.result.raw));
+						ok(get.result.raw);
 					};
 				};
 			}),

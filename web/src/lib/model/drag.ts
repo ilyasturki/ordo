@@ -1,6 +1,6 @@
 import type { Op } from '#lib/core/types.ts';
 import { blockEnd, type Header, type Line, type RowLine, type Section } from './board';
-import { isSeparator } from './project';
+import { isSeparator, under } from './project';
 
 /** A line a drag lifts and drops around: a row, or a hidden section's line. */
 export type Moving = RowLine | Section;
@@ -73,7 +73,7 @@ export function holds(lines: Line[], lifted: Moving): string[] {
 export type Drop = { id: string; cat: string; parent: string; before: string; unfold: boolean };
 
 export function placeOp(drop: Drop): Op {
-	return { action: 'task.place', ids: [drop.id], cat: drop.cat, ...(drop.parent && { parent: drop.parent }), before: drop.before };
+	return { action: 'task.place', ids: [drop.id], cat: under(drop.cat), ...(drop.parent && { parent: drop.parent }), before: drop.before };
 }
 
 function shape(order: Line[]): string[] {
@@ -121,5 +121,7 @@ export function dropPlace(order: Line[], lifted: Moving, before: Line[], depth =
 	};
 	const from = prev ? Math.min(past(prev), to) : start;
 	const slot = now.indexOf(lifted.key) > was.indexOf(lifted.key) ? from : to;
-	return { id, cat: header.cat, parent: parent?.row.task.id ?? '', before: tasks[slot]?.id ?? '', unfold: false };
+	// A run of loose rows ends where the next note starts, not at the end of the project.
+	const last = parent ? '' : (header.category.next ?? '');
+	return { id, cat: header.cat, parent: parent?.row.task.id ?? '', before: tasks[slot]?.id ?? last, unfold: false };
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import type { Local } from '#lib/local.svelte.ts';
-	import { reversedCategories } from '#lib/model/project.ts';
+	import { noteGroups, reversedCategories } from '#lib/model/project.ts';
 	import { app, site } from '#lib/paths.ts';
 	import { exportProject, importProject } from './actions';
 	import IconButton from './IconButton.svelte';
@@ -24,7 +24,7 @@
 <Menu bind:open {anchor} align="end" label="Project">
 	<MenuItem icon="newFolder" label="New category" keys="A" onclick={() => (ui.sheet = { kind: 'newCategory', pid })} />
 	<MenuItem icon="categories" label="Categories" onclick={() => void goto(app(`/p/${pid}/categories`))} />
-	{#if (local.project(pid)?.categories.length ?? 0) > 1}
+	{#if noteGroups(local.project(pid)!).length > 1}
 		<MenuItem icon="reverse" label="Reverse category order" onclick={() => void reverse()} />
 	{/if}
 	<MenuItem icon="download" label="Export project" onclick={() => exportProject(local, pid)} />

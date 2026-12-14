@@ -1,4 +1,5 @@
 import type { Project } from '../src/lib/core/types';
+import { readProject } from '../src/lib/model/project';
 import { Api } from '../src/lib/sync/api';
 import { expect, shoot, test } from './fixtures';
 import { pane, phone, row, taskLink, withFerry } from './ordo';
@@ -111,7 +112,7 @@ test('a note holding a task holding a task shows each under the other, indented 
 	const served = stack.served!;
 	const api = new Api({ server: served.url, token: await served.token(), cookie: false });
 	const under = async () => {
-		const [p] = (await api.sync([], {}, {})).projects.map((p) => p.data as unknown as Project);
+		const [p] = (await api.sync([], {}, {})).projects.map((p) => readProject(JSON.stringify(p.data)) as unknown as Project);
 		if (!p) return [];
 		const rows = p.categories.flatMap((c) => c.tasks);
 		const title = new Map(rows.map((t) => [t.id, t.title]));

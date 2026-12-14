@@ -69,8 +69,65 @@ export const isNote = (t: Task) => t.kind === 'note';
 export const isSeparator = (t: Task) => t.kind === 'separator';
 export const finished = (t: Task) => t.status === 'completed' || t.status === 'cancelled';
 
+export const LOOSE = 'loose-';
+export const isLoose = (c: Category) => c.loose === true;
+
+/** The cat an op names for a group: a run of loose top-level rows has no note to sit under, so its ops land at the top level. */
+export const under = (cat: string) => (cat.startsWith(LOOSE) ? '' : cat);
+
 export function category(project: Project, id: string): Category | undefined {
 	return project.categories.find((c) => c.id === id);
+}
+
+/** The note groups, which a move, a rename or a reorder can name: the loose runs are not rows to name. */
+export function noteGroups(project: Project): Category[] {
+	return project.categories.filter((c) => !isLoose(c));
+}
+
+/**
+ * Cuts a schema 6 file's rows into the list's groups. The rows are in tree order: a top-level row is followed by the
+ * rows under it. A note heads a group of its own; the top-level rows between two notes share one without a header.
+ */
+export function groups(rows: Task[]): Category[] {
+	const spans: { from: number; to: number; last: number }[] = [];
+	for (let i = 0; i < rows.length; ) {
+		let end = i + 1;
+		while (end < rows.length && rows[end].parent_id) end++;
+		const run = spans.at(-1);
+		if (run && !isNote(rows[i]) && !isNote(rows[run.from])) {
+			run.to = end;
+			run.last = i;
+		} else {
+			spans.push({ from: i, to: end, last: i });
+		}
+		i = end;
+	}
+	return spans.map(({ from, to, last }, k) => {
+		const head = rows[from];
+		if (isNote(head)) {
+			const tasks = rows.slice(from + 1, to).map((t) => (t.parent_id === head.id ? { ...t, parent_id: undefined } : t));
+			return { id: head.id, name: head.title, created_at: head.created_at, updated_at: head.updated_at, pinned: head.pinned, tasks };
+		}
+		const next = spans[k + 1] ? rows[spans[k + 1].from].id : '';
+		return {
+			id: LOOSE + head.id,
+			name: 'Untitled',
+			created_at: head.created_at,
+			tasks: rows.slice(from, to),
+			loose: true,
+			last: rows[last].id,
+			next
+		};
+	});
+}
+
+/** Reads the core's JSON: a schema 6 file's rows cut into groups, or a file that still holds categories as they are. */
+export function readProject(raw: string): Project {
+	const p = JSON.parse(raw) as Project;
+	if (Array.isArray(p.tasks) && !('categories' in p && Array.isArray(p.categories) && p.categories.length > 0 && p.tasks.length === 0)) {
+		return { ...p, categories: groups(p.tasks) };
+	}
+	return { ...p, categories: p.categories ?? [] };
 }
 
 export function find(project: Project, taskId: string): { cat: Category; task: Task } | undefined {
@@ -132,7 +189,7 @@ export function workspaceOf(projects: Project[], chosen: string | undefined, cur
 
 /** The category IDs in the order a reverse leaves them: each of the pinned and unpinned runs flipped, the pinned ones ahead. */
 export function reversedCategories(project: Project): string[] {
-	const flipped = [...project.categories].reverse();
+	const flipped = noteGroups(project).reverse();
 	return [...flipped.filter((c) => c.pinned), ...flipped.filter((c) => !c.pinned)].map((c) => c.id);
 }
 
@@ -181,7 +238,7 @@ export function deletedWith(cat: Category): string {
 
 export function projectDeletedWith(p: Project): string {
 	const tasks = p.categories.reduce((n, c) => n + taskCount(c), 0);
-	return goesToo([p.categories.length, 'category', 'categories'], [tasks, 'task', 'tasks']);
+	return goesToo([noteGroups(p).length, 'category', 'categories'], [tasks, 'task', 'tasks']);
 }
 
 export type ClashOption = { label: string; renames: ClashRename[] };

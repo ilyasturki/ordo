@@ -6,6 +6,7 @@
 	import { gotoInPlace, ui, wide } from '#lib/app/ui.svelte.ts';
 	import type { Category } from '#lib/core/types.ts';
 	import { categoryVisible } from '#lib/model/filter.ts';
+	import { noteGroups } from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
 	import { session } from '#lib/session.svelte.ts';
 
@@ -19,7 +20,7 @@
 	let landing: string[] | undefined = $state.raw();
 
 	const cats = $derived.by(() => {
-		const all = project?.categories ?? [];
+		const all = project ? noteGroups(project) : [];
 		if (!landing) return all;
 		const at = new Map(landing.map((id, i) => [id, i]));
 		return [...all].sort((a, b) => (at.get(a.id) ?? Infinity) - (at.get(b.id) ?? Infinity));

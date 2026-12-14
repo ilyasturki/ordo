@@ -5,6 +5,7 @@ import type { Category, Project, Status, Task } from '#lib/core/types.ts';
 import { lines as boardLines, type Line } from './board';
 import { carried, depthAt, dropPlace, entered, holds, placeOp, reach, slotAllowed, type Moving } from './drag';
 import { active, noFilter, type Filter } from './filter';
+import { readProject } from './project';
 
 function task(id: string, o: { status?: Status; parent?: string; kind?: Task['kind'] } = {}): Task {
 	return { id, parent_id: o.parent, title: id, status: o.status ?? 'todo', kind: o.kind, created_at: '', updated_at: '' };
@@ -276,6 +277,17 @@ const names = (order: Line[]) =>
 		l.kind === 'header' ? `[${l.category.name}]` : l.kind === 'row' ? '  '.repeat(l.row.depth) + l.row.task.title : l.kind === 'section' ? `${l.row.task.title}·${l.count}` : l.key[0]
 	);
 
+describe('a drop in a group without a header', () => {
+	const loose: Category = { id: 'loose-x', name: 'Untitled', created_at: '', tasks: [task('x'), task('y'), task('z')], loose: true, last: 'z', next: 'docs' };
+	const tidy: Project = { ...project, categories: [loose, cat('docs', 'Docs', [task('g')])] };
+
+	it('sends the top level as its scope, and the next note for the end of the run', () => {
+		const all = boardLines(tidy, noFilter);
+		expect(drop(all, 'x', row('z'))).toEqual({ action: 'task.place', ids: ['x'], cat: '', before: 'docs' });
+		expect(drop(all, 'z', row('x'))).toEqual({ action: 'task.place', ids: ['z'], cat: '', before: 'x' });
+	});
+});
+
 describe('a drop through the core', () => {
 	it('takes every row under the lifted one with it', async () => {
 		const core = await nodeCore();
@@ -284,7 +296,7 @@ describe('a drop through the core', () => {
 		stamped.categories = project.categories.map((c) => ({ ...c, created_at: at, tasks: c.tasks.map((t) => ({ ...t, created_at: at, updated_at: at })) }));
 		const pid = core.open(JSON.stringify(stamped));
 		const answer = core.perform(pid, drop(lines(), 'b', header('ui'))!);
-		const after = JSON.parse(core.project(pid)!) as Project;
+		const after = readProject(core.project(pid)!);
 		core.close(pid);
 		expect(answer.status).toBe('applied');
 		const rows = (c: number) => after.categories[c].tasks.map((t) => [t.id, t.parent_id ?? '']);
@@ -300,7 +312,7 @@ describe('a drop through the core', () => {
 		for (const [file, views] of Object.entries(fixtures)) {
 			const raw = readFileSync(new URL(`../../../../testdata/native/${file}`, import.meta.url), 'utf8');
 			const read = core.open(raw);
-			const project = JSON.parse(core.project(read)!) as Project;
+			const project = readProject(core.project(read)!);
 			core.close(read);
 			for (const v of views) {
 				const filter = v.filter ?? noFilter;
@@ -328,7 +340,7 @@ describe('a drop through the core', () => {
 							drops++;
 							const pid = core.open(raw);
 							const answer = core.perform(pid, placeOp(d));
-							const after = JSON.parse(core.project(pid)!) as Project;
+							const after = readProject(core.project(pid)!);
 							core.close(pid);
 							if (answer.status !== 'applied') {
 								failures.push(`${what}: answered ${answer.status}`);

@@ -14,7 +14,7 @@
 	import Markdown from '#lib/app/Markdown.svelte';
 	import { priorityIcon, statusIcon } from '#lib/app/icons.ts';
 	import { shift } from '#lib/app/keys.ts';
-	import { gotoInPlace, openTask, ui, wide } from '#lib/app/ui.svelte.ts';
+	import { gotoInPlace, listUrl, openTask, ui, wide } from '#lib/app/ui.svelte.ts';
 	import type { Op, Task } from '#lib/core/types.ts';
 	import { blockEnd, depths, indent } from '#lib/model/board.ts';
 	import { fields, join, refs, type ImageRef } from '#lib/model/description.ts';
@@ -26,6 +26,7 @@
 		isNote,
 		isSeparator,
 		nextStatus,
+		noteGroups,
 		priorities,
 		priorityLabel,
 		priorityOf,
@@ -33,7 +34,8 @@
 		statusLabel,
 		statuses,
 		tagLabel,
-		tags
+		tags,
+		under as underOf
 	} from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
 	import { session } from '#lib/session.svelte.ts';
@@ -182,11 +184,11 @@
 	function addUnder(kind: 'task' | 'note') {
 		const text = flat(adding[kind]);
 		adding[kind] = '';
-		if (text && cat && task) edit({ action: kind === 'note' ? 'note.add' : 'task.add', cat: cat.id, title: text, parent: task.id });
+		if (text && cat && task) edit({ action: kind === 'note' ? 'note.add' : 'task.add', cat: underOf(cat.id), title: text, parent: task.id });
 	}
 
 	function close() {
-		void gotoInPlace(app(`/p/${pid}`));
+		void gotoInPlace(listUrl(pid));
 	}
 
 	$effect(() => {
@@ -240,7 +242,7 @@
 		</header>
 
 		<Menu open={menu === 'move'} onclose={() => (menu = '')} anchor={anchors.move} label="Move to">
-			{#each project.categories.filter((c) => c.id !== cat.id) as c (c.id)}
+			{#each noteGroups(project).filter((c) => c.id !== cat.id) as c (c.id)}
 				<MenuItem label={c.name} onclick={() => edit({ action: 'task.move', ids: [tid], cat: c.id }, false)} />
 			{:else}
 				<p class="text-body-medium px-3 py-2 text-on-surface-variant">No other category</p>
@@ -266,6 +268,13 @@
 						await saveDetails();
 						edit({ action: 'task.kind', ids: [tid], value }, false);
 					}}
+				/>
+			{/if}
+			{#if cat.loose && !task.parent_id}
+				<MenuItem
+					icon="pin"
+					label={task.pinned ? 'Unpin' : 'Pin'}
+					onclick={() => edit({ action: 'row.pin', ids: [tid], value: String(!task.pinned) }, false)}
 				/>
 			{/if}
 			<MenuItem icon="move" label="Move to a category" keys="m" onclick={() => (ui.sheet = { kind: 'move', pid, tid })} />

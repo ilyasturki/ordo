@@ -108,7 +108,7 @@
 	>
 		{#each shown as line (line.key)}
 			<div
-				role="listitem"
+				role={line.kind === 'header' && line.category.loose ? 'presentation' : 'listitem'}
 				data-line={line.key}
 				class={drag.look(line.key)}
 				style:transform={drag.transform(line.key)}
@@ -123,7 +123,9 @@
 						]}
 					></span>
 				{/if}
-				{#if line.kind === 'header'}
+				{#if line.kind === 'header' && line.category.loose}
+					<!-- A run of loose top-level rows has no header: this line only marks where it starts. -->
+				{:else if line.kind === 'header'}
 					<CategoryHeader
 						header={line}
 						selected={ui.cursor === line.key}

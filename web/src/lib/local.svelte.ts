@@ -1,7 +1,7 @@
 import type { Core } from '#lib/core/core.ts';
 import type { Answer, Op, Project } from '#lib/core/types.ts';
 import { fromFile, noFilter, pruned, toFile, type Filter } from '#lib/model/filter.ts';
-import { groupKey, rankProjects, workspaceOf, workspaces, type Workspace } from '#lib/model/project.ts';
+import { groupKey, rankProjects, readProject, workspaceOf, workspaces, type Workspace } from '#lib/model/project.ts';
 import type { DB, Queued } from '#lib/store.ts';
 import type { ProjectState, SyncOp, ViewFile } from '#lib/sync/api.ts';
 
@@ -66,11 +66,13 @@ export class Local {
 	static async open(core: Core, db: DB, options: Options = {}): Promise<Local> {
 		const local = new Local(core, db, options);
 		const ids: string[] = [];
+		const migrated: string[] = [];
 		for (const stored of await db.getAll('projects')) {
 			try {
 				ids.push(core.open(stored.raw));
 				local.#stamps.set(stored.id, stored.stamp);
 				if (stored.error) local.broken[stored.id] = stored.error;
+				if (!storedAsRows(stored.raw)) migrated.push(stored.id);
 			} catch (error) {
 				local.unreadable.push({ id: stored.id, error: String(error) });
 			}
@@ -86,6 +88,14 @@ export class Local {
 		local.#unsent = ((await db.get('meta', 'unsent')) as string[] | undefined) ?? [];
 		local.#counted();
 		local.#show(ids);
+		if (migrated.length) {
+			const tx = db.transaction('projects', 'readwrite');
+			for (const id of migrated) {
+				const raw = core.project(id);
+				if (raw !== null) void tx.store.put(local.#stored(id, raw));
+			}
+			await tx.done;
+		}
 		return local;
 	}
 
@@ -96,7 +106,7 @@ export class Local {
 	/** The project as the core holds it this instant, ahead of the copy on screen while an edit is being kept. */
 	held(pid: string): Project | undefined {
 		const raw = this.#core.project(pid);
-		return raw === null ? undefined : (JSON.parse(raw) as Project);
+		return raw === null ? undefined : readProject(raw);
 	}
 
 	view(pid: string): View {
@@ -522,12 +532,20 @@ export class Local {
 	}
 
 	#read(ids: string[]): Project[] {
-		return ids.map((id) => JSON.parse(this.#core.project(id) ?? 'null') as Project | null).filter((p) => p !== null);
+		return ids.flatMap((id) => {
+			const raw = this.#core.project(id);
+			return raw === null ? [] : [readProject(raw)];
+		});
 	}
 
 	#show(ids: string[]): void {
 		this.projects = rankProjects(this.#read(ids));
 	}
+}
+
+/** A copy kept before schema 6 groups its rows into categories; the core turns it into rows when it opens it. */
+function storedAsRows(raw: string): boolean {
+	return ((JSON.parse(raw) as { schema?: number }).schema ?? 0) >= 6;
 }
 
 function sameView(a: View, b: View): boolean {
@@ -540,7 +558,13 @@ function importOps(p: Project): Op[] {
 	const ops: Op[] = [{ action: 'project.create', title: p.name }];
 	if (p.group) ops.push({ action: 'project.group', value: p.group });
 	if (p.pinned) ops.push({ action: 'project.pin', value: 'true' });
-	for (const cat of p.categories) ops.push({ action: 'category.restore', cats: [cat] });
+	const rows = p.tasks ?? [];
+	for (let at = 0; at < rows.length; ) {
+		let end = at + 1;
+		while (end < rows.length && rows[end].parent_id) end++;
+		ops.push({ action: 'task.restore', rows: rows.slice(at, end) });
+		at = end;
+	}
 	return ops;
 }
 

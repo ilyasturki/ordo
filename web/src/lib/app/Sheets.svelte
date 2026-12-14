@@ -3,7 +3,7 @@
 	import type { Answer, Op } from '#lib/core/types.ts';
 	import type { Local } from '#lib/local.svelte.ts';
 	import { addedLineShows, lineAfter } from '#lib/model/board.ts';
-	import { category as findCategory, clashOptions, deletedWith, find, groupKey, hasVersion, projectDeletedWith, projectGroups, type ClashOption } from '#lib/model/project.ts';
+	import { category as findCategory, clashOptions, deletedWith, find, groupKey, hasVersion, projectDeletedWith, noteGroups, projectGroups, under, type ClashOption } from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import AddSheet from './AddSheet.svelte';
@@ -191,7 +191,7 @@
 				icon="pin"
 				label={cat.pinned ? 'Unpin' : 'Pin'}
 				onclick={() => {
-					void local.perform(pid, { action: 'category.pin', cat: cat.id, value: String(!cat.pinned) });
+					void local.perform(pid, { action: 'row.pin', ids: [cat.id], value: String(!cat.pinned) });
 					close();
 				}}
 			/>
@@ -219,7 +219,7 @@
 		blankAllowed={type === 'separator'}
 		onclose={close}
 		onDone={async (text) => {
-			const a = await local.perform(pid, { action: type === 'note' ? 'note.add' : 'separator.add', cat, ids: after ? [after] : [], title: text }, { quiet: true });
+			const a = await local.perform(pid, { action: type === 'note' ? 'note.add' : 'separator.add', cat: under(cat), ids: after ? [after] : [], title: text }, { quiet: true });
 			if (!applied(a)) return false;
 			await unfold(pid, cat);
 			if (a.row) {
@@ -236,7 +236,7 @@
 	<Sheet open label="Move to" onclose={close}>
 		<h2 class="text-title-large px-6 pt-5 pb-2">Move to</h2>
 		<div class="pb-2">
-			{#each p.categories.filter((c) => c.id !== here.cat.id) as c (c.id)}
+			{#each noteGroups(p).filter((c) => c.id !== here.cat.id) as c (c.id)}
 				<button
 					type="button"
 					class="text-body-large flex h-12 w-full cursor-pointer items-center px-6 text-left hover:bg-on-surface/8 focus-visible:bg-on-surface/12 focus-visible:outline-none"

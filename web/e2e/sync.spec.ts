@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { readProject } from '../src/lib/model/project';
 import { Api } from '../src/lib/sync/api';
 import { expect, shoot, test } from './fixtures';
 import { empty, ferry, pane, row, taskLink } from './ordo';
@@ -17,7 +18,7 @@ async function other(s: Served) {
 	return {
 		api,
 		async projects(): Promise<Project[]> {
-			return (await api.sync([], {}, {})).projects.map((p) => p.data as unknown as Project);
+			return (await api.sync([], {}, {})).projects.map((p) => readProject(JSON.stringify(p.data)) as unknown as Project);
 		},
 		async send(project: string, op: Record<string, unknown>) {
 			const answer = await api.sync([{ id: crypto.randomUUID(), project, action: '', ...op }], {}, {});

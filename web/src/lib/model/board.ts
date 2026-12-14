@@ -1,7 +1,7 @@
 import type { Category, Project, Task } from '#lib/core/types.ts';
 import { display, preview, refs } from './description';
 import { categoryVisible, lineMatches, sectionVisible, taskVisible, type Filter } from './filter';
-import { finished, isLine, isSeparator } from './project';
+import { finished, isLine, isLoose, isSeparator } from './project';
 
 export type Row = {
 	task: Task;
@@ -25,7 +25,7 @@ export type Guide = 'through' | 'end' | '';
 /** Pixels a level steps right, as the phone's 24dp. */
 export const indent = 24;
 
-/** A folded header also tells what the TUI's does of the rows it hides. */
+/** A folded header also tells what the TUI's does of the rows it hides. A loose group's is a mark of where it starts and draws nothing. */
 export type Header = {
 	kind: 'header';
 	key: string;
@@ -150,7 +150,7 @@ export function lines(
 ): Line[] {
 	const out: Line[] = [];
 	for (const cat of project.categories) {
-		if (folds.has(cat.id)) {
+		if (folds.has(cat.id) && !isLoose(cat)) {
 			out.push(foldedHeader(cat));
 			continue;
 		}
@@ -203,7 +203,7 @@ export function lines(
 		}
 		const hidden = tasks.filter((t, i) => !shown[i] && !isLine(t) && run[i] === undefined).length;
 		if (hidden > 0) out.push({ kind: 'hidden', key: 'h:' + cat.id, cat: cat.id, count: hidden, peeking });
-		if (out.length === first) out.push({ kind: 'empty', key: 'n:' + cat.id, cat: cat.id });
+		if (out.length === first && !isLoose(cat)) out.push({ kind: 'empty', key: 'n:' + cat.id, cat: cat.id });
 	}
 	return thread(out);
 }
@@ -248,7 +248,7 @@ export function search(all: Line[], query: string): Line[] {
 	let above: RowLine[] = [];
 	for (const line of all) {
 		if (line.kind === 'header') {
-			named = contains(line.category.name, q);
+			named = !isLoose(line.category) && contains(line.category.name, q);
 			if (named) keep.add(line);
 			above = [];
 		} else if (line.kind === 'row') {
@@ -280,7 +280,7 @@ export function target(project: Project, filter: Filter, focus: string | undefin
 
 /** The rows a cursor walks, in the order the list draws them: headers, then each row. */
 export function stops(shown: Line[]): string[] {
-	return shown.filter((l) => l.kind !== 'empty').map((l) => l.key);
+	return shown.filter((l) => l.kind !== 'empty' && !(l.kind === 'header' && isLoose(l.category))).map((l) => l.key);
 }
 
 /** The IDs of the project's rows the list doesn't draw, which a J or K steps over as the TUI's. */
