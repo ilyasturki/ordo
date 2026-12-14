@@ -485,7 +485,7 @@ func TestSyncCreatesRenamesAndDeletesProjects(t *testing.T) {
 			made = p.Data
 		}
 	}
-	if made == nil || made.Name != "Desk" || len(made.Categories) != 1 || len(made.Categories[0].Tasks) != 1 || made.Categories[0].Tasks[0].ID != "first" {
+	if made == nil || made.Name != "Desk" || len(made.Categories()) != 1 || len(made.Categories()[0].Tasks) != 1 || made.Categories()[0].Tasks[0].ID != "first" {
 		t.Fatalf("created project = %+v", made)
 	}
 	again := f.sync(ops, nil)

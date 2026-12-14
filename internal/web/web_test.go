@@ -94,7 +94,7 @@ func (f *fixture) task(id string) domain.Task {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return p.Categories[ci].Tasks[ti]
+	return p.Categories()[ci].Tasks[ti]
 }
 
 func TestPairingCodesWorkOnce(t *testing.T) {
