@@ -74,7 +74,9 @@ func (l descLayout) lineCol(offset int) (line, col int) {
 }
 
 // descWrapLens is the textarea's soft wrap (bubbles v2.2.2) as the rune length of each row, kept in step by TestDescLayoutMatchesTheTextarea.
-func descWrapLens(runes []rune, width int) []int { return descWrapLensAs(runes, width, descPlain(runes)) }
+func descWrapLens(runes []rune, width int) []int {
+	return descWrapLensAs(runes, width, descPlain(runes))
+}
 
 func descWrapLensAs(runes []rune, width int, plain bool) []int {
 	var (
