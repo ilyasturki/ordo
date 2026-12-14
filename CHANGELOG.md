@@ -7,6 +7,8 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Changed
 
 - `Ctrl+P` and `M` open faster with many projects: a project file is read again only when it changed on disk, and a project that can't be read no longer stops the picker from opening
+- The `M` dialog (move to another project) no longer shows blank rows between its title and the first project
+
 ### Fixed
 
 - `kill -INT` ends ordo quietly, like `kill -TERM`, with no error printed and your last edits saved

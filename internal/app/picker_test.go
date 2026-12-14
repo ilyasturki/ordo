@@ -117,10 +117,10 @@ func TestPickerVisibleCount_AdaptsToTerminalHeight(t *testing.T) {
 	hintRows := m.pickerHintRows()
 	require.Equal(t, 1, hintRows, "the dialog footer fits one row at its 70-column cap")
 
-	assert.Equal(t, 30-ui.DialogChromeHeight-pickerOwnRows-hintRows-pickerScrollReserve, m.pickerVisibleCount())
+	assert.Equal(t, 30-ui.DialogChromeHeight-m.pickerOwnRows()-hintRows-pickerScrollReserve, m.pickerVisibleCount())
 
 	m.ui.Screen.Height = 50
-	assert.Equal(t, 50-ui.DialogChromeHeight-pickerOwnRows-hintRows-pickerScrollReserve, m.pickerVisibleCount())
+	assert.Equal(t, 50-ui.DialogChromeHeight-m.pickerOwnRows()-hintRows-pickerScrollReserve, m.pickerVisibleCount())
 }
 
 func TestPickerVisibleCount_FitsAllWhenTall(t *testing.T) {

@@ -38,17 +38,17 @@ saved-other undone range
 >   [ ] Alpha
     [/] ▲ Beta
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
   ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
   │  Move 1 row to a project                                                 │
-  │                                                                          │
-  │                                                                          │
   │                                                                          │
   │  > Harbor                                                   1 open  6mo  │
   │                                                                          │
   │  ⏎ choose  ·  / search  ·  esc cancel                                    │
   │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
+    [x] Golf
 -- frame category picker --
   ■ Board
 

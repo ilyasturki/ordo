@@ -90,6 +90,14 @@ func (m model) pickerHintRows() int {
 	return lipgloss.Height(rendered)
 }
 
+// A move picker has no New Project row, so its top line and the spacer after it are dropped.
+func (m model) pickerOwnRows() int {
+	if m.ui.Picker.moving() && !m.ui.Picker.filtering {
+		return pickerOwnRows - 2
+	}
+	return pickerOwnRows
+}
+
 // pickerVisibleCount is in list rows, a group's separator counting as one.
 func (m model) pickerVisibleCount() int {
 	total := len(pickerRows(m.ui.Picker.projects))
@@ -100,7 +108,7 @@ func (m model) pickerVisibleCount() int {
 	if m.ui.Picker.fullscreen {
 		chrome = ui.FullPanelChromeHeight
 	}
-	ownRows := chrome + pickerOwnRows + m.pickerHintRows() + pickerScrollReserve
+	ownRows := chrome + m.pickerOwnRows() + m.pickerHintRows() + pickerScrollReserve
 	return min(max(m.ui.Screen.Height-ownRows, pickerMinVisible), total)
 }
 
@@ -147,7 +155,10 @@ func (m model) pickerBody(contentWidth int) []string {
 			topLine = m.renderPickerFilterLine(contentWidth)
 		}
 	}
-	lines := []string{ui.DialogTitleStyle.Render(title), "", topLine, ""}
+	lines := []string{ui.DialogTitleStyle.Render(title), ""}
+	if !p.moving() || p.filtering {
+		lines = append(lines, topLine, "")
+	}
 
 	rows := pickerRows(p.projects)
 	n := len(rows)
