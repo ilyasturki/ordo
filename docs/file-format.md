@@ -31,7 +31,7 @@ A file in `projects/` is a project only when its name is `<id>.json`, `<id>` is 
 
 ```json
 {
-  "schema": 1,
+  "schema": 6,
   "id": "872e2818-9fd7-44c6-e33e-e6ef4c934ef0",
   "name": "Default",
   "created_at": "2026-05-23T16:37:34Z",
