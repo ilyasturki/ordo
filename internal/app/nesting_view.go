@@ -117,7 +117,6 @@ func categoryGuides(cat domain.Category, positions []selection.Position, from, t
 			open = append(open, false)
 		}
 		open = append(open, hasNext[r])
-		// A parent task's fold glyph replaces the blank before its checkbox, or the dash of its own branch.
 		mark := ""
 		if positions[at].Kind == selection.FocusTask && cat.Tasks[positions[at].TaskIndex].IsTask() {
 			mark = foldMark(cat, positions[at].TaskIndex, fold)

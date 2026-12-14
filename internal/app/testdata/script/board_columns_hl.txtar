@@ -22,6 +22,12 @@ keys L L
 status "Carried 2 rows to Review"
 keys u u
 saved two undos
+keys v l
+frame visual l on the board
+keys esc
+keys v right
+frame visual right on the board
+keys esc
 -- frame l is the next column --
   ■ Wide   board · Doing · column 2/7
 
@@ -220,3 +226,45 @@ saved two undos
 # Done
   [x] Persist the choice
   [x] Help screen
+-- frame visual l on the board --
+  ■ Wide   board · Backlog · column 1/7                                                     -- VISUAL -- 1 task selected
+
+    ▼ Backlog [/]                          ▼ Doing [/]                            ▼ Review [ ]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
+      [ ] Write the key table                [/] ▲ Carry rows across
+      [/] ▲ Pick a column width
+  > ▼ [ ] Think about narrow
+       │  screens  0/1
+       └─ [ ] Fall back to the list
+
+
+
+
+
+
+
+
+  band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
+H/L carry  ·  J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete  ·  c task/note  ·  esc exit
+-- frame visual right on the board --
+  ■ Wide   board · Backlog · column 1/7                                                     -- VISUAL -- 1 task selected
+
+    ▼ Backlog [/]                          ▼ Doing [/]                            ▼ Review [ ]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+      [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
+      [ ] Write the key table                [/] ▲ Carry rows across
+      [/] ▲ Pick a column width
+  > ▼ [ ] Think about narrow
+       │  screens  0/1
+       └─ [ ] Fall back to the list
+
+
+
+
+
+
+
+
+  band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
+H/L carry  ·  J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete  ·  c task/note  ·  esc exit

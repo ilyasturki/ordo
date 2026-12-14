@@ -27,7 +27,7 @@ Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/342_folded.png"
 Sleep 300ms
 Type "gg"
-Type "jjj"
+Type "jj"
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/342_top_parent.png"
 Sleep 300ms
