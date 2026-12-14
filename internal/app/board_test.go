@@ -95,8 +95,8 @@ func TestHelpListsTheBoardKeys(t *testing.T) {
 		}
 	}
 	assert.Contains(t, keys, "B")
-	assert.Contains(t, keys, "← / →")
-	assert.Contains(t, keys, "⇧← / ⇧→")
+	assert.Contains(t, keys, "h / l  or  ← / →")
+	assert.Contains(t, keys, "L / H  or  ⇧→ / ⇧←")
 }
 
 func TestTheBoardShortcutBarOffersTheListBackAndTheCarry(t *testing.T) {
@@ -106,7 +106,7 @@ func TestTheBoardShortcutBarOffersTheListBackAndTheCarry(t *testing.T) {
 
 	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "B board")
 	m, _ = pressKeys(m, "B")
-	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry")
+	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "? help  ·  B list  ·  h/l column  ·  H/L carry")
 }
 
 func TestBoardWidthMessageFitsBesideTheMoreAboveRow(t *testing.T) {

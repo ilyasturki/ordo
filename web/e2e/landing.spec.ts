@@ -150,7 +150,7 @@ test('the version card bumps by its buttons and by the TUI keys', async ({ page 
 	const version = page.getByTestId('bump-version');
 	const card = page.getByRole('application', { name: /Version bump demo/ });
 
-	await card.getByRole('button', { name: 'ctrl+a patch' }).click();
+	await card.getByRole('button', { name: 'g+ patch' }).click();
 	await expect(version).toHaveText('v1.3.1');
 	await card.getByRole('button', { name: 'gm minor' }).click();
 	await expect(version).toHaveText('v1.4.0');
@@ -159,10 +159,13 @@ test('the version card bumps by its buttons and by the TUI keys', async ({ page 
 	await page.keyboard.press('g');
 	await page.keyboard.press('Shift+M');
 	await expect(version).toHaveText('v2.0.0');
-	await page.keyboard.press('Control+a');
+	await page.keyboard.press('g');
+	await page.keyboard.press('+');
 	await expect(version).toHaveText('v2.0.1');
-	await page.keyboard.press('Control+x');
-	await page.keyboard.press('Control+x');
+	await page.keyboard.press('g');
+	await page.keyboard.press('-');
+	await page.keyboard.press('g');
+	await page.keyboard.press('-');
 	await expect(version).toHaveText('v2.0.0');
 	await expect(card.getByRole('status')).toHaveText('the version is already at 0');
 	await page.keyboard.press('m');

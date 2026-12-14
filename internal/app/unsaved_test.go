@@ -135,7 +135,7 @@ func TestRefusedEditMergesWithTheOutsideEdit(t *testing.T) {
 	onWeb(t, web, p.ID, func(p *domain.Project) { retitle(p, theirs.ID, "Web title") })
 
 	m.selectItem(selection.FocusTask, mine.ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 	raised, _ := findTask(m.project, mine.ID)
 
 	assert.True(t, m.ui.Modes.IsNormal(), "no dialog: nothing collides")
@@ -154,7 +154,7 @@ func TestHeaderMarkShowsWhileScrolled(t *testing.T) {
 	m.ui.Screen.Height = 6
 	hit(m, "G")
 	gone(t, m, p)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 
 	view := m.renderView()
 	require.Contains(t, view, scrollMoreAbove)
@@ -190,7 +190,7 @@ func TestCancellingTheLeaveConfirmReturnsToTheCoveredMode(t *testing.T) {
 	m, _, p := sharedModel(t)
 	gone(t, m, p)
 	m.selectItem(selection.FocusTask, tasksIn(p, 1)[0].ID)
-	hit(m, "l", "enter")
+	hit(m, "ctrl+a", "enter")
 	require.True(t, m.ui.Modes.IsEdit())
 
 	hit(m, "ctrl+c")
@@ -206,7 +206,7 @@ func TestUndoAfterAnOutsideEdit(t *testing.T) {
 	picked := tasksIn(p, 2)
 	mine, theirs := picked[0], picked[1]
 	m.selectItem(selection.FocusTask, mine.ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 	require.Empty(t, m.ui.Save.mark(), "saved before the web wrote")
 	raised, _ := findTask(m.project, mine.ID)
 	onWeb(t, web, p.ID, func(p *domain.Project) { retitle(p, theirs.ID, "Web title") })
@@ -268,7 +268,7 @@ func TestReloadWaitsForTheQueuedSnapshot(t *testing.T) {
 	saver := withSaver(t, m)
 	mine := tasksIn(p, 1)[0]
 	m.selectItem(selection.FocusTask, mine.ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 	raised, _ := findTask(m.project, mine.ID)
 
 	hit(m, "r")
@@ -289,7 +289,7 @@ func TestQuitAnywayLeavesTheErrorForOrdoToPrint(t *testing.T) {
 	saver := withSaver(t, m)
 	gone(t, m, p)
 	m.selectItem(selection.FocusTask, tasksIn(p, 1)[0].ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 
 	assert.False(t, quits(hit(m, "q")), "q waits for the write, then asks")
 	assert.Contains(t, m.renderView(), "A copy stays in")
@@ -305,7 +305,7 @@ func TestSwitchingProjectsAsksBeforeDroppingEdits(t *testing.T) {
 	m.rebuildPositions()
 	gone(t, m, alpha)
 	m.selectItem(selection.FocusTask, tasksIn(alpha, 1)[0].ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 
 	m.ui.Modes.ToProjectPicker()
 	m.selectProject()
@@ -330,7 +330,7 @@ func TestCreatingAProjectAsksBeforeDroppingEdits(t *testing.T) {
 	m.rebuildPositions()
 	gone(t, m, alpha)
 	m.selectItem(selection.FocusTask, tasksIn(alpha, 1)[0].ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 
 	m.ui.Modes.ToProjectPicker()
 	m.ui.Picker.startAdding()

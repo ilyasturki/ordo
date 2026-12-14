@@ -223,7 +223,7 @@ func TestAReplacedEditComesBack(t *testing.T) {
 	picked := tasksIn(p, 2)
 	elsewhere := cloneProject(p)
 	m.selectItem(selection.FocusTask, picked[0].ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 	raised, _ := findTask(m.project, picked[0].ID)
 
 	retitle(&elsewhere, picked[1].ID, "From the other device")
@@ -264,9 +264,9 @@ func TestAForeignWriterBuiltOnMyEditsIsNoConflict(t *testing.T) {
 	m, web, p := sharedModel(t)
 	picked := tasksIn(p, 2)
 	m.selectItem(selection.FocusTask, picked[0].ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 	m.selectItem(selection.FocusTask, picked[1].ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 
 	built := onDisk(t, web, p.ID)
 	retitle(&built, picked[0].ID, "Foreign")
@@ -290,7 +290,7 @@ func TestUndoSurvivesAnOutsideChangeAndKeepsIt(t *testing.T) {
 	m, web, p := sharedModel(t)
 	picked := tasksIn(p, 2)
 	m.selectItem(selection.FocusTask, picked[0].ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 	onWeb(t, web, p.ID, func(p *domain.Project) { retitle(p, picked[1].ID, "Web title") })
 	tick(t, m)
 
@@ -311,7 +311,7 @@ func TestReloadRetriesAnEditThatFailedToSave(t *testing.T) {
 	require.NoError(t, os.Mkdir(lock, 0o755), "a directory no flock can open")
 	task := tasksIn(p, 1)[0]
 	m.selectItem(selection.FocusTask, task.ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 	require.Equal(t, "[not saved: 1 edit]", m.ui.Save.mark())
 	raised, _ := findTask(m.project, task.ID)
 
@@ -330,7 +330,7 @@ func TestCtrlCInAnEditorOverARefusedEditMergesAndQuits(t *testing.T) {
 	picked := tasksIn(p, 2)
 	onWeb(t, web, p.ID, func(p *domain.Project) { p.Name = "Elsewhere" })
 	m.selectItem(selection.FocusTask, picked[0].ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 	raised, _ := findTask(m.project, picked[0].ID)
 	m.selectItem(selection.FocusTask, picked[1].ID)
 	hit(m, "enter")

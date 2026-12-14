@@ -77,7 +77,7 @@ frame search lands in the next column
 
 
                                                                                                               3 per band
-? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
 -- frame search lands in the next column --
   ■ Board   board · Later · column 2/3
 
@@ -102,4 +102,4 @@ frame search lands in the next column
 
 
                                                                                                               3 per band
-? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search

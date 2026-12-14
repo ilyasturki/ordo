@@ -1,4 +1,4 @@
-# Exercises the five priority levels and their l/h keybindings: critical ⇈,
+# Exercises the five priority levels and their ctrl+a/ctrl+x keybindings: critical ⇈,
 # high ▲, medium (no mark, the missing field), low ▼, trivial ⇊. The extreme
 # icons are single-cell arrows so every priority row's title aligns identically
 # with the ▲/▼ rows. Verifies icons, colors, level order, stepping through
@@ -19,7 +19,7 @@ Show
 
 # Cursor starts on "Build the main dashboard" (high ▲). Pressing l once bumps
 # it above high to the new top level: critical ⇈.
-Type "l"
+Ctrl+A
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/28_critical.png"
 
@@ -29,7 +29,7 @@ Screenshot "/tmp/ordo-vt/vhs-out/28_critical.png"
 # all single-cell icons so every title aligns at the same column.
 Type "jjjj"
 Sleep 300ms
-Type "h"
+Ctrl+X
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/28_trivial.png"
 
@@ -49,10 +49,10 @@ Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/28_info_medium.png"
 Escape
 Sleep 300ms
-Type "l"
+Ctrl+A
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/28_medium_up.png"
-Type "h"
+Ctrl+X
 Sleep 400ms
 Type "gi"
 Sleep 400ms

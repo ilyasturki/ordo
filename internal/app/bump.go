@@ -19,18 +19,6 @@ func (m *model) bumpSelected(part domain.VersionPart, delta int) {
 	m.bumpCategories([]int{pos.CategoryIndex}, part, delta)
 }
 
-func (m *model) visualBump(delta int) {
-	if m.ui.Visual.Kind != selection.FocusCategory {
-		m.ui.Screen.StatusMsg = "Select categories to bump them"
-		return
-	}
-	var idxs []int
-	for _, pos := range m.visualSelectedPositions() {
-		idxs = append(idxs, pos.CategoryIndex)
-	}
-	m.bumpCategories(idxs, domain.PatchPart, delta)
-}
-
 // bumpCategories checks every new name against the others' final names before renaming any, so a range never clashes with itself halfway.
 func (m *model) bumpCategories(idxs []int, part domain.VersionPart, delta int) {
 	cats := m.project.Categories

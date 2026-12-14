@@ -15,7 +15,7 @@ Show
 # Move onto the second task and bump its priority
 Type "j"
 Sleep 300ms
-Type "l"
+Ctrl+A
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/12_after_priority.png"
 

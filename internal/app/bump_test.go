@@ -56,7 +56,7 @@ func TestBumpKeysOnACategoryHeader(t *testing.T) {
 		keys []string
 		want string
 	}{
-		{[]string{"ctrl+a"}, "v0.1.1 - app polish"},
+		{[]string{"g", "+"}, "v0.1.1 - app polish"},
 		{[]string{"g", "m"}, "v0.2.0 - app polish"},
 		{[]string{"g", "M"}, "v1.0.0 - app polish"},
 	} {
@@ -73,7 +73,7 @@ func TestBumpKeysOnACategoryHeader(t *testing.T) {
 func TestBumpDownStopsAtZero(t *testing.T) {
 	m := newBumpModel(t)
 	selectRow(t, m, selection.FocusCategory, "v010")
-	m = pressSweep(m, "ctrl+x")
+	m = pressSweep(m, "g", "-")
 	assert.Equal(t, "v0.1.0 - app polish", categoryName(m, "v010"))
 	assert.Equal(t, "v0.1.0 - app polish can't go below 0", m.ui.Screen.StatusMsg)
 	assert.False(t, m.ui.History.CanUndo())
@@ -82,7 +82,7 @@ func TestBumpDownStopsAtZero(t *testing.T) {
 func TestBumpIsOneUndoStep(t *testing.T) {
 	m := newBumpModel(t)
 	selectRow(t, m, selection.FocusCategory, "v012")
-	m = pressSweep(m, "ctrl+a", "ctrl+a")
+	m = pressSweep(m, "g", "+", "g", "+")
 	assert.Equal(t, "v0.1.4", categoryName(m, "v012"))
 
 	m.undo()
@@ -95,7 +95,7 @@ func TestBumpIsOneUndoStep(t *testing.T) {
 func TestBumpFromATaskActsOnItsCategory(t *testing.T) {
 	m := newBumpModel(t)
 	selectRow(t, m, selection.FocusTask, "a")
-	m = pressSweep(m, "ctrl+x")
+	m = pressSweep(m, "g", "-")
 	assert.Equal(t, "v0.0.0", categoryName(m, "v001"))
 	assert.Equal(t, "Old", m.project.Categories[0].Tasks[0].Title)
 }
@@ -103,7 +103,7 @@ func TestBumpFromATaskActsOnItsCategory(t *testing.T) {
 func TestBumpWithoutAVersionLeavesTaskTitlesAlone(t *testing.T) {
 	m := newBumpModel(t)
 	selectRow(t, m, selection.FocusTask, "nix")
-	m = pressSweep(m, "ctrl+a")
+	m = pressSweep(m, "g", "+")
 	assert.Equal(t, "No version in this name", m.ui.Screen.StatusMsg)
 	assert.Equal(t, "update nixpkgs to 26.05", m.project.Categories[4].Tasks[0].Title)
 	assert.Equal(t, "MARKETING + SEO", categoryName(m, "mkt"))
@@ -113,66 +113,17 @@ func TestBumpWithoutAVersionLeavesTaskTitlesAlone(t *testing.T) {
 func TestBumpRefusesASiblingsName(t *testing.T) {
 	m := newBumpModel(t)
 	selectRow(t, m, selection.FocusCategory, "v011")
-	m = pressSweep(m, "ctrl+a")
+	m = pressSweep(m, "g", "+")
 	assert.Equal(t, "v0.1.1", categoryName(m, "v011"))
 	assert.Equal(t, "v0.1.2 already exists", m.ui.Screen.StatusMsg)
 	assert.False(t, m.ui.History.CanUndo())
 	assert.True(t, m.ui.Modes.IsNormal(), "no merge offer")
 }
 
-func TestVisualBumpRenamesTheWholeRangeAtOnce(t *testing.T) {
-	m := newBumpModel(t)
-	selectRow(t, m, selection.FocusCategory, "v011")
-	m = pressSweep(m, "v", "j", "j", "ctrl+a")
-
-	assert.Equal(t, "v0.1.2", categoryName(m, "v011"), "v0.1.2 moves on in the same step")
-	assert.Equal(t, "v0.1.3", categoryName(m, "v012"))
-	assert.Equal(t, "MARKETING + SEO", categoryName(m, "mkt"))
-	assert.Equal(t, "Bumped 2 versions, 1 had none", m.ui.Screen.StatusMsg)
-	assert.True(t, m.ui.Modes.IsVisual(), "the range stays selected for another press")
-
-	m = pressSweep(m, "esc")
-	m.undo()
-	assert.Equal(t, "v0.1.1", categoryName(m, "v011"))
-	assert.Equal(t, "v0.1.2", categoryName(m, "v012"))
-	assert.False(t, m.ui.History.CanUndo())
-}
-
-func TestVisualBumpRefusesAClashWithAnUnselectedSibling(t *testing.T) {
-	m := newBumpModel(t)
-	m.project.Categories[1].Name = "v0.1.0"
-	m.rebuildPositions()
-	selectRow(t, m, selection.FocusCategory, "v011")
-	m = pressSweep(m, "v", "j", "ctrl+x")
-
-	assert.Equal(t, "v0.1.0 already exists", m.ui.Screen.StatusMsg)
-	assert.Equal(t, "v0.1.1", categoryName(m, "v011"))
-	assert.Equal(t, "v0.1.2", categoryName(m, "v012"))
-	assert.False(t, m.ui.History.CanUndo())
-}
-
-func TestVisualBumpSkipsVersionsAtZero(t *testing.T) {
-	m := newBumpModel(t)
-	selectRow(t, m, selection.FocusCategory, "v010")
-	m = pressSweep(m, "v", "j", "j", "ctrl+x")
-	assert.Equal(t, "v0.1.0 - app polish", categoryName(m, "v010"))
-	assert.Equal(t, "v0.1.0", categoryName(m, "v011"))
-	assert.Equal(t, "v0.1.1", categoryName(m, "v012"))
-	assert.Equal(t, "Bumped 2 versions, 1 at 0", m.ui.Screen.StatusMsg)
-}
-
-func TestVisualBumpNeedsCategories(t *testing.T) {
-	m := newBumpModel(t)
-	selectRow(t, m, selection.FocusTask, "a")
-	m = pressSweep(m, "v", "ctrl+a")
-	assert.Equal(t, "Select categories to bump them", m.ui.Screen.StatusMsg)
-	assert.Equal(t, "v0.0.1", categoryName(m, "v001"))
-}
-
 func TestBumpOnTheProjectRow(t *testing.T) {
 	m := newBumpModel(t)
 	m.ui.Selection.SetSelected(0)
-	m = pressSweep(m, "ctrl+a")
+	m = pressSweep(m, "g", "+")
 	assert.Equal(t, "Put the cursor on a category to bump its version", m.ui.Screen.StatusMsg)
 	require.False(t, m.ui.History.CanUndo())
 }

@@ -7,6 +7,9 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Changed
 
 - `Ctrl+P` and `M` open faster with many projects: a project file is read again only when it changed on disk, and a project that can't be read no longer stops the picker from opening
+- On the board (`B`), `h`/`l` move to the previous or next column, like `←`/`→`, and `H`/`L` carry the row with its children, like `⇧←`/`⇧→`, in normal and visual mode; in the list `h`/`l` do nothing and `H`/`L` still nest like `>`/`<`
+- Priority moves to `ctrl+a` (up) and `ctrl+x` (down), in normal mode, on a whole visual selection in one undo step, and on the web; the terminal's multiplexer may keep `ctrl+a` for itself (tmux does by default), in which case press it twice or change the multiplexer's prefix
+- The version patch +1 / -1 moves to `g+` / `g-`, on the web landing page too; visual mode loses its version bump, and its `g` jumps to the top
 - The `M` dialog (move to another project) no longer shows blank rows between its title and the first project
 
 ### Fixed

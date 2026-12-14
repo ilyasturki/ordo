@@ -37,7 +37,7 @@ status ""
 
 
   band 1 of 2   ▼ Done                                                2 per band
-? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category
 -- frame the list under 60 --
   ■ Board                            Board needs 60 columns
 

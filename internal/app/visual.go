@@ -525,6 +525,32 @@ func (m *model) visualCycleStatus(reverse bool) {
 	m.ui.Screen.StatusMsg = fmt.Sprintf("Set %d %s to %s", changed, plural(changed, "task", "tasks"), formatStatusLabel(next))
 }
 
+func (m *model) visualPriority(up bool) {
+	if m.ui.Visual.Kind != selection.FocusTask {
+		return
+	}
+	selPositions := visualTaskPositions(m.project.Categories, m.visualSelectedPositions())
+	if len(selPositions) == 0 {
+		return
+	}
+	m.recordHistory()
+	ids := positionIDs(m.project, selPositions)
+	changed := 0
+	for _, id := range ids {
+		if operations.StepPriority(&m.project, id, up) == nil {
+			changed++
+		}
+	}
+	err := error(nil)
+	if changed == 0 {
+		err = operations.ErrNoChange
+	}
+	if m.applied(err) {
+		m.storeTaskUpdate()
+		m.holdFilteredOut(ids)
+	}
+}
+
 func (m *model) visualDelete() {
 	selPositions := m.visualSelectedPositions()
 	if len(selPositions) == 0 {
@@ -727,10 +753,16 @@ func (m model) handleVisualKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "shift+left":
 		m.visualCarry(-1)
 		return m, nil
-	case ">", "L":
+	case "L":
+		m.visualNestOrCarry(true)
+		return m, nil
+	case "H":
+		m.visualNestOrCarry(false)
+		return m, nil
+	case ">":
 		m.visualNest(true)
 		return m, nil
-	case "<", "H":
+	case "<":
 		m.visualNest(false)
 		return m, nil
 	case "K":
@@ -791,10 +823,10 @@ func (m model) handleVisualKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.visualMoveAway()
 		return m, nil
 	case "ctrl+a":
-		m.visualBump(1)
+		m.visualPriority(true)
 		return m, nil
 	case "ctrl+x":
-		m.visualBump(-1)
+		m.visualPriority(false)
 		return m, nil
 	}
 	return m, nil

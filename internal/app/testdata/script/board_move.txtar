@@ -41,7 +41,7 @@ frame ctrl+u goes up a band
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
 -- frame rank bounded by the shorter column --
   ■ Wide   board · Doing · column 2/7
 
@@ -62,7 +62,7 @@ frame ctrl+u goes up a band
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
 -- frame back on the rank it had --
   ■ Wide   board · Backlog · column 1/7
 
@@ -83,7 +83,7 @@ frame ctrl+u goes up a band
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
 -- frame j stops at the column end --
   ■ Wide   board · Backlog · column 1/7
 
@@ -104,7 +104,7 @@ frame ctrl+u goes up a band
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
 -- frame k stops at the header --
   ■ Wide   board · Backlog · column 1/7
 
@@ -125,7 +125,7 @@ frame ctrl+u goes up a band
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
 -- frame braces change column --
   ■ Wide   board · Review · column 3/7
 
@@ -146,7 +146,7 @@ frame ctrl+u goes up a band
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
 -- frame ctrl+d goes down a band --
   ■ Wide   board · Bugs · column 6/7
 
@@ -167,7 +167,7 @@ frame ctrl+u goes up a band
     ▼ 4 more
 
   band 2 of 3   ▲ Backlog · Doing · Review   ▼ Done                                                           3 per band
-? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
 -- frame G is the last row of the column --
   ■ Wide   board · Bugs · column 6/7
 
@@ -188,7 +188,7 @@ frame ctrl+u goes up a band
     ▼ 4 more
 
   band 2 of 3   ▲ Backlog · Doing · Review   ▼ Done                                                           3 per band
-? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
 -- frame ctrl+u goes up a band --
   ■ Wide   board · Review · column 3/7
 
@@ -209,4 +209,4 @@ frame ctrl+u goes up a band
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  ·  B list  ·  ←/→ column  ·  ⇧←/⇧→ carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search

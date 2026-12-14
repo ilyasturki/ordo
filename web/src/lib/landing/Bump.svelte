@@ -24,8 +24,8 @@
 	}
 
 	const keys: { label: string; hint: string; part: Part; delta: number }[] = [
-		{ label: 'ctrl+a', hint: 'patch', part: 2, delta: 1 },
-		{ label: 'ctrl+x', hint: 'back one', part: 2, delta: -1 },
+		{ label: 'g+', hint: 'patch', part: 2, delta: 1 },
+		{ label: 'g-', hint: 'back one', part: 2, delta: -1 },
 		{ label: 'gm', hint: 'minor', part: 1, delta: 1 },
 		{ label: 'gM', hint: 'major', part: 0, delta: 1 }
 	];
@@ -36,7 +36,7 @@
 	class="bump tty"
 	role="application"
 	tabindex="0"
-	aria-label="Version bump demo. Focus it and press ctrl+a, ctrl+x, g m or g M."
+	aria-label="Version bump demo. Focus it and press g +, g -, g m or g M."
 	{onkeydown}
 >
 	<pre aria-hidden="true">  <b>▼ <span class="v" data-testid="bump-version">{version}</span> - polish</b> <span class="t-blue">[/]</span>

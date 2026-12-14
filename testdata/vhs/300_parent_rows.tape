@@ -19,7 +19,7 @@ Type "Show the level"
 Enter
 Sleep 200ms
 Escape
-Type "l"
+Ctrl+A
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/300_open.png"
 Sleep 300ms

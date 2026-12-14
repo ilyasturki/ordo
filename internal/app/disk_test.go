@@ -72,7 +72,7 @@ func TestOwnSavesNeverCountAsAnOutsideChange(t *testing.T) {
 			m.selectItem(selection.FocusTask, tasksIn(p, 1)[0].ID)
 
 			for range 3 {
-				hit(m, "l")
+				hit(m, "ctrl+a")
 				tick(t, m)
 			}
 			if saver != nil {
@@ -97,7 +97,7 @@ func TestOutsideChangeMergesEachVersionIntoTheRefusedEdit(t *testing.T) {
 	mine, theirs := picked[0], picked[1]
 	onWeb(t, web, p.ID, func(p *domain.Project) { retitle(p, theirs.ID, "Web title") })
 	m.selectItem(selection.FocusTask, mine.ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 	raised, _ := findTask(m.project, mine.ID)
 
 	onWeb(t, web, p.ID, func(p *domain.Project) { retitle(p, theirs.ID, "Web title again") })
@@ -118,7 +118,7 @@ func TestOutsideChangeTellsAtOnceOfAnEditThatFailedToSave(t *testing.T) {
 	require.NoError(t, os.RemoveAll(lock))
 	require.NoError(t, os.Mkdir(lock, 0o755), "a directory no flock can open")
 	m.selectItem(selection.FocusTask, tasksIn(p, 1)[0].ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 	require.Equal(t, "[not saved: 1 edit]", m.ui.Save.mark())
 	raised := cloneProject(m.project)
 

@@ -20,8 +20,8 @@ Sleep 200ms
 Screenshot "/tmp/ordo-vt/vhs-out/66_start.png"
 Sleep 300ms
 
-# ctrl+a on "v0.9.1 - polish" adds one to the patch and keeps the label.
-Ctrl+A
+# g+ on "v0.9.1 - polish" adds one to the patch and keeps the label.
+Type "g+"
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/66_patch_up.png"
 Sleep 300ms
@@ -37,25 +37,20 @@ Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/66_major.png"
 Sleep 300ms
 
-# ctrl+x on v0.8.5 would take v0.8.4; ctrl+a would take v0.8.6, which exists.
+# g- on v0.8.5 would take v0.8.4; g+ would take v0.8.6, which exists.
 Type "jjjj"
 Sleep 200ms
-Ctrl+A
+Type "g+"
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/66_clash.png"
 Sleep 300ms
 
-# A visual range of v0.8.6, v0.8.5 and v0.8.0 bumps together: v0.8.5 takes
-# v0.8.6 while v0.8.6 moves on to v0.8.7. FUTURE has no version and is skipped.
-Type "kvjjj"
+# Visual mode has no bump: its g jumps to the top. On v0.8.6, g+ moves it on to v0.8.7 and one u takes it back.
+Type "k"
 Sleep 200ms
-Ctrl+A
+Type "g+"
 Sleep 400ms
-Screenshot "/tmp/ordo-vt/vhs-out/66_range.png"
-Sleep 300ms
-
-# One u undoes the whole range.
-Escape
+Screenshot "/tmp/ordo-vt/vhs-out/66_bump_again.png"
 Sleep 300ms
 Type "u"
 Sleep 400ms
@@ -64,7 +59,7 @@ Sleep 300ms
 
 # A category without a version stays as it is.
 Type "G"
-Ctrl+A
+Type "g+"
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/66_no_version.png"
 # Let the final capture land before quitting (see run.sh).

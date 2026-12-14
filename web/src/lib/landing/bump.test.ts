@@ -12,11 +12,15 @@ it('refuses to go below 0 with the TUI’s message', () => {
 	expect(bump('v1.3.0', 2, -1)).toEqual(new Error('the version is already at 0'));
 });
 
-it('reads ctrl+a, ctrl+x, gm and gM, the shift of gM included', () => {
+it('reads g+, g-, gm and gM, the shift of gM included', () => {
 	const reader = new KeyReader();
 	const press = (key: string, ctrlKey = false) => reader.read({ key, ctrlKey, altKey: false, metaKey: false });
-	expect(press('a', true)).toEqual([2, 1]);
-	expect(press('x', true)).toEqual([2, -1]);
+	expect(press('a', true)).toBeUndefined();
+	expect(press('g')).toBeUndefined();
+	expect(press('+')).toEqual([2, 1]);
+	expect(press('g')).toBeUndefined();
+	expect(press('-')).toEqual([2, -1]);
+	expect(press('+')).toBeUndefined();
 	expect(press('g')).toBeUndefined();
 	expect(press('m')).toEqual([1, 1]);
 	expect(press('g')).toBeUndefined();

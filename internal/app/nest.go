@@ -39,6 +39,29 @@ func (m *model) visualNest(in bool) {
 	m.ui.Screen.StatusMsg = operations.ErrSubCategories.Error()
 }
 
+func (m *model) nestOrCarrySelected(forward bool) {
+	if m.boardOn() {
+		m.carrySelected(dirOf(forward))
+		return
+	}
+	m.nestSelected(forward)
+}
+
+func (m *model) visualNestOrCarry(forward bool) {
+	if m.boardOn() {
+		m.visualCarry(dirOf(forward))
+		return
+	}
+	m.visualNest(forward)
+}
+
+func dirOf(forward bool) int {
+	if forward {
+		return 1
+	}
+	return -1
+}
+
 func (m *model) nestTasks(ids []string, in bool) {
 	m.recordHistory()
 	parentID, err := operations.NestTasks(&m.project, ids, in, tuiView{m})

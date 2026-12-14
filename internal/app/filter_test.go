@@ -425,7 +425,7 @@ func TestPeekEndsOnFilterChangeUndoRedoAndReload(t *testing.T) {
 func TestHiddenRowRefusesRowActions(t *testing.T) {
 	for _, keys := range [][]string{
 		{"d"}, {"y"}, {"Y"}, {"p"}, {"x"}, {"e"}, {"ctrl+t"}, {"v"}, {"-"}, {"_"},
-		{"J"}, {"K"}, {">"}, {"<"}, {"m"}, {"h"}, {"l"}, {"t"}, {"T"},
+		{"J"}, {"K"}, {">"}, {"<"}, {"m"}, {"ctrl+a"}, {"ctrl+x"}, {"t"}, {"T"},
 		{"shift+space"}, {"shift+enter"}, {"g", "t"}, {"g", "x"}, {"g", "y"},
 	} {
 		t.Run(strings.Join(keys, ""), func(t *testing.T) {
@@ -606,8 +606,8 @@ func TestEveryFilterEditKeepsTheRow(t *testing.T) {
 		keys   []string
 		act    func(m *model)
 	}{
-		"priority up":    {filter: func(f *FilterState) { f.priorities[""] = true }, keys: []string{"l", "l"}},
-		"priority down":  {filter: func(f *FilterState) { f.priorities[""] = true }, keys: []string{"h"}},
+		"priority up":    {filter: func(f *FilterState) { f.priorities[""] = true }, keys: []string{"ctrl+a", "ctrl+a"}},
+		"priority down":  {filter: func(f *FilterState) { f.priorities[""] = true }, keys: []string{"ctrl+x"}},
 		"reverse status": {filter: func(f *FilterState) { f.statuses[domain.StatusInProgress] = true }, keys: []string{"shift+space"}},
 		"tag cycle":      {filter: untagged, keys: []string{"t", "t"}},
 		"tag picker":     {filter: untagged, act: pickGreen},

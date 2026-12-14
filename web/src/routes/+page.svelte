@@ -62,7 +62,7 @@
 			<div class="copy">
 				<h2 id="versions">Name a category after a version</h2>
 				<p>
-					Call it <strong>v1.3.0</strong>, or <strong>v1.3.0 - polish</strong>. <kbd>ctrl+a</kbd> adds one to the patch,
+					Call it <strong>v1.3.0</strong>, or <strong>v1.3.0 - polish</strong>. <kbd>g+</kbd> adds one to the patch,
 					<kbd>gm</kbd> bumps the minor and <kbd>gM</kbd> the major. Only the digits change, so the label stays.
 				</p>
 				<p>

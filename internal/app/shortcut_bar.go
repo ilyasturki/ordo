@@ -77,7 +77,7 @@ func (m model) renderShortcutBar() string {
 	case m.ui.Modes.IsVisual():
 		hints = visualShortcuts
 		if m.boardOn() {
-			hints = slices.Insert(slices.Clone(visualShortcuts), 0, ui.Hint{Key: "⇧←/⇧→", Label: "carry"})
+			hints = slices.Insert(slices.Clone(visualShortcuts), 0, ui.Hint{Key: "H/L", Label: "carry"})
 		}
 	case m.ui.Clipboard.IsCut:
 		hints = cutShortcuts
@@ -101,7 +101,7 @@ func (m model) normalHints() []ui.Hint {
 	hints := slices.Clone(normalShortcuts)
 	if m.boardOn() {
 		hints = slices.DeleteFunc(hints, func(h ui.Hint) bool { return h.Key == "B" })
-		hints = slices.Insert(hints, 1, ui.Hint{Key: "B", Label: "list"}, ui.Hint{Key: "←/→", Label: "column"}, ui.Hint{Key: "⇧←/⇧→", Label: "carry"})
+		hints = slices.Insert(hints, 1, ui.Hint{Key: "B", Label: "list"}, ui.Hint{Key: "h/l", Label: "column"}, ui.Hint{Key: "H/L", Label: "carry"})
 	}
 	if m.onVersion() {
 		a := slices.IndexFunc(hints, func(h ui.Hint) bool { return h.Key == "A" })

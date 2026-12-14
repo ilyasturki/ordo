@@ -27,7 +27,7 @@ export const keyHelp: [string, [string, string][]][] = [
 			['_', 'add a separator'],
 			['A', 'add a category'],
 			['space / x', 'cycle status'],
-			['h / l', 'priority down / up'],
+			['ctrl+a / ctrl+x', 'priority up / down'],
 			['t', 'next colour'],
 			['c', 'task ↔ note'],
 			['d', 'delete']
@@ -67,7 +67,7 @@ function typing(e: KeyboardEvent): boolean {
 export function onKey(e: KeyboardEvent, ctx: KeyContext): boolean {
 	if (e.defaultPrevented || typing(e) || e.altKey || e.metaKey) return false;
 	if (document.querySelector('dialog[open], [popover]:popover-open')) return false;
-	const key = e.ctrlKey ? (e.key === 'r' ? 'ctrl+r' : '') : e.key === ' ' && e.shiftKey ? 'shift+space' : e.key;
+	const key = e.ctrlKey ? (e.key === 'r' ? 'ctrl+r' : e.key === 'a' ? 'ctrl+a' : e.key === 'x' ? 'ctrl+x' : '') : e.key === ' ' && e.shiftKey ? 'shift+space' : e.key;
 	if (key === '') return false;
 	const was = prefix;
 	prefix = '';
@@ -145,10 +145,10 @@ function run(key: string, ctx: KeyContext): boolean {
 			if (!task || isLine(task.task)) return false;
 			edit({ action: 'status.cycle', ids: [task.task.id], reverse: key === 'shift+space' }, key === 'shift+space' || nextStatus(task.task.status) !== 'completed');
 			return true;
-		case 'h':
-		case 'l': {
+		case 'ctrl+a':
+		case 'ctrl+x': {
 			if (!task || isLine(task.task)) return false;
-			const at = priorities.indexOf(priorityOf(task.task)) + (key === 'l' ? -1 : 1);
+			const at = priorities.indexOf(priorityOf(task.task)) + (key === 'ctrl+a' ? -1 : 1);
 			if (at < 0 || at >= priorities.length) return true;
 			edit({ action: 'priority.set', ids: [task.task.id], value: priorities[at] });
 			return true;

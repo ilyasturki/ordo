@@ -111,7 +111,7 @@ func TestLeaveConfirm_AnywayCancelAndArrows(t *testing.T) {
 	m, _, p := sharedModel(t)
 	gone(t, m, p)
 	m.selectItem(selection.FocusTask, tasksIn(p, 1)[0].ID)
-	hit(m, "l")
+	hit(m, "ctrl+a")
 
 	hit(m, "q")
 	require.True(t, m.ui.Modes.IsConfirmLeave())

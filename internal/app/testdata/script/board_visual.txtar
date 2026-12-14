@@ -1,4 +1,4 @@
-In visual mode ←/→ do nothing, j/k stay in the column and ⇧→ carries the whole range
+In visual mode ←/→ do nothing, j/k stay in the column and ⇧→ or L carries the whole range
 in one step; the filter and a fold keep their say about where rows may go.
 -- seed internal/app/testdata/script/board.json --
 -- script --
@@ -12,6 +12,9 @@ status "Carried 3 rows to Later"
 saved range carried
 keys u
 saved one undo
+keys g g j v j j L
+status "Carried 3 rows to Later"
+keys u
 keys right tab
 keys left j shift+right
 status "Can't carry into a folded column"
@@ -39,7 +42,7 @@ status "Can't carry into a folded column"
 
 
                                                                                                               3 per band
-⇧←/⇧→ carry  ·  J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete  ·  c task/note  ·  esc exit
+H/L carry  ·  J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete  ·  c task/note  ·  esc exit
 -- frame arrows are inert --
   ■ Board   board · Inbox · column 1/3                                        -- VISUAL -- 2 tasks, 1 separator selected
 
@@ -64,7 +67,7 @@ status "Can't carry into a folded column"
 
 
                                                                                                               3 per band
-⇧←/⇧→ carry  ·  J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete  ·  c task/note  ·  esc exit
+H/L carry  ·  J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete  ·  c task/note  ·  esc exit
 -- saved range carried --
 # Inbox
   [ ] Alpha

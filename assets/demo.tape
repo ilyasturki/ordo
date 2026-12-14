@@ -111,14 +111,14 @@ Sleep 500ms
 Escape
 Sleep 1.4s
 
-# Bump the version in its name: ctrl+a the patch, gm the minor.
+# Bump the version in its name: g+ the patch, gm the minor.
 Type "gg"
 Sleep 200ms
 Type "}"
 Sleep 200ms
 Type "}"
 Sleep 700ms
-Ctrl+A
+Type "g+"
 Wait+Screen /v1\.3\.1/
 Sleep 1s
 Type "gm"
