@@ -4,45 +4,35 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-14
+
 ### Changed
 
+- A category is now a top-level note, and a project file is one list of rows (schema 6). A task can also sit at the top level, with no note above it. Pinned categories stay pinned, and folds and filters keep working. The first save turns a file into schema 6, and the old file is kept once in `recovery/<id>.schema5.json`
+- The sync format changed (protocol 3). Update every device (the terminal, the phone, the web app and the server) to 0.18.0 before syncing or saving again: an older build refuses the new files and the new sync, and asks to be updated
 - In the terminal, the cursor walks one list of rows: a top-level note, or a top-level task with rows under it, is a card titled by it with its fold, count and pin mark, and the top-level tasks with no note above them share one card with no header
 - Every category key works on top-level rows in the terminal: `za`/`zc`/`zo`, `S`, `gp`, `gf`, `gn`, `g+`/`g-`/`gm`/`gM`, `m` (which also moves to the top level), `M`, `J`/`K`, cut and paste; `A` adds a top-level note, and `a` on the project row adds a top-level task
-- On the board (`B`), each top-level row holding rows is a column and each run of loose top-level rows an untitled column; `H`/`L` carry the row under the next column's row, or to the top level in the untitled one
-- `Ctrl+P` and `M` open faster with many projects: a project file is read again only when it changed on disk, and a project that can't be read no longer stops the picker from opening
-- On the board (`B`), `h`/`l` move to the previous or next column, like `←`/`→`, and `H`/`L` carry the row with its children, like `⇧←`/`⇧→`, in normal and visual mode; in the list `h`/`l` do nothing and `H`/`L` still nest like `>`/`<`
-- On the board (`B`), `h`/`l` move to the previous or next column, like `←`/`→`, and `H`/`L` carry the row with its children, like `⇧←`/`⇧→` (`H`/`L` also in visual mode); in the list `h`/`l` do nothing and `H`/`L` still nest like `>`/`<`
+- On the board (`B`), each top-level row holding rows is a column and each run of top-level tasks a column titled "Top-level tasks". `h`/`l` move to the previous or next column, like `←`/`→`, and `H`/`L` carry the row with its children to the next column, like `⇧←`/`⇧→`, in normal and visual mode; in the list `h`/`l` do nothing and `H`/`L` still nest like `>`/`<`
 - Priority moves to `ctrl+a` (up) and `ctrl+x` (down), in normal mode, on a whole visual selection in one undo step, and on the web; the terminal's multiplexer may keep `ctrl+a` for itself (tmux does by default), in which case press it twice or change the multiplexer's prefix
 - The version patch +1 / -1 moves to `g+` / `g-`, on the web landing page too; visual mode loses its version bump, and its `g` jumps to the top
 - A parent task shows its fold marker (`▼` / `▶`) left of its checkbox, over the end of its branch when nested, so no level gets wider; its count stays at the end of the first line, in the list and on the board
+- `Ctrl+P` and `M` open faster with many projects: a project file is read again only when it changed on disk, and a project that can't be read no longer stops the picker from opening
 - The `M` dialog (move to another project) no longer shows blank rows between its title and the first project
-- A category is now a top-level note, and a project file is one list of rows (schema 6). Update every device before one of them saves: the first save turns a file into schema 6 and an older ordo refuses it, and the old file is kept once in `recovery/<id>.schema5.json`. Pinned categories stay pinned, folds and filters keep working, and a top-level task, which has no category, shows as its own block
-- The sync format changed (protocol 3): an old terminal, phone or server build refuses the new files and the new sync, so update every device, the terminal, the phone and the server, to the same version before syncing again
 - `-C` on the command line also names a top-level task, by its title or its id
-- On the web, a project kept in the browser moves to rows when it opens, with its categories as top-level notes; the list shows a top-level task in a block with no title, and the categories page acts on top-level notes
-
-### Fixed
-
-- `kill -INT` ends ordo quietly, like `kill -TERM`, with no error printed and your last edits saved
-- On the phone, a description of thousands of lines opens in about a second and a typed letter shows at once, where it froze for many seconds and could crash the page; the editor holds a hundred lines at a time and the lines around them stay rendered above and below, and a tap on them moves the editor there
-### Added
-
-- On the web, an overview of a project as cards, one per category holding rows plus one for the loose top-level tasks: the `Overview` button in the header or `B` opens it, a click on a row opens it beside the cards, a click on a card's title or its `+n` goes back to the list there, a row dragged onto another card moves there with its rows (one undo), and `H`/`L` carry the selected row to the card before or after
-- In a description, `~~text~~` is struck through, in the TUI, on the web and on the phone: the editor crosses the words out and dims the tildes, and the rendered description hides them
-- On the phone, an overview of the project: every top-level note and the loose tasks as columns on one zoomed-out canvas. Pinch to zoom, tap a column to zoom onto it and a row to open it, double-tap a header to go back to the list there, and hold a row then drag it to another column. Open it from the ⋮ menu or by pinching in on the list; the phone remembers it per project
-
-### Changed
-
+- On the web, a project kept in the browser moves to rows when it opens, with its categories as top-level notes; the list shows the top-level tasks in a block of their own, and the categories page acts on top-level notes
 - On the phone, the categories page is now the top-level rows of the project, tasks included, and the ⋮ menu entry is named for it
 - On the phone, a task opens with its description rendered, with no markers, struck words crossed out and links that open. A tap on it brings the editor with the cursor at the end of the line you touched, and leaving the field shows the rendering again, as on the web. A task with no description still opens on the field
 
+### Added
+
+- On the web, an overview of a project as cards, one per top-level note holding rows plus one for the top-level tasks: the `Overview` button in the header or `B` opens it, a click on a row opens it beside the cards, a click on a card's title or its `+n` goes back to the list there, a row dragged onto another card moves there with its rows (one undo), and `H`/`L` carry the selected row to the card before or after
+- On the phone, an overview of the project: every top-level note and the top-level tasks as columns on one zoomed-out canvas. Pinch to zoom, tap a column to zoom onto it and a row to open it, double-tap a header to go back to the list there, and hold a row then drag it to another column. Open it from the ⋮ menu or by pinching in on the list; the phone remembers it per project
+- In a description, `~~text~~` is struck through, in the terminal, on the web and on the phone: the editor crosses the words out and dims the tildes, and the rendered description hides them
+
 ### Fixed
 
-- On the phone, a key in a description of 3000 lines re-styles it in about 17 ms instead of 70 ms, as only the lines around the edit are read again
-- In the TUI, typing in a description of a few thousand lines no longer takes seconds a key: a key in 1000 lines goes from about 560 ms to 28 ms, and in 3000 lines from 1.7 s to 85 ms
-- On the web, typing in a description of a few thousand lines no longer freezes the editor: styling 3000 lines goes from 2.3 s to under 70 ms
-- A category is now a top-level note, and a project file is one list of rows (schema 6). Update every device before one of them saves: the first save turns a file into schema 6 and an older ordo refuses it, and the old file is kept once in `recovery/<id>.schema5.json`. Pinned categories stay pinned, folds and filters keep working, and a top-level task, which has no category, shows as its own block
-- `-C` on the command line also names a top-level task, by its title or its id
+- Typing in a description of a few thousand lines no longer takes seconds a key. In the terminal, a key in 3000 lines goes from 1.7 s to 85 ms. On the web, styling 3000 lines goes from 2.3 s to under 70 ms. On the phone, such a description opens in about a second and a typed letter shows at once, where it froze for many seconds and could crash the page: the editor holds a hundred lines at a time, the lines around them stay rendered above and below, and a tap on them moves the editor there
+- `kill -INT` ends ordo quietly, like `kill -TERM`, with no error printed and your last edits saved
 
 ## [0.17.1] - 2026-12-12
 
@@ -840,7 +830,8 @@ phasionary is now ordo. The binary, the Go module, the `ORDO_*` variables and th
 
 First tagged release: a TUI and CLI over one JSON file per project, with categories, priorities, statuses, time estimates, a project picker, markdown import and export, and a Nix flake.
 
-[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/ilyasturki/ordo/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/ilyasturki/ordo/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/ilyasturki/ordo/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/ilyasturki/ordo/compare/v0.16.1...v0.16.2
