@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
@@ -39,7 +40,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import io.github.ilyasturki.ordo.compose.model.Description
-import io.github.ilyasturki.ordo.compose.model.MdLine
+import io.github.ilyasturki.ordo.compose.model.MdDoc
 import io.github.ilyasturki.ordo.compose.model.Markdown
 
 class MdStyles(
@@ -113,36 +114,80 @@ private fun styleOf(kind: String, s: MdStyles): SpanStyle? = when (kind) {
     else -> null
 }
 
+private const val CHUNK_LINES = 40
+private const val CHUNK_CACHE = 512
+
+private fun isFence(text: String, from: Int, to: Int): Boolean {
+    var i = from
+    while (i < to && (text[i] == ' ' || text[i] == '\t')) i++
+    return text.startsWith("```", i) && i + 3 <= to
+}
+
+// The text cut into runs of lines at places no fence spans, each tokenized once and remembered by its text, so a key re-reads one run, not the whole description.
+private val chunks = object : LinkedHashMap<String, MdDoc>(64, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MdDoc>) = size > CHUNK_CACHE
+}
+
+private fun tokenized(text: String, chunkLines: Int): List<Pair<Int, MdDoc>> {
+    val out = ArrayList<Pair<Int, MdDoc>>()
+    var from = 0
+    var start = 0
+    var lines = 0
+    var inFence = false
+    while (true) {
+        val nl = text.indexOf('\n', start)
+        val end = if (nl < 0) text.length else nl
+        if (isFence(text, start, end)) inFence = !inFence
+        lines++
+        if (nl < 0 || (lines >= chunkLines && !inFence)) {
+            val chunk = text.substring(from, end)
+            out.add(from to synchronized(chunks) { chunks.getOrPut(chunk) { Markdown.tokenize(chunk) } })
+            if (nl < 0) return out
+            from = nl + 1
+            lines = 0
+        }
+        start = nl + 1
+    }
+}
+
+private var lastHighlight: Triple<String, MdStyles, AnnotatedString>? = null
+
 fun highlight(text: String, s: MdStyles): AnnotatedString {
-    val doc = Markdown.tokenize(text)
+    lastHighlight?.let { (t, st, out) -> if (st === s && t == text) return out }
+    return build(text, s, CHUNK_LINES).also { lastHighlight = Triple(text, s, it) }
+}
+
+internal fun build(text: String, s: MdStyles, chunkLines: Int): AnnotatedString {
     return buildAnnotatedString {
         append(text)
         val boxes = ArrayList<Triple<Int, Int, Boolean>>()
-        for (l in doc.lines) {
+        for ((base, doc) in tokenized(text, chunkLines)) for (l in doc.lines) {
+            val start = base + l.start
+            val end = base + l.end
             when (l.block) {
-                "heading" -> style(s.heading, l.start, l.end)
-                "quote" -> style(s.quote, l.start, l.end)
-                "rule" -> style(s.mark, l.start, l.end)
-                "fence" -> style(if (text.startsWith("```", l.start + indent(text, l))) s.mark else s.code, l.start, l.end)
-                "list" -> if (l.task == "done") l.marks.getOrNull(1)?.let { style(s.done, it[1], l.end) }
+                "heading" -> style(s.heading, start, end)
+                "quote" -> style(s.quote, start, end)
+                "rule" -> style(s.mark, start, end)
+                "fence" -> style(if (text.startsWith("```", start + indentOf(text, start, end))) s.mark else s.code, start, end)
+                "list" -> if (l.task == "done") l.marks.getOrNull(1)?.let { style(s.done, base + it[1], end) }
             }
             for (sp in l.spans) {
                 if (sp.kind == "checkbox") {
-                    boxes.add(Triple(sp.start, sp.end, l.task == "done"))
+                    boxes.add(Triple(base + sp.start, base + sp.end, l.task == "done"))
                 } else {
-                    styleOf(sp.kind, s)?.let { style(it, sp.start, sp.end) }
+                    styleOf(sp.kind, s)?.let { style(it, base + sp.start, base + sp.end) }
                 }
             }
-            for (m in l.marks) style(s.mark, m[0], m[1])
-            for (sp in l.spans) for (m in sp.marks) style(s.mark, m[0], m[1])
+            for (m in l.marks) style(s.mark, base + m[0], base + m[1])
+            for (sp in l.spans) for (m in sp.marks) style(s.mark, base + m[0], base + m[1])
         }
         for ((a, b, done) in boxes) style(if (done) s.boxDone else s.boxOpen, a, b)
     }
 }
 
-private fun indent(text: String, l: MdLine): Int {
+private fun indentOf(text: String, start: Int, end: Int): Int {
     var n = 0
-    while (l.start + n < l.end && text[l.start + n] == ' ') n++
+    while (start + n < end && text[start + n] == ' ') n++
     return n
 }
 
@@ -167,11 +212,13 @@ fun rememberMarkdownTransformation(): VisualTransformation {
     return remember(styles) { MarkdownTransformation(styles) }
 }
 
-// A description as the list shows it: markers gone, its first lines styled; null when nothing is left to show.
-fun preview(text: String, s: MdStyles, lines: Int = 2): AnnotatedString? {
+private fun opens(href: String) = href.startsWith("http://", true) || href.startsWith("https://", true) || href.startsWith("mailto:", true)
+
+// A description as it reads: markers gone, words styled, and a web or mail link opening on a tap; null when nothing is left to show.
+fun rendered(text: String, s: MdStyles): AnnotatedString? {
     val r = Markdown.render(text)
     if (r.text.isBlank()) return null
-    val all = buildAnnotatedString {
+    return buildAnnotatedString {
         append(r.text)
         for (sp in r.spans) {
             when (sp.kind) {
@@ -180,12 +227,18 @@ fun preview(text: String, s: MdStyles, lines: Int = 2): AnnotatedString? {
                 "quote" -> style(s.quote, sp.start, sp.end)
                 else -> styleOf(sp.kind, s)?.let { style(it, sp.start, sp.end) }
             }
+            if (sp.end > sp.start && opens(sp.href)) addLink(LinkAnnotation.Url(sp.href), sp.start, sp.end)
         }
     }
+}
+
+// The list's view of a description: its first lines rendered.
+fun preview(text: String, s: MdStyles, lines: Int = 2): AnnotatedString? {
+    val all = rendered(text, s) ?: return null
     val out = buildAnnotatedString {
         var at = 0
         var n = 0
-        for (row in r.text.split('\n')) {
+        for (row in all.text.split('\n')) {
             val end = at + row.length
             if (row.isNotBlank() && n < lines) {
                 if (n > 0) append("\n")

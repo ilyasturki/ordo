@@ -5,7 +5,14 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -13,6 +20,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import android.view.KeyEvent
+import androidx.compose.ui.text.SpanStyle
+import io.github.ilyasturki.ordo.compose.ui.MdStyles
+import io.github.ilyasturki.ordo.compose.ui.highlight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ilyasturki.ordo.compose.model.Ops
@@ -137,5 +147,52 @@ class MarkdownTest : AppFixture() {
         assertTrue(compose.onAllNodes(hasText("**", substring = true)).fetchSemanticsNodes().isEmpty())
         assertTrue(compose.onAllNodes(hasText("# ", substring = true)).fetchSemanticsNodes().isEmpty())
         compose.onNodeWithText("1/2", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun aDescriptionReadsRenderedAndATapOpensTheEditorOnItsLine() {
+        val raw = "# Plan\nShip **now** with ~~old~~ `code`\nlast line"
+        val id = task("Tap a row to focus it")!!.id
+        runBlocking { engine.edit(PID, Ops.description(id, raw, ""), quiet = true) }
+        scrollTo("Tap a row to focus it")
+        compose.onNodeWithText("Tap a row to focus it").performClick()
+        waitFor(hasContentDescription("More"))
+        val reader = hasTestTag("description-read")
+        waitFor(reader)
+        compose.onNode(reader).assertTextEquals("Plan\nShip now with old code\nlast line")
+        assertTrue(compose.onAllNodes(hasSetTextAction() and hasText("Plan", substring = true)).fetchSemanticsNodes().isEmpty())
+
+        compose.onNode(reader).performTouchInput { click(Offset(20f, 20f)) }
+        waitFor(focused)
+        compose.onNode(focused).assertTextEquals(raw)
+        compose.onNode(focused).assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange("# Plan".length)))
+
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        waitFor(reader)
+        compose.onNode(reader).assertTextEquals("Plan\nShip now with old code\nlast line")
+    }
+
+    @Test
+    fun aTaskWithoutADescriptionOpensWithTheFieldReady() {
+        scrollTo("Tap a row to focus it")
+        compose.onNodeWithText("Tap a row to focus it").performClick()
+        waitFor(hasContentDescription("More"))
+        waitFor(hasSetTextAction() and hasText("Add a description"))
+        assertTrue(compose.onAllNodes(hasTestTag("description-read")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun aKeyInA3000LineDescriptionReHighlightsInUnder100Ms() {
+        val s = SpanStyle()
+        val styles = MdStyles(s, s, s, s, s, s, s, s, s, s, s)
+        val text = (1..3000).joinToString("\n") { "Line $it of a long description with a [link](https://example.com/$it), some **bold** words and enough plain text to wrap." }
+        highlight(text, styles)
+        val times = (1..10).map {
+            val typed = text.replaceRange(6000, 6000, "x".repeat(it))
+            val t = System.nanoTime()
+            highlight(typed, styles)
+            (System.nanoTime() - t) / 1_000_000.0
+        }.sorted()
+        assertTrue("median ${times[5]} ms", times[5] < 100)
     }
 }

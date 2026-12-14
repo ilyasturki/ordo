@@ -149,4 +149,24 @@ class MarkdownEditTest {
         assertEquals("a b c", p.text)
         assertEquals(listOf(2 to 3), p.spanStyles.filter { it.item == strike }.map { it.start to it.end })
     }
+
+    @Test
+    fun highlightingInRunsOfLinesStylesTheSameAsAllAtOnce() {
+        val repo = java.io.File(System.getProperty("ordo.repo") ?: error("run through gradle: ordo.repo is unset"))
+        val cases = kotlinx.serialization.json.Json.parseToJsonElement(java.io.File(repo, "testdata/markdown/tokenize.json").readText())
+            .let { it as kotlinx.serialization.json.JsonArray }
+            .map { (it as kotlinx.serialization.json.JsonObject)["text"].toString().let { t -> kotlinx.serialization.json.Json.decodeFromString<String>(t) } }
+        val long = (1..60).joinToString("\n") { if (it % 17 == 0) "```" else if (it % 5 == 0) "- [x] **b$it** ~~s~~ and `c`" else "Line $it with a [link](https://e.com) and _it_" }
+        var n = 0
+        fun style() = SpanStyle(color = Color(0xFF000000 + n++))
+        val styles = MdStyles(style(), style(), style(), style(), style(), style(), style(), style(), style(), style(), style())
+        for (text in cases + long + "```\na\n\nb\n```\nc" + "") {
+            val whole = build(text, styles, Int.MAX_VALUE)
+            for (lines in listOf(1, 2, 3, 7)) {
+                val runs = build(text, styles, lines)
+                assertEquals(text, whole.text, runs.text)
+                assertEquals(text, whole.spanStyles.sortedBy { it.start * 100000 + it.end }.map { Triple(it.start, it.end, it.item) }, runs.spanStyles.sortedBy { it.start * 100000 + it.end }.map { Triple(it.start, it.end, it.item) })
+            }
+        }
+    }
 }
