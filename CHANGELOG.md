@@ -22,9 +22,11 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Added
 
 - In a description, `~~text~~` is struck through, in the TUI, on the web and on the phone: the editor crosses the words out and dims the tildes, and the rendered description hides them
+- On the phone, an overview of the project: every top-level note and the loose tasks as columns on one zoomed-out canvas. Pinch to zoom, tap a column to zoom onto it and a row to open it, double-tap a header to go back to the list there, and hold a row then drag it to another column. Open it from the ⋮ menu or by pinching in on the list; the phone remembers it per project
 
 ### Changed
 
+- On the phone, the categories page is now the top-level rows of the project, tasks included, and the ⋮ menu entry is named for it
 - On the phone, a task opens with its description rendered, with no markers, struck words crossed out and links that open. A tap on it brings the editor with the cursor at the end of the line you touched, and leaving the field shows the rendering again, as on the web. A task with no description still opens on the field
 
 ### Fixed

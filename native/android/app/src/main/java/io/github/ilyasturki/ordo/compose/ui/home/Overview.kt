@@ -69,7 +69,7 @@ private enum class Phase { TAP, PAN, HOLD }
 // A row lifted by a long press: where the finger is, in canvas dp.
 private data class Lift(val item: Overview.Item, val from: String, val at: Offset)
 
-private data class Tap(val at: Offset, val time: Long)
+private data class Tap(val at: Offset, val time: Long, val cat: String)
 
 // The canvas's scale (1 is the list's own) and where its top left sits, in pixels.
 private data class Tr(val scale: Float, val x: Float, val y: Float)
@@ -183,22 +183,20 @@ fun OverviewPage(
                         when (phase) {
                             Phase.TAP -> {
                                 val at = down.position
-                                val p = canvasAt(at)
-                                val col = latest.value.columnAt(p.x, p.y)
-                                val item = col?.itemAt(p.y)
-                                when {
-                                    col == null -> last = null
-                                    item != null -> {
-                                        last = null
-                                        if (tr.scale >= Overview.OPENS) openRow.value(item.task.id) else zoomOnto(col)
-                                    }
-                                    else -> {
-                                        val twice = last?.let { (at - it.at).getDistance() < slop * 4 && down.uptimeMillis - it.time < viewConfiguration.doubleTapTimeoutMillis } == true
-                                        if (twice) {
-                                            last = null
-                                            openList.value(col.cat.id)
-                                        } else {
-                                            last = Tap(at, down.uptimeMillis)
+                                val before = last
+                                last = null
+                                // The first tap may have moved the canvas: the second one is told apart by where and when, not by what it lands on.
+                                if (before != null && (at - before.at).getDistance() < slop * 4 && down.uptimeMillis - before.time < viewConfiguration.doubleTapTimeoutMillis) {
+                                    openList.value(before.cat)
+                                } else {
+                                    val p = canvasAt(at)
+                                    val col = latest.value.columnAt(p.x, p.y)
+                                    val item = col?.itemAt(p.y)
+                                    when {
+                                        col == null -> {}
+                                        item != null -> if (tr.scale >= Overview.OPENS) openRow.value(item.task.id) else zoomOnto(col)
+                                        else -> {
+                                            last = Tap(at, down.uptimeMillis, col.cat.id)
                                             if (tr.scale < Overview.OPENS) zoomOnto(col)
                                         }
                                     }
@@ -254,8 +252,8 @@ fun OverviewPage(
                     .size(layout.width.dp, layout.height.dp)
                     .graphicsLayer {
                         transformOrigin = TransformOrigin(0f, 0f)
-                        scaleX = tr.scale * density
-                        scaleY = tr.scale * density
+                        scaleX = tr.scale
+                        scaleY = tr.scale
                         translationX = tr.x
                         translationY = tr.y
                     },

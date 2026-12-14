@@ -45,10 +45,10 @@ class OverviewTest : AppFixture() {
     fun theMenuOpensEveryColumnOnOneCanvasAndRemembersIt() {
         open()
         assertTrue(PID in engine.state.value.prefs.overview)
-        for (name in listOf("Feature, 4 tasks", fix, "Ergonomy, 1 tasks", "Documentation, 6 tasks", "Research, 2 tasks")) node(name).assertExists()
+        for (name in listOf("Feature, 6 tasks", fix, "Ergonomy, 1 tasks", "Documentation, 5 tasks", "Research, 2 tasks")) node(name).assertExists()
         val dp = compose.density.density
         assertTrue("zoomed out to fit: ${node(fix).width() / dp}dp wide", node(fix).width() / dp < 200)
-        assertTrue(node("Feature, 4 tasks").centre().y <= node("Documentation, 6 tasks").centre().y)
+        assertTrue(node("Feature, 6 tasks").centre().y <= node("Documentation, 5 tasks").centre().y)
     }
 
     @Test
