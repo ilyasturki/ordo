@@ -16,18 +16,20 @@ func row(id, title string) domain.Task {
 }
 
 func project(rows ...domain.Task) domain.Project {
-	return domain.Project{ID: "p", Name: "P", Categories: []domain.Category{{ID: "c", Name: "C", Tasks: rows}}}
+	return domain.Project{ID: "p", Name: "P", Tasks: domain.Rows([]domain.Category{{ID: "k0", Name: "C", Tasks: rows}})}
 }
 
 func edit(p domain.Project, fn func(c *domain.Category)) domain.Project {
 	out := Clone(p)
-	fn(&out.Categories[0])
+	cats := domain.LegacyShape(out)
+	fn(&cats[0])
+	out.Tasks = domain.Rows(cats)
 	return out
 }
 
 func titles(p domain.Project) []string {
 	var out []string
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		for _, t := range c.Tasks {
 			out = append(out, t.Title)
 		}
@@ -47,7 +49,7 @@ func TestDifferentRowsAndFieldsMergeWithoutACollision(t *testing.T) {
 
 	assert.Empty(t, res.Collisions)
 	assert.Equal(t, []string{"A mine", "B theirs"}, titles(res.Project))
-	assert.Equal(t, domain.StatusCompleted, res.Project.Categories[0].Tasks[0].Status)
+	assert.Equal(t, domain.StatusCompleted, res.Project.Categories()[0].Tasks[0].Status)
 }
 
 func TestATaskTurnedIntoANoteMergesWithAnEditElsewhere(t *testing.T) {
@@ -58,7 +60,7 @@ func TestATaskTurnedIntoANoteMergesWithAnEditElsewhere(t *testing.T) {
 	res := Three(base, mine, theirs)
 
 	assert.Empty(t, res.Collisions)
-	got := res.Project.Categories[0].Tasks[0]
+	got := res.Project.Categories()[0].Tasks[0]
 	assert.True(t, got.IsNote())
 	assert.Empty(t, got.Status)
 }
@@ -90,7 +92,7 @@ func TestSameFieldCollidesAndHoldsTheirsUntilResolved(t *testing.T) {
 	both, err := res.Resolve([]Pick{PickBoth})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Theirs", "Mine"}, titles(both))
-	assert.NotEqual(t, "a", both.Categories[0].Tasks[1].ID)
+	assert.NotEqual(t, "a", both.Categories()[0].Tasks[1].ID)
 	assert.Equal(t, []string{"Theirs"}, titles(res.Project), "resolving leaves the result as it was")
 }
 
@@ -112,7 +114,7 @@ func TestStatusTakesItsCompletionDateAlong(t *testing.T) {
 		c.Tasks[0].Status, c.Tasks[0].CompletionDate = domain.StatusCompleted, "2026-02-02T00:00:00Z"
 	})
 	res := Three(base, mine, base)
-	assert.Equal(t, "2026-02-02T00:00:00Z", res.Project.Categories[0].Tasks[0].CompletionDate)
+	assert.Equal(t, "2026-02-02T00:00:00Z", res.Project.Categories()[0].Tasks[0].CompletionDate)
 }
 
 func TestAnEditOutlivesADelete(t *testing.T) {
@@ -147,50 +149,49 @@ func TestAMoveLandsAmongRowsTheirsAdded(t *testing.T) {
 }
 
 func TestMoveToAnotherCategoryMergesWithAnEdit(t *testing.T) {
-	base := domain.Project{ID: "p", Name: "P", Categories: []domain.Category{
+	base := domain.Project{ID: "p", Name: "P", Tasks: domain.Rows([]domain.Category{
 		{ID: "c1", Name: "One", Tasks: []domain.Task{row("a", "A")}},
 		{ID: "c2", Name: "Two", Tasks: []domain.Task{}},
-	}}
+	})}
 	mine := Clone(base)
-	mine.Categories[1].Tasks = mine.Categories[0].Tasks
-	mine.Categories[0].Tasks = []domain.Task{}
+	mine.Tasks = []domain.Task{mine.Tasks[0], mine.Tasks[2], under("c2", mine.Tasks[1])}
 	theirs := Clone(base)
-	theirs.Categories[0].Tasks[0].Title = "A theirs"
+	theirs.Tasks[1].Title = "A theirs"
 
 	got := Three(base, mine, theirs).Project
 
-	assert.Empty(t, got.Categories[0].Tasks)
-	require.Len(t, got.Categories[1].Tasks, 1)
-	assert.Equal(t, "A theirs", got.Categories[1].Tasks[0].Title)
+	assert.Empty(t, got.Categories()[0].Tasks)
+	require.Len(t, got.Categories()[1].Tasks, 1)
+	assert.Equal(t, "A theirs", got.Categories()[1].Tasks[0].Title)
 }
 
 func TestACategoryDeletedWhileARowWasAddedStays(t *testing.T) {
-	base := domain.Project{ID: "p", Name: "P", Categories: []domain.Category{
+	base := domain.Project{ID: "p", Name: "P", Tasks: domain.Rows([]domain.Category{
 		{ID: "c1", Name: "One", Tasks: []domain.Task{}},
 		{ID: "c2", Name: "Two", Tasks: []domain.Task{}},
-	}}
+	})}
 	mine := Clone(base)
-	mine.Categories = mine.Categories[1:]
+	mine.Tasks = mine.Tasks[1:]
 	theirs := Clone(base)
-	theirs.Categories[0].Tasks = []domain.Task{row("n", "New")}
+	theirs.Tasks = slices.Insert(theirs.Tasks, 1, domain.Task{ID: "n", ParentID: "c1", Title: "New", Status: domain.StatusTodo})
 
 	got := Three(base, mine, theirs).Project
 
-	require.Len(t, got.Categories, 2)
+	require.Len(t, got.Categories(), 2)
 	assert.Equal(t, []string{"New"}, titles(got))
 }
 
 func TestCategoriesAddedUnderOneNameJoin(t *testing.T) {
-	base := domain.Project{ID: "p", Name: "P", Categories: []domain.Category{}}
+	base := domain.Project{ID: "p", Name: "P", Tasks: domain.Rows([]domain.Category{})}
 	mine := Clone(base)
-	mine.Categories = []domain.Category{{ID: "m", Name: "v2", Tasks: []domain.Task{row("a", "A")}}}
+	mine.Tasks = domain.Rows([]domain.Category{{ID: "m", Name: "v2", Tasks: []domain.Task{row("a", "A")}}})
 	theirs := Clone(base)
-	theirs.Categories = []domain.Category{{ID: "t", Name: "V2 ", Tasks: []domain.Task{row("b", "B")}}}
+	theirs.Tasks = domain.Rows([]domain.Category{{ID: "t", Name: "V2 ", Tasks: []domain.Task{row("b", "B")}}})
 
 	got := Three(base, mine, theirs).Project
 
-	require.Len(t, got.Categories, 1)
-	assert.Equal(t, "t", got.Categories[0].ID)
+	require.Len(t, got.Categories(), 1)
+	assert.Equal(t, "t", got.Categories()[0].ID)
 	assert.ElementsMatch(t, []string{"A", "B"}, titles(got))
 }
 
@@ -278,7 +279,7 @@ func TestSameIgnoresStamps(t *testing.T) {
 
 func tree(p domain.Project) []string {
 	var out []string
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		for i, t := range c.Tasks {
 			out = append(out, strings.Repeat(">", domain.Depth(c.Tasks, i))+t.ID)
 		}
@@ -322,10 +323,12 @@ func TestTwoRowsNestedUnderEachOtherKeepBothRows(t *testing.T) {
 
 	got := Three(base, mine, theirs).Project
 
-	assert.ElementsMatch(t, []string{"A", "B", "C"}, titles(got))
-	rows := got.Categories[0].Tasks
-	assert.Equal(t, rows, domain.NormalizeRows(slices.Clone(rows)))
-	for i := range rows {
-		assert.Less(t, domain.Depth(rows, i), len(rows))
+	var all []string
+	for _, row := range got.Tasks {
+		if !row.IsNote() {
+			all = append(all, row.Title)
+		}
 	}
+	assert.ElementsMatch(t, []string{"A", "B", "C"}, all)
+	assert.Equal(t, got.Tasks, domain.NormalizeRows(slices.Clone(got.Tasks)))
 }

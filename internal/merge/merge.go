@@ -68,9 +68,25 @@ var taskFields = []field[domain.Task]{
 	}, func(d *domain.Task, s domain.Task) { d.Kind = s.Kind }},
 }
 
-var categoryFields = []field[domain.Category]{
-	{"name", func(c domain.Category) string { return c.Name }, func(d *domain.Category, s domain.Category) { d.Name = s.Name }},
-	{"pin", func(c domain.Category) string { return strconv.FormatBool(c.Pinned) }, func(d *domain.Category, s domain.Category) { d.Pinned = s.Pinned }},
+func pinField() field[domain.Task] {
+	return field[domain.Task]{"pin", func(t domain.Task) string { return strconv.FormatBool(t.Pinned) }, func(d *domain.Task, s domain.Task) { d.Pinned = s.Pinned }}
+}
+
+// A top-level row is merged as a category when all three copies hold a note there, as a task otherwise.
+var (
+	noteFields = []field[domain.Task]{
+		{"name", func(t domain.Task) string { return t.Title }, func(d *domain.Task, s domain.Task) { d.Title = s.Title }},
+		taskFields[1],
+		pinField(),
+	}
+	topTaskFields = append(slices.Clone(taskFields), pinField())
+)
+
+func headFields(base, mine, theirs domain.Task) []field[domain.Task] {
+	if base.IsNote() && mine.IsNote() && theirs.IsNote() {
+		return noteFields
+	}
+	return topTaskFields
 }
 
 var projectFields = []field[domain.Project]{
@@ -107,29 +123,22 @@ func pick(base, mine, theirs string) string {
 	return theirs
 }
 
+// placedTask is a row and the top-level row it lies under, empty for a top-level row itself.
 type placedTask struct {
 	task domain.Task
 	cat  string
 }
 
 func tasksOf(p domain.Project) map[string]placedTask {
-	n := 0
-	for _, c := range p.Categories {
-		n += len(c.Tasks)
-	}
-	out := make(map[string]placedTask, n)
-	for _, c := range p.Categories {
-		for _, t := range c.Tasks {
-			out[t.ID] = placedTask{t, c.ID}
+	out := make(map[string]placedTask, len(p.Tasks))
+	for i := 0; i < len(p.Tasks); {
+		end := domain.BlockEnd(p.Tasks, i)
+		head := p.Tasks[i]
+		out[head.ID] = placedTask{head, ""}
+		for _, t := range p.Tasks[i+1 : end] {
+			out[t.ID] = placedTask{t, head.ID}
 		}
-	}
-	return out
-}
-
-func categoriesOf(p domain.Project) map[string]domain.Category {
-	out := make(map[string]domain.Category, len(p.Categories))
-	for _, c := range p.Categories {
-		out[c.ID] = c
+		i = end
 	}
 	return out
 }
@@ -142,11 +151,17 @@ func idsOf[T any](items []T, id func(T) string) []string {
 	return out
 }
 
-func taskID(t domain.Task) string         { return t.ID }
-func categoryID(c domain.Category) string { return c.ID }
+func taskID(t domain.Task) string { return t.ID }
+
+func settled(p domain.Project) domain.Project {
+	p = Clone(p)
+	domain.NormalizeNesting(&p)
+	return p
+}
 
 // Three keeps a row one side deleted and the other changed: a delete can be redone, an edit can't.
 func Three(base, mine, theirs domain.Project) Result {
+	base, mine, theirs = settled(base), settled(mine), settled(theirs)
 	var res Result
 	merged, clashes := mergeFields(projectFields, base, mine, theirs)
 	for _, f := range clashes {
@@ -157,30 +172,29 @@ func Three(base, mine, theirs domain.Project) Result {
 	}
 
 	tasks, taskClashes := mergeTasks(base, mine, theirs)
-	cats, catClashes := mergeCategories(base, mine, theirs, tasks)
-	res.Collisions = append(res.Collisions, catClashes...)
 	res.Collisions = append(res.Collisions, taskClashes...)
-	foldTwinCategories(cats, base, mine, theirs, tasks)
+	keepHeld(tasks, base, mine, theirs)
+	foldTwinNotes(tasks, base, mine, theirs)
 
-	keepCats := make(map[string]bool, len(cats))
-	for id := range cats {
-		keepCats[id] = true
-	}
+	keepHeads := make(map[string]bool)
 	keepRows := make(map[string]map[string]bool)
 	for id, row := range tasks {
+		if row.cat == "" {
+			keepHeads[id] = true
+			continue
+		}
 		if keepRows[row.cat] == nil {
 			keepRows[row.cat] = make(map[string]bool)
 		}
 		keepRows[row.cat][id] = true
 	}
-	baseRows, mineRows, theirRows := rowsByCategory(base), rowsByCategory(mine), rowsByCategory(theirs)
-	merged.Categories = make([]domain.Category, 0, len(cats))
-	for _, id := range mergeOrder(
-		idsOf(base.Categories, categoryID), idsOf(mine.Categories, categoryID), idsOf(theirs.Categories, categoryID), keepCats,
-	) {
-		cat := cats[id]
-		cat.Tasks = placeTasks(keepRows[id], baseRows[id], mineRows[id], theirRows[id], tasks)
-		merged.Categories = append(merged.Categories, cat)
+	baseRows, mineRows, theirRows := rowsByHead(base), rowsByHead(mine), rowsByHead(theirs)
+	merged.Tasks = make([]domain.Task, 0, len(tasks))
+	for _, id := range mergeOrder(headsOf(base), headsOf(mine), headsOf(theirs), keepHeads) {
+		head := tasks[id].task
+		head.ParentID = ""
+		merged.Tasks = append(merged.Tasks, head)
+		merged.Tasks = append(merged.Tasks, placeTasks(keepRows[id], baseRows[id], mineRows[id], theirRows[id], tasks)...)
 	}
 	domain.NormalizeNesting(&merged)
 	res.Project = merged
@@ -194,7 +208,7 @@ func mergeTasks(base, mine, theirs domain.Project) (map[string]placedTask, []Col
 	for _, id := range slices.Sorted(maps.Keys(m)) {
 		mt, inTheirs := t[id]
 		if !inTheirs {
-			if old, inBase := b[id]; !inBase || !unchanged(taskFields, old.task, m[id].task) {
+			if old, inBase := b[id]; !inBase || !unchanged(rowFields(old, m[id], m[id]), old.task, m[id].task) {
 				out[id] = m[id]
 			}
 			continue
@@ -204,28 +218,41 @@ func mergeTasks(base, mine, theirs domain.Project) (map[string]placedTask, []Col
 			old = placedTask{mt.task, mt.cat}
 		}
 		mine := m[id]
-		task, fields := mergeFields(taskFields, old.task, mine.task, mt.task)
+		fields := rowFields(old, mine, mt)
+		task, clashing := mergeFields(fields, old.task, mine.task, mt.task)
 		task.ParentID = pick(old.task.ParentID, mine.task.ParentID, mt.task.ParentID)
 		task.UpdatedAt = max(mine.task.UpdatedAt, mt.task.UpdatedAt)
 		out[id] = placedTask{task, pick(old.cat, mine.cat, mt.cat)}
-		for _, f := range fields {
-			clashes = append(clashes, Collision{
+		for _, f := range clashing {
+			c := Collision{
 				Task: id, Row: orTitle(mt.task), Field: f.label,
 				Mine: f.value(mine.task), Theirs: f.value(mt.task),
 				take:    takeTask(id, f, mine.task),
 				copyRow: mine.task,
-			})
+			}
+			if mine.cat == "" && mt.cat == "" {
+				c.Task, c.Cat, c.copyRow = "", id, domain.Task{}
+			}
+			clashes = append(clashes, c)
 		}
 	}
 	for id, row := range t {
 		if _, inMine := m[id]; inMine {
 			continue
 		}
-		if old, inBase := b[id]; !inBase || !unchanged(taskFields, old.task, row.task) {
+		if old, inBase := b[id]; !inBase || !unchanged(rowFields(old, row, row), old.task, row.task) {
 			out[id] = row
 		}
 	}
 	return out, clashes
+}
+
+// rowFields are the fields a row is merged by: a top-level row's own, a nested row's task fields.
+func rowFields(base, mine, theirs placedTask) []field[domain.Task] {
+	if mine.cat == "" && theirs.cat == "" {
+		return headFields(base.task, mine.task, theirs.task)
+	}
+	return taskFields
 }
 
 func orTitle(t domain.Task) string {
@@ -237,102 +264,82 @@ func orTitle(t domain.Task) string {
 
 func takeTask(id string, f field[domain.Task], mine domain.Task) func(p *domain.Project) {
 	return func(p *domain.Project) {
-		for ci := range p.Categories {
-			for ti := range p.Categories[ci].Tasks {
-				if p.Categories[ci].Tasks[ti].ID == id {
-					f.take(&p.Categories[ci].Tasks[ti], mine)
-				}
+		for i := range p.Tasks {
+			if p.Tasks[i].ID == id {
+				f.take(&p.Tasks[i], mine)
 			}
 		}
 	}
 }
 
-func takeCategory(id string, f field[domain.Category], mine domain.Category) func(p *domain.Project) {
-	return func(p *domain.Project) {
-		for ci := range p.Categories {
-			if p.Categories[ci].ID == id {
-				f.take(&p.Categories[ci], mine)
-			}
-		}
-	}
-}
-
-func mergeCategories(base, mine, theirs domain.Project, tasks map[string]placedTask) (map[string]domain.Category, []Collision) {
-	b, m, t := categoriesOf(base), categoriesOf(mine), categoriesOf(theirs)
-	occupied := make(map[string]bool)
-	for _, row := range tasks {
-		occupied[row.cat] = true
-	}
-	out := make(map[string]domain.Category, len(t))
-	var clashes []Collision
-	for _, id := range slices.Sorted(maps.Keys(m)) {
-		cat := m[id]
-		tc, inTheirs := t[id]
-		old, inBase := b[id]
-		if !inTheirs {
-			if !inBase || occupied[id] || !unchanged(categoryFields, old, cat) {
-				out[id] = cat
-			}
+// keepHeld puts back the top-level row of a kept row that one side deleted unchanged.
+func keepHeld(tasks map[string]placedTask, sides ...domain.Project) {
+	for _, row := range slices.Collect(maps.Values(tasks)) {
+		if row.cat == "" {
 			continue
 		}
-		if !inBase {
-			old = tc
-		}
-		merged, fields := mergeFields(categoryFields, old, cat, tc)
-		merged.UpdatedAt = max(cat.UpdatedAt, tc.UpdatedAt)
-		out[id] = merged
-		for _, f := range fields {
-			clashes = append(clashes, Collision{
-				Cat: id, Row: tc.Name, Field: f.label, Mine: f.value(cat), Theirs: f.value(tc),
-				take: takeCategory(id, f, cat),
-			})
-		}
-	}
-	for id, cat := range t {
-		if _, inMine := m[id]; inMine {
+		if _, ok := tasks[row.cat]; ok {
 			continue
 		}
-		if old, inBase := b[id]; !inBase || occupied[id] || !unchanged(categoryFields, old, cat) {
-			out[id] = cat
+		for _, side := range slices.Backward(sides) {
+			if held, ok := tasksOf(side)[row.cat]; ok {
+				tasks[row.cat] = placedTask{held.task, ""}
+				break
+			}
 		}
 	}
-	return out, clashes
 }
 
-// foldTwinCategories keeps names unique when both sides added the same one.
-func foldTwinCategories(cats map[string]domain.Category, base, mine, theirs domain.Project, tasks map[string]placedTask) {
-	b, t := categoriesOf(base), categoriesOf(theirs)
-	for _, added := range mine.Categories {
+// foldTwinNotes keeps names unique when both sides added the same one.
+func foldTwinNotes(tasks map[string]placedTask, base, mine, theirs domain.Project) {
+	b, t := tasksOf(base), tasksOf(theirs)
+	for _, added := range mine.Tasks {
+		if added.ParentID != "" || !added.IsNote() {
+			continue
+		}
 		_, inBase := b[added.ID]
 		_, inTheirs := t[added.ID]
 		if inBase || inTheirs {
 			continue
 		}
-		i := slices.IndexFunc(theirs.Categories, func(c domain.Category) bool {
-			_, kept := cats[c.ID]
-			return kept && domain.NormalizeName(c.Name) == domain.NormalizeName(added.Name)
+		i := slices.IndexFunc(theirs.Tasks, func(c domain.Task) bool {
+			kept, ok := tasks[c.ID]
+			return ok && kept.cat == "" && c.IsNote() && domain.NormalizeName(c.Title) == domain.NormalizeName(added.Title)
 		})
 		if i < 0 {
 			continue
 		}
-		twin := theirs.Categories[i].ID
+		twin := theirs.Tasks[i].ID
 		for id, row := range tasks {
 			if row.cat == added.ID {
 				row.cat = twin
+				if row.task.ParentID == added.ID {
+					row.task.ParentID = twin
+				}
 				tasks[id] = row
 			}
 		}
-		delete(cats, added.ID)
+		delete(tasks, added.ID)
 	}
 }
 
-// rowsByCategory takes the first category of an ID, as a lookup by ID would.
-func rowsByCategory(p domain.Project) map[string][]string {
-	out := make(map[string][]string, len(p.Categories))
-	for _, c := range p.Categories {
-		if _, ok := out[c.ID]; !ok {
-			out[c.ID] = idsOf(c.Tasks, taskID)
+func headsOf(p domain.Project) []string {
+	var out []string
+	for i := 0; i < len(p.Tasks); i = domain.BlockEnd(p.Tasks, i) {
+		out = append(out, p.Tasks[i].ID)
+	}
+	return out
+}
+
+// rowsByHead lists the rows under each top-level row, taking the first of an ID.
+func rowsByHead(p domain.Project) map[string][]string {
+	out := make(map[string][]string)
+	for i := 0; i < len(p.Tasks); {
+		end := domain.BlockEnd(p.Tasks, i)
+		if _, ok := out[p.Tasks[i].ID]; !ok {
+			out[p.Tasks[i].ID] = idsOf(p.Tasks[i+1:end], taskID)
 		}
+		i = end
 	}
 	return out
 }
@@ -471,26 +478,24 @@ func insertCopy(p *domain.Project, id string, mine domain.Task) error {
 	if err != nil {
 		return err
 	}
-	for ci := range p.Categories {
-		tasks := p.Categories[ci].Tasks
-		ti := slices.IndexFunc(tasks, func(t domain.Task) bool { return t.ID == id })
-		if ti < 0 {
-			continue
-		}
-		row := mine
-		row.ID = newID
-		row.ParentID = tasks[ti].ParentID
-		p.Categories[ci].Tasks = slices.Insert(tasks, domain.BlockEnd(tasks, ti), row)
+	ti := slices.IndexFunc(p.Tasks, func(t domain.Task) bool { return t.ID == id })
+	if ti < 0 {
 		return nil
 	}
+	row := mine
+	row.ID = newID
+	row.ParentID = p.Tasks[ti].ParentID
+	row.Pinned = false
+	p.Tasks = slices.Insert(p.Tasks, domain.BlockEnd(p.Tasks, ti), row)
 	return nil
 }
 
 func Clone(p domain.Project) domain.Project {
 	out := p
-	out.Categories = slices.Clone(p.Categories)
-	for i := range out.Categories {
-		out.Categories[i].Tasks = slices.Clone(out.Categories[i].Tasks)
+	out.Tasks = slices.Clone(p.Tasks)
+	out.LegacyCategories = slices.Clone(p.LegacyCategories)
+	for i := range out.LegacyCategories {
+		out.LegacyCategories[i].Tasks = slices.Clone(out.LegacyCategories[i].Tasks)
 	}
 	return out
 }
@@ -500,20 +505,10 @@ func Same(a, b domain.Project) bool {
 	if a.Name != b.Name || a.Group != b.Group || a.Pinned != b.Pinned {
 		return false
 	}
-	return slices.EqualFunc(a.Categories, b.Categories, func(x, y domain.Category) bool {
-		xt, yt := x.Tasks, y.Tasks
-		x.Tasks, y.Tasks = nil, nil
-		x.UpdatedAt, y.UpdatedAt = "", ""
-		return sameCategory(x, y) && slices.EqualFunc(xt, yt, func(s, t domain.Task) bool {
-			s.UpdatedAt, t.UpdatedAt = "", ""
-			return s == t
-		})
+	return slices.EqualFunc(a.Tasks, b.Tasks, func(s, t domain.Task) bool {
+		s.UpdatedAt, t.UpdatedAt = "", ""
+		return s == t
 	})
-}
-
-func sameCategory(a, b domain.Category) bool {
-	return a.ID == b.ID && a.Name == b.Name &&
-		a.Pinned == b.Pinned && a.CreatedAt == b.CreatedAt
 }
 
 // Holds compares whole rows, stamps included: two writers can reach one value alone, not one row.
@@ -525,16 +520,6 @@ func Holds(base, wrote, theirs domain.Project) bool {
 			continue
 		}
 		if held, ok := t[id]; ok && held.task == row.task {
-			return true
-		}
-	}
-	bc, tc := categoriesOf(base), categoriesOf(theirs)
-	for id, cat := range categoriesOf(wrote) {
-		old, inBase := bc[id]
-		if inBase && sameCategory(old, cat) && old.UpdatedAt == cat.UpdatedAt {
-			continue
-		}
-		if held, ok := tc[id]; ok && sameCategory(held, cat) && held.UpdatedAt == cat.UpdatedAt {
 			return true
 		}
 	}
