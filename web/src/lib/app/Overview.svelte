@@ -22,7 +22,8 @@
 
 	onMount(() => {
 		if (!root) return;
-		const watch = new ResizeObserver(() => (width = root!.clientWidth));
+		// Set a frame later: the columns resize what the observer watches, which webkit reports as a loop error.
+		const watch = new ResizeObserver(() => requestAnimationFrame(() => (width = root?.clientWidth ?? 0)));
 		watch.observe(root);
 		return () => watch.disconnect();
 	});
