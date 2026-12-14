@@ -23,6 +23,10 @@ func (c *Core) Replay(pid, op string) string { return answer(c.s.Replay(pid, []b
 // Project is "" when the project isn't held.
 func (c *Core) Project(pid string) string { return string(c.s.Project(pid)) }
 
+// SetShape picks how Project hands a project out: 5 as categories, the default, 6 as flat rows. It
+// answers false for another number.
+func (c *Core) SetShape(shape int) bool { return c.s.SetShape(shape) }
+
 func (c *Core) Close(pid string) { c.s.Close(pid) }
 
 // Tokenize answers markdown.Doc as JSON, offsets in UTF-16 code units.

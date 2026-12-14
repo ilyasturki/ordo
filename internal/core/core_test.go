@@ -13,7 +13,7 @@ import (
 
 func opened(t *testing.T) (*core.Session, string) {
 	t.Helper()
-	p := domain.Project{ID: "p1", Name: "Phone", Categories: []domain.Category{{ID: "c1", Name: "Feature"}}}
+	p := domain.Project{ID: "p1", Name: "Phone", Tasks: domain.Rows([]domain.Category{{ID: "c1", Name: "Feature"}})}
 	for _, id := range []string{"a", "b"} {
 		if _, err := operations.CreateTask(&p, "c1", operations.TaskFields{Title: id, ID: id}); err != nil {
 			t.Fatal(err)
@@ -46,7 +46,7 @@ func TestACategoryDragQueuesItselfAndItsUndo(t *testing.T) {
 	s, pid := opened(t)
 	order := func() []string {
 		var ids []string
-		for _, c := range held(t, s, pid).Categories {
+		for _, c := range held(t, s, pid).LegacyCategories {
 			ids = append(ids, c.ID)
 		}
 		return ids
@@ -81,7 +81,7 @@ func TestPerformQueuesWhatTheServerReplays(t *testing.T) {
 	if a.Queue == nil || a.Queue.Action != "status.set" || a.Queue.Value != domain.StatusInProgress {
 		t.Fatalf("queue = %+v", a.Queue)
 	}
-	if got := held(t, s, pid).Categories[0].Tasks[0].Status; got != domain.StatusInProgress {
+	if got := held(t, s, pid).LegacyCategories[0].Tasks[0].Status; got != domain.StatusInProgress {
 		t.Fatalf("held status = %s", got)
 	}
 	if again := s.Replay(pid, op(*a.Queue)); again.Status != operations.Unchanged || again.Queue != nil {
@@ -90,14 +90,14 @@ func TestPerformQueuesWhatTheServerReplays(t *testing.T) {
 }
 
 func TestAShiftStepsOverTheRowsTheListHides(t *testing.T) {
-	p := domain.Project{ID: "p1", Name: "Trip", Categories: []domain.Category{{ID: "c1", Name: "Plan", Tasks: []domain.Task{
+	p := domain.Project{ID: "p1", Name: "Trip", Tasks: domain.Rows([]domain.Category{{ID: "c1", Name: "Plan", Tasks: []domain.Task{
 		{ID: "p", Title: "p", Status: domain.StatusTodo},
 		{ID: "done", Title: "Done", Kind: domain.KindSeparator},
 		{ID: "b", Title: "b", Status: domain.StatusCompleted},
 		{ID: "k", Title: "k", Status: domain.StatusCompleted},
 		{ID: "next", Title: "Next", Kind: domain.KindSeparator},
 		{ID: "c", Title: "c", Status: domain.StatusTodo},
-	}}}}
+	}}})}
 	raw, _ := json.Marshal(p)
 	s := core.New()
 	pid, err := s.Open(raw)
@@ -109,7 +109,7 @@ func TestAShiftStepsOverTheRowsTheListHides(t *testing.T) {
 		t.Fatalf("answer = %+v", a)
 	}
 	var ids []string
-	for _, task := range held(t, s, pid).Categories[0].Tasks {
+	for _, task := range held(t, s, pid).LegacyCategories[0].Tasks {
 		ids = append(ids, task.ID)
 	}
 	if want := []string{"done", "b", "k", "p", "next", "c"}; !slices.Equal(ids, want) {
@@ -155,16 +155,16 @@ func TestOpenReadsLikeTheStore(t *testing.T) {
 	}
 	var p domain.Project
 	json.Unmarshal(s.Project(pid), &p)
-	if p.Categories[0].Tasks[0].Title != "ab" {
-		t.Fatalf("title = %q", p.Categories[0].Tasks[0].Title)
+	if p.LegacyCategories[0].Tasks[0].Title != "ab" {
+		t.Fatalf("title = %q", p.LegacyCategories[0].Tasks[0].Title)
 	}
 	pid, err = s.Open([]byte(`{"id": "p2", "name": "y", "categories": [{"id": "c1", "name": "C", "tasks": [{"id": "t1", "title": "a", "status": "todo", "tag_color": "blue-diamond"}]}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	json.Unmarshal(s.Project(pid), &p)
-	if p.Categories[0].Tasks[0].TagColor != domain.TagBlue {
-		t.Fatalf("tag = %q", p.Categories[0].Tasks[0].TagColor)
+	if p.LegacyCategories[0].Tasks[0].TagColor != domain.TagBlue {
+		t.Fatalf("tag = %q", p.LegacyCategories[0].Tasks[0].TagColor)
 	}
 	pid, err = s.Open([]byte(`{"id": "p3", "name": "z", "categories": [{"id": "c1", "name": "C", "tasks": [{"id": "t1", "title": "a", "status": "todo", "priority": "medium"}]}]}`))
 	if err != nil {
@@ -185,7 +185,7 @@ func TestPerformAnswersHowToUndoIt(t *testing.T) {
 	if back.Status != operations.Applied || back.Queue == nil || back.Queue.Action != "task.restore" {
 		t.Fatalf("undoing = %+v", back)
 	}
-	if tasks := held(t, s, pid).Categories[0].Tasks; len(tasks) != 2 || tasks[0].ID != "a" {
+	if tasks := held(t, s, pid).LegacyCategories[0].Tasks; len(tasks) != 2 || tasks[0].ID != "a" {
 		t.Fatalf("tasks = %+v", tasks)
 	}
 	if r := s.Perform(pid, op(a.Undo[0])); r.Status != operations.Unchanged || r.Msg != "" || r.Undo != nil {
@@ -234,7 +234,7 @@ func TestSessionCreatesRenamesAndDeletesProjects(t *testing.T) {
 		t.Fatalf("create = %+v", created)
 	}
 	id := created.Row
-	if p := held(t, s, id); p.ID != id || p.Name != "Laptop" || p.Categories == nil || len(p.Categories) != 0 {
+	if p := held(t, s, id); p.ID != id || p.Name != "Laptop" || p.LegacyCategories == nil || len(p.LegacyCategories) != 0 {
 		t.Fatalf("created %+v", p)
 	}
 	if len(created.Undo) != 1 || created.Undo[0].Action != "project.delete" {

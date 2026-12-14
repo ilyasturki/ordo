@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 
 	"github.com/ilyasturki/ordo/native/core/ordocore"
 )
@@ -73,6 +74,8 @@ func run(c *ordocore.Core, req call) reply {
 		return reply{Out: c.Counts(req.Text)}
 	case "markdownEdit":
 		return reply{Out: c.MarkdownEdit(req.Op, req.Text, req.Start, req.End, req.Arg)}
+	case "shape":
+		return reply{Out: strconv.FormatBool(c.SetShape(req.Start))}
 	case "close":
 		c.Close(req.Pid)
 		return reply{}

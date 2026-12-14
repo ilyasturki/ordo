@@ -11,12 +11,62 @@ import (
 	"github.com/ilyasturki/ordo/internal/operations"
 )
 
+// Shapes a session can hand a project out in: the categories a build older than top-level rows reads,
+// and the flat rows of schema 6.
+const (
+	ShapeCategories = 5
+	ShapeRows       = domain.ProjectSchemaVersion
+)
+
 type Session struct {
 	projects map[string]*domain.Project
+	shape    int
 }
 
+// New starts a session handing projects out as categories.
 func New() *Session {
-	return &Session{projects: make(map[string]*domain.Project)}
+	return &Session{projects: make(map[string]*domain.Project), shape: ShapeCategories}
+}
+
+// SetShape picks the shape Project and Export answer in, ShapeCategories or ShapeRows, and
+// reports false for any other.
+func (s *Session) SetShape(shape int) bool {
+	if shape != ShapeCategories && shape != ShapeRows {
+		return false
+	}
+	s.shape = shape
+	return true
+}
+
+// categoryFile is a project as schema 5 writes it: its rows grouped into categories.
+type categoryFile struct {
+	Schema     int               `json:"schema"`
+	ID         string            `json:"id"`
+	Name       string            `json:"name"`
+	Group      string            `json:"group,omitempty"`
+	Pinned     bool              `json:"pinned,omitempty"`
+	CreatedAt  string            `json:"created_at"`
+	UpdatedAt  string            `json:"updated_at"`
+	Categories []domain.Category `json:"categories"`
+}
+
+func (s *Session) shaped(p domain.Project, indent bool) []byte {
+	var v any = p
+	if s.shape == ShapeCategories {
+		v = categoryFile{
+			Schema: ShapeCategories, ID: p.ID, Name: p.Name, Group: p.Group, Pinned: p.Pinned,
+			CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, Categories: append([]domain.Category{}, domain.LegacyShape(p)...),
+		}
+	} else if indent {
+		raw, _ := domain.FileBytes(p)
+		return raw
+	}
+	if indent {
+		raw, _ := json.MarshalIndent(v, "", "  ")
+		return raw
+	}
+	raw, _ := json.Marshal(v)
+	return raw
 }
 
 // Open holds the project in raw, read the way ordo reads a project file, and returns its ID.
@@ -40,14 +90,13 @@ func (s *Session) Open(raw []byte) (string, error) {
 
 func (s *Session) Close(pid string) { delete(s.projects, pid) }
 
-// Project is the held project as JSON, nil when it isn't open.
+// Project is the held project as JSON in the session's shape, nil when it isn't open.
 func (s *Session) Project(pid string) []byte {
 	p, ok := s.projects[pid]
 	if !ok {
 		return nil
 	}
-	raw, _ := json.Marshal(p)
-	return raw
+	return s.shaped(*p, false)
 }
 
 // Export is the held project as ordo writes its file, nil when it isn't open.
@@ -56,8 +105,7 @@ func (s *Session) Export(pid string) []byte {
 	if !ok {
 		return nil
 	}
-	raw, _ := domain.FileBytes(*p)
-	return raw
+	return s.shaped(*p, true)
 }
 
 // Import holds a project file as a new project, the way `ordo import` adds one, and returns its
@@ -222,7 +270,7 @@ func (s *Session) projectOp(pid string, op operations.Op) (operations.Outcome, e
 	if err := domain.ValidateID(pid); err != nil {
 		return operations.Outcome{}, err
 	}
-	s.projects[pid] = &domain.Project{ID: pid, Name: name, CreatedAt: now, UpdatedAt: now, Categories: []domain.Category{}}
+	s.projects[pid] = &domain.Project{ID: pid, Name: name, CreatedAt: now, UpdatedAt: now, Tasks: []domain.Task{}}
 	return operations.Outcome{Msg: operations.ProjectMsg(op.Action, name), Row: pid}, nil
 }
 

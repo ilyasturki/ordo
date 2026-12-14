@@ -37,6 +37,9 @@ func main() {
 	api.Set("export", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		return text(s.Export(args[0].String()))
 	}))
+	api.Set("setShape", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		return s.SetShape(args[0].Int())
+	}))
 	api.Set("close", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		s.Close(args[0].String())
 		return nil
