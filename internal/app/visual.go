@@ -527,6 +527,7 @@ func (m *model) visualCycleStatus(reverse bool) {
 
 func (m *model) visualPriority(up bool) {
 	if m.ui.Visual.Kind != selection.FocusTask {
+		m.ui.Screen.StatusMsg = "Select tasks to change their priority"
 		return
 	}
 	selPositions := visualTaskPositions(m.project.Categories, m.visualSelectedPositions())

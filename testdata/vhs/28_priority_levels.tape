@@ -17,13 +17,13 @@ Enter
 Sleep 800ms
 Show
 
-# Cursor starts on "Build the main dashboard" (high ▲). Pressing l once bumps
+# Cursor starts on "Build the main dashboard" (high ▲). ctrl+a once bumps
 # it above high to the new top level: critical ⇈.
 Ctrl+A
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/28_critical.png"
 
-# Move down to "Add fold/unfold animations" (low ▼) and press h once to drop
+# Move down to "Add fold/unfold animations" (low ▼) and press ctrl+x once to drop
 # it below low to the new bottom level: trivial ⇊. The list now shows every
 # level at once — critical ⇈, high ▲, medium (plain), low ▼, trivial ⇊ —
 # all single-cell icons so every title aligns at the same column.
@@ -41,7 +41,7 @@ Escape
 Sleep 300ms
 
 # Up to "Add user preferences panel", seeded as the legacy "medium": the info
-# panel reads "Medium". l raises it to high ▲, h brings it back to plain medium.
+# panel reads "Medium". ctrl+a raises it to high ▲, ctrl+x brings it back to plain medium.
 Type "kkk"
 Sleep 300ms
 Type "gi"
