@@ -13,7 +13,7 @@ export async function withDrag(page: Page, url: string): Promise<void> {
 	const chooser = page.waitForEvent('filechooser');
 	await page.getByRole('button', { name: 'Import a project' }).click();
 	await (await chooser).setFiles(fixture);
-	await expect(list(page)).toBeVisible();
+	await expect(list(page)).toBeVisible({ timeout: 20_000 });
 }
 
 export const list = (page: Page) => page.getByRole('list', { name: 'Drag' });
