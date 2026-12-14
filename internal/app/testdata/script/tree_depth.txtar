@@ -27,13 +27,13 @@ saved back as seeded
   ■ Roadmap
 
   ▼ v0.16.0 [/]
-    [/] Row tree in the TUI  ▼ 4/11
+  ▼ [/] Row tree in the TUI  4/11
      ├─ [x] A row holds rows
-     ├─ [/] Show the level  ▼ 2/5 ¶ Faint lines from the parent's status mark, …
+     ├▼ [/] Show the level  2/5 ¶ Faint lines from the parent's status mark, fo…
      │   ├─ [x] Render the variants
      │   ├─ [ ] ▲ Pick a variant
->    │   └─ [ ] Fold the parents  ▶ 1/2
-     └─ [ ] Migrate the sub-categories  ▼ 1/3
+>    │   └▶ [ ] Fold the parents  1/2
+     └▼ [ ] Migrate the sub-categories  1/3
          ├─ [x] Read the old files
          ├─ [ ] Keep the folds
          └─ [ ] Drop the filters
@@ -126,12 +126,12 @@ saved back as seeded
   ■ Roadmap
 
   ▼ v0.16.0 [/]
-    [/] Row tree in the TUI  ▼ 3/8
+  ▼ [/] Row tree in the TUI  3/8
      ├─ [x] A row holds rows
-     ├─ [/] Show the level  ▼ 1/2 ¶ Faint lines from the parent's status mark, …
+     ├▼ [/] Show the level  1/2 ¶ Faint lines from the parent's status mark, fo…
      │   ├─ [x] Render the variants
      │   └─ [ ] ▲ Pick a variant
->    └─ [ ] Migrate the sub-categories  ▼ 1/3
+>    └▼ [ ] Migrate the sub-categories  1/3
          ├─ [x] Read the old files
          ├─ [ ] Keep the folds
          └─ [ ] Drop the filters

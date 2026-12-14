@@ -56,14 +56,6 @@ func childCount(cat domain.Category, ti int) string {
 	return fmt.Sprintf("%d", domain.DescendantCount(cat.Tasks, ti))
 }
 
-// foldBadge ends a parent task's line: its glyph and its count.
-func foldBadge(cat domain.Category, ti int, fold *FoldState) string {
-	if mark := foldMark(cat, ti, fold); mark != "" {
-		return mark + " " + childCount(cat, ti)
-	}
-	return ""
-}
-
 // rowGuide is the plain text drawn left of a row: lead on its first line, rest
 // on every line below it (a wrapped title, its description).
 type rowGuide struct {
@@ -73,7 +65,7 @@ type rowGuide struct {
 
 // treeGuides draws the guides of the rows positions shows, keyed by position
 // index, so a row the filter or a fold hides never leaves a dangling branch.
-func treeGuides(categories []domain.Category, positions []selection.Position, statusDisplay string) map[int]rowGuide {
+func treeGuides(categories []domain.Category, positions []selection.Position, statusDisplay string, fold *FoldState) map[int]rowGuide {
 	guides := make(map[int]rowGuide)
 	for start := 0; start < len(positions); {
 		ci := positions[start].CategoryIndex
@@ -82,14 +74,14 @@ func treeGuides(categories []domain.Category, positions []selection.Position, st
 			end++
 		}
 		if ci >= 0 && ci < len(categories) {
-			categoryGuides(categories[ci], positions, start, end, statusDisplay, guides)
+			categoryGuides(categories[ci], positions, start, end, statusDisplay, fold, guides)
 		}
 		start = end
 	}
 	return guides
 }
 
-func categoryGuides(cat domain.Category, positions []selection.Position, from, to int, statusDisplay string, guides map[int]rowGuide) {
+func categoryGuides(cat domain.Category, positions []selection.Position, from, to int, statusDisplay string, fold *FoldState, guides map[int]rowGuide) {
 	var rows []int // position indexes of the rows shown, in order
 	for i := from; i < to; i++ {
 		if k := positions[i].Kind; k == selection.FocusTask || k == selection.FocusSeparator {
@@ -125,8 +117,17 @@ func categoryGuides(cat domain.Category, positions []selection.Position, from, t
 			open = append(open, false)
 		}
 		open = append(open, hasNext[r])
+		// A parent task's fold glyph replaces the blank before its checkbox, or the dash of its own branch.
+		mark := ""
+		if positions[at].Kind == selection.FocusTask && cat.Tasks[positions[at].TaskIndex].IsTask() {
+			mark = foldMark(cat, positions[at].TaskIndex, fold)
+		}
 		var lead, rest strings.Builder
-		lead.WriteString(strings.Repeat(" ", rowLead))
+		if d == 0 && mark != "" {
+			lead.WriteString(mark + strings.Repeat(" ", rowLead-1))
+		} else {
+			lead.WriteString(strings.Repeat(" ", rowLead))
+		}
 		rest.WriteString(strings.Repeat(" ", rowLead))
 		for j := 1; j <= d; j++ {
 			through := " "
@@ -136,10 +137,15 @@ func categoryGuides(cat domain.Category, positions []selection.Position, from, t
 			rest.WriteString(segment(through + "  "))
 			if j < d {
 				lead.WriteString(segment(through + "  "))
-			} else if hasNext[r] {
-				lead.WriteString(segment("├─ "))
 			} else {
-				lead.WriteString(segment("└─ "))
+				branch := "└"
+				if hasNext[r] {
+					branch = "├"
+				}
+				if mark == "" {
+					mark = "─"
+				}
+				lead.WriteString(segment(branch + mark + " "))
 			}
 		}
 		if r+1 < len(rows) && depth(r+1) == d+1 {

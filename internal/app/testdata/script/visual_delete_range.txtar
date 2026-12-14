@@ -20,7 +20,7 @@ frame above
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     [x] Gamma
 >    -  A note
->   [ ] Delta  ▼ 1/1
+> ▼ [ ] Delta  1/1
      └─ [x] Delta child
 
   ▼ Later [/]
@@ -45,7 +45,7 @@ J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     [x] Gamma
 >    -  A note
->   [ ] Delta  ▼ 1/1
+> ▼ [ ] Delta  1/1
 >    └─ [x] Delta child
   ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │

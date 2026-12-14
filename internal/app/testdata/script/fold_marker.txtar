@@ -1,0 +1,138 @@
+A parent task shows its fold glyph left of its checkbox, a nested one over the end of its branch, and its count stays at the end of the first line; a wrapped title, a folded row, the cursor and a visual range keep the same marker, and rows without children stay as they were.
+-- seed testdata/vhs/tree.json --
+-- script --
+size 40 30
+keys /
+type "Fold the parents"
+keys enter esc
+frame open parents, cursor on one
+keys z a
+frame folded parent keeps its glyph in front
+keys v j
+frame visual range over a folded parent
+keys esc
+frame back from visual
+-- frame open parents, cursor on one --
+  ■ Roadmap
+
+  ▼ v0.16.0 [/]
+  ▼ [/] Row tree in the TUI  4/11
+     ├─ [x] A row holds rows
+     ├▼ [/] Show the level  2/5 ¶
+     │   ├─ [x] Render the variants
+     │   ├─ [ ] ▲ Pick a variant
+>    │   └▼ [ ] Fold the parents  1/2
+     │       ├─ [x] Same spacing folded
+     │       │      or open
+     │       └─ [ ] Count the folded
+     │              rows
+     └▼ [ ] Migrate the sub-
+         │  categories  1/3
+         ├─ [x] Read the old files
+         ├─ [ ] Keep the folds
+         └─ [ ] Drop the filters
+    [x] Fix the version counter
+    ━━ later ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [ ] Export as CSV
+
+  ▼ v0.15.2 [x]
+    [x] Ship the phone build
+
+  ▼ meeting notes [/]
+     ▼  Meeting 18/11 with Oriol 0/1
+     ├─  -  Export expected by Friday
+  ↓ more below
+? help  ·  a add  ·  A category
+-- frame folded parent keeps its glyph in front --
+  ■ Roadmap
+
+  ▼ v0.16.0 [/]
+  ▼ [/] Row tree in the TUI  4/11
+     ├─ [x] A row holds rows
+     ├▼ [/] Show the level  2/5 ¶
+     │   ├─ [x] Render the variants
+     │   ├─ [ ] ▲ Pick a variant
+>    │   └▶ [ ] Fold the parents  1/2
+     └▼ [ ] Migrate the sub-
+         │  categories  1/3
+         ├─ [x] Read the old files
+         ├─ [ ] Keep the folds
+         └─ [ ] Drop the filters
+    [x] Fix the version counter
+    ━━ later ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [ ] Export as CSV
+
+  ▼ v0.15.2 [x]
+    [x] Ship the phone build
+
+  ▼ meeting notes [/]
+     ▼  Meeting 18/11 with Oriol 0/1
+     ├─  -  Export expected by Friday
+     ├─  -  Budget approved
+     └─ [ ] Follow up on the API
+     ▼  Meeting 01/12 with Daniel 1/3
+     ├─  -  Pick the hosting
+  ↓ more below
+? help  ·  a add  ·  A category
+-- frame visual range over a folded parent --
+  ■ Roadmap [visual] -- VISUAL -- 2 task
+
+  ▼ v0.16.0 [/]
+  ▼ [/] Row tree in the TUI  4/11
+     ├─ [x] A row holds rows
+     ├▼ [/] Show the level  2/5 ¶
+     │   ├─ [x] Render the variants
+     │   ├─ [ ] ▲ Pick a variant
+>    │   └▶ [ ] Fold the parents  1/2
+>    └▼ [ ] Migrate the sub-
+         │  categories  1/3
+         ├─ [x] Read the old files
+         ├─ [ ] Keep the folds
+         └─ [ ] Drop the filters
+    [x] Fix the version counter
+    ━━ later ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [ ] Export as CSV
+
+  ▼ v0.15.2 [x]
+    [x] Ship the phone build
+
+  ▼ meeting notes [/]
+     ▼  Meeting 18/11 with Oriol 0/1
+     ├─  -  Export expected by Friday
+     ├─  -  Budget approved
+     └─ [ ] Follow up on the API
+     ▼  Meeting 01/12 with Daniel 1/3
+     ├─  -  Pick the hosting
+  ↓ more below
+J/K move  ·  m/M move to  ·  y copy
+-- frame back from visual --
+  ■ Roadmap
+
+  ▼ v0.16.0 [/]
+  ▼ [/] Row tree in the TUI  4/11
+     ├─ [x] A row holds rows
+     ├▼ [/] Show the level  2/5 ¶
+     │   ├─ [x] Render the variants
+     │   ├─ [ ] ▲ Pick a variant
+     │   └▶ [ ] Fold the parents  1/2
+>    └▼ [ ] Migrate the sub-
+         │  categories  1/3
+         ├─ [x] Read the old files
+         ├─ [ ] Keep the folds
+         └─ [ ] Drop the filters
+    [x] Fix the version counter
+    ━━ later ━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [ ] Export as CSV
+
+  ▼ v0.15.2 [x]
+    [x] Ship the phone build
+
+  ▼ meeting notes [/]
+     ▼  Meeting 18/11 with Oriol 0/1
+     ├─  -  Export expected by Friday
+     ├─  -  Budget approved
+     └─ [ ] Follow up on the API
+     ▼  Meeting 01/12 with Daniel 1/3
+     ├─  -  Pick the hosting
+  ↓ more below
+? help  ·  a add  ·  A category

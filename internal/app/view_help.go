@@ -162,7 +162,7 @@ var helpMarksSection = helpSection{
 		{keys: "━━", desc: "separator"},
 		{keys: "── · 2 hidden", desc: "separator whose rows the filter hides, J/K step over it"},
 		{keys: " -  text", desc: "note"},
-		{keys: "▼ / ▶", desc: "category open / folded"},
+		{keys: "▼ / ▶", desc: "category or parent task open / folded; a task shows it left of its checkbox"},
 		{keys: "↑", desc: "pinned category, first among its siblings"},
 		{keys: "(filtered out)", desc: "hidden by the filter, shown until the cursor leaves"},
 	},

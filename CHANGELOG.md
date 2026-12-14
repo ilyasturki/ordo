@@ -10,6 +10,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - On the board (`B`), `h`/`l` move to the previous or next column, like `←`/`→`, and `H`/`L` carry the row with its children, like `⇧←`/`⇧→`, in normal and visual mode; in the list `h`/`l` do nothing and `H`/`L` still nest like `>`/`<`
 - Priority moves to `ctrl+a` (up) and `ctrl+x` (down), in normal mode, on a whole visual selection in one undo step, and on the web; the terminal's multiplexer may keep `ctrl+a` for itself (tmux does by default), in which case press it twice or change the multiplexer's prefix
 - The version patch +1 / -1 moves to `g+` / `g-`, on the web landing page too; visual mode loses its version bump, and its `g` jumps to the top
+- A parent task or note shows its fold marker (`▼` / `▶`) left of its checkbox, over the end of its branch when nested, so no level gets wider; its count stays at the end of the first line, in the list and on the board
 - The `M` dialog (move to another project) no longer shows blank rows between its title and the first project
 
 ### Fixed

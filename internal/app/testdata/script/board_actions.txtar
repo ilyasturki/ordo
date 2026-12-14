@@ -41,7 +41,7 @@ saved move undone
       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
       [x] Gamma
        -  A note
-      [ ] Delta  ▼ 1/1
+    ▼ [ ] Delta  1/1
        └─ [x] Delta child
 
 
@@ -108,7 +108,7 @@ saved move undone
       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
       [x] Gamma
        -  A note
-      [ ] Delta  ▼ 1/1
+    ▼ [ ] Delta  1/1
        └─ [x] Delta child
 
 
@@ -159,7 +159,7 @@ saved move undone
       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  >   [ ] Alpha
       [x] Gamma                              [x] Foxtrot
        -  A note
-      [ ] Delta  ▼ 1/1
+    ▼ [ ] Delta  1/1
        └─ [x] Delta child
 
 
@@ -213,7 +213,7 @@ saved move undone
       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
       [x] Gamma
        -  A note      ╭──────────────────────────────────────────────────────────────────────────╮
-      [ ] Delta  ▼ 1/1│                                                                          │
+    ▼ [ ] Delta  1/1  │                                                                          │
        └─ [x] Delta ch│  Move to                                                                 │
                       │                                                                          │
                       │    1  Inbox                                                              │

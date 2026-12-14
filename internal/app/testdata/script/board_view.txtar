@@ -18,8 +18,8 @@ frame back to the list
   >   [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
       [ ] Write the key table                [/] ▲ Carry rows across
       [/] ▲ Pick a column width
-      [ ] Think about narrow
-       │  screens  ▼ 0/1
+    ▼ [ ] Think about narrow
+       │  screens  0/1
        └─ [ ] Fall back to the list
 
 
@@ -59,8 +59,8 @@ frame back to the list
       [ ] Sketch the board                   [/] Render the grid                >   [ ] Check the golden frames
       [ ] Write the key table                [/] ▲ Carry rows across
       [/] ▲ Pick a column width
-      [ ] Think about narrow
-       │  screens  ▼ 0/1
+    ▼ [ ] Think about narrow
+       │  screens  0/1
        └─ [ ] Fall back to the list
 
 
@@ -100,8 +100,8 @@ frame back to the list
       [ ] Sketch the board                   [/] Render the grid                >   [ ] Check the golden frames            [ ] Row number 1                       [ ] README key table
       [ ] Write the key table                [/] ▲ Carry rows across                                                       [ ] Row number 2                       [x] Changelog bullets
       [/] ▲ Pick a column width                                                                                            [x] Row number 3
-      [ ] Think about narrow                                                                                               [ ] Row number 4
-       │  screens  ▼ 0/1                                                                                                   [ ] Row number 5
+    ▼ [ ] Think about narrow                                                                                               [ ] Row number 4
+       │  screens  0/1                                                                                                     [ ] Row number 5
        └─ [ ] Fall back to the list                                                                                        [x] Row number 6
                                                                                                                            [ ] Row number 7
                                                                                                                            [ ] Row number 8
@@ -140,7 +140,7 @@ frame back to the list
     [ ] Sketch the board
     [ ] Write the key table
     [/] ▲ Pick a column width
-    [ ] Think about narrow screens  ▼ 0/1
+  ▼ [ ] Think about narrow screens  0/1
      └─ [ ] Fall back to the list
 
   ▼ Doing [/]

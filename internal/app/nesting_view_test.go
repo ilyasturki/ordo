@@ -333,13 +333,13 @@ func TestAParentShowsItsGlyphAndCountOpenOrFolded(t *testing.T) {
 	m.deps.CfgManager.(*stubConfigReader).cfg.ShowCategoryCounts = true
 	selectRow(t, m, selection.FocusProject, "")
 	lines := screen(m)
-	assert.Contains(t, lineWith(t, lines, "Rest timer"), "▼ 1/2", "an open parent shows its glyph and count")
+	assert.Contains(t, lineWith(t, lines, "Rest timer"), "▼ [ ] Rest timer  1/2", "an open parent shows its glyph before its checkbox and its count after")
 	assert.Contains(t, lineWith(t, lines, "▼ ui"), "2/4", "a category counts its tasks at every depth")
 	assert.NotContains(t, lineWith(t, lines, "Fix sets"), "/")
 
 	m.ui.Fold.Toggle("timer")
 	m.rebuildPositions()
-	assert.Contains(t, lineWith(t, screen(m), "Rest timer"), foldedMark+" 1/2")
+	assert.Contains(t, lineWith(t, screen(m), "Rest timer"), foldedMark+" [ ] Rest timer  1/2")
 }
 
 func TestCategoryJumpsStopAtEveryHeader(t *testing.T) {
@@ -396,8 +396,8 @@ func TestGuidesJoinEachRowToItsParent(t *testing.T) {
 	assert.Equal(t, []string{
 		"  ▼ Cat [/]",
 		"     ▼  Area 1/5",
-		"     ├─ [ ] Epic  ▼ 1/3",
-		"     │   └─ [ ] Story  ▼ 1/2",
+		"     ├▼ [ ] Epic  1/3",
+		"     │   └▼ [ ] Story  1/2",
 		"     │       ├─ [x] Leaf",
 		"     │       └─ [ ] Twig",
 		"     ├─  -  Memo",
@@ -415,8 +415,8 @@ func TestGuidesJoinEachRowToItsParent(t *testing.T) {
 		assert.Equal(t, []string{
 			"  ▼ Cat [/]",
 			"     ▼  Area 1/5",
-			"     ├─ [ ] Epic  ▼ 1/3",
-			"     │   └─ [ ] Story  ▼ 1/2",
+			"     ├▼ [ ] Epic  1/3",
+			"     │   └▼ [ ] Story  1/2",
 			"     │       └─ [x] Leaf",
 			"     └─  -  Memo",
 			"    (3 hidden by the filter)",

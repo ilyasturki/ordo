@@ -132,7 +132,7 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 		add(LayoutItem{Kind: kind, Height: 1, PositionIndex: -1, CategoryIndex: catIdx, TaskIndex: -1})
 	}
 
-	guides := treeGuides(project.Categories, positions, b.statusDisplay)
+	guides := treeGuides(project.Categories, positions, b.statusDisplay, b.fold)
 	seenCategory := false
 	for posIndex, pos := range positions {
 		item := LayoutItem{PositionIndex: posIndex, CategoryIndex: pos.CategoryIndex, TaskIndex: pos.TaskIndex, Guide: guides[posIndex]}
@@ -187,7 +187,7 @@ func rowOfCategory(positions []selection.Position, i, catIdx int) bool {
 func (b *LayoutBuilder) countTaskLines(cat domain.Category, taskIdx int) int {
 	task := cat.Tasks[taskIdx]
 	return components.NewTaskLineRenderer(b.width, b.statusDisplay, "", false).
-		WithNesting(taskIndent(cat, taskIdx, b.statusDisplay), foldBadge(cat, taskIdx, b.fold)).
+		WithNesting(taskIndent(cat, taskIdx, b.statusDisplay), childCount(cat, taskIdx)).
 		WithDescriptionExpanded(b.expandDescriptions || b.limits.expands(task.ID)).
 		WithCut(b.taskCut != nil && b.taskCut(task)).
 		WithFilteredOut(b.filter != nil && b.filter.FilteredOut(cat, taskIdx)).

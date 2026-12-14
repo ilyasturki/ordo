@@ -30,8 +30,8 @@ saved two undos
       [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
       [ ] Write the key table            >   [/] ▲ Carry rows across
       [/] ▲ Pick a column width
-      [ ] Think about narrow
-       │  screens  ▼ 0/1
+    ▼ [ ] Think about narrow
+       │  screens  0/1
        └─ [ ] Fall back to the list
 
 
@@ -51,8 +51,8 @@ saved two undos
       [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
       [ ] Write the key table                [/] ▲ Carry rows across
       [/] ▲ Pick a column width
-  >   [ ] Think about narrow
-       │  screens  ▼ 0/1
+  > ▼ [ ] Think about narrow
+       │  screens  0/1
        └─ [ ] Fall back to the list
 
 
@@ -109,8 +109,8 @@ saved two undos
   ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
       [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
       [ ] Write the key table                [/] ▲ Carry rows across
-      [/] ▲ Pick a column width          >   [ ] Think about narrow
-                                              │  screens  ▼ 0/1
+      [/] ▲ Pick a column width          > ▼ [ ] Think about narrow
+                                              │  screens  0/1
                                               └─ [ ] Fall back to the list
 
 
@@ -169,8 +169,8 @@ saved two undos
       [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
       [ ] Write the key table                [/] ▲ Carry rows across
       [/] ▲ Pick a column width
-  >   [ ] Think about narrow
-       │  screens  ▼ 0/1
+  > ▼ [ ] Think about narrow
+       │  screens  0/1
        └─ [ ] Fall back to the list
 
 

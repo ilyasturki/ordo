@@ -252,7 +252,7 @@ func (m model) renderTaskLine(catIdx, taskIdx int, guide rowGuide, selected bool
 	task := cat.Tasks[taskIdx]
 	limits := m.rowLimits()
 	renderer := components.NewTaskLineRenderer(width, cfg.StatusDisplay, cfg.PriorityColor, focused).
-		WithNesting(taskIndent(cat, taskIdx, cfg.StatusDisplay), foldBadge(cat, taskIdx, &m.ui.Fold)).
+		WithNesting(taskIndent(cat, taskIdx, cfg.StatusDisplay), childCount(cat, taskIdx)).
 		WithGuides(guide.lead, guide.rest).
 		WithVisualMode(visualMode).
 		WithCursor(isCursor).

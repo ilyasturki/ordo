@@ -26,7 +26,7 @@ frame search lands in the next column
       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
       [x] Gamma
        -  A note
-      [ ] Delta  ▼ 1/1
+    ▼ [ ] Delta  1/1
        └─ [x] Delta child
 
 
@@ -66,7 +66,7 @@ frame search lands in the next column
       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
       [x] Gamma
        -  A note
-      [ ] Delta  ▼ 1/1
+    ▼ [ ] Delta  1/1
        └─ [x] Delta child
 
 
@@ -91,7 +91,7 @@ frame search lands in the next column
       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
       [x] Gamma
        -  A note
-      [ ] Delta  ▼ 1/1
+    ▼ [ ] Delta  1/1
        └─ [x] Delta child
 
 
