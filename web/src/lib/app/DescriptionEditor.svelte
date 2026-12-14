@@ -27,6 +27,7 @@
 			k.includes('heading') && 'text-primary',
 			k.includes('bold') && '[text-shadow:0_0_0_currentColor,0.5px_0_0_currentColor]',
 			k.includes('italic') && 'text-tertiary',
+			k.includes('strike') && 'line-through',
 			(k.includes('code') || k.includes('fence')) && 'rounded-xs bg-surface-container-highest',
 			(k.includes('link') || k.includes('url')) && 'text-primary underline',
 			k.includes('quote') && 'text-on-surface-variant',

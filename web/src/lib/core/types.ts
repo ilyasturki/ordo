@@ -90,7 +90,7 @@ export type MarkdownRange = [number, number];
 
 export type MarkdownKind =
 	| 'heading' | 'quote' | 'list' | 'fence' | 'rule'
-	| 'bold' | 'italic' | 'code' | 'link' | 'url' | 'image' | 'checkbox';
+	| 'bold' | 'italic' | 'strike' | 'code' | 'link' | 'url' | 'image' | 'checkbox';
 
 export type MarkdownSpan = { kind: MarkdownKind; start: number; end: number; marks?: MarkdownRange[]; href?: string };
 
@@ -111,7 +111,7 @@ export type MarkdownDoc = { lines: MarkdownLine[] };
 /** markdown.Rendered. */
 export type MarkdownRendered = { text: string; spans?: MarkdownSpan[] };
 
-export type MarkdownOp = 'enter' | 'indent' | 'outdent' | 'checkbox' | 'bold' | 'italic' | 'code' | 'link' | 'type' | 'backspace';
+export type MarkdownOp = 'enter' | 'indent' | 'outdent' | 'checkbox' | 'bold' | 'italic' | 'strike' | 'code' | 'link' | 'type' | 'backspace';
 
 /** markdown.Edit. */
 export type MarkdownEdit = { text: string; start: number; end: number; ok: boolean };

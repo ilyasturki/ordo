@@ -1,7 +1,7 @@
 import { expect, shoot, test } from './fixtures';
 import { editor, openDescription, pane, phone, reading, row, taskLink, withFerry, writeDescription } from './ordo';
 
-const notes = '# Plan\n- [x] write it\n- [ ] ship **soon** with `just release`\nSee https://example.com/ordo';
+const notes = '# Plan\n- [x] write it\n- [ ] ship **soon** with `just release`\nSee https://example.com/ordo and ~~drop~~ this';
 
 test('Enter continues a list and a checkbox, and an empty item ends the list', async ({ page, app }) => {
 	await withFerry(page, app());
@@ -69,6 +69,7 @@ test('the highlight sits exactly under the text it colours', async ({ page, app 
 	expect(under!.width).toBeCloseTo(box!.width, 0);
 	const dimmed = pane(page).locator('pre[aria-hidden="true"] .opacity-60');
 	await expect(dimmed.first()).toBeVisible();
+	await expect(pane(page).locator('pre[aria-hidden="true"] .line-through')).toContainText('drop');
 	await shoot(page, 'description-editing', info.project.name);
 });
 
@@ -81,6 +82,8 @@ test('a description reads rendered on the task page and in the list, with its ch
 	await expect(read).toContainText('☑ write it');
 	await expect(read).toContainText('☐ ship soon with just release');
 	await expect(read).not.toContainText('**');
+	await expect(read).not.toContainText('~~');
+	await expect(read.locator('.line-through')).toHaveText('drop');
 	await expect(read).not.toContainText('`');
 	await expect(read.locator('strong').filter({ hasText: 'soon' })).toBeVisible();
 	await expect(read.locator('code').filter({ hasText: 'just release' })).toBeVisible();

@@ -11,6 +11,7 @@
 			k.includes('heading') && 'font-semibold text-on-surface',
 			k.includes('bold') && 'font-semibold text-on-surface',
 			k.includes('italic') && 'italic',
+			k.includes('strike') && 'line-through',
 			(k.includes('code') || k.includes('fence')) && 'rounded-xs bg-surface-container-highest px-1 font-mono text-[0.92em] text-on-surface',
 			(k.includes('link') || k.includes('url')) && 'text-primary underline',
 			k.includes('quote') && 'text-on-surface-variant italic',
