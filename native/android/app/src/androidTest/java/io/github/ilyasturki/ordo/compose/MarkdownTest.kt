@@ -24,7 +24,11 @@ import androidx.compose.ui.text.SpanStyle
 import io.github.ilyasturki.ordo.compose.ui.MdStyles
 import io.github.ilyasturki.ordo.compose.ui.highlight
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import io.github.ilyasturki.ordo.compose.model.Ops
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -39,6 +43,15 @@ class MarkdownTest : AppFixture() {
 
     private fun waitFor(matcher: SemanticsMatcher) = compose.waitUntil(30_000) {
         runCatching { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+    }
+
+    private fun keyboardIsUp(): Boolean {
+        var up = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val a = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).singleOrNull()
+            up = a != null && ViewCompat.getRootWindowInsets(a.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        return up
     }
 
     private fun startTyping(text: String) {
@@ -167,6 +180,7 @@ class MarkdownTest : AppFixture() {
         compose.onNode(focused).assertTextEquals(raw)
         compose.onNode(focused).assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange("# Plan".length)))
 
+        compose.waitUntil(30_000) { keyboardIsUp() }
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         waitFor(reader)
         compose.onNode(reader).assertTextEquals("Plan\nShip now with old code\nlast line")
