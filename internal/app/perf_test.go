@@ -405,7 +405,7 @@ func startLongDescriptionEdit(t *testing.T, description string) *perfRun {
 	t.Helper()
 	dataDir := perfDataDir(t)
 	p := sonarSized("perfdesc")
-	p.Categories[0].Tasks[0].Description = description
+	p.Categories()[0].Tasks[0].Description = description
 	p = importPerfProject(t, dataDir, p)
 	r := startPerf(t, dataDir, p.ID, t.TempDir())
 	r.m.startDescriptionInlineEdit(0, 0)
