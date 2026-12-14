@@ -36,7 +36,7 @@
 	});
 	const taskOpen = $derived(page.route.id !== '/app/p/[pid]');
 	const named = (c: Category | undefined) => (c && !c.loose ? c.name : undefined);
-	const title = $derived(project ? (named(target(project, view.filter, ui.focus)) ?? project.name) : '');
+	const title = $derived(project ? (overview ? project.name : named(target(project, view.filter, ui.focus)) ?? project.name) : '');
 	const space = $derived(project ? groupKey(project) : undefined);
 
 	let list: HTMLElement | undefined = $state();

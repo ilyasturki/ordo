@@ -28,6 +28,7 @@ test('the overview shows a card per category holding rows, in columns that follo
 	await withDrag(page, app());
 	await overview(page);
 	await expect(page).toHaveURL(/\?vue=grille$/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Drag');
 	await expect(list(page)).toHaveCount(0);
 	for (const name of ['Inbox', 'Work', 'Home', 'Shapes', 'Reading']) await expect(card(page, name)).toBeVisible();
 	await expect(card(page, 'Empty'), 'a category with no rows has no card').toHaveCount(0);
