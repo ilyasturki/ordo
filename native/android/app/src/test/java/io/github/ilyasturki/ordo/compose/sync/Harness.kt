@@ -3,6 +3,12 @@ package io.github.ilyasturki.ordo.compose.sync
 import io.github.ilyasturki.ordo.compose.core.CoreApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.File
@@ -141,8 +147,33 @@ class Server : AutoCloseable {
         ordo("serve", "revoke", id)
     }
 
-    // The project file as ordo serve holds it.
-    fun project(pid: String): String = ordo("export", "-p", pid, "--format", "json")
+    // The project file as ordo serve holds it, its rows grouped back into categories until the app reads rows.
+    fun project(pid: String): String = asCategories(ordo("export", "-p", pid, "--format", "json"))
+
+    private fun asCategories(file: String): String {
+        val root = Json.parseToJsonElement(file).jsonObject
+        val rows = root["tasks"]?.jsonArray ?: return file
+        val categories = ArrayList<JsonElement>()
+        var head: JsonObject? = null
+        var kept = ArrayList<JsonElement>()
+        fun close() {
+            val h = head ?: return
+            categories.add(JsonObject(h + ("tasks" to JsonArray(kept))))
+        }
+        for (row in rows) {
+            val obj = row.jsonObject
+            val parent = (obj["parent_id"] as? JsonPrimitive)?.content ?: ""
+            if (parent.isEmpty()) {
+                close()
+                head = JsonObject(mapOf("id" to obj["id"]!!, "name" to obj["title"]!!) + obj.filterKeys { it == "created_at" || it == "updated_at" || it == "pinned" })
+                kept = ArrayList()
+            } else {
+                kept.add(if (parent == (head!!["id"] as JsonPrimitive).content) JsonObject(obj - "parent_id") else obj)
+            }
+        }
+        close()
+        return Json.encodeToString(JsonObject.serializer(), JsonObject((root - "tasks") + ("categories" to JsonArray(categories)) + ("schema" to JsonPrimitive(5))))
+    }
 
     private fun viewFile(pid: String) = File(dir, "data/projects/$pid.view.json")
 
