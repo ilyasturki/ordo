@@ -29,7 +29,13 @@ func Subtree(tasks []Task, i int) []Task {
 // top-level row with its subtree as Tasks. A change to a row shows in the project; a change to the
 // category itself, or to the length of Tasks, does not.
 func (p Project) Categories() []Category {
-	cats := make([]Category, 0, 8)
+	n := 0
+	for _, t := range p.Tasks {
+		if t.ParentID == "" {
+			n++
+		}
+	}
+	cats := make([]Category, 0, n)
 	for i := 0; i < len(p.Tasks); {
 		end := topLevelEnd(p.Tasks, i)
 		head := p.Tasks[i]
@@ -46,6 +52,25 @@ func (p Project) Categories() []Category {
 		i = end
 	}
 	return cats
+}
+
+// CategoryAt is Categories()[index] without building the others; it panics out of range like indexing does.
+func (p Project) CategoryAt(index int) Category {
+	lo, hi, ok := p.categoryRange(index)
+	if !ok {
+		panic(fmt.Sprintf("category index %d out of range [0:%d]", index, len(p.Categories())))
+	}
+	head := p.Tasks[lo]
+	return Category{
+		ID:        head.ID,
+		Name:      head.Title,
+		CreatedAt: head.CreatedAt,
+		UpdatedAt: head.UpdatedAt,
+		Pinned:    head.Pinned,
+		Tasks:     p.Tasks[lo+1 : hi : hi],
+		Index:     lo,
+		Loose:     !head.IsNote(),
+	}
 }
 
 // topLevelEnd is the end of the top-level row i's block in rows kept in tree order: the next row with no parent.

@@ -14,7 +14,7 @@ func (m *model) startNextVersion() {
 		return
 	}
 	m.recordHistory()
-	out, err := operations.Apply(&m.project, operations.Op{Action: "version.next", Cat: m.project.Categories()[pos.CategoryIndex].ID})
+	out, err := operations.Apply(&m.project, operations.Op{Action: "version.next", Cat: m.project.CategoryAt(pos.CategoryIndex).ID})
 	if !m.applied(err) {
 		return
 	}
@@ -22,7 +22,7 @@ func (m *model) startNextVersion() {
 	if err != nil {
 		return
 	}
-	created := m.project.Categories()[ci]
+	created := m.project.CategoryAt(ci)
 	m.rebuildPositions()
 	m.selectItem(selection.FocusCategory, created.ID)
 	m.ui.Modes.ToEdit()
@@ -36,5 +36,5 @@ func (m model) onVersion() bool {
 	if !ok || pos.Kind == selection.FocusProject {
 		return false
 	}
-	return domain.HasVersion(m.project.Categories()[pos.CategoryIndex].Name)
+	return domain.HasVersion(m.project.CategoryAt(pos.CategoryIndex).Name)
 }

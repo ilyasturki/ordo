@@ -40,7 +40,7 @@ func (m *model) cycleTag() {
 	if !ok || !taggable(position.Kind) {
 		return
 	}
-	id := m.project.Categories()[position.CategoryIndex].Tasks[position.TaskIndex].ID
+	id := m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex].ID
 	m.recordHistory()
 	if _, err := operations.CycleTags(&m.project, []string{id}); m.applied(err) {
 		m.storeTaskUpdate()
@@ -58,7 +58,7 @@ func (m *model) startTagEdit() {
 	if !ok || !taggable(position.Kind) {
 		return
 	}
-	cat := m.project.Categories()[position.CategoryIndex]
+	cat := m.project.CategoryAt(position.CategoryIndex)
 	task := cat.Tasks[position.TaskIndex]
 	m.beginTagEdit([]string{task.ID}, task.TagColor)
 	if task.TagColor == "" {
@@ -194,7 +194,7 @@ func (m *model) copyTagFromSelected() {
 		m.ui.Screen.StatusMsg = "Copy tag: focus a task first"
 		return
 	}
-	task := m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex]
+	task := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex]
 	m.ui.TagClip = TagClipboard{Set: true, Color: task.TagColor}
 	m.ui.TagCopiedLast = true
 	m.ui.Screen.StatusMsg = "Copied tag: " + tagClipDescription(m.ui.TagClip)
@@ -225,7 +225,7 @@ func (m *model) pasteTagOntoSelected() {
 		m.ui.Screen.StatusMsg = "Paste tag: focus a task first"
 		return
 	}
-	taskID := m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID
+	taskID := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID
 	m.recordHistory()
 	if _, err := operations.SetTags(&m.project, []string{taskID}, m.ui.TagClip.Color); !m.applied(err) {
 		return
@@ -323,7 +323,7 @@ func rowsNoun(p domain.Project, ids []string) string {
 			continue
 		}
 		kind := "task"
-		switch t := p.Categories()[ci].Tasks[ti]; {
+		switch t := p.CategoryAt(ci).Tasks[ti]; {
 		case t.IsSeparator():
 			kind = "separator"
 		case t.IsNote():
@@ -343,7 +343,7 @@ func rowsNoun(p domain.Project, ids []string) string {
 func positionIDs(p domain.Project, positions []selection.Position) []string {
 	ids := make([]string, len(positions))
 	for i, pos := range positions {
-		ids[i] = p.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID
+		ids[i] = p.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID
 	}
 	return ids
 }
@@ -363,7 +363,7 @@ func (m *model) visualStartTagEdit() {
 		color = m.project.Categories()[selPositions[0].CategoryIndex].Tasks[selPositions[0].TaskIndex].TagColor
 	}
 	for _, pos := range selPositions {
-		ids = append(ids, m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID)
+		ids = append(ids, m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID)
 	}
 	m.exitVisualMode()
 	m.beginTagEdit(ids, color)

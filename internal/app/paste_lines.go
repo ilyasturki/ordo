@@ -305,7 +305,7 @@ func (m *model) pasteLinesInEdit(text string) bool {
 	}
 
 	ci := pos.CategoryIndex
-	cat := m.project.Categories()[ci]
+	cat := m.project.CategoryAt(ci)
 	idx := pos.TaskIndex
 	if adding && rows[0].kind == domain.KindSeparator {
 		for cat.Tasks[idx].ParentID != cat.ID {
@@ -355,7 +355,7 @@ func (m *model) pasteLinesInEdit(text string) bool {
 	at += own
 	beside := newRows[own:]
 	if settles {
-		at = operations.SettleTasks(cat.ID, m.project.Categories()[ci].Tasks, beside, at, parentID)
+		at = operations.SettleTasks(cat.ID, m.project.CategoryAt(ci).Tasks, beside, at, parentID)
 	}
 	m.project.InsertTasks(ci, at, beside)
 	m.project.Tasks[cat.Index].UpdatedAt = domain.NowTimestamp()
@@ -484,7 +484,7 @@ func (m *model) insertPastedRows(rows []pastedRow, retiresCopy bool) {
 		m.ui.Clipboard = ClipboardState{}
 	}
 	linkRows(newRows, rows, "")
-	cat := m.project.Categories()[catIndex]
+	cat := m.project.CategoryAt(catIndex)
 	taskIndex = operations.SettleTasks(cat.ID, cat.Tasks, newRows, taskIndex, parentID)
 	m.project.InsertTasks(catIndex, taskIndex, newRows)
 	m.project.Tasks[cat.Index].UpdatedAt = domain.NowTimestamp()

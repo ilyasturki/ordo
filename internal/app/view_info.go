@@ -53,7 +53,7 @@ func (m model) infoLines() []string {
 	case selection.FocusSeparator:
 		return m.separatorInfoLines(pos.CategoryIndex, pos.TaskIndex)
 	case selection.FocusTask, selection.FocusDescription:
-		if m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].IsNote() {
+		if m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].IsNote() {
 			return m.noteInfoLines(pos.CategoryIndex, pos.TaskIndex)
 		}
 		return m.taskInfoLines(pos.CategoryIndex, pos.TaskIndex)
@@ -73,8 +73,8 @@ func (m model) infoMaxScroll() int {
 }
 
 func (m model) taskInfoLines(catIdx, taskIdx int) []string {
-	task := m.project.Categories()[catIdx].Tasks[taskIdx]
-	category := m.project.Categories()[catIdx]
+	task := m.project.CategoryAt(catIdx).Tasks[taskIdx]
+	category := m.project.CategoryAt(catIdx)
 
 	lines := []string{
 		ui.DialogTitleStyle.Render("Task Info"),
@@ -100,7 +100,7 @@ func (m model) taskInfoLines(catIdx, taskIdx int) []string {
 		fmt.Sprintf("Status:   %s", formatStatusLabel(task.Status)),
 		fmt.Sprintf("Priority: %s", formatPriorityLabel(task.Priority)),
 		fmt.Sprintf("Tag:      %s", formatTagInfo(task)),
-		fmt.Sprintf("Category: %s", m.infoValue(m.project.Categories()[catIdx].Name)),
+		fmt.Sprintf("Category: %s", m.infoValue(m.project.CategoryAt(catIdx).Name)),
 	)
 	if parent := domain.ParentIndex(category.Tasks, taskIdx); parent >= 0 {
 		lines = append(lines, fmt.Sprintf("Parent:   %s", m.infoValue(category.Tasks[parent].Title)))
@@ -171,7 +171,7 @@ func (m model) infoValue(s string) string {
 }
 
 func (m model) noteInfoLines(catIdx, taskIdx int) []string {
-	note := m.project.Categories()[catIdx].Tasks[taskIdx]
+	note := m.project.CategoryAt(catIdx).Tasks[taskIdx]
 	lines := []string{ui.DialogTitleStyle.Render("Note Info"), ""}
 	const textLabel = "Text:     "
 	indent := strings.Repeat(" ", len(textLabel))
@@ -184,7 +184,7 @@ func (m model) noteInfoLines(catIdx, taskIdx int) []string {
 		lines = append(lines, line)
 	}
 	return append(lines,
-		fmt.Sprintf("Category: %s", m.infoValue(m.project.Categories()[catIdx].Name)),
+		fmt.Sprintf("Category: %s", m.infoValue(m.project.CategoryAt(catIdx).Name)),
 		fmt.Sprintf("Tag:      %s", formatTagInfo(note)),
 		"",
 		fmt.Sprintf("Created:  %s", FormatDateWithRelative(note.CreatedAt)),
@@ -193,7 +193,7 @@ func (m model) noteInfoLines(catIdx, taskIdx int) []string {
 }
 
 func (m model) separatorInfoLines(catIdx, taskIdx int) []string {
-	sep := m.project.Categories()[catIdx].Tasks[taskIdx]
+	sep := m.project.CategoryAt(catIdx).Tasks[taskIdx]
 	if sep.IsNote() {
 		return m.noteInfoLines(catIdx, taskIdx)
 	}
@@ -207,7 +207,7 @@ func (m model) separatorInfoLines(catIdx, taskIdx int) []string {
 		ui.DialogTitleStyle.Render("Separator Info"),
 		"",
 		fmt.Sprintf("Label:    %s", label),
-		fmt.Sprintf("Category: %s", m.infoValue(m.project.Categories()[catIdx].Name)),
+		fmt.Sprintf("Category: %s", m.infoValue(m.project.CategoryAt(catIdx).Name)),
 		fmt.Sprintf("Tag:      %s", formatTagInfo(sep)),
 		"",
 		fmt.Sprintf("Created:  %s", FormatDateWithRelative(sep.CreatedAt)),
@@ -216,7 +216,7 @@ func (m model) separatorInfoLines(catIdx, taskIdx int) []string {
 }
 
 func (m model) categoryInfoLines(catIdx int) []string {
-	category := m.project.Categories()[catIdx]
+	category := m.project.CategoryAt(catIdx)
 	counts := category.StatusCounts()
 
 	lines := []string{

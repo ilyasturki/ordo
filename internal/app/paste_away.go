@@ -125,7 +125,7 @@ func (m *model) pasteTasksAway(catIndex, index int, parentID string) {
 	}
 	m.recordHistory()
 	m.ui.History.markAway(away)
-	cat := m.project.Categories()[catIndex]
+	cat := m.project.CategoryAt(catIndex)
 	index = operations.SettleTasks(cat.ID, cat.Tasks, rows, index, parentID)
 	m.project.InsertTasks(catIndex, index, rows)
 	m.project.Tasks[cat.Index].UpdatedAt = domain.NowTimestamp()

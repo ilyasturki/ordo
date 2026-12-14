@@ -214,7 +214,7 @@ func (m *model) holdsDescription(pos selection.Position) bool {
 	case selection.FocusTask, selection.FocusDescription:
 		return true
 	case selection.FocusSeparator:
-		return m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].IsNote()
+		return m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].IsNote()
 	}
 	return false
 }

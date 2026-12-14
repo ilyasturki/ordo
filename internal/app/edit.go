@@ -29,7 +29,7 @@ func (m *model) editOrFocusDescription() tea.Cmd {
 	case selection.FocusDescription:
 		return m.startDescriptionInlineEdit(pos.CategoryIndex, pos.TaskIndex)
 	case selection.FocusTask, selection.FocusSeparator:
-		task := m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex]
+		task := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex]
 		if task.IsSeparator() {
 			return nil
 		}
@@ -45,7 +45,7 @@ func (m *model) editOrFocusDescription() tea.Cmd {
 			if p.Kind != selection.FocusDescription || p.CategoryIndex != pos.CategoryIndex {
 				return false
 			}
-			cat := m.project.Categories()[p.CategoryIndex]
+			cat := m.project.CategoryAt(p.CategoryIndex)
 			return p.TaskIndex >= 0 && p.TaskIndex < len(cat.Tasks) && cat.Tasks[p.TaskIndex].ID == taskID
 		})
 		m.ensureVisible()
@@ -65,15 +65,15 @@ func (m *model) startEditing() {
 		m.ui.Modes.ToEdit()
 		m.ui.Edit = newEditState(m.project.Name, false, "", selection.FocusProject)
 	case selection.FocusTask:
-		task := m.project.Categories()[position.CategoryIndex].Tasks[position.TaskIndex]
+		task := m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex]
 		m.ui.Modes.ToEdit()
 		m.ui.Edit = newEditState(task.Title, false, "", selection.FocusTask)
 	case selection.FocusCategory:
-		category := m.project.Categories()[position.CategoryIndex]
+		category := m.project.CategoryAt(position.CategoryIndex)
 		m.ui.Modes.ToEdit()
 		m.ui.Edit = newEditState(category.Name, false, "", selection.FocusCategory)
 	case selection.FocusSeparator:
-		sep := m.project.Categories()[position.CategoryIndex].Tasks[position.TaskIndex]
+		sep := m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex]
 		m.ui.Modes.ToEdit()
 		m.ui.Edit = newEditState(sep.Title, false, "", selection.FocusSeparator)
 	}
@@ -108,7 +108,7 @@ func (m *model) startAddingTask() {
 	}
 	m.recordHistory()
 	m.project.InsertTask(catIndex, taskIndex, newTask)
-	m.holdNewRow(m.project.Categories()[catIndex], taskIndex)
+	m.holdNewRow(m.project.CategoryAt(catIndex), taskIndex)
 	m.revealChildrenOf(cat.ID)
 
 	m.rebuildPositions()
@@ -160,7 +160,7 @@ func (m *model) rowAbove() string {
 	if !ok || pos.TaskIndex <= 0 {
 		return ""
 	}
-	return m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex-1].ID
+	return m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex-1].ID
 }
 
 func (m *model) startAddingInside(parentID string) {
@@ -177,7 +177,7 @@ func (m *model) startAddingInside(parentID string) {
 	at := domain.BlockEnd(cat.Tasks, pi)
 	m.recordHistory()
 	m.project.InsertTask(ci, at, row)
-	m.holdNewRow(m.project.Categories()[ci], at)
+	m.holdNewRow(m.project.CategoryAt(ci), at)
 	m.revealChildrenOf(cat.ID)
 	m.rebuildPositions()
 	m.selectItem(selection.FocusTask, row.ID)
@@ -211,7 +211,7 @@ func (m *model) insertLineRow(kind string) (domain.Task, bool) {
 	}
 	m.recordHistory()
 	m.project.InsertTask(catIndex, taskIndex, row)
-	m.holdNewRow(m.project.Categories()[catIndex], taskIndex)
+	m.holdNewRow(m.project.CategoryAt(catIndex), taskIndex)
 	m.revealChildrenOf(cat.ID)
 	return row, true
 }
@@ -350,7 +350,7 @@ func (m *model) finishEditing() {
 	trimmed := strings.TrimSpace(m.ui.Edit.input.Value())
 	// A separator label may legitimately be cleared back to bare, so it bypasses
 	// the empty-title guard that cancels task/category edits; a note doesn't.
-	if position.Kind == selection.FocusSeparator && (trimmed != "" || m.project.Categories()[position.CategoryIndex].Tasks[position.TaskIndex].IsSeparator()) {
+	if position.Kind == selection.FocusSeparator && (trimmed != "" || m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex].IsSeparator()) {
 		m.finishSeparatorEditing(position, trimmed)
 		m.ui.Modes.ToNormal()
 		m.ui.Edit.reset()
@@ -416,7 +416,7 @@ func (m *model) splitTitleIntoDescription() tea.Cmd {
 		m.ui.Screen.StatusMsg = "Put the cursor where the title ends"
 		return nil
 	}
-	id := m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID
+	id := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID
 	if rest == "" {
 		m.finishEditing()
 		if m.ui.Modes.IsEdit() {
@@ -487,13 +487,13 @@ func (m *model) finishSeparatorEditing(position selection.Position, label string
 // close. A name a sibling holds keeps the editor open with an error and opens
 // the chooser of what to do about it.
 func (m *model) finishCategoryEditing(position selection.Position, name string) bool {
-	currentName := m.project.Categories()[position.CategoryIndex].Name
+	currentName := m.project.CategoryAt(position.CategoryIndex).Name
 	if !m.ui.Edit.isAdding && currentName == name {
 		return true
 	}
-	edited := m.project.Categories()[position.CategoryIndex]
+	edited := m.project.CategoryAt(position.CategoryIndex)
 	if i := domain.CategoryNameConflict(m.project.Categories(), name, position.CategoryIndex); i >= 0 {
-		target := m.project.Categories()[i]
+		target := m.project.CategoryAt(i)
 		m.ui.Edit.err = fmt.Sprintf("A category named %q already exists", target.Name)
 		m.ui.Edit.clash, m.ui.Edit.clashPick = target.ID, 0
 		return false
@@ -523,8 +523,8 @@ func (m *model) mergeEditedCategory() {
 		m.cancelEditing()
 		return
 	}
-	target := m.project.Categories()[dst]
-	src := m.project.Categories()[srcIdx]
+	target := m.project.CategoryAt(dst)
+	src := m.project.CategoryAt(srcIdx)
 	if m.ui.Edit.isAdding {
 		m.cancelEditing()
 	} else {
@@ -543,7 +543,7 @@ func (m *model) mergeEditedCategory() {
 
 	// Land on the separator that now heads the moved tasks, else the header.
 	onTarget := func(p selection.Position) bool {
-		return p.Kind != selection.FocusProject && m.project.Categories()[p.CategoryIndex].ID == target.ID
+		return p.Kind != selection.FocusProject && m.project.CategoryAt(p.CategoryIndex).ID == target.ID
 	}
 	if len(src.Tasks) == 0 || !m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
 		return onTarget(p) && p.Kind == selection.FocusSeparator && p.TaskIndex == len(target.Tasks)

@@ -46,7 +46,7 @@ func (m *model) startMove() {
 		m.ui.Screen.StatusMsg = "Put the cursor on a task to move it"
 		return
 	}
-	m.openMovePicker([]string{m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID})
+	m.openMovePicker([]string{m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID})
 }
 
 func (m *model) visualMove() {
@@ -144,7 +144,7 @@ func (m *model) categoryOf(id string) string {
 	if ci < 0 {
 		return ""
 	}
-	return m.project.Categories()[ci].ID
+	return m.project.CategoryAt(ci).ID
 }
 
 // defaultMoveTarget is the last target picked, else the category right after the rows' own, else the one before it.
@@ -324,8 +324,8 @@ func (m *model) moveTo(target moveTarget) {
 		m.ui.Screen.StatusMsg = "That category is gone"
 		return
 	}
-	tasks := m.project.Categories()[dst].Tasks
-	index, name := len(tasks), m.project.Categories()[dst].Name
+	tasks := m.project.CategoryAt(dst).Tasks
+	index, name := len(tasks), m.project.CategoryAt(dst).Name
 	if target.noteID != "" {
 		ni := slices.IndexFunc(tasks, func(t domain.Task) bool { return t.ID == target.noteID })
 		if ni < 0 {

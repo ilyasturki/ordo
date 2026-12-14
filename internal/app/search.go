@@ -194,7 +194,7 @@ func (m model) rowMatches(r selection.Position, query string) bool {
 	if r.CategoryIndex < 0 || r.CategoryIndex >= len(m.project.Categories()) {
 		return false
 	}
-	cat := m.project.Categories()[r.CategoryIndex]
+	cat := m.project.CategoryAt(r.CategoryIndex)
 	switch r.Kind {
 	case selection.FocusCategory:
 		return ui.Contains(cat.Name, query)
@@ -228,7 +228,7 @@ func (m model) currentLogicalIndex(rows []selection.Position) int {
 	}
 	// An expanded task's description row exists only in the main list.
 	if pos.Kind == selection.FocusDescription {
-		pos.Kind = rowFocus(m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex])
+		pos.Kind = rowFocus(m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex])
 		return slices.Index(rows, pos)
 	}
 	return -1
@@ -287,7 +287,7 @@ func (m *model) landOnRow(r selection.Position) {
 }
 
 func (m *model) hidingFolds(r selection.Position) []string {
-	cat := m.project.Categories()[r.CategoryIndex]
+	cat := m.project.CategoryAt(r.CategoryIndex)
 	var ids []string
 	if r.Kind != selection.FocusCategory && r.TaskIndex >= 0 && r.TaskIndex < len(cat.Tasks) {
 		ids = append(ids, cat.ID)

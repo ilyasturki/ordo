@@ -22,7 +22,7 @@ func (m *model) moveSelectedRow(dir int) {
 	case selection.FocusCategory:
 		reason = m.shiftCategories(pos.CategoryIndex, pos.CategoryIndex+1, dir)
 	case selection.FocusTask, selection.FocusSeparator, selection.FocusDescription:
-		m.shiftTasks([]string{m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID}, dir)
+		m.shiftTasks([]string{m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID}, dir)
 	default:
 		return
 	}

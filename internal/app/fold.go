@@ -17,7 +17,7 @@ func (m *model) toggleFold() {
 	case selection.FocusCategory, selection.FocusHidden:
 		id = pos.ID
 	case selection.FocusTask, selection.FocusDescription, selection.FocusSeparator:
-		cat := m.project.Categories()[pos.CategoryIndex]
+		cat := m.project.CategoryAt(pos.CategoryIndex)
 		if cat.Tasks[pos.TaskIndex].IsSeparator() {
 			return
 		}

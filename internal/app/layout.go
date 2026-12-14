@@ -143,7 +143,7 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 			spacing(b.config.BlankAfterProject)
 
 		case selection.FocusCategory:
-			category := project.Categories()[pos.CategoryIndex]
+			category := project.CategoryAt(pos.CategoryIndex)
 			folded := b.fold != nil && b.fold.IsFolded(category.ID)
 			if seenCategory {
 				spacing(b.config.BlankBetweenCats)
@@ -156,7 +156,7 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 			}
 
 		case selection.FocusSeparator:
-			item.Kind, item.Height = LayoutSeparator, b.rowHeight(posIndex, b.countNoteLines(project.Categories()[pos.CategoryIndex], pos.TaskIndex))
+			item.Kind, item.Height = LayoutSeparator, b.rowHeight(posIndex, b.countNoteLines(project.CategoryAt(pos.CategoryIndex), pos.TaskIndex))
 			add(item)
 
 		case selection.FocusHidden:
@@ -164,11 +164,11 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 			add(item)
 
 		case selection.FocusTask:
-			item.Kind, item.Height = LayoutTask, b.rowHeight(posIndex, b.countTaskLines(project.Categories()[pos.CategoryIndex], pos.TaskIndex))
+			item.Kind, item.Height = LayoutTask, b.rowHeight(posIndex, b.countTaskLines(project.CategoryAt(pos.CategoryIndex), pos.TaskIndex))
 			add(item)
 
 		case selection.FocusDescription:
-			cat := project.Categories()[pos.CategoryIndex]
+			cat := project.CategoryAt(pos.CategoryIndex)
 			task := cat.Tasks[pos.TaskIndex]
 			item.Kind = LayoutDescription
 			column := taskTitleColumn(task, b.statusDisplay, taskIndent(cat, pos.TaskIndex, b.statusDisplay))
@@ -211,7 +211,7 @@ func (b *LayoutBuilder) countCategoryLines(project *domain.Project, catIdx int) 
 	if b.width <= 0 {
 		return 1
 	}
-	category := project.Categories()[catIdx]
+	category := project.CategoryAt(catIdx)
 	cut := b.categoryCut != nil && b.categoryCut(category)
 	header := headerOf(project, catIdx, b.fold, cut, b.categoryCounts)
 	header.filtered = b.filter != nil && b.filter.HasOwn(category.ID)
@@ -273,12 +273,12 @@ func (m *model) editOverhead(pos selection.Position) int {
 	indent := m.rowIndent(pos.CategoryIndex, pos.TaskIndex)
 	switch pos.Kind {
 	case selection.FocusTask:
-		task := m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex]
+		task := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex]
 		return taskTitleColumn(task, m.deps.CfgManager.Get().StatusDisplay, indent)
 	case selection.FocusProject:
 		return projectPrefixWidth
 	case selection.FocusSeparator:
-		if m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].IsSeparator() {
+		if m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].IsSeparator() {
 			return separatorPrefixWidth + indent
 		}
 	}

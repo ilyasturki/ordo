@@ -745,23 +745,23 @@ func (m *model) copyTextForPosition(pos selection.Position) string {
 	case selection.FocusProject:
 		return m.project.Name
 	case selection.FocusCategory:
-		return m.project.Categories()[pos.CategoryIndex].Name
+		return m.project.CategoryAt(pos.CategoryIndex).Name
 	case selection.FocusSeparator:
-		line := m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex]
+		line := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex]
 		text := export.LineMarkdown(line)
 		if line.Description != "" {
 			text += "\n\n" + line.Description
 		}
 		return m.deps.Attachments.Absolute(text)
 	case selection.FocusTask:
-		task := m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex]
+		task := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex]
 		text := task.Title
 		if task.Description != "" {
 			text += "\n\n" + task.Description
 		}
 		return m.deps.Attachments.Absolute(text)
 	case selection.FocusDescription:
-		return m.deps.Attachments.Absolute(m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].Description)
+		return m.deps.Attachments.Absolute(m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].Description)
 	}
 	return ""
 }
@@ -924,9 +924,9 @@ func (m model) inDeleteRange(item LayoutItem) bool {
 	}
 	switch item.Kind {
 	case LayoutCategory:
-		return slices.Contains(c.CategoryIDs, m.project.Categories()[item.CategoryIndex].ID)
+		return slices.Contains(c.CategoryIDs, m.project.CategoryAt(item.CategoryIndex).ID)
 	case LayoutTask, LayoutSeparator, LayoutDescription:
-		return slices.Contains(c.TaskIDs, m.project.Categories()[item.CategoryIndex].Tasks[item.TaskIndex].ID)
+		return slices.Contains(c.TaskIDs, m.project.CategoryAt(item.CategoryIndex).Tasks[item.TaskIndex].ID)
 	}
 	return false
 }
@@ -1003,13 +1003,13 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 		if m.editorOpen() && isCursor {
 			return m.renderEditCategoryLine(indent)
 		}
-		cut := m.categoryRowCut(m.project.Categories()[item.CategoryIndex])
+		cut := m.categoryRowCut(m.project.CategoryAt(item.CategoryIndex))
 		header := headerOf(&m.project, item.CategoryIndex, &m.ui.Fold, cut, m.deps.CfgManager.Get().ShowCategoryCounts)
-		header.filtered = m.ui.Filter.HasOwn(m.project.Categories()[item.CategoryIndex].ID)
+		header.filtered = m.ui.Filter.HasOwn(m.project.CategoryAt(item.CategoryIndex).ID)
 		return renderCategoryLine(header, isSelected, m.contentWidth(), m.rowLimits().lineCap, focused, inVisualRange, isCursor, m.searchQuery(), m.searchMatchStyle(isCursor))
 
 	case LayoutTask:
-		task := m.project.Categories()[item.CategoryIndex].Tasks[item.TaskIndex]
+		task := m.project.CategoryAt(item.CategoryIndex).Tasks[item.TaskIndex]
 		if m.editorOpen() && isCursor {
 			return m.renderEditTaskLine(task, m.rowIndent(item.CategoryIndex, item.TaskIndex), item.Guide.lead)
 		}
@@ -1018,7 +1018,7 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 
 	case LayoutSeparator:
 		indent := m.rowIndent(item.CategoryIndex, item.TaskIndex)
-		sep := m.project.Categories()[item.CategoryIndex].Tasks[item.TaskIndex]
+		sep := m.project.CategoryAt(item.CategoryIndex).Tasks[item.TaskIndex]
 		if sep.IsNote() {
 			if m.editorOpen() && isCursor {
 				return m.renderEditNoteLine(sep, indent, item.Guide.lead)
@@ -1028,10 +1028,10 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 		if m.editorOpen() && isCursor {
 			return m.renderEditSeparatorLine(sep, indent)
 		}
-		return m.renderSeparatorLine(sep, sectionHidden(m.project.Categories()[item.CategoryIndex], &m.ui.Filter, item.TaskIndex), indent, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep), m.contentWidth(), m.searchQuery(), m.searchMatchStyle(isCursor))
+		return m.renderSeparatorLine(sep, sectionHidden(m.project.CategoryAt(item.CategoryIndex), &m.ui.Filter, item.TaskIndex), indent, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep), m.contentWidth(), m.searchQuery(), m.searchMatchStyle(isCursor))
 
 	case LayoutDescription:
-		task := m.project.Categories()[item.CategoryIndex].Tasks[item.TaskIndex]
+		task := m.project.CategoryAt(item.CategoryIndex).Tasks[item.TaskIndex]
 		cut := m.taskRowCut(task)
 		rows := m.rowLimits().descriptionRows(task.ID)
 		return m.renderTaskDescription(item.CategoryIndex, item.TaskIndex, item.Guide, rows, isSelected, m.contentWidth(), focused, visualMode, isCursor, cut)
@@ -1040,7 +1040,7 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 		return ui.MutedStyle.Render(placeholderIndent(m.rowIndent(item.CategoryIndex, -1)) + "(no tasks)")
 
 	case LayoutHidden:
-		cat := m.project.Categories()[item.CategoryIndex]
+		cat := m.project.CategoryAt(item.CategoryIndex)
 		hidden := hiddenByFilter(cat, &m.ui.Filter)
 		return renderHiddenLine(hidden, m.ui.Filter.peeksRows(cat.ID), rowLead, isSelected, focused, m.contentWidth())
 

@@ -103,13 +103,13 @@ func (m *model) startExternalEdit() tea.Cmd {
 	case selection.FocusProject:
 		content = formatProjectForEdit(m.project)
 	case selection.FocusCategory:
-		content = formatCategoryForEdit(m.project.Categories()[pos.CategoryIndex])
+		content = formatCategoryForEdit(m.project.CategoryAt(pos.CategoryIndex))
 	case selection.FocusTask:
-		content = formatTaskForEdit(m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex])
+		content = formatTaskForEdit(m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex])
 	case selection.FocusDescription, selection.FocusSeparator:
 		// `e` from a description row edits the whole task externally
 		// (title + description), matching the user-facing intent.
-		content = formatTaskForEdit(m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex])
+		content = formatTaskForEdit(m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex])
 		itemType = selection.FocusTask
 	}
 
@@ -275,7 +275,7 @@ func (m *model) applyCategoryEdit(content string) {
 		return
 	}
 
-	if name == m.project.Categories()[idx].Name {
+	if name == m.project.CategoryAt(idx).Name {
 		return
 	}
 
@@ -303,7 +303,7 @@ func (m *model) applyTaskEdit(content string) {
 		m.ui.Screen.StatusMsg = "Category no longer exists"
 		return
 	}
-	if taskIdx < 0 || taskIdx >= len(m.project.Categories()[catIdx].Tasks) {
+	if taskIdx < 0 || taskIdx >= len(m.project.CategoryAt(catIdx).Tasks) {
 		m.ui.Screen.StatusMsg = "Task no longer exists"
 		return
 	}

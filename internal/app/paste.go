@@ -83,7 +83,7 @@ func (m *model) pasteDestination() (catIndex, index int, parentID string, ok boo
 	case selection.FocusProject:
 		return 0, 0, "", true
 	case selection.FocusTask, selection.FocusDescription, selection.FocusSeparator:
-		cat := m.project.Categories()[pos.CategoryIndex]
+		cat := m.project.CategoryAt(pos.CategoryIndex)
 		parentID := cat.Tasks[pos.TaskIndex].ParentID
 		if parentID == cat.ID {
 			parentID = ""
@@ -135,7 +135,7 @@ func (m *model) pasteTasks() {
 			}
 		}
 		m.recordHistory()
-		cat := m.project.Categories()[catIndex]
+		cat := m.project.CategoryAt(catIndex)
 		index = operations.SettleTasks(cat.ID, cat.Tasks, rows, index, parentID)
 		m.project.InsertTasks(catIndex, index, rows)
 		m.project.Tasks[cat.Index].UpdatedAt = domain.NowTimestamp()
@@ -157,7 +157,7 @@ func (m *model) pasteTasks() {
 }
 
 func (m *model) moveRows(ids []string, catIndex, index int, parentID string) []domain.Task {
-	rows, err := operations.MoveRows(&m.project, ids, m.project.Categories()[catIndex].ID, index, parentID)
+	rows, err := operations.MoveRows(&m.project, ids, m.project.CategoryAt(catIndex).ID, index, parentID)
 	if err != nil {
 		return nil
 	}

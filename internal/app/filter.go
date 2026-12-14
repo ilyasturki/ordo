@@ -49,7 +49,7 @@ func (m *model) toggleHiddenTasks() bool {
 	if !ok || !hiddenRowKind(pos.Kind) {
 		return false
 	}
-	cat := m.project.Categories()[pos.CategoryIndex]
+	cat := m.project.CategoryAt(pos.CategoryIndex)
 	if m.ui.Filter.peeksRows(cat.ID) {
 		m.hidePeek()
 		return true
@@ -103,7 +103,7 @@ func (m *model) cursorCategoryID() string {
 	if !ok || pos.CategoryIndex < 0 || pos.CategoryIndex >= len(m.project.Categories()) {
 		return ""
 	}
-	return m.project.Categories()[pos.CategoryIndex].ID
+	return m.project.CategoryAt(pos.CategoryIndex).ID
 }
 
 // holdFilteredOut keeps each edited row the filter stops matching where it is, until the cursor leaves it.
@@ -123,7 +123,7 @@ func (m *model) holdFilteredOut(ids []string) {
 		if ci < 0 || !shown[id] {
 			continue
 		}
-		cat := m.project.Categories()[ci]
+		cat := m.project.CategoryAt(ci)
 		m.ui.Filter.unhold(id)
 		if m.filterShows(cat, ti) {
 			continue

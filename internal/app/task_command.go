@@ -118,7 +118,7 @@ func (m model) focusedTask() (int, domain.Task, bool) {
 	if !ok || (pos.Kind != selection.FocusTask && pos.Kind != selection.FocusDescription) {
 		return -1, domain.Task{}, false
 	}
-	return pos.CategoryIndex, m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex], true
+	return pos.CategoryIndex, m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex], true
 }
 
 func (m *model) startTaskCommand(c taskCommand) tea.Cmd {
@@ -160,7 +160,7 @@ func (m model) handleCommandPromptKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) 
 			return m, nil
 		}
 		m.ui.Screen.StatusMsg = s.command.Label + "…"
-		task := m.project.Categories()[ci].Tasks[ti]
+		task := m.project.CategoryAt(ci).Tasks[ti]
 		return m, runTaskCommand(s.command.TaskCommand, taskCommandEnv(m.project, ci, task, m.imagePaths(task), input))
 	}
 	var cmd tea.Cmd
@@ -182,8 +182,8 @@ func taskCommandEnv(p domain.Project, ci int, t domain.Task, images []string, in
 		"ORDO_TASK_TITLE="+t.Title,
 		"ORDO_TASK_DESCRIPTION="+t.Description,
 		"ORDO_TASK_IMAGES="+strings.Join(images, "\n"),
-		"ORDO_CATEGORY="+p.Categories()[ci].Name,
-		"ORDO_CATEGORY_ID="+p.Categories()[ci].ID,
+		"ORDO_CATEGORY="+p.CategoryAt(ci).Name,
+		"ORDO_CATEGORY_ID="+p.CategoryAt(ci).ID,
 		"ORDO_INPUT="+input,
 	)
 }

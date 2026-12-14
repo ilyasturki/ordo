@@ -206,7 +206,7 @@ func (m *model) finishDescriptionEdit() {
 			if p.Kind != selection.FocusDescription || p.CategoryIndex < 0 || p.CategoryIndex >= len(m.project.Categories()) {
 				return false
 			}
-			c := m.project.Categories()[p.CategoryIndex]
+			c := m.project.CategoryAt(p.CategoryIndex)
 			return p.TaskIndex >= 0 && p.TaskIndex < len(c.Tasks) && c.Tasks[p.TaskIndex].ID == taskID
 		})
 	} else {
@@ -305,7 +305,7 @@ func (m model) descriptionEditTask() (domain.Task, bool) {
 	if s.categoryIndex < 0 || s.categoryIndex >= len(m.project.Categories()) {
 		return domain.Task{}, false
 	}
-	cat := m.project.Categories()[s.categoryIndex]
+	cat := m.project.CategoryAt(s.categoryIndex)
 	if s.taskIndex < 0 || s.taskIndex >= len(cat.Tasks) {
 		return domain.Task{}, false
 	}

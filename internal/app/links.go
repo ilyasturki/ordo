@@ -68,7 +68,7 @@ func (m *model) openLinksForSelected() tea.Cmd {
 	if !ok || !m.holdsDescription(pos) {
 		return nil
 	}
-	links := m.taskLinks(m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex])
+	links := m.taskLinks(m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex])
 	switch len(links) {
 	case 0:
 		return nil

@@ -73,7 +73,7 @@ func (m *model) appendTarget(fromEdit bool) (string, bool) {
 	if !ok || !m.holdsDescription(pos) {
 		return "", false
 	}
-	return m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].Title, true
+	return m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].Title, true
 }
 
 func (m model) handlePasteChooserKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {

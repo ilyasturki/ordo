@@ -54,7 +54,7 @@ func (m *model) attachImages(images []pendingImage, retiresCopy bool) tea.Cmd {
 		m.ui.Screen.StatusMsg = "Focus a task or a note to attach an image"
 		return nil
 	}
-	taskID := m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID
+	taskID := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID
 	return storeImages(m.deps.Attachments, imagesStoredMsg{taskID: taskID, retiresCopy: retiresCopy}, images)
 }
 

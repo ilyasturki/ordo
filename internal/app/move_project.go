@@ -21,7 +21,7 @@ func (m *model) startMoveAway() {
 		m.ui.Screen.StatusMsg = "Put the cursor on a task to move it"
 		return
 	}
-	m.openMoveProjectPicker([]string{m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID})
+	m.openMoveProjectPicker([]string{m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID})
 }
 
 func (m *model) visualMoveAway() {
@@ -121,7 +121,7 @@ func (m *model) moveAway(target moveTarget) {
 		if err != nil {
 			return err
 		}
-		catName = p.Categories()[ci].Name
+		catName = p.CategoryAt(ci).Name
 		rows, err := freeTaskIDsIn(p, moved)
 		if err != nil {
 			return err

@@ -20,7 +20,7 @@ func (m *model) togglePin() {
 		m.ui.Screen.StatusMsg = "Put the cursor on a category to pin it"
 		return
 	}
-	cat := m.project.Categories()[pos.CategoryIndex]
+	cat := m.project.CategoryAt(pos.CategoryIndex)
 	m.recordHistory()
 	out, err := operations.Apply(&m.project, operations.Op{Action: "category.pin", Cat: cat.ID, Value: strconv.FormatBool(!cat.Pinned)})
 	if !m.applied(err) {

@@ -16,7 +16,7 @@ func (m *model) convertSelected() {
 		m.ui.Screen.StatusMsg = "c turns a task into a note, or a note into a task"
 		return
 	}
-	m.convertRows([]string{m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID})
+	m.convertRows([]string{m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID})
 }
 
 func (m *model) visualConvert() {
