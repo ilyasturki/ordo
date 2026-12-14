@@ -2,9 +2,10 @@ import type { Answer, Project } from '#lib/core/types.ts';
 import type { Local } from '#lib/local.svelte.ts';
 import { lines, rowAt, stops, target, unshown, type Line } from '#lib/model/board.ts';
 import { active } from '#lib/model/filter.ts';
+import { carry, cards } from '#lib/model/overview.ts';
 import { find, isLine, isNote, isSeparator, nextStatus, nextTag, priorities, priorityOf } from '#lib/model/project.ts';
 import { app } from '#lib/paths.ts';
-import { gotoInPlace, hold, openTask, ui, wide } from './ui.svelte';
+import { gotoInPlace, hold, listUrl, openTask, overviewQuery, ui, wide } from './ui.svelte';
 
 /** The TUI's keys the web app takes, as `?` lists them. */
 export const keyHelp: [string, [string, string][]][] = [
@@ -38,20 +39,22 @@ export const keyHelp: [string, [string, string][]][] = [
 		[
 			['J / K', 'move down / up'],
 			['> / <', 'nest under the row above / un-nest'],
-			['m', 'move to a category']
+			['m', 'move to a category'],
+			['H / L', 'overview: move to the card before / after']
 		]
 	],
 	[
 		'App',
 		[
 			['u / ctrl+r', 'undo / redo'],
+			['B', 'list / overview'],
 			['esc', 'back to the list'],
 			['?', 'these keys']
 		]
 	]
 ];
 
-export type KeyContext = { local: Local; project: Project; lines: Line[]; taskOpen: boolean };
+export type KeyContext = { local: Local; project: Project; lines: Line[]; taskOpen: boolean; overview: boolean };
 
 let prefix = '';
 
@@ -173,6 +176,16 @@ function run(key: string, ctx: KeyContext): boolean {
 			if (!task) return false;
 			edit({ action: key === '>' ? 'task.nest' : 'task.unnest', ids: [task.task.id] }, false);
 			return true;
+		case 'B':
+			void gotoInPlace(app(`/p/${pid}`) + (ctx.overview ? '' : overviewQuery));
+			return true;
+		case 'H':
+		case 'L': {
+			if (!ctx.overview || !task) return false;
+			const op = carry(cards(ctx.lines, project), task.task.id, key === 'H' ? -1 : 1);
+			if (op) edit(op, false);
+			return true;
+		}
 		case 'm':
 			if (!task) return false;
 			ui.sheet = { kind: 'move', pid, tid: task.task.id };
@@ -210,7 +223,7 @@ function run(key: string, ctx: KeyContext): boolean {
 			if (ui.searching) {
 				ui.searching = false;
 				ui.query = '';
-			} else if (ctx.taskOpen) void gotoInPlace(app(`/p/${pid}`));
+			} else if (ctx.taskOpen) void gotoInPlace(listUrl(pid));
 			else return false;
 			return true;
 	}

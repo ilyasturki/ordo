@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
 	import Drawer from '#lib/app/Drawer.svelte';
+	import Overview from '#lib/app/Overview.svelte';
 	import IconButton from '#lib/app/IconButton.svelte';
 	import Icon from '#lib/app/Icon.svelte';
 	import ProjectList from '#lib/app/ProjectList.svelte';
@@ -11,7 +12,8 @@
 	import ProjectTabs from '#lib/app/ProjectTabs.svelte';
 	import Sheets from '#lib/app/Sheets.svelte';
 	import { onKey } from '#lib/app/keys.ts';
-	import { resetList, ui } from '#lib/app/ui.svelte.ts';
+	import { gotoInPlace, overviewQuery, resetList, ui } from '#lib/app/ui.svelte.ts';
+	import type { Category } from '#lib/core/types.ts';
 	import { lines, search, target } from '#lib/model/board.ts';
 	import { active, hasValues, toFile } from '#lib/model/filter.ts';
 	import { groupKey } from '#lib/model/project.ts';
@@ -25,14 +27,16 @@
 	const project = $derived(local.project(pid));
 	const view = $derived(local.view(pid));
 	const filterKey = $derived(JSON.stringify(toFile(view.filter)));
+	const overview = $derived(page.url.searchParams.get('vue') === 'grille');
 	const shown = $derived.by(() => {
 		if (!project) return [];
 		const held = new Set(ui.held);
 		if (ui.query.trim()) return search(lines(project, view.filter, { held }), ui.query);
-		return lines(project, view.filter, { peek: ui.peek, held, folds: new Set(view.folds) });
+		return lines(project, view.filter, { peek: ui.peek, held, folds: overview ? new Set() : new Set(view.folds) });
 	});
 	const taskOpen = $derived(page.route.id !== '/app/p/[pid]');
-	const title = $derived(project ? (target(project, view.filter, ui.focus)?.name ?? project.name) : '');
+	const named = (c: Category | undefined) => (c && !c.loose ? c.name : undefined);
+	const title = $derived(project ? (named(target(project, view.filter, ui.focus)) ?? project.name) : '');
 	const space = $derived(project ? groupKey(project) : undefined);
 
 	let list: HTMLElement | undefined = $state();
@@ -116,16 +120,16 @@
 
 	$effect(() => {
 		const cat = ui.jump;
-		if (!cat || !list) return;
+		if (!cat || !list || overview) return;
 		void tick().then(() => {
-			list?.querySelector(`[data-key="c:${cat}"]`)?.scrollIntoView({ block: 'start' });
+			(list?.querySelector(`[data-key="c:${cat}"]`) ?? list?.querySelector(`[data-line="c:${cat}"]`))?.scrollIntoView({ block: 'start' });
 			ui.cursor = 'c:' + cat;
 			ui.jump = undefined;
 		});
 	});
 
 	function keydown(e: KeyboardEvent) {
-		if (project && onKey(e, { local, project, lines: shown, taskOpen })) e.preventDefault();
+		if (project && onKey(e, { local, project, lines: shown, taskOpen, overview })) e.preventDefault();
 	}
 
 	function closeSearch() {
@@ -142,7 +146,9 @@
 			'wide:grid wide:h-dvh wide:overflow-hidden',
 			taskOpen
 				? 'wide:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] side:grid-cols-[15rem_minmax(0,1fr)_minmax(0,1fr)]'
-				: 'wide:grid-cols-[minmax(0,48rem)] side:grid-cols-[15rem_minmax(0,48rem)]'
+				: overview
+					? 'wide:grid-cols-[minmax(0,1fr)] side:grid-cols-[15rem_minmax(0,1fr)]'
+					: 'wide:grid-cols-[minmax(0,48rem)] side:grid-cols-[15rem_minmax(0,48rem)]'
 		]}
 	>
 		<div class="hidden border-r border-outline-variant side:block side:min-h-0">
@@ -190,6 +196,12 @@
 						{#if session.sync?.trouble || local.broken[pid]}
 							<IconButton icon="cloudOff" label="Not synced" tone="error" onclick={() => (ui.sheet = { kind: 'sync' })} />
 						{/if}
+						<IconButton
+							icon={overview ? 'categories' : 'overview'}
+							label={overview ? 'List' : 'Overview'}
+							tone={overview ? 'primary' : 'muted'}
+							onclick={() => void gotoInPlace(app(`/p/${pid}`) + (overview ? '' : overviewQuery))}
+						/>
 						<IconButton icon="search" label="Search" onclick={() => (ui.searching = true)} />
 						<IconButton
 							icon={hasValues(view.filter) && !active(view.filter) ? 'filterOff' : 'filter'}
@@ -204,7 +216,11 @@
 			</header>
 
 			<div class="wide:flex-1">
-				<ProjectList {local} {project} lines={shown} top={() => bar?.getBoundingClientRect().bottom ?? 0} />
+				{#if overview}
+					<Overview {local} {project} lines={shown} />
+				{:else}
+					<ProjectList {local} {project} lines={shown} top={() => bar?.getBoundingClientRect().bottom ?? 0} />
+				{/if}
 			</div>
 
 			{#if project.categories.length > 0 && !ui.searching}

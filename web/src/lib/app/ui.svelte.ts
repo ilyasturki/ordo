@@ -49,9 +49,20 @@ export function hold(id: string): void {
 	if (!ui.held.includes(id)) ui.held = [...ui.held, id];
 }
 
+/** The overview is a state of the project's address: `?vue=grille`, which opening and closing a task keeps. */
+export const overviewQuery = '?vue=grille';
+
+export function inOverview(): boolean {
+	return new URLSearchParams(location.search).get('vue') === 'grille';
+}
+
+export function listUrl(pid: string): string {
+	return app(`/p/${pid}`) + (inOverview() ? overviewQuery : '');
+}
+
 export function openTask(pid: string, tid: string, replace = false): Promise<void> {
 	ui.cursor = 't:' + tid;
-	return gotoInPlace(app(`/p/${pid}/t/${tid}`), replace, replace);
+	return gotoInPlace(app(`/p/${pid}/t/${tid}`) + (inOverview() ? overviewQuery : ''), replace, replace);
 }
 
 export function gotoInPlace(url: string, replace = false, keepFocus = false): Promise<void> {

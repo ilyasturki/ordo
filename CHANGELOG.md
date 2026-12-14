@@ -15,12 +15,14 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - The `M` dialog (move to another project) no longer shows blank rows between its title and the first project
 - A category is now a top-level note, and a project file is one list of rows (schema 6). Update every device before one of them saves: the first save turns a file into schema 6 and an older ordo refuses it, and the old file is kept once in `recovery/<id>.schema5.json`. Pinned categories stay pinned, folds and filters keep working, and a top-level task, which has no category, shows as its own block
 - `-C` on the command line also names a top-level task, by its title or its id
+- On the web, a project kept in the browser moves to rows when it opens, with its categories as top-level notes; the list shows a top-level task in a block with no title, and the categories page acts on top-level notes
 
 ### Fixed
 
 - `kill -INT` ends ordo quietly, like `kill -TERM`, with no error printed and your last edits saved
 ### Added
 
+- On the web, an overview of a project as cards, one per category holding rows plus one for the loose top-level tasks: the `Overview` button in the header or `B` opens it, a click on a row opens it beside the cards, a click on a card's title or its `+n` goes back to the list there, a row dragged onto another card moves there with its rows (one undo), and `H`/`L` carry the selected row to the card before or after
 - In a description, `~~text~~` is struck through, in the TUI, on the web and on the phone: the editor crosses the words out and dims the tildes, and the rendered description hides them
 - On the phone, an overview of the project: every top-level note and the loose tasks as columns on one zoomed-out canvas. Pinch to zoom, tap a column to zoom onto it and a row to open it, double-tap a header to go back to the list there, and hold a row then drag it to another column. Open it from the ⋮ menu or by pinching in on the list; the phone remembers it per project
 
