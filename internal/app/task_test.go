@@ -14,9 +14,9 @@ func TestToggleSelectedTask_CyclesStatus(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(2) // t1 (Todo)
 	m.toggleSelectedTask()
-	assert.Equal(t, domain.StatusInProgress, m.project.Categories[0].Tasks[0].Status)
+	assert.Equal(t, domain.StatusInProgress, m.project.Categories()[0].Tasks[0].Status)
 	m.toggleSelectedTask()
-	assert.Equal(t, domain.StatusCompleted, m.project.Categories[0].Tasks[0].Status)
+	assert.Equal(t, domain.StatusCompleted, m.project.Categories()[0].Tasks[0].Status)
 }
 
 func TestToggleSelectedTask_NoopOnCategory(t *testing.T) {
@@ -24,20 +24,20 @@ func TestToggleSelectedTask_NoopOnCategory(t *testing.T) {
 	m.ui.Selection.MoveTo(1) // Cat A header
 	// Should not panic / mutate any task
 	m.toggleSelectedTask()
-	assert.Equal(t, domain.StatusTodo, m.project.Categories[0].Tasks[0].Status)
+	assert.Equal(t, domain.StatusTodo, m.project.Categories()[0].Tasks[0].Status)
 }
 
 func TestToggleSelectedTaskReverse_CyclesStatusBackward(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(2) // t1 (Todo)
 	m.toggleSelectedTaskReverse()
-	assert.Equal(t, domain.StatusCancelled, m.project.Categories[0].Tasks[0].Status)
+	assert.Equal(t, domain.StatusCancelled, m.project.Categories()[0].Tasks[0].Status)
 	m.toggleSelectedTaskReverse()
-	assert.Equal(t, domain.StatusCompleted, m.project.Categories[0].Tasks[0].Status)
+	assert.Equal(t, domain.StatusCompleted, m.project.Categories()[0].Tasks[0].Status)
 	m.toggleSelectedTaskReverse()
-	assert.Equal(t, domain.StatusInProgress, m.project.Categories[0].Tasks[0].Status)
+	assert.Equal(t, domain.StatusInProgress, m.project.Categories()[0].Tasks[0].Status)
 	m.toggleSelectedTaskReverse()
-	assert.Equal(t, domain.StatusTodo, m.project.Categories[0].Tasks[0].Status)
+	assert.Equal(t, domain.StatusTodo, m.project.Categories()[0].Tasks[0].Status)
 }
 
 func TestToggleSelectedTaskReverse_RecordsHistory(t *testing.T) {
@@ -47,42 +47,42 @@ func TestToggleSelectedTaskReverse_RecordsHistory(t *testing.T) {
 	m.toggleSelectedTaskReverse()
 	assert.Equal(t, 1, m.ui.History.UndoDepth())
 	m.undo()
-	assert.Equal(t, domain.StatusTodo, m.project.Categories[0].Tasks[0].Status)
+	assert.Equal(t, domain.StatusTodo, m.project.Categories()[0].Tasks[0].Status)
 }
 
 func TestIncreasePriority_FromMediumToHigh(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Priority = domain.PriorityMedium
+	p.Categories()[0].Tasks[0].Priority = domain.PriorityMedium
 	m := newTestModel(t, p)
 	m.ui.Selection.MoveTo(2)
 	m.increasePriority()
-	assert.Equal(t, domain.PriorityHigh, m.project.Categories[0].Tasks[0].Priority)
+	assert.Equal(t, domain.PriorityHigh, m.project.Categories()[0].Tasks[0].Priority)
 }
 
 func TestDecreasePriority_FromMediumToLow(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Priority = domain.PriorityMedium
+	p.Categories()[0].Tasks[0].Priority = domain.PriorityMedium
 	m := newTestModel(t, p)
 	m.ui.Selection.MoveTo(2)
 	m.decreasePriority()
-	assert.Equal(t, domain.PriorityLow, m.project.Categories[0].Tasks[0].Priority)
+	assert.Equal(t, domain.PriorityLow, m.project.Categories()[0].Tasks[0].Priority)
 }
 
 func TestIncreasePriority_NoopOnCategory(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(1) // Cat A header
-	originalPriority := m.project.Categories[0].Tasks[0].Priority
+	originalPriority := m.project.Categories()[0].Tasks[0].Priority
 	m.increasePriority()
-	assert.Equal(t, originalPriority, m.project.Categories[0].Tasks[0].Priority)
+	assert.Equal(t, originalPriority, m.project.Categories()[0].Tasks[0].Priority)
 }
 
 func TestReverseCategories_FlipsOrder(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.reverseCategories()
-	assert.Equal(t, "c2", m.project.Categories[0].ID)
-	assert.Equal(t, "c1", m.project.Categories[1].ID)
+	assert.Equal(t, "c2", m.project.Categories()[0].ID)
+	assert.Equal(t, "c1", m.project.Categories()[1].ID)
 	// Tasks within a category keep their order.
-	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories()[1]))
 }
 
 func TestReverseCategories_KeepsSelectedCategory(t *testing.T) {
@@ -94,7 +94,7 @@ func TestReverseCategories_KeepsSelectedCategory(t *testing.T) {
 	assert.Equal(t, selection.FocusCategory, pos.Kind)
 	// c1 is now the last category; selection tracks it rather than the header slot.
 	assert.Equal(t, 1, pos.CategoryIndex)
-	assert.Equal(t, "c1", m.project.Categories[pos.CategoryIndex].ID)
+	assert.Equal(t, "c1", m.project.Categories()[pos.CategoryIndex].ID)
 }
 
 func TestReverseCategories_KeepsSelectedTask(t *testing.T) {
@@ -106,7 +106,7 @@ func TestReverseCategories_KeepsSelectedTask(t *testing.T) {
 	assert.Equal(t, selection.FocusTask, pos.Kind)
 	assert.Equal(t, 1, pos.CategoryIndex)
 	assert.Equal(t, 0, pos.TaskIndex)
-	assert.Equal(t, "t1", m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].ID)
+	assert.Equal(t, "t1", m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID)
 }
 
 func TestReverseCategories_RecordsHistory(t *testing.T) {
@@ -115,8 +115,8 @@ func TestReverseCategories_RecordsHistory(t *testing.T) {
 	m.reverseCategories()
 	assert.Equal(t, 1, m.ui.History.UndoDepth())
 	m.undo()
-	assert.Equal(t, "c1", m.project.Categories[0].ID)
-	assert.Equal(t, "c2", m.project.Categories[1].ID)
+	assert.Equal(t, "c1", m.project.Categories()[0].ID)
+	assert.Equal(t, "c2", m.project.Categories()[1].ID)
 }
 
 func TestReverseCategories_KeepsProjectHeaderSelected(t *testing.T) {
@@ -127,25 +127,25 @@ func TestReverseCategories_KeepsProjectHeaderSelected(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusProject, pos.Kind)
 	// Order still flipped despite the header staying selected.
-	assert.Equal(t, "c2", m.project.Categories[0].ID)
+	assert.Equal(t, "c2", m.project.Categories()[0].ID)
 }
 
 func TestReverseCategories_NoopWithSingleCategory(t *testing.T) {
-	p := domain.Project{Categories: []domain.Category{
+	p := domain.Project{Tasks: domain.Rows([]domain.Category{
 		{ID: "only", Tasks: []domain.Task{{ID: "x"}}},
-	}}
+	})}
 	m := newTestModel(t, p)
 	m.reverseCategories()
 	assert.Equal(t, 0, m.ui.History.UndoDepth(), "no history recorded for a no-op")
-	assert.Equal(t, "only", m.project.Categories[0].ID)
+	assert.Equal(t, "only", m.project.Categories()[0].ID)
 }
 
 func TestMoveTaskDown_SwapsWithinCategory(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(2) // t1
 	m.moveSelectedRow(1)
-	assert.Equal(t, "t2", m.project.Categories[0].Tasks[0].ID)
-	assert.Equal(t, "t1", m.project.Categories[0].Tasks[1].ID)
+	assert.Equal(t, "t2", m.project.Categories()[0].Tasks[0].ID)
+	assert.Equal(t, "t1", m.project.Categories()[0].Tasks[1].ID)
 	// Selection follows the moved task
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
@@ -159,9 +159,9 @@ func TestMoveTaskDown_CrossesIntoNextCategory(t *testing.T) {
 	m.ui.Selection.MoveTo(4) // t3 (last task in Cat A)
 	m.moveSelectedRow(1)
 	// t3 should be inserted at the head of Cat B
-	assert.Len(t, m.project.Categories[0].Tasks, 2)
-	require.Len(t, m.project.Categories[1].Tasks, 3)
-	assert.Equal(t, "t3", m.project.Categories[1].Tasks[0].ID)
+	assert.Len(t, m.project.Categories()[0].Tasks, 2)
+	require.Len(t, m.project.Categories()[1].Tasks, 3)
+	assert.Equal(t, "t3", m.project.Categories()[1].Tasks[0].ID)
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, 1, pos.CategoryIndex)
@@ -172,8 +172,8 @@ func TestMoveTaskUp_SwapsWithinCategory(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(3) // t2
 	m.moveSelectedRow(-1)
-	assert.Equal(t, "t2", m.project.Categories[0].Tasks[0].ID)
-	assert.Equal(t, "t1", m.project.Categories[0].Tasks[1].ID)
+	assert.Equal(t, "t2", m.project.Categories()[0].Tasks[0].ID)
+	assert.Equal(t, "t1", m.project.Categories()[0].Tasks[1].ID)
 }
 
 func TestMoveTaskUp_CrossesIntoPrevCategory(t *testing.T) {
@@ -181,14 +181,14 @@ func TestMoveTaskUp_CrossesIntoPrevCategory(t *testing.T) {
 	m.ui.Selection.MoveTo(6) // t4 (first task in Cat B)
 	m.moveSelectedRow(-1)
 	// t4 should be appended to Cat A
-	require.Len(t, m.project.Categories[0].Tasks, 4)
-	assert.Equal(t, "t4", m.project.Categories[0].Tasks[3].ID)
-	assert.Len(t, m.project.Categories[1].Tasks, 1)
+	require.Len(t, m.project.Categories()[0].Tasks, 4)
+	assert.Equal(t, "t4", m.project.Categories()[0].Tasks[3].ID)
+	assert.Len(t, m.project.Categories()[1].Tasks, 1)
 }
 
 func TestMoveTaskDown_FollowsTaskPastDescriptionRow(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[1].Description = "beta details" // t2 has a description row
+	p.Categories()[0].Tasks[1].Description = "beta details" // t2 has a description row
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
@@ -198,8 +198,8 @@ func TestMoveTaskDown_FollowsTaskPastDescriptionRow(t *testing.T) {
 
 	m.moveSelectedRow(1)
 
-	assert.Equal(t, "t2", m.project.Categories[0].Tasks[0].ID)
-	assert.Equal(t, "t1", m.project.Categories[0].Tasks[1].ID)
+	assert.Equal(t, "t2", m.project.Categories()[0].Tasks[0].ID)
+	assert.Equal(t, "t1", m.project.Categories()[0].Tasks[1].ID)
 	// Selection must follow t1, not land on t2's description row.
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
@@ -210,7 +210,7 @@ func TestMoveTaskDown_FollowsTaskPastDescriptionRow(t *testing.T) {
 
 func TestMoveTaskUp_FollowsTaskPastDescriptionRow(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "alpha details" // t1 has a description row
+	p.Categories()[0].Tasks[0].Description = "alpha details" // t1 has a description row
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
@@ -220,8 +220,8 @@ func TestMoveTaskUp_FollowsTaskPastDescriptionRow(t *testing.T) {
 
 	m.moveSelectedRow(-1)
 
-	assert.Equal(t, "t2", m.project.Categories[0].Tasks[0].ID)
-	assert.Equal(t, "t1", m.project.Categories[0].Tasks[1].ID)
+	assert.Equal(t, "t2", m.project.Categories()[0].Tasks[0].ID)
+	assert.Equal(t, "t1", m.project.Categories()[0].Tasks[1].ID)
 	// Selection must follow t2 to index 0, not land on t1's row/description.
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
@@ -234,8 +234,8 @@ func TestMoveCategoryDown_SwapsCategories(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(1) // Cat A
 	m.moveSelectedRow(1)
-	assert.Equal(t, "c2", m.project.Categories[0].ID)
-	assert.Equal(t, "c1", m.project.Categories[1].ID)
+	assert.Equal(t, "c2", m.project.Categories()[0].ID)
+	assert.Equal(t, "c1", m.project.Categories()[1].ID)
 	// Selection follows the moved category
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
@@ -247,23 +247,23 @@ func TestMoveCategoryDown_NoopAtEnd(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(5) // Cat B (last)
 	m.moveSelectedRow(1)
-	assert.Equal(t, "c1", m.project.Categories[0].ID)
-	assert.Equal(t, "c2", m.project.Categories[1].ID)
+	assert.Equal(t, "c1", m.project.Categories()[0].ID)
+	assert.Equal(t, "c2", m.project.Categories()[1].ID)
 }
 
 func TestMoveCategoryUp_SwapsCategories(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(5) // Cat B
 	m.moveSelectedRow(-1)
-	assert.Equal(t, "c2", m.project.Categories[0].ID)
-	assert.Equal(t, "c1", m.project.Categories[1].ID)
+	assert.Equal(t, "c2", m.project.Categories()[0].ID)
+	assert.Equal(t, "c1", m.project.Categories()[1].ID)
 }
 
 func TestMoveCategoryUp_NoopAtStart(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(1) // Cat A
 	m.moveSelectedRow(-1)
-	assert.Equal(t, "c1", m.project.Categories[0].ID)
+	assert.Equal(t, "c1", m.project.Categories()[0].ID)
 }
 
 func TestCutSelectedTask_PopulatesClipboardAndSetsStatus(t *testing.T) {
@@ -295,12 +295,12 @@ func TestPasteTask_AfterCut_MovesTaskToTarget(t *testing.T) {
 	m.pasteInternal()
 
 	// Cat A lost t1
-	assert.Len(t, m.project.Categories[0].Tasks, 2)
-	assert.Equal(t, "t2", m.project.Categories[0].Tasks[0].ID)
+	assert.Len(t, m.project.Categories()[0].Tasks, 2)
+	assert.Equal(t, "t2", m.project.Categories()[0].Tasks[0].ID)
 	// Cat B: cursor was on t4 (Delta); paste lands AFTER it.
-	require.Len(t, m.project.Categories[1].Tasks, 3)
-	assert.Equal(t, "Delta", m.project.Categories[1].Tasks[0].Title)
-	assert.Equal(t, "Alpha", m.project.Categories[1].Tasks[1].Title)
+	require.Len(t, m.project.Categories()[1].Tasks, 3)
+	assert.Equal(t, "Delta", m.project.Categories()[1].Tasks[0].Title)
+	assert.Equal(t, "Alpha", m.project.Categories()[1].Tasks[1].Title)
 	assert.False(t, m.ui.Clipboard.IsCut, "the move used the cut up")
 	assert.Equal(t, "Moved!", m.ui.Screen.StatusMsg)
 }
@@ -308,7 +308,7 @@ func TestPasteTask_AfterCut_MovesTaskToTarget(t *testing.T) {
 func TestPasteTask_AfterCopy_KeepsOriginal(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	// Simulate a copied (not cut) task via clipboard.
-	src := m.project.Categories[0].Tasks[0]
+	src := m.project.Categories()[0].Tasks[0]
 	m.ui.Clipboard = ClipboardState{Tasks: []domain.Task{src}, TaskIDs: []string{src.ID}}
 	// Paste onto t4 in Cat B
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
@@ -317,11 +317,11 @@ func TestPasteTask_AfterCopy_KeepsOriginal(t *testing.T) {
 	m.pasteInternal()
 
 	// Original survived
-	assert.Equal(t, "t1", m.project.Categories[0].Tasks[0].ID)
+	assert.Equal(t, "t1", m.project.Categories()[0].Tasks[0].ID)
 	// Cat B got a clone AFTER cursor (cursor was on t4 / Delta at index 0)
-	require.Len(t, m.project.Categories[1].Tasks, 3)
-	assert.Equal(t, "Delta", m.project.Categories[1].Tasks[0].Title)
-	clone := m.project.Categories[1].Tasks[1]
+	require.Len(t, m.project.Categories()[1].Tasks, 3)
+	assert.Equal(t, "Delta", m.project.Categories()[1].Tasks[0].Title)
+	clone := m.project.Categories()[1].Tasks[1]
 	assert.NotEqual(t, "t1", clone.ID)
 	assert.Equal(t, "Alpha", clone.Title)
 	assert.Equal(t, "Pasted!", m.ui.Screen.StatusMsg)
@@ -338,8 +338,8 @@ func TestPasteTask_EmptyClipboardFallsBackToSystemClipboard(t *testing.T) {
 func TestRemoveTaskByID(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.removeTaskByID("t2")
-	assert.Len(t, m.project.Categories[0].Tasks, 2)
-	for _, task := range m.project.Categories[0].Tasks {
+	assert.Len(t, m.project.Categories()[0].Tasks, 2)
+	for _, task := range m.project.Categories()[0].Tasks {
 		assert.NotEqual(t, "t2", task.ID)
 	}
 }
@@ -347,8 +347,8 @@ func TestRemoveTaskByID(t *testing.T) {
 func TestRemoveTaskByID_NonexistentIsNoop(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.removeTaskByID("does-not-exist")
-	assert.Len(t, m.project.Categories[0].Tasks, 3)
-	assert.Len(t, m.project.Categories[1].Tasks, 2)
+	assert.Len(t, m.project.Categories()[0].Tasks, 3)
+	assert.Len(t, m.project.Categories()[1].Tasks, 2)
 }
 
 func TestDeleteTask_RemovesAndCopiesToClipboard(t *testing.T) {
@@ -356,7 +356,7 @@ func TestDeleteTask_RemovesAndCopiesToClipboard(t *testing.T) {
 	pos := selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0}
 	m.ui.Selection.MoveTo(2)
 	m.deleteTask(pos, false)
-	assert.Len(t, m.project.Categories[0].Tasks, 2)
+	assert.Len(t, m.project.Categories()[0].Tasks, 2)
 	require.Len(t, m.ui.Clipboard.Tasks, 1)
 	assert.Equal(t, "Alpha", m.ui.Clipboard.Tasks[0].Title)
 	assert.False(t, m.ui.Clipboard.IsCut)
@@ -364,7 +364,7 @@ func TestDeleteTask_RemovesAndCopiesToClipboard(t *testing.T) {
 
 func TestEditOrFocusDescription_TaskWithDescription_JumpsToDescriptionRow(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "Some details"
+	p.Categories()[0].Tasks[0].Description = "Some details"
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
@@ -398,7 +398,7 @@ func TestEditOrFocusDescription_TaskWithoutDescription_OpensEditor(t *testing.T)
 
 func TestClearDescription_FocusDescription_ClearsAndReselectsTask(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "Some details"
+	p.Categories()[0].Tasks[0].Description = "Some details"
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
@@ -408,19 +408,19 @@ func TestClearDescription_FocusDescription_ClearsAndReselectsTask(t *testing.T) 
 
 	m.clearDescription(selection.Position{Kind: selection.FocusDescription, CategoryIndex: 0, TaskIndex: 0})
 
-	assert.Equal(t, "", m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "", m.project.Categories()[0].Tasks[0].Description)
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusTask, pos.Kind, "selection should snap back to parent task")
-	assert.Equal(t, "t1", m.project.Categories[0].Tasks[pos.TaskIndex].ID)
+	assert.Equal(t, "t1", m.project.Categories()[0].Tasks[pos.TaskIndex].ID)
 	assert.Equal(t, "Description cleared", m.ui.Screen.StatusMsg)
 }
 
 func TestRebuildPositions_ExpandedDescriptions_AddsRowOnlyForNonEmptyDesc(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "Some details"
+	p.Categories()[0].Tasks[0].Description = "Some details"
 
-	positions := rebuildPositions(p.Categories, nil, nil, true, "")
+	positions := rebuildPositions(p.Categories(), nil, nil, true, "")
 
 	descCount := 0
 	for _, pos := range positions {
@@ -438,8 +438,8 @@ func TestDeleteCategory_RemovesEntireCategory(t *testing.T) {
 	pos := selection.Position{Kind: selection.FocusCategory, CategoryIndex: 0}
 	m.ui.Selection.MoveTo(1)
 	m.deleteCategory(pos)
-	require.Len(t, m.project.Categories, 1)
-	assert.Equal(t, "c2", m.project.Categories[0].ID)
+	require.Len(t, m.project.Categories(), 1)
+	assert.Equal(t, "c2", m.project.Categories()[0].ID)
 }
 
 func TestEscCancelsPendingCut(t *testing.T) {

@@ -22,7 +22,7 @@ func foldedBelow(t *testing.T) (*model, *stubStateManager) {
 func TestJIntoAFoldedCategoryUnfoldsItAndMovesIn(t *testing.T) {
 	m, stub := foldedBelow(t)
 	m = pressAll(m, "J")
-	assert.Equal(t, []string{"t3", "t4", "t5"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, []string{"t3", "t4", "t5"}, taskIDs(m.project.Categories()[1]))
 	assert.False(t, m.ui.Fold.IsFolded("c2"))
 	assert.Empty(t, stub.folded["p1"], "the unfold is saved")
 	assert.Equal(t, "t3", m.selectedRow().ID)
@@ -31,7 +31,7 @@ func TestJIntoAFoldedCategoryUnfoldsItAndMovesIn(t *testing.T) {
 func TestKRightAfterTakesItBackAndRefolds(t *testing.T) {
 	m, stub := foldedBelow(t)
 	m = pressAll(m, "J", "K")
-	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories()[0]))
 	assert.True(t, m.ui.Fold.IsFolded("c2"))
 	assert.Equal(t, []string{"c2"}, stub.folded["p1"])
 }
@@ -54,23 +54,23 @@ func TestAnyOtherKeyKeepsTheCategoryOpen(t *testing.T) {
 func TestOneUndoTakesBackTheMoveAndTheUnfold(t *testing.T) {
 	m, stub := foldedBelow(t)
 	m = pressAll(m, "J", "u")
-	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories()[0]))
 	assert.True(t, m.ui.Fold.IsFolded("c2"))
 	assert.Equal(t, []string{"c2"}, stub.folded["p1"])
 
 	m.redo()
-	assert.Equal(t, []string{"t3", "t4", "t5"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, []string{"t3", "t4", "t5"}, taskIDs(m.project.Categories()[1]))
 	assert.False(t, m.ui.Fold.IsFolded("c2"))
 }
 
 func TestUndoingTheRefoldOpensTheCategoryAgain(t *testing.T) {
 	m, _ := foldedBelow(t)
 	m = pressAll(m, "J", "K", "u")
-	assert.Equal(t, []string{"t3", "t4", "t5"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, []string{"t3", "t4", "t5"}, taskIDs(m.project.Categories()[1]))
 	assert.False(t, m.ui.Fold.IsFolded("c2"))
 	assert.Equal(t, "t3", m.selectedRow().ID)
 	m = pressAll(m, "u")
-	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories()[0]))
 	assert.True(t, m.ui.Fold.IsFolded("c2"))
 }
 
@@ -81,10 +81,10 @@ func TestKIntoAFoldedCategoryAbove(t *testing.T) {
 	m.rebuildPositions()
 	require.True(t, m.selectTaskIdx(1, 0))
 	m = pressAll(m, "K")
-	assert.Equal(t, []string{"t1", "t2", "t3", "t4"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"t1", "t2", "t3", "t4"}, taskIDs(m.project.Categories()[0]))
 	assert.False(t, m.ui.Fold.IsFolded("c1"))
 	m = pressAll(m, "J")
-	assert.Equal(t, []string{"t4", "t5"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, []string{"t4", "t5"}, taskIDs(m.project.Categories()[1]))
 	assert.True(t, m.ui.Fold.IsFolded("c1"))
 }
 
@@ -92,13 +92,13 @@ func TestAVisualSelectionMovesIntoAFoldedCategoryAndBack(t *testing.T) {
 	m, _ := foldedBelow(t)
 	require.True(t, m.selectTaskIdx(0, 1))
 	m = pressAll(m, "v", "j", "J")
-	assert.Equal(t, []string{"t2", "t3", "t4", "t5"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, []string{"t2", "t3", "t4", "t5"}, taskIDs(m.project.Categories()[1]))
 	assert.False(t, m.ui.Fold.IsFolded("c2"))
 	m = pressAll(m, "K")
-	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories()[0]))
 	assert.True(t, m.ui.Fold.IsFolded("c2"))
 	m = pressAll(m, "esc", "u")
-	assert.Equal(t, []string{"t2", "t3", "t4", "t5"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, []string{"t2", "t3", "t4", "t5"}, taskIDs(m.project.Categories()[1]))
 	assert.False(t, m.ui.Fold.IsFolded("c2"))
 }
 

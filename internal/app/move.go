@@ -22,7 +22,7 @@ func (m *model) moveSelectedRow(dir int) {
 	case selection.FocusCategory:
 		reason = m.shiftCategories(pos.CategoryIndex, pos.CategoryIndex+1, dir)
 	case selection.FocusTask, selection.FocusSeparator, selection.FocusDescription:
-		m.shiftTasks([]string{m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].ID}, dir)
+		m.shiftTasks([]string{m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID}, dir)
 	default:
 		return
 	}
@@ -33,7 +33,7 @@ func (m *model) moveSelectedRow(dir int) {
 
 func (m *model) shiftCategories(lo, hi, dir int) string {
 	ids := make([]string, 0, hi-lo)
-	for _, c := range m.project.Categories[lo:hi] {
+	for _, c := range m.project.Categories()[lo:hi] {
 		ids = append(ids, c.ID)
 	}
 	m.recordHistory()
@@ -113,8 +113,8 @@ func (m *model) shiftTasks(ids []string, dir int) {
 }
 
 func (m *model) anyRowIn(rowIDs, categoryIDs []string) bool {
-	for i := range m.project.Categories {
-		cat := &m.project.Categories[i]
+	for i := range m.project.Categories() {
+		cat := &m.project.Categories()[i]
 		if !slices.Contains(categoryIDs, cat.ID) {
 			continue
 		}

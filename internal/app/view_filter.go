@@ -40,13 +40,13 @@ func (m model) filterView() string {
 func (m model) filterOwnCategory() (domain.Category, bool) {
 	if id := m.cursorCategoryID(); id != "" {
 		if ci, err := m.project.FindCategoryByID(id); err == nil {
-			return m.project.Categories[ci], true
+			return m.project.Categories()[ci], true
 		}
 	}
-	if len(m.project.Categories) == 0 {
+	if len(m.project.Categories()) == 0 {
 		return domain.Category{}, false
 	}
-	return m.project.Categories[0], true
+	return m.project.Categories()[0], true
 }
 
 // filterTitle names the dialog, and the category whose own filter it edits.
@@ -54,7 +54,7 @@ func (m model) filterTitle(part string) string {
 	title := "Filter"
 	if scope := m.ui.Filter.Scope(); scope != "" {
 		if ci, err := m.project.FindCategoryByID(scope); err == nil {
-			title += " · only in " + m.project.Categories[ci].Name
+			title += " · only in " + m.project.Categories()[ci].Name
 		}
 	}
 	if part != "" {
@@ -180,10 +180,10 @@ func (m model) filterPriorityView() string {
 
 func (m model) filterCategoryView() string {
 	lines := []string{ui.DialogTitleStyle.Render("Filter · Category"), ""}
-	if len(m.project.Categories) == 0 {
+	if len(m.project.Categories()) == 0 {
 		lines = append(lines, ui.MutedStyle.Render("  (no categories)"))
 	} else {
-		for i, cat := range m.project.Categories {
+		for i, cat := range m.project.Categories() {
 			label := cat.Name
 			lines = append(lines, renderCheckboxLine(
 				label,
@@ -198,12 +198,12 @@ func (m model) filterCategoryView() string {
 
 func (m model) filterSectionView() string {
 	lines := []string{m.filterTitle("Section"), ""}
-	refs := filterSections(m.project.Categories)
+	refs := filterSections(m.project.Categories())
 	if len(refs) == 0 {
 		lines = append(lines, ui.MutedStyle.Render("  (no separators)"))
 	}
 	for i, ref := range refs {
-		cat := m.project.Categories[ref.CategoryIndex]
+		cat := m.project.Categories()[ref.CategoryIndex]
 		sep := cat.Tasks[ref.TaskIndex]
 		selected := i == m.ui.Filter.Selected()
 		label := strings.TrimSpace(sep.Title)

@@ -12,7 +12,7 @@ import (
 
 func TestCutPaste_KeepsEditsMadeAfterTheCut(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].CreatedAt = "2026-01-02T03:04:05Z"
+	p.Categories()[0].Tasks[0].CreatedAt = "2026-01-02T03:04:05Z"
 	m := newTestModel(t, p)
 	require.True(t, m.selectTaskIdx(0, 0))
 	m.cutSelectedTask()
@@ -25,16 +25,16 @@ func TestCutPaste_KeepsEditsMadeAfterTheCut(t *testing.T) {
 	require.True(t, m.selectTaskIdx(1, 0))
 	m.pasteInternal()
 
-	assert.Equal(t, []string{"t2", "t3"}, taskIDs(m.project.Categories[0]))
-	require.Equal(t, []string{"t4", "t1", "t5"}, taskIDs(m.project.Categories[1]))
-	moved := m.project.Categories[1].Tasks[1]
+	assert.Equal(t, []string{"t2", "t3"}, taskIDs(m.project.Categories()[0]))
+	require.Equal(t, []string{"t4", "t1", "t5"}, taskIDs(m.project.Categories()[1]))
+	moved := m.project.Categories()[1].Tasks[1]
 	assert.Equal(t, "Alpha, renamed", moved.Title)
 	assert.Equal(t, domain.StatusInProgress, moved.Status)
 	assert.Equal(t, "2026-01-02T03:04:05Z", moved.CreatedAt)
 	assert.Equal(t, "Moved!", m.ui.Screen.StatusMsg)
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, "t1", m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].ID)
+	assert.Equal(t, "t1", m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID)
 }
 
 func TestCutPaste_RangeKeepsIDsAndEdits(t *testing.T) {
@@ -49,9 +49,9 @@ func TestCutPaste_RangeKeepsIDsAndEdits(t *testing.T) {
 	require.True(t, m.selectTaskIdx(1, 1))
 	m.pasteInternal()
 
-	assert.Equal(t, []string{"t3"}, taskIDs(m.project.Categories[0]))
-	require.Equal(t, []string{"t4", "t5", "t1", "t2"}, taskIDs(m.project.Categories[1]))
-	assert.Equal(t, domain.StatusCompleted, m.project.Categories[1].Tasks[3].Status,
+	assert.Equal(t, []string{"t3"}, taskIDs(m.project.Categories()[0]))
+	require.Equal(t, []string{"t4", "t5", "t1", "t2"}, taskIDs(m.project.Categories()[1]))
+	assert.Equal(t, domain.StatusCompleted, m.project.Categories()[1].Tasks[3].Status,
 		"the status cycled after the cut travels with the row")
 	assert.Equal(t, "Moved 2 rows", m.ui.Screen.StatusMsg)
 }
@@ -82,36 +82,35 @@ func TestCutPaste_WithinItsOwnCategory(t *testing.T) {
 
 	m.pasteInternal()
 
-	assert.Equal(t, []string{"t2", "t3", "t1"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"t2", "t3", "t1"}, taskIDs(m.project.Categories()[0]))
 }
 
 func TestCutPaste_CountsEveryLiftedRowAboveTheCursor(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks = append(p.Categories[0].Tasks,
-		domain.Task{ID: "t6", Title: "Zeta", Status: domain.StatusTodo},
-		domain.Task{ID: "t7", Title: "Eta", Status: domain.StatusTodo})
+	p.InsertTasks(0, -1, []domain.Task{domain.Task{ID: "t6", Title: "Zeta", Status: domain.StatusTodo},
+		domain.Task{ID: "t7", Title: "Eta", Status: domain.StatusTodo}})
 	m := newTestModel(t, p)
-	m.ui.Clipboard = ClipboardState{IsCut: true, Tasks: p.Categories[0].Tasks[:3], TaskIDs: []string{"t1", "t2", "t3"}}
+	m.ui.Clipboard = ClipboardState{IsCut: true, Tasks: p.Categories()[0].Tasks[:3], TaskIDs: []string{"t1", "t2", "t3"}}
 	require.True(t, m.selectTaskIdx(0, 3))
 
 	m.pasteInternal()
 
-	assert.Equal(t, []string{"t6", "t1", "t2", "t3", "t7"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"t6", "t1", "t2", "t3", "t7"}, taskIDs(m.project.Categories()[0]))
 }
 
 func TestCutPaste_CategoriesLandInTheFocusedOnesPlace(t *testing.T) {
 	p := sampleProject()
-	p.Categories = append(p.Categories, domain.Category{ID: "c3", Name: "Cat C"})
+	p.AddCategory(domain.Category{ID: "c3", Name: "Cat C"})
 	m := newTestModel(t, p)
-	m.ui.Clipboard = ClipboardState{IsCut: true, Categories: p.Categories[:2], CategoryIDs: []string{"c1", "c2"}}
+	m.ui.Clipboard = ClipboardState{IsCut: true, Categories: p.Categories()[:2], CategoryIDs: []string{"c1", "c2"}}
 	require.True(t, m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
 		return p.Kind == selection.FocusCategory && p.CategoryIndex == 2
 	}))
 
 	m.pasteInternal()
 
-	ids := make([]string, len(m.project.Categories))
-	for i, c := range m.project.Categories {
+	ids := make([]string, len(m.project.Categories()))
+	for i, c := range m.project.Categories() {
 		ids[i] = c.ID
 	}
 	assert.Equal(t, []string{"c1", "c2", "c3"}, ids)
@@ -128,7 +127,7 @@ func TestCutPaste_SourceGoneMovesNothing(t *testing.T) {
 
 	m.pasteInternal()
 
-	assert.Equal(t, []string{"t4", "t5"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, []string{"t4", "t5"}, taskIDs(m.project.Categories()[1]))
 	assert.Equal(t, depth, m.ui.History.UndoDepth(), "a move of nothing leaves no undo step")
 	assert.True(t, m.ui.Clipboard.empty())
 	assert.Equal(t, "Nothing to move: the cut rows are gone", m.ui.Screen.StatusMsg)
@@ -147,16 +146,16 @@ func TestCutPaste_CategoryKeepsEditsToItsTasks(t *testing.T) {
 	m.ui.Selection.MoveTo(1) // Cat A
 	m.pasteInternal()
 
-	require.Len(t, m.project.Categories, 2)
-	assert.Equal(t, "c2", m.project.Categories[0].ID)
-	assert.Equal(t, "c1", m.project.Categories[1].ID)
-	assert.Equal(t, domain.StatusInProgress, m.project.Categories[0].Tasks[0].Status)
+	require.Len(t, m.project.Categories(), 2)
+	assert.Equal(t, "c2", m.project.Categories()[0].ID)
+	assert.Equal(t, "c1", m.project.Categories()[1].ID)
+	assert.Equal(t, domain.StatusInProgress, m.project.Categories()[0].Tasks[0].Status)
 	assert.Equal(t, "Moved 1 category", m.ui.Screen.StatusMsg)
 }
 
 func TestPaste_RepeatsTheCopyWhileTheClipboardHoldsIt(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "body"
+	p.Categories()[0].Tasks[0].Description = "body"
 	m := newTestModel(t, p)
 	require.True(t, m.selectTaskIdx(0, 0))
 	require.NotNil(t, m.copySelected())
@@ -168,7 +167,7 @@ func TestPaste_RepeatsTheCopyWhileTheClipboardHoldsIt(t *testing.T) {
 	m.resolvePaste(clipboardLinesMsg{text: "Alpha\n\nbody\n"})
 	m.resolvePaste(clipboardLinesMsg{text: "Alpha\n\nbody"})
 
-	tasks := m.project.Categories[1].Tasks
+	tasks := m.project.Categories()[1].Tasks
 	require.Len(t, tasks, 4, "two full copies, not the text split into tasks")
 	for _, copied := range tasks[1:3] {
 		assert.Equal(t, "Alpha", copied.Title)
@@ -187,7 +186,7 @@ func TestPaste_ClipboardCopiedLaterWins(t *testing.T) {
 	require.True(t, m.selectTaskIdx(1, 0))
 	m.resolvePaste(clipboardLinesMsg{text: "from the browser"})
 
-	assert.Equal(t, []string{"Delta", "from the browser", "Epsilon"}, taskTitles(m.project.Categories[1]))
+	assert.Equal(t, []string{"Delta", "from the browser", "Epsilon"}, taskTitles(m.project.Categories()[1]))
 	assert.True(t, m.ui.Clipboard.empty(), "the stale copy is dropped")
 }
 
@@ -199,7 +198,7 @@ func TestPaste_UnreadableClipboardFallsBackToTheCopy(t *testing.T) {
 	require.True(t, m.selectTaskIdx(1, 0))
 	m.resolvePaste(clipboardLinesMsg{err: assert.AnError})
 
-	assert.Equal(t, []string{"Delta", "Alpha", "Epsilon"}, taskTitles(m.project.Categories[1]))
+	assert.Equal(t, []string{"Delta", "Alpha", "Epsilon"}, taskTitles(m.project.Categories()[1]))
 }
 
 func TestPaste_DeletedTaskSkipsTheClipboard(t *testing.T) {
@@ -211,7 +210,7 @@ func TestPaste_DeletedTaskSkipsTheClipboard(t *testing.T) {
 	require.True(t, m.selectTaskIdx(1, 0))
 	assert.Nil(t, m.paste())
 
-	assert.Equal(t, []string{"Delta", "Alpha", "Epsilon"}, taskTitles(m.project.Categories[1]))
+	assert.Equal(t, []string{"Delta", "Alpha", "Epsilon"}, taskTitles(m.project.Categories()[1]))
 }
 
 func TestPaste_FailedWriteTrustsTheCopy(t *testing.T) {
@@ -222,12 +221,12 @@ func TestPaste_FailedWriteTrustsTheCopy(t *testing.T) {
 
 	require.True(t, m.selectTaskIdx(1, 0))
 	assert.Nil(t, m.paste(), "a clipboard that never got the copy can't vouch for it")
-	assert.Equal(t, []string{"Delta", "Alpha", "Epsilon"}, taskTitles(m.project.Categories[1]))
+	assert.Equal(t, []string{"Delta", "Alpha", "Epsilon"}, taskTitles(m.project.Categories()[1]))
 }
 
 func TestCut_WritesWhatYWould(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "body"
+	p.Categories()[0].Tasks[0].Description = "body"
 	m := newTestModel(t, p)
 	require.True(t, m.selectTaskIdx(0, 0))
 	pos, _ := m.selectedPosition()
@@ -284,12 +283,12 @@ func TestCut_PasteMovesThenPasteCopies(t *testing.T) {
 	m.resolvePaste(clipboardLinesMsg{text: text})
 	m.resolvePaste(clipboardLinesMsg{text: text})
 
-	ids := taskIDs(m.project.Categories[1])
+	ids := taskIDs(m.project.Categories()[1])
 	require.Len(t, ids, 4)
 	assert.Equal(t, "t1", ids[1], "the first p moves the task itself")
-	assert.Equal(t, []string{"Delta", "Alpha", "Alpha", "Epsilon"}, taskTitles(m.project.Categories[1]))
+	assert.Equal(t, []string{"Delta", "Alpha", "Alpha", "Epsilon"}, taskTitles(m.project.Categories()[1]))
 	assert.NotContains(t, []string{"t1", "t2", "t3"}, ids[2], "the second p pastes a copy")
-	assert.Equal(t, []string{"t2", "t3"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"t2", "t3"}, taskIDs(m.project.Categories()[0]))
 }
 
 func TestPaste_TrustsTheCopyWhileItsWriteIsOnItsWay(t *testing.T) {
@@ -300,7 +299,7 @@ func TestPaste_TrustsTheCopyWhileItsWriteIsOnItsWay(t *testing.T) {
 	require.True(t, m.selectTaskIdx(1, 0))
 	assert.Nil(t, m.paste(), "a read now could still see what the clipboard held before")
 	m.resolvePaste(clipboardLinesMsg{text: "what was there before"})
-	assert.Equal(t, []string{"Delta", "Alpha", "Alpha", "Epsilon"}, taskTitles(m.project.Categories[1]))
+	assert.Equal(t, []string{"Delta", "Alpha", "Alpha", "Epsilon"}, taskTitles(m.project.Categories()[1]))
 
 	landWrite(m)
 	assert.NotNil(t, m.paste(), "once the write lands, p checks the clipboard again")
@@ -351,7 +350,7 @@ func TestCutPaste_CountsEveryRowMoved(t *testing.T) {
 	m := newTestModel(t, domain.Project{
 		ID:   "p1",
 		Name: "P",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{ID: "c1", Name: "Cat A", Tasks: []domain.Task{
 				{ID: "n1", Kind: domain.KindNote, Title: "Workout"},
 				{ID: "t1", ParentID: "n1", Title: "Rest timer", Status: domain.StatusTodo},
@@ -359,7 +358,7 @@ func TestCutPaste_CountsEveryRowMoved(t *testing.T) {
 				{ID: "t2", Title: "Sets", Status: domain.StatusTodo},
 			}},
 			{ID: "c2", Name: "Cat B", Tasks: []domain.Task{{ID: "t3", Title: "Gamma", Status: domain.StatusTodo}}},
-		},
+		}),
 	})
 	require.True(t, m.selectRow("n1"))
 	m.enterVisualMode()
@@ -369,6 +368,6 @@ func TestCutPaste_CountsEveryRowMoved(t *testing.T) {
 	require.True(t, m.selectTaskIdx(1, 0))
 	m.pasteInternal()
 
-	require.Equal(t, []string{"t3", "n1", "t1", "n2", "t2"}, taskIDs(m.project.Categories[1]))
+	require.Equal(t, []string{"t3", "n1", "t1", "n2", "t2"}, taskIDs(m.project.Categories()[1]))
 	assert.Equal(t, "Moved 4 rows", m.ui.Screen.StatusMsg)
 }

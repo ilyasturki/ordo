@@ -79,12 +79,12 @@ func TestHiddenRowReplacesTheFalseNoTasksPlaceholder(t *testing.T) {
 }
 
 func TestHiddenRowCountsNoSeparatorAndNoContextParent(t *testing.T) {
-	m := newTestModel(t, domain.Project{ID: "p1", Categories: []domain.Category{{ID: "c1", Name: "Cat", Tasks: []domain.Task{
+	m := newTestModel(t, domain.Project{ID: "p1", Tasks: domain.Rows([]domain.Category{{ID: "c1", Name: "Cat", Tasks: []domain.Task{
 		{ID: "parent", Title: "Parent", Status: domain.StatusCompleted},
 		{ID: "child", Title: "Child", Status: domain.StatusTodo, ParentID: "parent"},
 		{ID: "done", Title: "Done", Status: domain.StatusCompleted},
 		{ID: "sep", Kind: domain.KindSeparator},
-	}}}})
+	}}})})
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.rebuildPositions()
 
@@ -148,13 +148,13 @@ func TestPeekLastsUntilTheCursorLeavesTheCategory(t *testing.T) {
 
 func hiddenSectionsModel(t *testing.T) *model {
 	t.Helper()
-	m := newTestModel(t, domain.Project{ID: "p1", Categories: []domain.Category{{ID: "c1", Name: "Cat", Tasks: []domain.Task{
+	m := newTestModel(t, domain.Project{ID: "p1", Tasks: domain.Rows([]domain.Category{{ID: "c1", Name: "Cat", Tasks: []domain.Task{
 		{ID: "todo", Title: "Todo", Status: domain.StatusTodo},
 		{ID: "old", Title: "Old", Status: domain.StatusCompleted},
 		{ID: "sep", Title: "Done", Kind: domain.KindSeparator},
 		{ID: "done", Title: "Shipped", Status: domain.StatusCompleted},
 		{ID: "gone", Title: "Dropped", Status: domain.StatusCancelled},
-	}}}})
+	}}})})
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.rebuildPositions()
 	return m
@@ -183,7 +183,7 @@ func TestEveryKeyWorksOnASeparatorUnderAFilter(t *testing.T) {
 	t.Run("two separators in a row", func(t *testing.T) {
 		m := onSep(t)
 		m, _ = pressKeys(m, "_")
-		tasks := m.project.Categories[0].Tasks
+		tasks := m.project.Categories()[0].Tasks
 		require.Len(t, tasks, 6)
 		next := tasks[3]
 		require.True(t, next.IsSeparator())
@@ -191,36 +191,36 @@ func TestEveryKeyWorksOnASeparatorUnderAFilter(t *testing.T) {
 		assert.Equal(t, "separator:"+next.ID, cursorItem(t, m))
 
 		m, _ = pressKeys(m, "_")
-		require.Len(t, m.project.Categories[0].Tasks, 7)
-		third := m.project.Categories[0].Tasks[4]
+		require.Len(t, m.project.Categories()[0].Tasks, 7)
+		third := m.project.Categories()[0].Tasks[4]
 		assert.Equal(t, "separator:"+third.ID, cursorItem(t, m), "a second one lands under the first")
 
 		m, _ = pressKeys(m, "d")
-		assert.Len(t, m.project.Categories[0].Tasks, 6)
+		assert.Len(t, m.project.Categories()[0].Tasks, 6)
 		m, _ = pressKeys(m, "k", "d")
-		assert.Equal(t, []string{"todo", "old", "sep", "done", "gone"}, taskIDs(m.project.Categories[0]), "both new separators deleted")
+		assert.Equal(t, []string{"todo", "old", "sep", "done", "gone"}, taskIDs(m.project.Categories()[0]), "both new separators deleted")
 	})
 	t.Run("relabel", func(t *testing.T) {
 		m := onSep(t)
 		m, _ = pressKeys(m, "enter")
 		assert.True(t, m.ui.Modes.IsEdit())
 		m, _ = pressKeys(m, "!", "enter")
-		assert.Equal(t, "Done!", m.project.Categories[0].Tasks[2].Title)
+		assert.Equal(t, "Done!", m.project.Categories()[0].Tasks[2].Title)
 	})
 	t.Run("move", func(t *testing.T) {
 		m := onSep(t)
 		m, _ = pressKeys(m, "K")
-		assert.Equal(t, "sep", m.project.Categories[0].Tasks[0].ID, "up over the shown task")
+		assert.Equal(t, "sep", m.project.Categories()[0].Tasks[0].ID, "up over the shown task")
 		assert.Equal(t, "separator:sep", cursorItem(t, m))
 		m, _ = pressKeys(m, "J")
-		assert.Equal(t, "todo", m.project.Categories[0].Tasks[0].ID)
+		assert.Equal(t, "todo", m.project.Categories()[0].Tasks[0].ID)
 		assert.Equal(t, "separator:sep", cursorItem(t, m))
 	})
 	t.Run("a note below", func(t *testing.T) {
 		for _, key := range []string{"o", "-"} {
 			m := onSep(t)
 			m, _ = pressKeys(m, key, "h", "i", "enter")
-			note := m.project.Categories[0].Tasks[3]
+			note := m.project.Categories()[0].Tasks[3]
 			assert.True(t, note.IsNote(), key)
 			assert.Equal(t, "hi", note.Title, key)
 			assert.Equal(t, "separator:"+note.ID, cursorItem(t, m), "%s: the note stays in view while the cursor is on it", key)
@@ -232,7 +232,7 @@ func TestEveryKeyWorksOnASeparatorUnderAFilter(t *testing.T) {
 		m.rebuildPositions()
 		selectRow(t, m, selection.FocusSeparator, "sep")
 		m, _ = pressKeys(m, "a", "n", "e", "w", "enter")
-		task := m.project.Categories[0].Tasks[3]
+		task := m.project.Categories()[0].Tasks[3]
 		assert.Equal(t, "new", task.Title)
 		assert.Equal(t, "task:"+task.ID, cursorItem(t, m), "held in view though the filter hides a todo")
 		assert.Contains(t, lineWith(t, screen(m), "new"), "(filtered out)")
@@ -335,8 +335,8 @@ func TestEscGoesThroughSearchPeekAndCutOneAtATime(t *testing.T) {
 
 func TestHiddenRowCountsTheSameDuringAPeek(t *testing.T) {
 	m := peekingModel(t)
-	assert.Equal(t, 2, hiddenByFilter(m.project.Categories[0], &m.ui.Filter))
-	assert.Equal(t, 0, hiddenByFilter(m.project.Categories[1], &m.ui.Filter), "another category has none")
+	assert.Equal(t, 2, hiddenByFilter(m.project.Categories()[0], &m.ui.Filter))
+	assert.Equal(t, 0, hiddenByFilter(m.project.Categories()[1], &m.ui.Filter), "another category has none")
 
 	m, _ = pressKeys(m, "space")
 	require.True(t, m.ui.Filter.holds("t2"))
@@ -385,7 +385,7 @@ func TestPeekEndsOnFilterChangeUndoRedoAndReload(t *testing.T) {
 	t.Run("filter change", func(t *testing.T) {
 		m := peekingModel(t)
 		m.ui.Filter.SetView(FilterViewPriority)
-		m.ui.Filter.ToggleSelected(m.project.Categories)
+		m.ui.Filter.ToggleSelected(m.project.Categories())
 		assert.False(t, m.ui.Filter.peeks("c1"))
 	})
 	t.Run("clear all", func(t *testing.T) {
@@ -410,7 +410,7 @@ func TestPeekEndsOnFilterChangeUndoRedoAndReload(t *testing.T) {
 		m := newStoredModel(t, sampleProject())
 		m.ui.Filter.statuses[domain.StatusTodo] = true
 		m.rebuildPositions()
-		cat := m.project.Categories[0].ID
+		cat := m.project.Categories()[0].ID
 		selectRow(t, m, selection.FocusHidden, cat)
 		m, _ = pressKeys(m, "enter")
 		require.True(t, m.ui.Filter.peeks(cat))
@@ -474,7 +474,7 @@ func TestAddOnHiddenRowAppendsToItsCategory(t *testing.T) {
 	m.startAddingTask()
 
 	require.True(t, m.ui.Modes.IsEdit())
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	assert.Equal(t, m.ui.Edit.newItemID, tasks[len(tasks)-1].ID)
 	assert.Equal(t, []string{"project:", "category:c1", "task:t1", "task:" + m.ui.Edit.newItemID, "hidden:c1"}, rowIDs(m)[:5])
 }
@@ -682,12 +682,12 @@ func TestHeldRowMovesWithJAndKInsteadOfItsCategory(t *testing.T) {
 	selectRow(t, m, selection.FocusTask, "t4")
 
 	m, _ = pressKeys(m, "space", "J")
-	assert.Equal(t, []string{"t5", "t4"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, []string{"t5", "t4"}, taskIDs(m.project.Categories()[1]))
 	assert.Equal(t, "task:t4", cursorItem(t, m))
 
 	m, _ = pressKeys(m, "K")
-	assert.Equal(t, []string{"t4", "t5"}, taskIDs(m.project.Categories[1]))
-	assert.Equal(t, []string{"c1", "c2"}, []string{m.project.Categories[0].ID, m.project.Categories[1].ID})
+	assert.Equal(t, []string{"t4", "t5"}, taskIDs(m.project.Categories()[1]))
+	assert.Equal(t, []string{"c1", "c2"}, []string{m.project.Categories()[0].ID, m.project.Categories()[1].ID})
 	assert.Equal(t, "task:t4", cursorItem(t, m))
 }
 
@@ -703,7 +703,7 @@ func TestHeldRowsGoOnFilterChangeUndoAndRedo(t *testing.T) {
 	t.Run("filter change", func(t *testing.T) {
 		m := held(t)
 		m.ui.Filter.SetView(FilterViewPriority)
-		m.ui.Filter.ToggleSelected(m.project.Categories)
+		m.ui.Filter.ToggleSelected(m.project.Categories())
 		assert.False(t, m.ui.Filter.holding())
 	})
 	t.Run("undo and redo", func(t *testing.T) {
@@ -719,7 +719,7 @@ func TestHeldRowsGoOnFilterChangeUndoAndRedo(t *testing.T) {
 		m := newStoredModel(t, sampleProject())
 		m.ui.Filter.statuses[domain.StatusTodo] = true
 		m.rebuildPositions()
-		first := m.project.Categories[0].Tasks[0].ID
+		first := m.project.Categories()[0].Tasks[0].ID
 		selectRow(t, m, selection.FocusTask, first)
 		m, _ = pressKeys(m, "space")
 		require.True(t, m.ui.Filter.holding())
@@ -836,9 +836,9 @@ func TestFilterAndItsCursorSurviveARestart(t *testing.T) {
 func TestEachProjectOpensWithItsOwnFilter(t *testing.T) {
 	store := data.NewStore(t.TempDir())
 	require.NoError(t, store.Ensure())
-	alpha, err := store.ImportProject(domain.Project{Name: "Alpha", Categories: []domain.Category{{ID: "ca", Name: "Cat"}}})
+	alpha, err := store.ImportProject(domain.Project{Name: "Alpha", Tasks: domain.Rows([]domain.Category{{ID: "ca", Name: "Cat"}})})
 	require.NoError(t, err)
-	beta, err := store.ImportProject(domain.Project{Name: "Beta", Categories: []domain.Category{{ID: "cb", Name: "Cat"}}})
+	beta, err := store.ImportProject(domain.Project{Name: "Beta", Tasks: domain.Rows([]domain.Category{{ID: "cb", Name: "Cat"}})})
 	require.NoError(t, err)
 
 	m := newTestModel(t, alpha)

@@ -15,7 +15,7 @@ import (
 func versionProject(names ...string) domain.Project {
 	p := domain.Project{ID: "p1", Name: "ordo", UpdatedAt: "2026-01-01T00:00:00Z"}
 	for _, n := range names {
-		p.Categories = append(p.Categories, domain.Category{ID: n, Name: n, Tasks: []domain.Task{{ID: "t-" + n, Title: "task", Status: domain.StatusTodo}}})
+		p.AddCategory(domain.Category{ID: n, Name: n, Tasks: []domain.Task{{ID: "t-" + n, Title: "task", Status: domain.StatusTodo}}})
 	}
 	return p
 }
@@ -38,12 +38,12 @@ func TestGNOpensTheNextVersionInTheEditorOnTheNewestSide(t *testing.T) {
 			require.True(t, m.ui.Modes.IsEdit())
 			assert.Equal(t, "v1.4.0", m.ui.Edit.input.Value())
 			assert.Equal(t, tc.want, categoryNames(m))
-			assert.Equal(t, "v1.4.0", m.project.Categories[focusIndex(t, m)].Name)
+			assert.Equal(t, "v1.4.0", m.project.Categories()[focusIndex(t, m)].Name)
 
 			typeText(m, "5")
 			pressKey(m, tea.KeyEnter)
 			require.False(t, m.ui.Modes.IsEdit())
-			assert.Equal(t, "v1.4.05", m.project.Categories[focusIndex(t, m)].Name)
+			assert.Equal(t, "v1.4.05", m.project.Categories()[focusIndex(t, m)].Name)
 		})
 	}
 }
@@ -56,7 +56,7 @@ func TestGNFromATaskActsOnItsCategorysVersion(t *testing.T) {
 
 	require.True(t, m.ui.Modes.IsEdit())
 	assert.Equal(t, "v0.2.0", m.ui.Edit.input.Value(), "v0.1.0 is taken")
-	assert.Equal(t, "v0.2.0", m.project.Categories[focusIndex(t, m)].Name)
+	assert.Equal(t, "v0.2.0", m.project.Categories()[focusIndex(t, m)].Name)
 }
 
 func TestGNLandsBeforeWhatFollowsTheVersions(t *testing.T) {
@@ -168,8 +168,8 @@ func TestTheHelpListsGN(t *testing.T) {
 }
 
 func categoryNames(m *model) []string {
-	names := make([]string, len(m.project.Categories))
-	for i, c := range m.project.Categories {
+	names := make([]string, len(m.project.Categories()))
+	for i, c := range m.project.Categories() {
 		names[i] = c.Name
 	}
 	return names

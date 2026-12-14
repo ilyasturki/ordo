@@ -13,13 +13,13 @@ import (
 
 func countsProject() domain.Project {
 	p := nestedProject()
-	p.Categories = append(p.Categories,
+	p.Tasks = domain.Rows(append(p.Categories(),
 		domain.Category{ID: "inbox", Name: "inbox", Tasks: []domain.Task{
 			{ID: "i1", Title: "Idea", Status: domain.StatusInProgress},
 			{ID: "i2", Title: "Dropped", Status: domain.StatusCancelled},
 		}},
 		domain.Category{ID: "empty", Name: "empty"},
-	)
+	))
 	return p
 }
 
@@ -62,9 +62,9 @@ func TestCategoryCountsOnEveryCategoryWithTasks(t *testing.T) {
 func TestCategoryCountsOptionReflowsHeaders(t *testing.T) {
 	// 30 columns leave 22 for the name beside " [ ]", and 18 once " 0/1" joins them.
 	name := strings.Repeat("x", 22)
-	m := newTestModel(t, domain.Project{ID: "p1", Name: "P", Categories: []domain.Category{
+	m := newTestModel(t, domain.Project{ID: "p1", Name: "P", Tasks: domain.Rows([]domain.Category{
 		{ID: "c", Name: name, Tasks: []domain.Task{{ID: "t", Title: "t", Status: domain.StatusTodo}}},
-	}})
+	})})
 	withStubStateManager(m)
 	m.ui.Screen.Width = 30
 	height := func() int {

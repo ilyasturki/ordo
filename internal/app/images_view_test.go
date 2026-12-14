@@ -21,8 +21,8 @@ func imageTaskModel(t *testing.T) (*model, string) {
 	m, store := newAttachModel(t)
 	target, err := store.Add(pngBytes(t, 64, 32))
 	require.NoError(t, err)
-	m.project.Categories[0].Tasks[0].Title = "Alpha https://example.com/a"
-	m.project.Categories[0].Tasks[0].Description = "see https://example.com/b\n" +
+	m.project.Categories()[0].Tasks[0].Title = "Alpha https://example.com/a"
+	m.project.Categories()[0].Tasks[0].Description = "see https://example.com/b\n" +
 		"![Screenshot 10.10](" + target + ")\n![old shot](" + goneTarget + ")"
 	m.rebuildPositions()
 	require.True(t, m.selectTaskIdx(0, 0))
@@ -96,7 +96,7 @@ func TestGy_OffersEachImagesPath(t *testing.T) {
 
 func TestSearch_MatchesAnImagesNameNotItsHash(t *testing.T) {
 	m, _ := imageTaskModel(t)
-	cat := m.project.Categories[0]
+	cat := m.project.Categories()[0]
 	row := selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0, ID: cat.Tasks[0].ID}
 
 	assert.True(t, m.rowMatches(row, "old shot"))

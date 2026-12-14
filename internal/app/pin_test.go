@@ -15,9 +15,9 @@ import (
 )
 
 func threeCategories() domain.Project {
-	return domain.Project{ID: "p1", Name: "P", Categories: []domain.Category{
+	return domain.Project{ID: "p1", Name: "P", Tasks: domain.Rows([]domain.Category{
 		{ID: "a", Name: "A"}, {ID: "b", Name: "B"}, {ID: "c", Name: "C"},
-	}}
+	})}
 }
 
 func TestGPPinsAndUnpinsTheFocusedCategory(t *testing.T) {
@@ -27,7 +27,7 @@ func TestGPPinsAndUnpinsTheFocusedCategory(t *testing.T) {
 
 	m.togglePin()
 	assert.Equal(t, []string{"c", "a", "b"}, categoryOrder(m.project))
-	assert.True(t, m.project.Categories[0].Pinned)
+	assert.True(t, m.project.Categories()[0].Pinned)
 	assert.Equal(t, "c", focusedCategory(t, m), "the cursor follows the category")
 	assert.Equal(t, "Pinned “C”", m.ui.Screen.StatusMsg)
 
@@ -42,7 +42,7 @@ func TestGPPinsAndUnpinsTheFocusedCategory(t *testing.T) {
 
 	m.undo()
 	assert.Equal(t, []string{"c", "b", "a"}, categoryOrder(m.project))
-	assert.True(t, m.project.Categories[0].Pinned)
+	assert.True(t, m.project.Categories()[0].Pinned)
 }
 
 func TestGPOnATaskSaysWhere(t *testing.T) {
@@ -54,7 +54,7 @@ func TestGPOnATaskSaysWhere(t *testing.T) {
 
 func TestAOnAPinnedCategoryAddsAfterThePinnedRun(t *testing.T) {
 	p := threeCategories()
-	p.Categories[0].Pinned, p.Categories[1].Pinned = true, true
+	p.Tasks[p.Categories()[0].Index].Pinned, p.Tasks[p.Categories()[1].Index].Pinned = true, true
 	m := newTestModel(t, p)
 	withStubStateManager(m)
 	require.True(t, m.selectItem(selection.FocusCategory, "a"))
@@ -64,13 +64,13 @@ func TestAOnAPinnedCategoryAddsAfterThePinnedRun(t *testing.T) {
 	pressKey(m, tea.KeyEnter)
 
 	assert.Equal(t, []string{"A", "B", "New", "C"}, categoryNamesOf(m))
-	assert.False(t, m.project.Categories[2].Pinned)
+	assert.False(t, m.project.Categories()[2].Pinned)
 }
 
 func TestPasteKeepsPinsFirst(t *testing.T) {
 	pinnedA := func() domain.Project {
 		p := threeCategories()
-		p.Categories[0].Pinned = true
+		p.Tasks[p.Categories()[0].Index].Pinned = true
 		return p
 	}
 	t.Run("a copy pasted above a pinned one lands after the pinned run", func(t *testing.T) {
@@ -103,7 +103,7 @@ func TestPasteKeepsPinsFirst(t *testing.T) {
 		selectRow(t, m, selection.FocusCategory, "c")
 		m.pasteInternal()
 		assert.Equal(t, []string{"A", "A (2)", "B", "C"}, categoryNamesOf(m))
-		assert.True(t, m.project.Categories[1].Pinned)
+		assert.True(t, m.project.Categories()[1].Pinned)
 	})
 }
 

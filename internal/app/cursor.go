@@ -48,11 +48,11 @@ func (m model) currentCursor() (data.Cursor, bool) {
 	if pos.Kind == selection.FocusProject {
 		return cursor, true
 	}
-	if pos.CategoryIndex < 0 || pos.CategoryIndex >= len(m.project.Categories) {
+	if pos.CategoryIndex < 0 || pos.CategoryIndex >= len(m.project.Categories()) {
 		return data.Cursor{}, false
 	}
 
-	cat := m.project.Categories[pos.CategoryIndex]
+	cat := m.project.Categories()[pos.CategoryIndex]
 	cursor.CategoryID = cat.ID
 	// Separators and descriptions share the task addressing: both hang off an
 	// entry in the category's Tasks slice. An out-of-range index leaves TaskID
@@ -161,7 +161,7 @@ func (m *model) itemAnchors(kind selection.FocusKind, id string) []itemRef {
 	if ci < 0 {
 		return refs
 	}
-	cat := m.project.Categories[ci]
+	cat := m.project.Categories()[ci]
 	for parent := domain.ParentIndex(cat.Tasks, ti); parent >= 0; parent = domain.ParentIndex(cat.Tasks, parent) {
 		parentKind := selection.FocusTask
 		if !cat.Tasks[parent].IsTask() {

@@ -28,7 +28,7 @@ func imagesOutModel(t *testing.T) (m *model, crash, theme string) {
 	project := domain.Project{
 		ID:   "p1",
 		Name: "ordo",
-		Categories: []domain.Category{{
+		Tasks: domain.Rows([]domain.Category{{
 			ID:   "c1",
 			Name: "v0.12.0",
 			Tasks: []domain.Task{
@@ -38,7 +38,7 @@ func imagesOutModel(t *testing.T) (m *model, crash, theme string) {
 					Description: attachments.Line("light.png", themeRef)},
 				{ID: "docs", Title: "Document the fold keys", Status: domain.StatusTodo},
 			},
-		}},
+		}}),
 	}
 	m = newTestModel(t, project)
 	m.deps.Attachments = store
@@ -60,14 +60,14 @@ func TestCopy_PointsImagesAtTheirFile(t *testing.T) {
 func TestCopy_PastesBackWithTheStoredReference(t *testing.T) {
 	t.Setenv(clipboard.EnvFile, filepath.Join(t.TempDir(), "clipboard"))
 	m, _, _ := imagesOutModel(t)
-	original := m.project.Categories[0].Tasks[0].Description
+	original := m.project.Categories()[0].Tasks[0].Description
 
 	selectRow(t, m, selection.FocusTask, "crash")
 	send(t, m, m.copySelected()())
 	selectRow(t, m, selection.FocusTask, "docs")
 	runAll(t, m, m.paste())
 
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	require.Len(t, tasks, 5)
 	assert.Equal(t, original, tasks[3].Description, "the project keeps the relative form")
 }
@@ -112,7 +112,7 @@ func TestTaskCommand_GetsTheImagePaths(t *testing.T) {
 	bound, err := bindTaskCommands([]config.TaskCommand{shCommand("w", "", `printf '%s' "$ORDO_TASK_IMAGES" | tr '\n' '|'`)})
 	require.NoError(t, err)
 	m.deps.setTaskCommands(bound)
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	tasks[0].Description += "\n" + tasks[1].Description
 	selectRow(t, m, selection.FocusTask, "crash")
 

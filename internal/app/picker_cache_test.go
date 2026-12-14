@@ -30,7 +30,7 @@ func TestPickerShowsAProjectChangedOnDiskSinceItLastOpened(t *testing.T) {
 	// Another process (Syncthing, the CLI) rewrites the file through its own store.
 	_, err := data.NewStore(store.Dir).WithProjectLocked(beta.ID, func(p *domain.Project) error {
 		p.Name = "Beta renamed"
-		p.Categories[0].Tasks = append(p.Categories[0].Tasks,
+		p.Categories()[0].Tasks = append(p.Categories()[0].Tasks,
 			domain.Task{ID: "t9", Title: "More", Status: domain.StatusInProgress})
 		return nil
 	})

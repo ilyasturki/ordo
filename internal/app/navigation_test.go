@@ -61,8 +61,8 @@ func TestMoveSelectionByPage_ZeroFactorStillMovesOne(t *testing.T) {
 
 func TestMoveSelectionByPage_MovesByRowsNotItems(t *testing.T) {
 	p := longProject()
-	for i := range p.Categories[0].Tasks {
-		p.Categories[0].Tasks[i].Description = "first line\nsecond line\nthird line"
+	for i := range p.Categories()[0].Tasks {
+		p.Categories()[0].Tasks[i].Description = "first line\nsecond line\nthird line"
 	}
 	m := newTestModel(t, p)
 	m.ui.Screen.Height = 24

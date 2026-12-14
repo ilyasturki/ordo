@@ -12,7 +12,7 @@ import (
 )
 
 func emptyProject() domain.Project {
-	return domain.Project{ID: "p1", Name: "Fresh", Categories: []domain.Category{}}
+	return domain.Project{ID: "p1", Name: "Fresh", Tasks: domain.Rows([]domain.Category{})}
 }
 
 func TestEmptyProjectShowsTheHintCentred(t *testing.T) {
@@ -59,10 +59,10 @@ func TestAddInAnEmptyProjectStartsItsFirstCategory(t *testing.T) {
 	m.rebuildPositions()
 	hit(m, "a")
 	require.True(t, m.ui.Modes.IsEdit())
-	require.Len(t, m.project.Categories, 1)
+	require.Len(t, m.project.Categories(), 1)
 
 	m.ui.Edit.input.SetValue("Inbox")
 	hit(m, "enter")
-	assert.Equal(t, "Inbox", m.project.Categories[0].Name)
+	assert.Equal(t, "Inbox", m.project.Categories()[0].Name)
 	assert.NotContains(t, ansi.Strip(m.renderView()), emptyProjectHint)
 }

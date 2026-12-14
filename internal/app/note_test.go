@@ -18,7 +18,7 @@ import (
 func noteProject() domain.Project {
 	return domain.Project{
 		ID: "p1", Name: "P",
-		Categories: []domain.Category{{
+		Tasks: domain.Rows([]domain.Category{{
 			ID: "c1", Name: "Cat A",
 			Tasks: []domain.Task{
 				{ID: "t1", Title: "Alpha", Status: domain.StatusTodo},
@@ -26,7 +26,7 @@ func noteProject() domain.Project {
 				{ID: "n1", Kind: domain.KindNote, Title: "ask Sam before merging"},
 				{ID: "t2", Title: "Beta", Status: domain.StatusTodo},
 			},
-		}},
+		}}),
 	}
 }
 
@@ -41,7 +41,7 @@ func TestNoteIsALineRow(t *testing.T) {
 	assert.Equal(t, selection.FocusSeparator, pos.Kind, "a note takes the separator's handling")
 
 	m, _ = pressKeys(m, ">")
-	assert.Equal(t, "t1", m.project.Categories[0].Tasks[2].ParentID, "a note nests like a task")
+	assert.Equal(t, "t1", m.project.Categories()[0].Tasks[2].ParentID, "a note nests like a task")
 	pos, _ = m.selectedPosition()
 	assert.Equal(t, "> ask Sam before merging", m.copyTextForPosition(pos))
 	assert.Contains(t, ansi.Strip(strings.Join(m.infoLines(), "\n")), "Note Info")
@@ -57,7 +57,7 @@ func TestAddNoteAtTheCursorsDepth(t *testing.T) {
 	assert.Contains(t, ansi.Strip(m.View().Content), "Enter note text...")
 	m, _ = pressKeys(m, "c", "a", "l", "l", "enter")
 
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	require.Len(t, tasks, 5)
 	assert.True(t, tasks[2].IsNote())
 	assert.Equal(t, "call", tasks[2].Title)
@@ -66,7 +66,7 @@ func TestAddNoteAtTheCursorsDepth(t *testing.T) {
 	assert.Equal(t, depth+1, m.ui.History.UndoDepth(), "adding a note is one undo step")
 
 	m, _ = pressKeys(m, "u")
-	assert.Len(t, m.project.Categories[0].Tasks, 4)
+	assert.Len(t, m.project.Categories()[0].Tasks, 4)
 }
 
 func TestOAddsANoteLikeDash(t *testing.T) {
@@ -77,7 +77,7 @@ func TestOAddsANoteLikeDash(t *testing.T) {
 	require.True(t, m.ui.Modes.IsEdit())
 	m, _ = pressKeys(m, "h", "i", "enter")
 
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	require.Len(t, tasks, 5)
 	assert.True(t, tasks[2].IsNote())
 	assert.Equal(t, "hi", tasks[2].Title)
@@ -90,7 +90,7 @@ func TestAddNoteLeftEmptyIsDropped(t *testing.T) {
 			require.True(t, m.selectRow("t2"))
 			depth := m.ui.History.UndoDepth()
 			m, _ = pressKeys(m, "-", " ", key)
-			assert.Len(t, m.project.Categories[0].Tasks, 4)
+			assert.Len(t, m.project.Categories()[0].Tasks, 4)
 			assert.Equal(t, depth, m.ui.History.UndoDepth())
 			assert.True(t, m.ui.Modes.IsNormal())
 		})
@@ -104,13 +104,13 @@ func TestEditNoteNeverEmptiesIt(t *testing.T) {
 	m, _ = pressKeys(m, "enter")
 	m.ui.Edit.input.SetValue("ask Sam")
 	m, _ = pressKeys(m, "enter")
-	assert.Equal(t, "ask Sam", m.project.Categories[0].Tasks[2].Title)
+	assert.Equal(t, "ask Sam", m.project.Categories()[0].Tasks[2].Title)
 
 	m, _ = pressKeys(m, "enter")
 	m.ui.Edit.input.SetValue("  ")
 	m, _ = pressKeys(m, "enter")
-	assert.Equal(t, "ask Sam", m.project.Categories[0].Tasks[2].Title, "an emptied note keeps its text")
-	assert.Len(t, m.project.Categories[0].Tasks, 4)
+	assert.Equal(t, "ask Sam", m.project.Categories()[0].Tasks[2].Title, "an emptied note keeps its text")
+	assert.Len(t, m.project.Categories()[0].Tasks, 4)
 }
 
 func TestDeleteNoteAtOnce(t *testing.T) {
@@ -118,7 +118,7 @@ func TestDeleteNoteAtOnce(t *testing.T) {
 	require.True(t, m.selectRow("n1"))
 	m, _ = pressKeys(m, "d")
 	assert.True(t, m.ui.Modes.IsNormal(), "a note deletes with no confirm, like a separator")
-	assert.Len(t, m.project.Categories[0].Tasks, 3)
+	assert.Len(t, m.project.Categories()[0].Tasks, 3)
 }
 
 func TestNoteRendersADashUnderTheStatusGlyph(t *testing.T) {
@@ -128,7 +128,7 @@ func TestNoteRendersADashUnderTheStatusGlyph(t *testing.T) {
 	} {
 		t.Run(display, func(t *testing.T) {
 			p := noteProject()
-			p.Categories[0].Tasks[2].Title = strings.Repeat("word ", 40)
+			p.Categories()[0].Tasks[2].Title = strings.Repeat("word ", 40)
 			m := newTestModel(t, p)
 			m.ui.Screen.Width = 40
 			_ = m.deps.CfgManager.Update(func(cfg *config.Config) { cfg.StatusDisplay = display })
@@ -154,7 +154,7 @@ func TestNoteRendersADashUnderTheStatusGlyph(t *testing.T) {
 
 			require.True(t, m.selectRow("n1"))
 			m, _ = pressKeys(m, "enter")
-			editor := strings.Split(ansi.Strip(m.renderEditNoteLine(m.project.Categories[0].Tasks[2], rowLead, "")), "\n")[0]
+			editor := strings.Split(ansi.Strip(m.renderEditNoteLine(m.project.Categories()[0].Tasks[2], rowLead, "")), "\n")[0]
 			assert.Equal(t, ">"+lead[1:]+"word", editor[:len(lead)+4], "the editor keeps the dash and the column")
 		})
 	}
@@ -166,8 +166,8 @@ func TestNoteLayoutMatchesRender(t *testing.T) {
 			for _, desc := range []string{"", "said Sam\n![shot](attachments/0123456789abcdef0123456789abcdef.png)"} {
 				for n := 1; n <= 40; n++ {
 					p := noteProject()
-					p.Categories[0].Tasks[2].Title = strings.TrimSpace(strings.Repeat("word ", n))
-					p.Categories[0].Tasks[2].Description = desc
+					p.Categories()[0].Tasks[2].Title = strings.TrimSpace(strings.Repeat("word ", n))
+					p.Categories()[0].Tasks[2].Description = desc
 					m := newTestModel(t, p)
 					m.ui.Screen.Width = 50
 					_ = m.deps.CfgManager.Update(func(cfg *config.Config) { cfg.StatusDisplay = display })
@@ -186,7 +186,7 @@ func TestNoteLayoutMatchesRender(t *testing.T) {
 
 func TestExpandShowsANoteInFull(t *testing.T) {
 	p := noteProject()
-	p.Categories[0].Tasks[2].Title = strings.Repeat("word ", 40)
+	p.Categories()[0].Tasks[2].Title = strings.Repeat("word ", 40)
 	m := newTestModel(t, p)
 	m.ui.Screen.Width = 40
 
@@ -214,7 +214,7 @@ func TestShiftEnterGivesANoteADescription(t *testing.T) {
 	require.True(t, m.ui.Modes.IsDescriptionEdit(), "shift+enter opens a note's description like a task's")
 	m = pressAll(m, "s", "a", "i", "d", "enter")
 
-	note := m.project.Categories[0].Tasks[2]
+	note := m.project.Categories()[0].Tasks[2]
 	assert.True(t, note.IsNote())
 	assert.Empty(t, note.Status, "a note keeps no status")
 	assert.Equal(t, "said", note.Description)
@@ -223,12 +223,12 @@ func TestShiftEnterGivesANoteADescription(t *testing.T) {
 	assert.Equal(t, depth+1, m.ui.History.UndoDepth())
 
 	m = pressAll(m, "u")
-	assert.Empty(t, m.project.Categories[0].Tasks[2].Description)
+	assert.Empty(t, m.project.Categories()[0].Tasks[2].Description)
 }
 
 func TestANotesDescriptionShowsLikeATasks(t *testing.T) {
 	p := noteProject()
-	p.Categories[0].Tasks[2].Description = "said Sam\nsecond line"
+	p.Categories()[0].Tasks[2].Description = "said Sam\nsecond line"
 	m := newTestModel(t, p)
 	m.ui.Screen.Width = 80
 	m.invalidateLayout()
@@ -249,13 +249,13 @@ func TestANotesDescriptionShowsLikeATasks(t *testing.T) {
 	m = pressAll(m, "enter")
 	require.True(t, m.ui.Modes.IsDescriptionEdit())
 	m = pressAll(m, "esc", "d")
-	assert.Empty(t, m.project.Categories[0].Tasks[2].Description, "d on the description row clears it")
-	assert.True(t, m.project.Categories[0].Tasks[2].IsNote())
+	assert.Empty(t, m.project.Categories()[0].Tasks[2].Description, "d on the description row clears it")
+	assert.True(t, m.project.Categories()[0].Tasks[2].IsNote())
 }
 
 func TestSearchFindsANotesDescription(t *testing.T) {
 	p := noteProject()
-	p.Categories[0].Tasks[2].Description = "the ferry leaves at noon"
+	p.Categories()[0].Tasks[2].Description = "the ferry leaves at noon"
 	m := newTestModel(t, p)
 
 	typeSearch(m, "ferry")
@@ -269,7 +269,7 @@ func TestSearchFindsANotesDescription(t *testing.T) {
 
 func TestCopyingANoteCarriesItsDescription(t *testing.T) {
 	p := noteProject()
-	p.Categories[0].Tasks[2].Description = "said Sam"
+	p.Categories()[0].Tasks[2].Description = "said Sam"
 	m := newTestModel(t, p)
 	require.True(t, m.selectRow("n1"))
 	pos, _ := m.selectedPosition()
@@ -293,7 +293,7 @@ func TestEditingANoteInTheEditorKeepsItANote(t *testing.T) {
 	_ = os.Remove(m.ui.ExternalEdit.TempFilePath)
 
 	m.applyTaskEdit("ask Sam\n\nbefore merging")
-	note := m.project.Categories[0].Tasks[2]
+	note := m.project.Categories()[0].Tasks[2]
 	assert.True(t, note.IsNote())
 	assert.Equal(t, "ask Sam", note.Title)
 	assert.Equal(t, "before merging", note.Description)

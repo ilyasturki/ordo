@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -305,10 +304,11 @@ func (m *model) pasteLinesInEdit(text string) bool {
 		m.recordHistory()
 	}
 
-	cat := &m.project.Categories[pos.CategoryIndex]
+	ci := pos.CategoryIndex
+	cat := m.project.Categories()[ci]
 	idx := pos.TaskIndex
 	if adding && rows[0].kind == domain.KindSeparator {
-		for cat.Tasks[idx].ParentID != "" {
+		for cat.Tasks[idx].ParentID != cat.ID {
 			out, err := cat.OutdentTasks(idx, idx+1)
 			if err != nil {
 				break
@@ -335,7 +335,11 @@ func (m *model) pasteLinesInEdit(text string) bool {
 		edited.Description = operations.JoinDescription(edited.Description, rows[0].description)
 	}
 	edited.UpdatedAt = domain.NowTimestamp()
-	editedID, parentID, settles := edited.ID, edited.ParentID, edited.ParentID != "" || !edited.IsTask()
+	editedID, parentID := edited.ID, edited.ParentID
+	if parentID == cat.ID {
+		parentID = ""
+	}
+	settles := parentID != "" || !edited.IsTask()
 	last := editedID
 	at := domain.BlockEnd(cat.Tasks, idx)
 	if fold && edited.Nests() {
@@ -347,14 +351,14 @@ func (m *model) pasteLinesInEdit(text string) bool {
 	for own < len(newRows) && newRows[own].ParentID != "" {
 		own++
 	}
-	cat.Tasks = slices.Insert(cat.Tasks, at, newRows[:own]...)
+	m.project.InsertTasks(ci, at, newRows[:own])
 	at += own
 	beside := newRows[own:]
 	if settles {
-		at = operations.SettleTasks(cat.Tasks, beside, at, parentID)
+		at = operations.SettleTasks(cat.ID, m.project.Categories()[ci].Tasks, beside, at, parentID)
 	}
-	cat.Tasks = slices.Insert(cat.Tasks, at, beside...)
-	cat.UpdatedAt = domain.NowTimestamp()
+	m.project.InsertTasks(ci, at, beside)
+	m.project.Tasks[cat.Index].UpdatedAt = domain.NowTimestamp()
 	if own > 0 {
 		m.revealChildrenOf(editedID)
 	}
@@ -480,10 +484,10 @@ func (m *model) insertPastedRows(rows []pastedRow, retiresCopy bool) {
 		m.ui.Clipboard = ClipboardState{}
 	}
 	linkRows(newRows, rows, "")
-	cat := &m.project.Categories[catIndex]
-	taskIndex = operations.SettleTasks(cat.Tasks, newRows, taskIndex, parentID)
-	cat.Tasks = slices.Insert(cat.Tasks, taskIndex, newRows...)
-	cat.UpdatedAt = domain.NowTimestamp()
+	cat := m.project.Categories()[catIndex]
+	taskIndex = operations.SettleTasks(cat.ID, cat.Tasks, newRows, taskIndex, parentID)
+	m.project.InsertTasks(catIndex, taskIndex, newRows)
+	m.project.Tasks[cat.Index].UpdatedAt = domain.NowTimestamp()
 
 	m.rebuildPositions()
 	m.selectTaskLevelRow(newRows[len(newRows)-1].ID)

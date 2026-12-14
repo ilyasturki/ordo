@@ -22,14 +22,14 @@ func TestCtrlC_InlineEditsSaveThenQuit(t *testing.T) {
 		"title": {
 			open: func(m *model) { m.selectItem(selection.FocusTask, "t1"); m.startEditing() },
 			check: func(t *testing.T, p domain.Project) {
-				assert.Equal(t, "Typed before ctrl+c", p.Categories[0].Tasks[0].Title)
+				assert.Equal(t, "Typed before ctrl+c", p.Categories()[0].Tasks[0].Title)
 			},
 		},
 		"add task": {
 			open: func(m *model) { m.selectItem(selection.FocusTask, "t1"); m.startAddingTask() },
 			check: func(t *testing.T, p domain.Project) {
 				var titles []string
-				for _, task := range p.Categories[0].Tasks {
+				for _, task := range p.Categories()[0].Tasks {
 					titles = append(titles, task.Title)
 				}
 				assert.Contains(t, titles, "Typed before ctrl+c")
@@ -38,7 +38,7 @@ func TestCtrlC_InlineEditsSaveThenQuit(t *testing.T) {
 		"category": {
 			open: func(m *model) { m.selectItem(selection.FocusCategory, "c1"); m.startEditing() },
 			check: func(t *testing.T, p domain.Project) {
-				assert.Equal(t, "Typed before ctrl+c", p.Categories[0].Name)
+				assert.Equal(t, "Typed before ctrl+c", p.Categories()[0].Name)
 			},
 		},
 	}
@@ -72,7 +72,7 @@ func TestCtrlC_RefusedInlineEditQuitsOnTheSecondPress(t *testing.T) {
 	_, cmd = after.handleKeyMsg(ctrlC)
 	require.NotNil(t, cmd)
 	assert.IsType(t, tea.QuitMsg{}, cmd())
-	assert.Equal(t, "Cat A", after.project.Categories[0].Name)
+	assert.Equal(t, "Cat A", after.project.Categories()[0].Name)
 }
 
 func TestCtrlC_QuitsFromEveryMode(t *testing.T) {
@@ -112,7 +112,7 @@ func TestCtrlC_ExternalEditIgnores(t *testing.T) {
 
 func TestCtrlC_DescriptionEditSavesThenQuits(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "original"
+	p.Categories()[0].Tasks[0].Description = "original"
 	m := newTestModel(t, p)
 	_ = m.startDescriptionInlineEdit(0, 0)
 	m.ui.DescriptionEdit.textarea.SetValue("a long description\nworth keeping")
@@ -121,5 +121,5 @@ func TestCtrlC_DescriptionEditSavesThenQuits(t *testing.T) {
 
 	require.NotNil(t, cmd)
 	assert.IsType(t, tea.QuitMsg{}, cmd())
-	assert.Equal(t, "a long description\nworth keeping", after.(model).project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "a long description\nworth keeping", after.(model).project.Categories()[0].Tasks[0].Description)
 }

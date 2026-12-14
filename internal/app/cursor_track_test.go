@@ -146,11 +146,11 @@ func TestConfirmDeleteProject_DropsTheQueuedCursor(t *testing.T) {
 	require.NoError(t, store.Ensure())
 	keep, err := store.ImportProject(domain.Project{
 		Name: "Keep",
-		Categories: []domain.Category{{
+		Tasks: domain.Rows([]domain.Category{{
 			ID:    "ck",
 			Name:  "Cat",
 			Tasks: []domain.Task{{ID: "k1", Title: "One", Status: domain.StatusTodo}},
-		}},
+		}}),
 	})
 	require.NoError(t, err)
 	doomed, err := store.ImportProject(domain.Project{Name: "Doomed"})

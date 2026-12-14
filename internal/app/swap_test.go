@@ -11,14 +11,14 @@ import (
 
 func TestGsSwapsTheTitleAndTheDescriptionAsOneUndoStep(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[1].Description = "Call the ferry office\n\nAsk about the winter timetable"
+	p.Categories()[0].Tasks[1].Description = "Call the ferry office\n\nAsk about the winter timetable"
 	m := newTestModel(t, p)
 	require.True(t, m.selectRow("t2"))
 	depth := m.ui.History.UndoDepth()
 
 	m, _ = pressKeys(m, "g", "s")
 
-	task := m.project.Categories[0].Tasks[1]
+	task := m.project.Categories()[0].Tasks[1]
 	assert.Equal(t, "Call the ferry office", task.Title)
 	assert.Equal(t, "Beta\n\nAsk about the winter timetable", task.Description)
 	assert.Equal(t, "Swapped the title and the description", m.ui.Screen.StatusMsg)
@@ -26,7 +26,7 @@ func TestGsSwapsTheTitleAndTheDescriptionAsOneUndoStep(t *testing.T) {
 	assert.Equal(t, "task:t2", cursorItem(t, m))
 
 	m, _ = pressKeys(m, "u")
-	task = m.project.Categories[0].Tasks[1]
+	task = m.project.Categories()[0].Tasks[1]
 	assert.Equal(t, "Beta", task.Title)
 	assert.Equal(t, "Call the ferry office\n\nAsk about the winter timetable", task.Description)
 }
@@ -38,14 +38,14 @@ func TestGsRefusesAnEmptyDescription(t *testing.T) {
 
 	m, _ = pressKeys(m, "g", "s")
 
-	assert.Equal(t, "Alpha", m.project.Categories[0].Tasks[0].Title)
+	assert.Equal(t, "Alpha", m.project.Categories()[0].Tasks[0].Title)
 	assert.Equal(t, "No description to swap with the title", m.ui.Screen.StatusMsg)
 	assert.Equal(t, depth, m.ui.History.UndoDepth())
 }
 
 func TestGsOnASeparatorOrAHeaderSaysWhy(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks = append(p.Categories[0].Tasks, domain.Task{ID: "s1", Title: "later", Kind: domain.KindSeparator})
+	p.InsertTasks(0, -1, []domain.Task{domain.Task{ID: "s1", Title: "later", Kind: domain.KindSeparator}})
 	m := newTestModel(t, p)
 	require.True(t, m.selectRow("s1"))
 	m, _ = pressKeys(m, "g", "s")

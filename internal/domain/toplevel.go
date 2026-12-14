@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -27,7 +28,7 @@ func Subtree(tasks []Task, i int) []Task {
 // Categories derives the (category, row) pairs the TUI and the CLI work in from the rows: each
 // top-level row with its subtree as Tasks. A change to a row shows in the project; a change to the
 // category itself, or to the length of Tasks, does not.
-func (p *Project) Categories() []Category {
+func (p Project) Categories() []Category {
 	cats := make([]Category, 0, 8)
 	for i := 0; i < len(p.Tasks); {
 		end := BlockEnd(p.Tasks, i)
@@ -196,18 +197,41 @@ func (p *Project) AddTask(ci int, task Task) {
 // InsertTask puts task at index of category ci's rows, last when out of range, a row with no parent
 // under the category.
 func (p *Project) InsertTask(ci, index int, task Task) {
+	p.InsertTasks(ci, index, []Task{task})
+}
+
+// InsertTasks is InsertTask for a run of rows, those with no parent going under the category.
+func (p *Project) InsertTasks(ci, index int, rows []Task) {
 	lo, hi, ok := p.categoryRange(ci)
 	if !ok {
 		return
 	}
-	if task.ParentID == "" {
-		task.ParentID = p.Tasks[lo].ID
+	rows = slices.Clone(rows)
+	for i := range rows {
+		if rows[i].ParentID == "" {
+			rows[i].ParentID = p.Tasks[lo].ID
+		}
 	}
 	at := hi
 	if index >= 0 && lo+1+index < hi {
 		at = lo + 1 + index
 	}
-	p.Tasks = slices.Insert(p.Tasks, at, task)
+	p.Tasks = slices.Insert(p.Tasks, at, rows...)
+}
+
+// CategoryCopy is c apart from a project's rows: its Tasks cloned, and its direct rows without a
+// parent, the way a category holds them outside the project.
+func CategoryCopy(c Category) Category {
+	c.Tasks = slices.Clone(c.Tasks)
+	if c.Tasks == nil {
+		c.Tasks = []Task{}
+	}
+	for i := range c.Tasks {
+		if c.Tasks[i].ParentID == c.ID {
+			c.Tasks[i].ParentID = ""
+		}
+	}
+	return c
 }
 
 func (p *Project) RemoveTask(ci, index int) error {
@@ -377,7 +401,10 @@ func (p *Project) UniqueNoteNames() {
 // Rows is the rows of cats, each category as its note then its rows, in order.
 func Rows(cats []Category) []Task {
 	var rows []Task
-	for _, c := range cats {
+	for i, c := range cats {
+		if c.ID == "" {
+			c.ID = "category-" + strconv.Itoa(i)
+		}
 		rows = append(rows, CategoryRows(c)...)
 	}
 	return rows

@@ -18,14 +18,14 @@ func longDescriptionProject() domain.Project {
 	return domain.Project{
 		ID:   "p1",
 		Name: "P",
-		Categories: []domain.Category{{
+		Tasks: domain.Rows([]domain.Category{{
 			ID:   "c1",
 			Name: "Cat A",
 			Tasks: []domain.Task{
 				{ID: "t1", Title: "Alpha", Status: domain.StatusTodo,
 					Description: "one\ntwo\nthree\nfour\nfive\nsix"},
 			},
-		}},
+		}}),
 	}
 }
 
@@ -86,8 +86,8 @@ func focusDescription(t *testing.T, m *model) {
 
 func TestDescriptionPreview_FocusKeepsTheRowHeight(t *testing.T) {
 	p := longDescriptionProject()
-	p.Categories[0].Tasks[0].Description = numberedLines(30)
-	p.Categories[0].Tasks[0].Title = strings.Repeat("long title ", 40)
+	p.Categories()[0].Tasks[0].Description = numberedLines(30)
+	p.Categories()[0].Tasks[0].Title = strings.Repeat("long title ", 40)
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
@@ -115,7 +115,7 @@ func TestDescriptionPreview_FocusKeepsTheRowHeight(t *testing.T) {
 
 func TestDescriptionPreview_WindowFollowsSearchMatch(t *testing.T) {
 	p := longDescriptionProject()
-	p.Categories[0].Tasks[0].Description = numberedLines(30)
+	p.Categories()[0].Tasks[0].Description = numberedLines(30)
 	m := newTestModel(t, p)
 	focusDescription(t, m)
 	item := findDescriptionItem(t, m.buildLayout(), 0, 0)
@@ -135,7 +135,7 @@ func TestDescriptionPreview_WindowFollowsSearchMatch(t *testing.T) {
 
 func TestDescriptionPreview_WindowAtTheEndCountsLinesAbove(t *testing.T) {
 	p := longDescriptionProject()
-	p.Categories[0].Tasks[0].Description = numberedLines(30)
+	p.Categories()[0].Tasks[0].Description = numberedLines(30)
 	m := newTestModel(t, p)
 	focusDescription(t, m)
 	m.ui.Search.query = "line29"
@@ -149,7 +149,7 @@ func TestDescriptionPreview_WindowAtTheEndCountsLinesAbove(t *testing.T) {
 
 func TestDescriptionPreview_NoTruncationWhenTailSavesNothing(t *testing.T) {
 	p := longDescriptionProject()
-	p.Categories[0].Tasks[0].Description = "one\ntwo\nthree\nfour" // preview+1 lines
+	p.Categories()[0].Tasks[0].Description = "one\ntwo\nthree\nfour" // preview+1 lines
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
@@ -179,9 +179,9 @@ func TestDescriptionHeight_MatchesRenderedLines(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			p := domain.Project{ID: "p1", Categories: []domain.Category{{
+			p := domain.Project{ID: "p1", Tasks: domain.Rows([]domain.Category{{
 				ID: "c1", Name: "Cat A", Tasks: []domain.Task{tc.task},
-			}}}
+			}})}
 			m := newTestModel(t, p)
 			m.ui.Screen.Width = 44
 			m.ui.Screen.ExpandDescriptions = true

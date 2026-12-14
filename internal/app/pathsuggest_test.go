@@ -108,7 +108,7 @@ func pathNames(s pathSuggest) []string {
 func editingTask(t *testing.T, title string) *model {
 	t.Helper()
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Title = title
+	p.Categories()[0].Tasks[0].Title = title
 	m := newTestModel(t, p)
 	m.ui.Selection.MoveTo(2)
 	m.startEditing()
@@ -174,7 +174,7 @@ func TestPathSuggest_OpensFiltersAndCompletes(t *testing.T) {
 	m = sendField(t, m, " x")
 	assert.False(t, m.ui.Edit.paths.open(), "a word that is no path closes it")
 	m = sendField(t, m, "enter")
-	assert.Equal(t, "see "+dir+"/alpha/ x", m.project.Categories[0].Tasks[0].Title)
+	assert.Equal(t, "see "+dir+"/alpha/ x", m.project.Categories()[0].Tasks[0].Title)
 }
 
 func TestPathSuggest_HiddenFilesAfterADot(t *testing.T) {
@@ -211,7 +211,7 @@ func TestPathSuggest_EscClosesThenSaves(t *testing.T) {
 
 	m = sendField(t, m, "esc")
 	assert.True(t, m.ui.Modes.IsNormal(), "the second esc saves the edit")
-	assert.Equal(t, "keep "+dir+"/alp", m.project.Categories[0].Tasks[0].Title)
+	assert.Equal(t, "keep "+dir+"/alp", m.project.Categories()[0].Tasks[0].Title)
 }
 
 func TestPathSuggest_ReadsOffTheKeyPath(t *testing.T) {
@@ -264,7 +264,7 @@ func TestPathSuggest_InTheDescription(t *testing.T) {
 	assert.True(t, m.ui.Modes.IsDescriptionEdit(), "the first esc only closes the list")
 	m = sendField(t, m, "esc")
 	assert.True(t, m.ui.Modes.IsNormal())
-	assert.Equal(t, "see "+dir+"/bet", m.project.Categories[0].Tasks[0].Description, "the second esc saves")
+	assert.Equal(t, "see "+dir+"/bet", m.project.Categories()[0].Tasks[0].Description, "the second esc saves")
 }
 
 func TestPathSuggest_ListShiftsNoRow(t *testing.T) {
@@ -308,7 +308,7 @@ func TestPathSuggest_CaretMovesLeaveItShut(t *testing.T) {
 func TestPathSuggest_ArrowsThroughADescription(t *testing.T) {
 	dir := pathTree(t)
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "top\n" + dir + "/alpha/inner.md\nend"
+	p.Categories()[0].Tasks[0].Description = "top\n" + dir + "/alpha/inner.md\nend"
 	m := newTestModel(t, p)
 	m.ui.Selection.MoveTo(2)
 	m.startDescriptionInlineEdit(0, 0)
@@ -325,7 +325,7 @@ func TestPathSuggest_ArrowsThroughADescription(t *testing.T) {
 func TestPathSuggest_InANote(t *testing.T) {
 	dir := pathTree(t)
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Kind = domain.KindNote
+	p.Categories()[0].Tasks[0].Kind = domain.KindNote
 	m := newTestModel(t, p)
 	m.ui.Selection.MoveTo(2)
 	m.startEditing()

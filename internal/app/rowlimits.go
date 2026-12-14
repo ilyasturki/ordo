@@ -70,10 +70,10 @@ func (m *model) cursorTaskID() string {
 	if !ok || (pos.Kind != selection.FocusTask && pos.Kind != selection.FocusDescription && pos.Kind != selection.FocusSeparator) {
 		return ""
 	}
-	if pos.CategoryIndex < 0 || pos.CategoryIndex >= len(m.project.Categories) {
+	if pos.CategoryIndex < 0 || pos.CategoryIndex >= len(m.project.Categories()) {
 		return ""
 	}
-	tasks := m.project.Categories[pos.CategoryIndex].Tasks
+	tasks := m.project.Categories()[pos.CategoryIndex].Tasks
 	if pos.TaskIndex < 0 || pos.TaskIndex >= len(tasks) || tasks[pos.TaskIndex].IsSeparator() {
 		return ""
 	}

@@ -19,7 +19,7 @@ func nestedProject() domain.Project {
 	return domain.Project{
 		ID:   "p1",
 		Name: "P",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{ID: "v2", Name: "v0.2.0", Tasks: []domain.Task{
 				{ID: "loose", Title: "Loose", Status: todo},
 			}},
@@ -35,7 +35,7 @@ func nestedProject() domain.Project {
 			{ID: "v1", Name: "v0.1.0", Tasks: []domain.Task{
 				{ID: "old", Title: "Old", Status: done},
 			}},
-		},
+		}),
 	}
 }
 
@@ -44,7 +44,7 @@ func deepProject() domain.Project {
 	return domain.Project{
 		ID:   "p1",
 		Name: "P",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{ID: "c", Name: "Cat", Tasks: []domain.Task{
 				{ID: "area", Kind: domain.KindNote, Title: "Area"},
 				{ID: "epic", ParentID: "area", Title: "Epic", Status: todo},
@@ -55,7 +55,7 @@ func deepProject() domain.Project {
 				{ID: "chore", ParentID: "area", Title: "Chore", Status: todo},
 				{ID: "solo", Title: "Solo", Status: todo},
 			}},
-		},
+		}),
 	}
 }
 
@@ -241,7 +241,7 @@ func TestStatusFilterKeepsNotesAndJudgesTheirRows(t *testing.T) {
 
 func TestTagFilterHidesANoteWithoutTheTag(t *testing.T) {
 	p := deepProject()
-	p.Categories[0].Tasks[6].TagColor = domain.TagGreen
+	p.Categories()[0].Tasks[6].TagColor = domain.TagGreen
 	m := newTestModel(t, p)
 	withStubStateManager(m)
 	m.ui.Filter.tags[domain.TagGreen] = true
@@ -249,7 +249,7 @@ func TestTagFilterHidesANoteWithoutTheTag(t *testing.T) {
 	assert.Equal(t, []string{"project:", "category:c", "separator:area", "task:chore", "hidden:c"}, rowIDs(m),
 		"memo has no tag; area has none either, and stays as the row chore sits under")
 
-	m.project.Categories[0].Tasks[5].TagColor = domain.TagGreen
+	m.project.Categories()[0].Tasks[5].TagColor = domain.TagGreen
 	m.rebuildPositions()
 	assert.Contains(t, rowIDs(m), "separator:memo", "a note with the tag shows")
 }
@@ -325,7 +325,7 @@ func TestEachLevelIndentsOneStepMore(t *testing.T) {
 	}
 	assert.Equal(t, column(lineWith(t, lines, "Twig"), "["), column(lineWith(t, lines, "Leaf"), "["), "siblings share a column")
 	assert.Equal(t, column(lineWith(t, lines, "Area"), "Area")+levelWidth("icons"), column(lineWith(t, lines, "Memo"), "Memo"), "a note under a note sits a level in")
-	assert.Equal(t, rowLead+3*levelWidth("icons"), taskIndent(m.project.Categories[0], 3, "icons"))
+	assert.Equal(t, rowLead+3*levelWidth("icons"), taskIndent(m.project.Categories()[0], 3, "icons"))
 }
 
 func TestAParentShowsItsGlyphAndCountOpenOrFolded(t *testing.T) {
@@ -361,7 +361,7 @@ func TestCategoryJumpsStopAtEveryHeader(t *testing.T) {
 func TestSubtaskDescriptionKeepsTheCapAndExpands(t *testing.T) {
 	p := nestedProject()
 	body := strings.Repeat("line\n", 30) + "last"
-	p.Categories[1].Tasks[2].Description = body
+	p.Categories()[1].Tasks[2].Description = body
 	m := newTestModel(t, p)
 	m.ui.Screen.Height = 40
 	m.ui.Screen.ExpandDescriptions = true
@@ -383,7 +383,7 @@ func TestSubtaskDescriptionKeepsTheCapAndExpands(t *testing.T) {
 
 func TestExpandDescriptionsKeepsTheCursorOnASubtask(t *testing.T) {
 	p := nestedProject()
-	p.Categories[1].Tasks[0].Description = "why"
+	p.Categories()[1].Tasks[0].Description = "why"
 	m := newTestModel(t, p)
 	selectRow(t, m, selection.FocusTask, "sound")
 	m.toggleExpandDescriptions()
@@ -424,7 +424,7 @@ func TestGuidesJoinEachRowToItsParent(t *testing.T) {
 	})
 	t.Run("a description carries its row's guides", func(t *testing.T) {
 		m := newDeepModel(t)
-		m.project.Categories[0].Tasks[2].Description = "why"
+		m.project.Categories()[0].Tasks[2].Description = "why"
 		m.ui.Screen.ExpandDescriptions = true
 		m.rebuildPositions()
 		assert.Equal(t, "     │       │  ▎ why", strings.TrimRight(lineWith(t, screen(m), "why"), " "))

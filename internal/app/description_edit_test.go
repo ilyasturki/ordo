@@ -28,7 +28,7 @@ func descriptionMarkerRow(t *testing.T, m *model) int {
 
 func TestDescriptionEdit_CursorRowFollowsTheCursor(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "alpha\nbeta\ngamma"
+	p.Categories()[0].Tasks[0].Description = "alpha\nbeta\ngamma"
 	m := newTestModel(t, p)
 	m.ui.Screen.Width = 60
 	m.ui.Screen.Height = 24
@@ -54,7 +54,7 @@ func TestHandleMouseWheel_ScrollsDescriptionEditor(t *testing.T) {
 		}
 		fmt.Fprintf(&b, "line%02d", i)
 	}
-	p.Categories[0].Tasks[0].Description = b.String()
+	p.Categories()[0].Tasks[0].Description = b.String()
 	m := newTestModel(t, p)
 	m.ui.Screen.Width = 60
 	m.ui.Screen.Height = 24
@@ -110,7 +110,7 @@ func TestWheelTick_AccumulatesAndReversesDirection(t *testing.T) {
 
 func TestStartDescriptionInlineEdit_EntersModeAndPrefillsTextarea(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "Hello\nworld"
+	p.Categories()[0].Tasks[0].Description = "Hello\nworld"
 	m := newTestModel(t, p)
 
 	_ = m.startDescriptionInlineEdit(0, 0)
@@ -137,32 +137,32 @@ func TestFinishDescriptionEdit_SavesAndLeavesMode(t *testing.T) {
 	m.finishDescriptionEdit()
 
 	assert.True(t, m.ui.Modes.IsNormal())
-	assert.Equal(t, "New body line 1\nline 2", m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "New body line 1\nline 2", m.project.Categories()[0].Tasks[0].Description)
 	assert.Equal(t, "Description added", m.ui.Screen.StatusMsg)
 }
 
 func TestFinishDescriptionEdit_EmptyValueClearsDescription(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "to be removed"
+	p.Categories()[0].Tasks[0].Description = "to be removed"
 	m := newTestModel(t, p)
 	_ = m.startDescriptionInlineEdit(0, 0)
 	m.ui.DescriptionEdit.textarea.SetValue("   ") // whitespace only
 	m.finishDescriptionEdit()
 
-	assert.Equal(t, "", m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "", m.project.Categories()[0].Tasks[0].Description)
 	assert.Equal(t, "Description cleared", m.ui.Screen.StatusMsg)
 }
 
 func TestCancelDescriptionEdit_DiscardsChanges(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "original"
+	p.Categories()[0].Tasks[0].Description = "original"
 	m := newTestModel(t, p)
 	_ = m.startDescriptionInlineEdit(0, 0)
 	m.ui.DescriptionEdit.textarea.SetValue("would-be-new")
 	m.cancelDescriptionEdit()
 
 	assert.True(t, m.ui.Modes.IsNormal())
-	assert.Equal(t, "original", m.project.Categories[0].Tasks[0].Description,
+	assert.Equal(t, "original", m.project.Categories()[0].Tasks[0].Description,
 		"cancel must not persist the typed value")
 }
 
@@ -174,13 +174,13 @@ func TestHandleDescriptionEditKey_EscSaves(t *testing.T) {
 	_, _ = m.handleDescriptionEditKey(tea.KeyPressMsg{Code: tea.KeyEscape})
 
 	assert.True(t, m.ui.Modes.IsNormal())
-	assert.Equal(t, "ten minutes of typing", m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "ten minutes of typing", m.project.Categories()[0].Tasks[0].Description)
 	assert.Equal(t, "Description added", m.ui.Screen.StatusMsg)
 }
 
 func TestDescriptionEsc_UndoTakesItBack(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "before"
+	p.Categories()[0].Tasks[0].Description = "before"
 	m := newTestModel(t, p)
 	selectFirstTask(m)
 	_ = m.startDescriptionInlineEdit(0, 0)
@@ -188,19 +188,19 @@ func TestDescriptionEsc_UndoTakesItBack(t *testing.T) {
 
 	m = pressAll(m, "esc", "u")
 
-	assert.Equal(t, "before", m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "before", m.project.Categories()[0].Tasks[0].Description)
 }
 
 func TestHandleDescriptionEditKey_EnterSaves(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "existing body"
+	p.Categories()[0].Tasks[0].Description = "existing body"
 	m := newTestModel(t, p)
 	_ = m.startDescriptionInlineEdit(0, 0)
 
 	_, _ = m.handleDescriptionEditKey(tea.KeyPressMsg{Code: tea.KeyEnter})
 
 	assert.True(t, m.ui.Modes.IsNormal(), "plain enter saves and leaves edit mode")
-	assert.Equal(t, "existing body", m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "existing body", m.project.Categories()[0].Tasks[0].Description)
 }
 
 func TestHandleDescriptionEditKey_ShiftEnterInsertsNewline(t *testing.T) {
@@ -212,7 +212,7 @@ func TestHandleDescriptionEditKey_ShiftEnterInsertsNewline(t *testing.T) {
 		{Code: tea.KeyEnter, Mod: tea.ModAlt},
 	} {
 		p := sampleProject()
-		p.Categories[0].Tasks[0].Description = "abc" // cursor starts at end
+		p.Categories()[0].Tasks[0].Description = "abc" // cursor starts at end
 		m := newTestModel(t, p)
 		_ = m.startDescriptionInlineEdit(0, 0)
 
@@ -232,7 +232,7 @@ func TestHandleDescriptionEditKey_CtrlSSaves(t *testing.T) {
 	_, _ = m.handleDescriptionEditKey(tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl})
 
 	assert.True(t, m.ui.Modes.IsNormal())
-	assert.Equal(t, "saved via ctrl+s", m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "saved via ctrl+s", m.project.Categories()[0].Tasks[0].Description)
 }
 
 func TestForwardToInput_DescriptionEdit_InsertsBracketedPaste(t *testing.T) {
@@ -285,7 +285,7 @@ func TestStartExternalEdit_FromDescriptionRow_EditsWholeTask(t *testing.T) {
 	// `e` on a description row should open the external editor with the full
 	// title + description body, not just the description.
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "Body text"
+	p.Categories()[0].Tasks[0].Description = "Body text"
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
@@ -330,7 +330,7 @@ func TestDescriptionEdit_ShowsTheTaskTitleInTheTopBorder(t *testing.T) {
 
 func TestDescriptionEdit_CutsALongTitleIntoTheTopBorder(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Title = strings.Repeat("渡し船の時刻表 ", 20) + "END"
+	p.Categories()[0].Tasks[0].Title = strings.Repeat("渡し船の時刻表 ", 20) + "END"
 	m := newTestModel(t, p)
 	m.ui.Screen.Width = 50
 	_ = m.startDescriptionInlineEdit(0, 0)
@@ -347,8 +347,8 @@ func TestDescriptionEdit_CutsALongTitleIntoTheTopBorder(t *testing.T) {
 
 func TestDescriptionEdit_KeepsItsHeightWhateverTheText(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "short"
-	p.Categories[0].Tasks[1].Description = numberedLines(100)
+	p.Categories()[0].Tasks[0].Description = "short"
+	p.Categories()[0].Tasks[1].Description = numberedLines(100)
 	m := newTestModel(t, p)
 
 	_ = m.startDescriptionInlineEdit(0, 0)
@@ -382,7 +382,7 @@ func TestDescriptionEdit_DoesNotGrowAsLinesAreTyped(t *testing.T) {
 
 func TestDescriptionEdit_FollowsATerminalResize(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = numberedLines(100)
+	p.Categories()[0].Tasks[0].Description = numberedLines(100)
 	m := newTestModel(t, p)
 	_ = m.startDescriptionInlineEdit(0, 0)
 
@@ -400,19 +400,19 @@ func TestDescriptionEdit_FollowsATerminalResize(t *testing.T) {
 func TestDescriptionEdit_KeepsALongDescriptionWhole(t *testing.T) {
 	p := sampleProject()
 	long := numberedLines(200)
-	p.Categories[0].Tasks[0].Description = long
+	p.Categories()[0].Tasks[0].Description = long
 	m := newTestModel(t, p)
 	_ = m.startDescriptionInlineEdit(0, 0)
 
 	assert.Equal(t, long, m.ui.DescriptionEdit.textarea.Value())
 	_, _ = m.handleDescriptionEditKey(keyPress("esc"))
-	assert.Equal(t, long, m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, long, m.project.Categories()[0].Tasks[0].Description)
 	assert.Empty(t, m.ui.History.undo, "an untouched description records no undo step")
 }
 
 func TestDescriptionEdit_TakesANewlinePastTwoHundredLines(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = numberedLines(200)
+	p.Categories()[0].Tasks[0].Description = numberedLines(200)
 	m := newTestModel(t, p)
 	_ = m.startDescriptionInlineEdit(0, 0)
 
@@ -420,5 +420,5 @@ func TestDescriptionEdit_TakesANewlinePastTwoHundredLines(t *testing.T) {
 	_, _ = m.handleDescriptionEditKey(tea.KeyPressMsg{Code: 'z', Text: "z"})
 	_, _ = m.handleDescriptionEditKey(keyPress("enter"))
 
-	assert.Equal(t, numberedLines(200)+"\nz", m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, numberedLines(200)+"\nz", m.project.Categories()[0].Tasks[0].Description)
 }

@@ -18,7 +18,7 @@ func shapeOf(cat domain.Category) []string {
 	out := make([]string, len(cat.Tasks))
 	for i, t := range cat.Tasks {
 		out[i] = t.ID
-		if t.ParentID != "" {
+		if t.ParentID != "" && t.ParentID != cat.ID {
 			out[i] += "<" + t.ParentID
 		}
 	}
@@ -26,8 +26,8 @@ func shapeOf(cat domain.Category) []string {
 }
 
 func categoryOrder(p domain.Project) []string {
-	out := make([]string, len(p.Categories))
-	for i, c := range p.Categories {
+	out := make([]string, len(p.Categories()))
+	for i, c := range p.Categories() {
 		out[i] = c.ID
 	}
 	return out
@@ -37,7 +37,7 @@ func catByID(t *testing.T, m *model, id string) domain.Category {
 	t.Helper()
 	i, err := m.project.FindCategoryByID(id)
 	require.NoError(t, err)
-	return m.project.Categories[i]
+	return m.project.Categories()[i]
 }
 
 func typeTitle(m *model, title string) {
@@ -63,7 +63,7 @@ func TestAddAtTheCursorsDepth(t *testing.T) {
 		typeTitle(m, "Next")
 		ui := catByID(t, m, "ui")
 		assert.Equal(t, "Next", ui.Tasks[3].Title)
-		assert.Empty(t, ui.Tasks[3].ParentID)
+		assert.Equal(t, ui.ID, ui.Tasks[3].ParentID)
 	})
 	t.Run("- below a subtask lands after the parent's block", func(t *testing.T) {
 		m := newNestedModel(t)
@@ -71,7 +71,7 @@ func TestAddAtTheCursorsDepth(t *testing.T) {
 		m.startAddingSeparator()
 		ui := catByID(t, m, "ui")
 		assert.True(t, ui.Tasks[3].IsSeparator())
-		assert.Empty(t, ui.Tasks[3].ParentID)
+		assert.Equal(t, ui.ID, ui.Tasks[3].ParentID)
 		assert.Equal(t, "sets", ui.Tasks[4].ID)
 	})
 	t.Run("a on a deep row adds a sibling at its depth", func(t *testing.T) {
@@ -79,7 +79,7 @@ func TestAddAtTheCursorsDepth(t *testing.T) {
 		selectRow(t, m, selection.FocusTask, "leaf")
 		m.startAddingTask()
 		typeTitle(m, "Bud")
-		cat := m.project.Categories[0]
+		cat := m.project.Categories()[0]
 		assert.Equal(t, "Bud", cat.Tasks[4].Title)
 		assert.Equal(t, "story", cat.Tasks[4].ParentID)
 		assert.Equal(t, 3, domain.Depth(cat.Tasks, 4))
@@ -90,7 +90,7 @@ func TestAddAtTheCursorsDepth(t *testing.T) {
 		selectRow(t, m, selection.FocusTask, "epic")
 		m.startAddingTask()
 		typeTitle(m, "Next")
-		cat := m.project.Categories[0]
+		cat := m.project.Categories()[0]
 		assert.Equal(t, "Next", cat.Tasks[5].Title)
 		assert.Equal(t, "area", cat.Tasks[5].ParentID)
 		assertNestingValid(t, m.project)
@@ -99,9 +99,9 @@ func TestAddAtTheCursorsDepth(t *testing.T) {
 		m := newDeepModel(t)
 		selectRow(t, m, selection.FocusTask, "leaf")
 		m.startAddingSeparator()
-		cat := m.project.Categories[0]
+		cat := m.project.Categories()[0]
 		assert.True(t, cat.Tasks[7].IsSeparator())
-		assert.Empty(t, cat.Tasks[7].ParentID)
+		assert.Equal(t, cat.ID, cat.Tasks[7].ParentID)
 		assert.Equal(t, "solo", cat.Tasks[8].ID)
 		assertNestingValid(t, m.project)
 	})
@@ -157,33 +157,33 @@ func TestNestKeys(t *testing.T) {
 		selectRow(t, m, selection.FocusTask, "story")
 		m.nestSelected(false)
 		assert.Equal(t, []string{"area", "epic<area", "story<area", "leaf<story", "twig<story", "memo<area", "chore<area", "solo"},
-			shapeOf(m.project.Categories[0]))
+			shapeOf(m.project.Categories()[0]))
 	})
 	t.Run("> puts a task under the note above", func(t *testing.T) {
 		m := newDeepModel(t)
 		selectRow(t, m, selection.FocusTask, "chore")
 		m.nestSelected(true)
-		assert.Equal(t, "memo", m.project.Categories[0].Tasks[6].ParentID)
-		assert.Equal(t, rowLead+2*levelWidth("icons"), taskIndent(m.project.Categories[0], 6, "icons"))
+		assert.Equal(t, "memo", m.project.Categories()[0].Tasks[6].ParentID)
+		assert.Equal(t, rowLead+2*levelWidth("icons"), taskIndent(m.project.Categories()[0], 6, "icons"))
 	})
 	t.Run("> and < move a note like a task", func(t *testing.T) {
 		m := newDeepModel(t)
 		selectRow(t, m, selection.FocusSeparator, "memo")
 		m.nestSelected(true)
 		assert.Equal(t, []string{"area", "epic<area", "story<epic", "leaf<story", "twig<story", "memo<epic", "chore<area", "solo"},
-			shapeOf(m.project.Categories[0]))
+			shapeOf(m.project.Categories()[0]))
 		assert.Equal(t, "separator:memo", cursorItem(t, m))
 
 		m.nestSelected(false)
-		assert.Equal(t, "area", m.project.Categories[0].Tasks[5].ParentID)
+		assert.Equal(t, "area", m.project.Categories()[0].Tasks[5].ParentID)
 	})
 	t.Run("a separator still doesn't nest", func(t *testing.T) {
 		m := newTestModel(t, separatorProject())
 		require.True(t, m.selectSeparator(0, 1))
-		before := shapeOf(m.project.Categories[0])
+		before := shapeOf(m.project.Categories()[0])
 		m.nestSelected(true)
 		assert.Equal(t, "A separator doesn't nest", m.ui.Screen.StatusMsg)
-		assert.Equal(t, before, shapeOf(m.project.Categories[0]))
+		assert.Equal(t, before, shapeOf(m.project.Categories()[0]))
 		assert.Equal(t, 0, m.ui.History.UndoDepth())
 	})
 	t.Run("refusals say why", func(t *testing.T) {
@@ -226,9 +226,9 @@ func TestNestKeys(t *testing.T) {
 		m.enterVisualMode()
 		m.visualMoveCursor(1)
 		m.visualNest(true)
-		assert.Equal(t, []string{"t1", "t2<t1", "t3<t1"}, shapeOf(m.project.Categories[0]))
+		assert.Equal(t, []string{"t1", "t2<t1", "t3<t1"}, shapeOf(m.project.Categories()[0]))
 		m.visualNest(false)
-		assert.Equal(t, []string{"t1", "t2", "t3"}, shapeOf(m.project.Categories[0]))
+		assert.Equal(t, []string{"t1", "t2", "t3"}, shapeOf(m.project.Categories()[0]))
 	})
 }
 
@@ -267,7 +267,7 @@ func TestBlockMoves(t *testing.T) {
 		selectRow(t, m, selection.FocusTask, "epic")
 		m.moveSelectedRow(1)
 		assert.Equal(t, []string{"area", "memo<area", "epic<area", "story<epic", "leaf<story", "twig<story", "chore<area", "solo"},
-			shapeOf(m.project.Categories[0]))
+			shapeOf(m.project.Categories()[0]))
 
 		selectRow(t, m, selection.FocusTask, "twig")
 		m.moveSelectedRow(1)
@@ -320,10 +320,10 @@ func TestDeleteHandlesChildren(t *testing.T) {
 		m.deleteSelected()
 		assert.Contains(t, m.confirmDeleteView(), `Delete task "Epic" and the 3 rows under it?`)
 		m = press(m, "y")
-		assert.Equal(t, []string{"area", "memo<area", "chore<area", "solo"}, shapeOf(m.project.Categories[0]))
+		assert.Equal(t, []string{"area", "memo<area", "chore<area", "solo"}, shapeOf(m.project.Categories()[0]))
 		assert.Len(t, m.ui.Clipboard.Tasks, 4)
 		m.undo()
-		assert.Equal(t, shapeOf(deepProject().Categories[0]), shapeOf(m.project.Categories[0]))
+		assert.Equal(t, shapeOf(deepProject().Categories()[0]), shapeOf(m.project.Categories()[0]))
 	})
 	t.Run("s hands a deep parent's rows to its own parent", func(t *testing.T) {
 		m := newDeepModel(t)
@@ -331,7 +331,7 @@ func TestDeleteHandlesChildren(t *testing.T) {
 		m.deleteSelected()
 		m = press(m, "s")
 		assert.Equal(t, []string{"area", "story<area", "leaf<story", "twig<story", "memo<area", "chore<area", "solo"},
-			shapeOf(m.project.Categories[0]))
+			shapeOf(m.project.Categories()[0]))
 		assertNestingValid(t, m.project)
 	})
 	t.Run("a note that holds rows asks too", func(t *testing.T) {
@@ -342,14 +342,14 @@ func TestDeleteHandlesChildren(t *testing.T) {
 		assert.Contains(t, m.confirmDeleteView(), `Delete note "Area" and the 6 rows under it?`)
 		m = press(m, "s")
 		assert.Equal(t, []string{"epic", "story<epic", "leaf<story", "twig<story", "memo", "chore", "solo"},
-			shapeOf(m.project.Categories[0]))
+			shapeOf(m.project.Categories()[0]))
 	})
 	t.Run("an empty note still goes at once", func(t *testing.T) {
 		m := newDeepModel(t)
 		selectRow(t, m, selection.FocusSeparator, "memo")
 		m.deleteSelected()
 		assert.False(t, m.ui.Modes.IsConfirmDelete())
-		assert.NotContains(t, shapeOf(m.project.Categories[0]), "memo<area")
+		assert.NotContains(t, shapeOf(m.project.Categories()[0]), "memo<area")
 	})
 	t.Run("a category offers no keep choice", func(t *testing.T) {
 		m := newNestedModel(t)
@@ -438,7 +438,7 @@ func TestAddedRowTwoLevelsDownTurnedSeparatorReachesTheTopLevel(t *testing.T) {
 	ui := catByID(t, m, "ui")
 	assert.Equal(t, []string{"timer", "pick<timer", "sound<pick"}, shapeOf(ui)[:3])
 	assert.True(t, ui.Tasks[3].IsSeparator())
-	assert.Empty(t, ui.Tasks[3].ParentID)
+	assert.Equal(t, ui.ID, ui.Tasks[3].ParentID)
 	assert.Equal(t, "a", ui.Tasks[4].Title)
 	assertNestingValid(t, m.project)
 }
@@ -470,39 +470,39 @@ func TestEditorPasteShowsSubtasksOfAFoldedParent(t *testing.T) {
 func TestNestRefusesARowTheFilterHides(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	withStubStateManager(m)
-	require.NoError(t, m.project.Categories[0].Tasks[2].SetStatus(domain.StatusTodo))
+	require.NoError(t, m.project.Categories()[0].Tasks[2].SetStatus(domain.StatusTodo))
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.rebuildPositions()
 	selectRow(t, m, selection.FocusTask, "t3")
 	m.nestSelected(true)
 	assert.Equal(t, "Can't nest: the filter hides the row above", m.ui.Screen.StatusMsg)
-	assert.Equal(t, []string{"t1", "t2", "t3"}, shapeOf(m.project.Categories[0]))
+	assert.Equal(t, []string{"t1", "t2", "t3"}, shapeOf(m.project.Categories()[0]))
 	assert.Equal(t, 0, m.ui.History.UndoDepth())
 }
 
 func TestReverseOfOneCategoryIsANoop(t *testing.T) {
 	p := nestedProject()
-	p.Categories = p.Categories[1:2]
+	p.Tasks = domain.Rows(p.Categories()[1:2])
 	m := newTestModel(t, p)
 	withStubStateManager(m)
 	m.reverseCategories()
 	assert.Equal(t, 0, m.ui.History.UndoDepth())
-	assert.Equal(t, []string{"timer", "pick<timer", "sound<timer", "sets"}, shapeOf(m.project.Categories[0]))
+	assert.Equal(t, []string{"timer", "pick<timer", "sound<timer", "sets"}, shapeOf(m.project.Categories()[0]))
 }
 
 func TestAOnAVersionAddsAnEmptyCategoryAfterIt(t *testing.T) {
-	oldestFirst := domain.Project{ID: "p1", Categories: []domain.Category{
+	oldestFirst := domain.Project{ID: "p1", Tasks: domain.Rows([]domain.Category{
 		{ID: "v1", Name: "v0.0.1", Tasks: []domain.Task{{ID: "t1", Title: "Old", Status: domain.StatusTodo}}},
 		{ID: "v2", Name: "v0.1.0 - app polish", Tasks: []domain.Task{{ID: "t2", Title: "Polish", Status: domain.StatusTodo}}},
 		{ID: "mk", Name: "MARKETING"},
 		{ID: "v3", Name: "v1.0.0"},
-	}}
-	newestFirst := domain.Project{ID: "p1", Categories: []domain.Category{
+	})}
+	newestFirst := domain.Project{ID: "p1", Tasks: domain.Rows([]domain.Category{
 		{ID: "nx", Name: "next"},
 		{ID: "v3", Name: "v0.10.0"},
 		{ID: "v2", Name: "v0.9.1", Tasks: []domain.Task{{ID: "t2", Title: "Menu", Status: domain.StatusTodo}}},
 		{ID: "v1", Name: "v0.9.0", Tasks: []domain.Task{{ID: "t1", Title: "Old", Status: domain.StatusTodo}}},
-	}}
+	})}
 	for _, tc := range []struct {
 		name    string
 		project domain.Project

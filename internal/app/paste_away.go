@@ -105,7 +105,7 @@ func (m *model) pasteTasksAway(catIndex, index int, parentID string) {
 	away, ok := m.takeAway(func(p *domain.Project) ([]operations.Op, error) {
 		picked := idSet(clip.TaskIDs)
 		var now []domain.Task
-		for _, c := range p.Categories {
+		for _, c := range p.Categories() {
 			now = append(now, domain.PickBlocks(c.Tasks, picked)...)
 		}
 		if len(now) == 0 {
@@ -125,10 +125,10 @@ func (m *model) pasteTasksAway(catIndex, index int, parentID string) {
 	}
 	m.recordHistory()
 	m.ui.History.markAway(away)
-	cat := &m.project.Categories[catIndex]
-	index = operations.SettleTasks(cat.Tasks, rows, index, parentID)
-	cat.Tasks = slices.Insert(cat.Tasks, index, rows...)
-	cat.UpdatedAt = domain.NowTimestamp()
+	cat := m.project.Categories()[catIndex]
+	index = operations.SettleTasks(cat.ID, cat.Tasks, rows, index, parentID)
+	m.project.InsertTasks(catIndex, index, rows)
+	m.project.Tasks[cat.Index].UpdatedAt = domain.NowTimestamp()
 
 	m.ui.Clipboard = ClipboardState{Tasks: rows, TaskIDs: rowIDsOf(rows), Text: clip.Text, Written: clip.Written, Moved: true}
 	m.rebuildPositions()
@@ -144,9 +144,9 @@ func (m *model) pasteCategoriesAway(index int) {
 	away, ok := m.takeAway(func(p *domain.Project) ([]operations.Op, error) {
 		picked := idSet(clip.CategoryIDs)
 		var now []domain.Category
-		for _, c := range p.Categories {
+		for _, c := range p.Categories() {
 			if picked[c.ID] {
-				now = append(now, c)
+				now = append(now, domain.CategoryCopy(c))
 			}
 		}
 		if len(now) == 0 {
@@ -170,9 +170,11 @@ func (m *model) pasteCategoriesAway(index int) {
 	}
 	m.recordHistory()
 	m.ui.History.markAway(away)
-	uniqueCategoryNames(m.project.Categories, cats)
-	m.project.Categories = slices.Insert(m.project.Categories, index, cats...)
-	domain.SettlePinned(m.project.Categories)
+	uniqueCategoryNames(m.project.Categories(), cats)
+	for i, c := range cats {
+		m.project.InsertCategory(index+i, c)
+	}
+	m.project.SettlePinned()
 	m.project.UpdatedAt = domain.NowTimestamp()
 
 	ids := make([]string, len(cats))

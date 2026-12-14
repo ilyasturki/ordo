@@ -56,7 +56,7 @@ func TestPaste_BinaryBytesAreNotText(t *testing.T) {
 
 	runAll(t, m, m.paste())
 
-	assert.Len(t, m.project.Categories[0].Tasks, 3)
+	assert.Len(t, m.project.Categories()[0].Tasks, 3)
 	assert.Equal(t, "The clipboard holds no text", m.ui.Screen.StatusMsg)
 }
 

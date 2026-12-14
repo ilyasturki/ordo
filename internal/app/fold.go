@@ -17,7 +17,7 @@ func (m *model) toggleFold() {
 	case selection.FocusCategory, selection.FocusHidden:
 		id = pos.ID
 	case selection.FocusTask, selection.FocusDescription, selection.FocusSeparator:
-		cat := m.project.Categories[pos.CategoryIndex]
+		cat := m.project.Categories()[pos.CategoryIndex]
 		if cat.Tasks[pos.TaskIndex].IsSeparator() {
 			return
 		}
@@ -39,8 +39,8 @@ func (m *model) toggleFold() {
 }
 
 func (m *model) foldAll() {
-	categoryIDs := make([]string, len(m.project.Categories))
-	for i, cat := range m.project.Categories {
+	categoryIDs := make([]string, len(m.project.Categories()))
+	for i, cat := range m.project.Categories() {
 		categoryIDs[i] = cat.ID
 	}
 	m.ui.Fold.FoldAll(categoryIDs)

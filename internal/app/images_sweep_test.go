@@ -19,9 +19,9 @@ func imagesSweepProject() domain.Project {
 	}
 	long := strings.Repeat("a very long screenshot name ", 4)
 	n := 0
-	for c := range p.Categories {
-		for i := range p.Categories[c].Tasks {
-			t := &p.Categories[c].Tasks[i]
+	for c := range p.Categories() {
+		for i := range p.Categories()[c].Tasks {
+			t := &p.Categories()[c].Tasks[i]
 			n++
 			switch n % 4 {
 			case 0:

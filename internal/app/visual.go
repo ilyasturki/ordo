@@ -82,7 +82,7 @@ func (m model) inVisualDomain(p selection.Position) bool {
 
 // foldedCategoryRows lists the rows of the category at i, as the filter shows them.
 func (m model) foldedCategoryRows(i int) []domain.Task {
-	c := m.project.Categories[i]
+	c := m.project.Categories()[i]
 	shown := shownRows(c, &m.ui.Filter, nil)
 	var rows []domain.Task
 	for j, t := range c.Tasks {
@@ -109,7 +109,7 @@ func (m *model) enterVisualMode() {
 	if !m.ui.Modes.ToVisual() {
 		return
 	}
-	cat := m.project.Categories[pos.CategoryIndex]
+	cat := m.project.Categories()[pos.CategoryIndex]
 	// Normalize a separator anchor to the task-level kind so the whole selection
 	// (tasks and separators alike) shares one navigable domain.
 	kind := selection.FocusCategory
@@ -163,10 +163,10 @@ func (m *model) visualSwap() {
 		return
 	}
 	curPos := positions[cursorIdx]
-	if curPos.CategoryIndex < 0 || curPos.CategoryIndex >= len(m.project.Categories) {
+	if curPos.CategoryIndex < 0 || curPos.CategoryIndex >= len(m.project.Categories()) {
 		return
 	}
-	cat := m.project.Categories[curPos.CategoryIndex]
+	cat := m.project.Categories()[curPos.CategoryIndex]
 	m.ui.Visual.AnchorCategoryID = cat.ID
 	m.ui.Visual.AnchorTaskID = ""
 	m.ui.Visual.AnchorOnDescription = false
@@ -255,10 +255,10 @@ func (m model) resolveVisualAnchor() int {
 		if !m.inVisualDomain(p) {
 			continue
 		}
-		if p.CategoryIndex < 0 || p.CategoryIndex >= len(m.project.Categories) {
+		if p.CategoryIndex < 0 || p.CategoryIndex >= len(m.project.Categories()) {
 			continue
 		}
-		cat := m.project.Categories[p.CategoryIndex]
+		cat := m.project.Categories()[p.CategoryIndex]
 		if p.Kind == selection.FocusCategory {
 			// A task-level anchor swapped onto a folded header carries no task, as a category-level one.
 			if m.ui.Visual.AnchorTaskID == "" && cat.ID == m.ui.Visual.AnchorCategoryID {
@@ -352,7 +352,7 @@ func (m model) visualMarkdownText(selPositions []selection.Position, checkboxes 
 			}
 			continue
 		}
-		id := m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].ID
+		id := m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID
 		switch pos.Kind {
 		case selection.FocusTask:
 			picked[id] = true
@@ -435,12 +435,12 @@ func (m model) visualCategoryText(selPositions []selection.Position, checkboxes 
 func (m model) visualTaskRows(selPositions []selection.Position) []domain.Task {
 	seen := make(map[string]bool)
 	var rows []domain.Task
-	for _, pos := range visualRoundUpPositions(m.project.Categories, selPositions) {
+	for _, pos := range visualRoundUpPositions(m.project.Categories(), selPositions) {
 		var block []domain.Task
 		if pos.Kind == selection.FocusCategory {
 			block = m.foldedCategoryRows(pos.CategoryIndex)
 		} else {
-			tasks := m.project.Categories[pos.CategoryIndex].Tasks
+			tasks := m.project.Categories()[pos.CategoryIndex].Tasks
 			block = tasks[pos.TaskIndex:domain.BlockEnd(tasks, pos.TaskIndex)]
 		}
 		for _, t := range block {
@@ -454,13 +454,13 @@ func (m model) visualTaskRows(selPositions []selection.Position) []domain.Task {
 }
 
 func (m model) visualCategoryRows(selPositions []selection.Position) []domain.Category {
-	cats := m.project.Categories
+	cats := m.project.Categories()
 	seen := make(map[string]bool)
 	var rows []domain.Category
 	for _, pos := range selPositions {
 		if c := cats[pos.CategoryIndex]; !seen[c.ID] {
 			seen[c.ID] = true
-			rows = append(rows, c)
+			rows = append(rows, domain.CategoryCopy(c))
 		}
 	}
 	return rows
@@ -510,7 +510,7 @@ func (m *model) visualCycleStatus(reverse bool) {
 	if m.ui.Visual.Kind != selection.FocusTask {
 		return
 	}
-	selPositions := visualTaskPositions(m.project.Categories, m.visualSelectedPositions())
+	selPositions := visualTaskPositions(m.project.Categories(), m.visualSelectedPositions())
 	if len(selPositions) == 0 {
 		return
 	}
@@ -530,7 +530,7 @@ func (m *model) visualPriority(up bool) {
 		m.ui.Screen.StatusMsg = "Select tasks to change their priority"
 		return
 	}
-	selPositions := visualTaskPositions(m.project.Categories, m.visualSelectedPositions())
+	selPositions := visualTaskPositions(m.project.Categories(), m.visualSelectedPositions())
 	if len(selPositions) == 0 {
 		return
 	}
@@ -600,16 +600,16 @@ func (m *model) confirmDeleteVisualRange() {
 		for _, id := range catIDs {
 			idSet[id] = struct{}{}
 		}
-		kept := m.project.Categories[:0]
-		for _, c := range m.project.Categories {
+		kept := make([]domain.Task, 0, len(m.project.Tasks))
+		for _, c := range m.project.Categories() {
 			if _, drop := idSet[c.ID]; drop {
 				deletedCats++
 				removed++
 				continue
 			}
-			kept = append(kept, c)
+			kept = append(kept, m.project.Tasks[c.Index:c.Index+1+len(c.Tasks)]...)
 		}
-		m.project.Categories = kept
+		m.project.Tasks = kept
 		m.project.UpdatedAt = domain.NowTimestamp()
 	}
 
@@ -658,12 +658,12 @@ func (m *model) visualShift(dir int) {
 // for its task, for J/K and >/<; a folded category in range refuses on the status line.
 func (m *model) visualTaskIDs() []string {
 	var ids []string
-	for _, p := range visualRoundUpPositions(m.project.Categories, m.visualSelectedPositions()) {
+	for _, p := range visualRoundUpPositions(m.project.Categories(), m.visualSelectedPositions()) {
 		if p.Kind == selection.FocusCategory {
 			m.ui.Screen.StatusMsg = "Can't: the selection holds a folded category"
 			return nil
 		}
-		ids = append(ids, m.project.Categories[p.CategoryIndex].Tasks[p.TaskIndex].ID)
+		ids = append(ids, m.project.Categories()[p.CategoryIndex].Tasks[p.TaskIndex].ID)
 	}
 	return ids
 }
@@ -694,13 +694,13 @@ func (m *model) selectTaskLevelRow(id string) {
 		if !visualTaskLevel(p.Kind) || p.Kind == selection.FocusDescription {
 			return false
 		}
-		return m.project.Categories[p.CategoryIndex].Tasks[p.TaskIndex].ID == id
+		return m.project.Categories()[p.CategoryIndex].Tasks[p.TaskIndex].ID == id
 	})
 }
 
 func (m *model) visualCut() tea.Cmd {
 	raw := m.visualSelectedPositions()
-	selPositions := visualRoundUpPositions(m.project.Categories, raw)
+	selPositions := visualRoundUpPositions(m.project.Categories(), raw)
 	if len(selPositions) == 0 {
 		m.exitVisualMode()
 		return nil

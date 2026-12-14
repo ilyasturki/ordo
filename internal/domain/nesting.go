@@ -33,9 +33,22 @@ func BlockEnd(tasks []Task, i int) int {
 	if id == "" || end >= len(tasks) || tasks[end].ParentID != id {
 		return end
 	}
-	in := map[string]bool{id: true}
-	for end < len(tasks) && tasks[end].ParentID != "" && in[tasks[end].ParentID] {
-		in[tasks[end].ID] = true
+	// Tree order: a row's parent is on the path of ancestors of the row before it.
+	var buf [16]string
+	path := append(buf[:0], id)
+	for end < len(tasks) {
+		parent := tasks[end].ParentID
+		if parent == "" {
+			break
+		}
+		k := len(path) - 1
+		for k >= 0 && path[k] != parent {
+			k--
+		}
+		if k < 0 {
+			break
+		}
+		path = append(path[:k+1], tasks[end].ID)
 		end++
 	}
 	return end

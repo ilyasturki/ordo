@@ -18,10 +18,10 @@ import (
 func selectTask(t *testing.T, m *model, taskID string) {
 	t.Helper()
 	ok := m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		if p.Kind != selection.FocusTask || p.CategoryIndex >= len(m.project.Categories) {
+		if p.Kind != selection.FocusTask || p.CategoryIndex >= len(m.project.Categories()) {
 			return false
 		}
-		cat := m.project.Categories[p.CategoryIndex]
+		cat := m.project.Categories()[p.CategoryIndex]
 		return p.TaskIndex < len(cat.Tasks) && cat.Tasks[p.TaskIndex].ID == taskID
 	})
 	require.True(t, ok, "task %s has no row", taskID)
@@ -36,7 +36,7 @@ func selectedTaskID(t *testing.T, m *model) string {
 	if pos.Kind != selection.FocusTask {
 		return ""
 	}
-	return m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].ID
+	return m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID
 }
 
 func TestSaveCursorState_StoresStableIDs(t *testing.T) {
@@ -70,10 +70,10 @@ func TestApplyStoredCursor_SurvivesRowsInsertedAbove(t *testing.T) {
 	m.saveCursorState()
 
 	// Another process prepends two tasks to the first category.
-	project.Categories[0].Tasks = append([]domain.Task{
+	project.InsertTasks(0, 0, []domain.Task{
 		{ID: "new1", Title: "New one", Status: domain.StatusTodo},
 		{ID: "new2", Title: "New two", Status: domain.StatusTodo},
-	}, project.Categories[0].Tasks...)
+	})
 	m.project = project
 	m.rebuildPositions()
 
@@ -92,7 +92,7 @@ func TestApplyStoredCursor_DeletedTaskFallsBackToItsCategory(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusCategory, pos.Kind)
-	assert.Equal(t, "c2", m.project.Categories[pos.CategoryIndex].ID,
+	assert.Equal(t, "c2", m.project.Categories()[pos.CategoryIndex].ID,
 		"a deleted task should leave the cursor on its category, not at the top")
 }
 
@@ -129,13 +129,12 @@ func TestApplyStoredCursor_InsideFoldedCategoryLandsOnHeader(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusCategory, pos.Kind)
-	assert.Equal(t, "c1", m.project.Categories[pos.CategoryIndex].ID)
+	assert.Equal(t, "c1", m.project.Categories()[pos.CategoryIndex].ID)
 }
 
 func TestCursorRoundTrip_SeparatorRow(t *testing.T) {
 	project := sampleProject()
-	project.Categories[0].Tasks = append(project.Categories[0].Tasks,
-		domain.Task{ID: "sep1", Kind: domain.KindSeparator})
+	project.InsertTasks(0, -1, []domain.Task{domain.Task{ID: "sep1", Kind: domain.KindSeparator}})
 	m := newTestModel(t, project)
 	stub := withStubStateManager(m)
 	m.rebuildPositions()
@@ -152,14 +151,14 @@ func TestCursorRoundTrip_SeparatorRow(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusSeparator, pos.Kind)
-	assert.Equal(t, "sep1", m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].ID)
+	assert.Equal(t, "sep1", m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID)
 }
 
 // Descriptions are expanded per config, so a session that saved a description
 // row may reopen with descriptions collapsed and that row gone.
 func TestApplyStoredCursor_DescriptionRowCollapsedFallsBackToParentTask(t *testing.T) {
 	project := sampleProject()
-	project.Categories[0].Tasks[1].Description = "notes"
+	project.Categories()[0].Tasks[1].Description = "notes"
 	m := newTestModel(t, project)
 	stub := withStubStateManager(m)
 	stub.cursors["p1"] = data.Cursor{Kind: "description", CategoryID: "c1", TaskID: "t2"}
@@ -186,14 +185,14 @@ func TestSelectProject_RemembersCursorPerProject(t *testing.T) {
 	twoTasks := func(name, catID, t1, t2 string) domain.Project {
 		return domain.Project{
 			Name: name,
-			Categories: []domain.Category{{
+			Tasks: domain.Rows([]domain.Category{{
 				ID:   catID,
 				Name: "Cat",
 				Tasks: []domain.Task{
 					{ID: t1, Title: "First", Status: domain.StatusTodo},
 					{ID: t2, Title: "Second", Status: domain.StatusTodo},
 				},
-			}},
+			}}),
 		}
 	}
 	alpha, err := store.ImportProject(twoTasks("Alpha", "ca", "a1", "a2"))
@@ -242,9 +241,9 @@ func longProject() domain.Project {
 		}
 	}
 	return domain.Project{
-		ID:         "p1",
-		Name:       "P",
-		Categories: []domain.Category{{ID: "c1", Name: "Cat", Tasks: tasks}},
+		ID:    "p1",
+		Name:  "P",
+		Tasks: domain.Rows([]domain.Category{{ID: "c1", Name: "Cat", Tasks: tasks}}),
 	}
 }
 
@@ -325,11 +324,11 @@ func TestSelectProject_CentersRestoredCursor(t *testing.T) {
 	require.NoError(t, err)
 	other, err := store.ImportProject(domain.Project{
 		Name: "Other",
-		Categories: []domain.Category{{
+		Tasks: domain.Rows([]domain.Category{{
 			ID:    "co",
 			Name:  "Cat",
 			Tasks: []domain.Task{{ID: "o1", Title: "Only", Status: domain.StatusTodo}},
-		}},
+		}}),
 	})
 	require.NoError(t, err)
 
@@ -339,7 +338,7 @@ func TestSelectProject_CentersRestoredCursor(t *testing.T) {
 	m.ui.Screen.Height = 24
 	stub.cursors[deep.ID] = data.Cursor{
 		Kind:       "task",
-		CategoryID: deep.Categories[0].ID,
+		CategoryID: deep.Categories()[0].ID,
 		TaskID:     "t30",
 	}
 
@@ -359,7 +358,7 @@ func TestSaveCursorState_EmptyProjectClearsEntry(t *testing.T) {
 	stub := withStubStateManager(m)
 	stub.cursors["p1"] = data.Cursor{Kind: "task", CategoryID: "c1", TaskID: "t1"}
 
-	m.project.Categories = nil
+	m.project.Tasks = nil
 	m.rebuildPositions()
 	m.ui.Selection.SetPositions(nil)
 	m.saveCursorState()

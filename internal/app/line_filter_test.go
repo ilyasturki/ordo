@@ -14,7 +14,7 @@ import (
 func sectionsProject() domain.Project {
 	return domain.Project{
 		ID: "p1", Name: "P",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{ID: "c1", Name: "Cat A", Tasks: []domain.Task{
 				{ID: "t1", Title: "one", Status: domain.StatusTodo},
 				{ID: "s1", Kind: domain.KindSeparator, Title: "done ones"},
@@ -29,13 +29,13 @@ func sectionsProject() domain.Project {
 				{ID: "s3", Kind: domain.KindSeparator},
 				{ID: "t4", Title: "four", Status: domain.StatusTodo},
 			}},
-		},
+		}),
 	}
 }
 
 func shownIDs(p domain.Project, f FilterState) []string {
 	var out []string
-	for _, cat := range p.Categories {
+	for _, cat := range p.Categories() {
 		for i, shown := range shownRows(cat, &f, nil) {
 			if shown {
 				out = append(out, cat.Tasks[i].ID)
@@ -61,13 +61,13 @@ func TestNotesStayAndSeparatorsAlwaysShowUnderTheFilter(t *testing.T) {
 			[]string{"s1", "t2", "s2", "s4", "s3"}},
 		{"a line's own tag", func(p *domain.Project, f *FilterState) {
 			f.tags[domain.TagGreen] = true
-			p.Categories[0].Tasks[7].TagColor = domain.TagGreen
-			p.Categories[0].Tasks[6].TagColor = domain.TagGreen
+			p.Categories()[0].Tasks[7].TagColor = domain.TagGreen
+			p.Categories()[0].Tasks[6].TagColor = domain.TagGreen
 		}, []string{"s1", "s2", "n2", "s4", "s3"}},
 		{"its own tag under a status too", func(p *domain.Project, f *FilterState) {
 			f.statuses[domain.StatusTodo] = true
 			f.tags[domain.TagGreen] = true
-			p.Categories[0].Tasks[7].TagColor = domain.TagGreen
+			p.Categories()[0].Tasks[7].TagColor = domain.TagGreen
 		}, []string{"s1", "s2", "s4", "s3"}},
 		{"untagged takes the untagged notes", func(_ *domain.Project, f *FilterState) { f.tags[""] = true },
 			[]string{"t1", "s1", "n1", "s2", "t3", "n2", "s4", "s3", "t4"}},
@@ -76,7 +76,7 @@ func TestNotesStayAndSeparatorsAlwaysShowUnderTheFilter(t *testing.T) {
 		{"a tagged line outside the kept category", func(p *domain.Project, f *FilterState) {
 			f.categories["c1"] = true
 			f.tags[domain.TagGreen] = true
-			p.Categories[1].Tasks[0].TagColor = domain.TagGreen
+			p.Categories()[1].Tasks[0].TagColor = domain.TagGreen
 		}, []string{"s1", "s2", "s4"}},
 		{"only a section", func(_ *domain.Project, f *FilterState) { f.sections["s2"] = true },
 			[]string{"s1", "s2", "t3", "n2", "s4", "s3"}},
@@ -118,7 +118,7 @@ func TestASeparatorCountsWhatItsSectionHides(t *testing.T) {
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.rebuildPositions()
 	assert.Equal(t, []string{"project:", "category:c1", "task:t1", "separator:s1", "separator:n1", "separator:s2", "task:t3", "separator:n2", "separator:s4", "hidden:c1", "category:c2", "separator:s3", "task:t4"}, rowIDs(m))
-	cat := m.project.Categories[0]
+	cat := m.project.Categories()[0]
 	assert.Equal(t, 1, sectionHidden(cat, &m.ui.Filter, 1), "the task its note stays beside")
 	assert.Equal(t, 0, sectionHidden(cat, &m.ui.Filter, 7), "an empty section")
 	assert.Equal(t, 1, hiddenByFilter(cat, &m.ui.Filter))
@@ -143,16 +143,16 @@ func TestAddLineUnderAFilter(t *testing.T) {
 	depth := m.ui.History.UndoDepth()
 	require.True(t, m.selectRow("t1"))
 	m, _ = pressKeys(m, "_")
-	require.Len(t, m.project.Categories[0].Tasks, 9, "no shown task follows it, it shows all the same")
-	assert.True(t, m.project.Categories[0].Tasks[1].IsSeparator())
+	require.Len(t, m.project.Categories()[0].Tasks, 9, "no shown task follows it, it shows all the same")
+	assert.True(t, m.project.Categories()[0].Tasks[1].IsSeparator())
 	assert.Equal(t, depth+1, m.ui.History.UndoDepth())
-	assert.Equal(t, "separator:"+m.project.Categories[0].Tasks[1].ID, cursorItem(t, m))
+	assert.Equal(t, "separator:"+m.project.Categories()[0].Tasks[1].ID, cursorItem(t, m))
 	assert.Empty(t, m.ui.Screen.StatusMsg)
 
 	require.True(t, m.selectRow("t3"))
 	m, _ = pressKeys(m, "-", "o", "k", "enter")
-	assert.Equal(t, "ok", m.project.Categories[0].Tasks[7].Title, "a note in a shown section")
-	assert.True(t, m.project.Categories[0].Tasks[7].IsNote())
+	assert.Equal(t, "ok", m.project.Categories()[0].Tasks[7].Title, "a note in a shown section")
+	assert.True(t, m.project.Categories()[0].Tasks[7].IsNote())
 
 	require.True(t, m.selectRow("t4"))
 	m, _ = pressKeys(m, "-")
@@ -161,7 +161,7 @@ func TestAddLineUnderAFilter(t *testing.T) {
 
 func TestUntaggingAMatchedLineHoldsItUntilTheCursorLeaves(t *testing.T) {
 	p := sectionsProject()
-	p.Categories[0].Tasks[6].TagColor = domain.TagGreen
+	p.Categories()[0].Tasks[6].TagColor = domain.TagGreen
 	m := newTestModel(t, p)
 	m.ui.Filter.tags[domain.TagGreen] = true
 	m.rebuildPositions()
@@ -178,7 +178,7 @@ func TestUntaggingAMatchedLineHoldsItUntilTheCursorLeaves(t *testing.T) {
 
 func TestAHeldTaskStaysWhileTheCursorIsOnItsDescription(t *testing.T) {
 	p := sectionsProject()
-	p.Categories[0].Tasks[5].Description = "details"
+	p.Categories()[0].Tasks[5].Description = "details"
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = true
 	m.ui.Filter.statuses[domain.StatusTodo] = true

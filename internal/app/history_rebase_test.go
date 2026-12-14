@@ -34,7 +34,7 @@ type reshaper struct {
 func (s *reshaper) edit(p domain.Project) domain.Project {
 	p = cloneProject(p)
 	for range 1 + s.r.IntN(3) {
-		c := &p.Categories[s.r.IntN(len(p.Categories))]
+		c := &p.Categories()[s.r.IntN(len(p.Categories()))]
 		switch op := s.r.IntN(5); {
 		case op == 0 || len(c.Tasks) == 0:
 			s.next++

@@ -56,9 +56,9 @@ func TestPaste_AttachesTheClipboardImageToTheFocusedTask(t *testing.T) {
 
 	runAll(t, m, m.paste())
 
-	beta := m.project.Categories[0].Tasks[1]
+	beta := m.project.Categories()[0].Tasks[1]
 	assert.Regexp(t, screenshotRef, beta.Description)
-	assert.Equal(t, []string{"Alpha", "Beta", "Gamma"}, taskTitles(m.project.Categories[0]), "no paste chooser for the image's bytes")
+	assert.Equal(t, []string{"Alpha", "Beta", "Gamma"}, taskTitles(m.project.Categories()[0]), "no paste chooser for the image's bytes")
 	assert.Regexp(t, `^Attached Screenshot .* to Beta$`, m.ui.Screen.StatusMsg)
 	refs := attachments.Refs(beta.Description)
 	require.Len(t, refs, 1)
@@ -68,27 +68,27 @@ func TestPaste_AttachesTheClipboardImageToTheFocusedTask(t *testing.T) {
 	assert.Equal(t, pngBytes(t, 64, 64), got)
 
 	m.undo()
-	assert.Empty(t, m.project.Categories[0].Tasks[1].Description)
+	assert.Empty(t, m.project.Categories()[0].Tasks[1].Description)
 	assert.Len(t, storedFiles(t, store), 1, "undo never deletes the file")
 }
 
 func TestPaste_AttachesTheImageToAFocusedNote(t *testing.T) {
 	m, _ := newAttachModel(t)
-	m.project.Categories[0].Tasks = append(m.project.Categories[0].Tasks, domain.Task{ID: "n1", Kind: domain.KindNote, Title: "ask Sam"})
+	m.project.InsertTasks(0, -1, []domain.Task{domain.Task{ID: "n1", Kind: domain.KindNote, Title: "ask Sam"}})
 	m.rebuildPositions()
 	selectRow(t, m, selection.FocusSeparator, "n1")
 	clipboardHolds(t, pngBytes(t, 8, 8))
 
 	runAll(t, m, m.paste())
 
-	note := m.project.Categories[0].Tasks[3]
+	note := m.project.Categories()[0].Tasks[3]
 	assert.True(t, note.IsNote())
 	assert.Regexp(t, screenshotRef, note.Description)
 }
 
 func TestPaste_AppendsTheImageBelowTheDescription(t *testing.T) {
 	m, _ := newAttachModel(t)
-	m.project.Categories[0].Tasks[0].Description = "the overflow here:\n"
+	m.project.Categories()[0].Tasks[0].Description = "the overflow here:\n"
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
 	selectRow(t, m, selection.FocusDescription, "t1")
@@ -96,7 +96,7 @@ func TestPaste_AppendsTheImageBelowTheDescription(t *testing.T) {
 
 	runAll(t, m, m.paste())
 
-	lines := strings.Split(m.project.Categories[0].Tasks[0].Description, "\n")
+	lines := strings.Split(m.project.Categories()[0].Tasks[0].Description, "\n")
 	require.Len(t, lines, 2)
 	assert.Equal(t, "the overflow here:", lines[0])
 	assert.Regexp(t, screenshotRef, lines[1])
@@ -111,7 +111,7 @@ func TestPaste_AnImageNeedsATask(t *testing.T) {
 
 	assert.Equal(t, "Focus a task or a note to attach an image", m.ui.Screen.StatusMsg)
 	assert.Empty(t, storedFiles(t, store), "nothing stored for a refused image")
-	for _, task := range m.project.Categories[0].Tasks {
+	for _, task := range m.project.Categories()[0].Tasks {
 		assert.Empty(t, task.Description)
 	}
 }
@@ -125,13 +125,13 @@ func TestPaste_AnImageCopiedAfterOursRetiresOurCopy(t *testing.T) {
 
 	runAll(t, m, m.paste())
 
-	assert.Equal(t, []string{"Delta", "Epsilon"}, taskTitles(m.project.Categories[1]), "the copied task must not be pasted")
-	assert.Regexp(t, screenshotRef, m.project.Categories[1].Tasks[0].Description)
+	assert.Equal(t, []string{"Delta", "Epsilon"}, taskTitles(m.project.Categories()[1]), "the copied task must not be pasted")
+	assert.Regexp(t, screenshotRef, m.project.Categories()[1].Tasks[0].Description)
 	assert.True(t, m.ui.Clipboard.empty())
 
 	m.undo()
 	assert.False(t, m.ui.Clipboard.empty(), "undo brings the copy back with the description")
-	assert.Empty(t, m.project.Categories[1].Tasks[0].Description)
+	assert.Empty(t, m.project.Categories()[1].Tasks[0].Description)
 }
 
 func TestDrop_AttachesEveryImageInOneUndoStep(t *testing.T) {
@@ -148,12 +148,12 @@ func TestDrop_AttachesEveryImageInOneUndoStep(t *testing.T) {
 
 	assert.Equal(t, "![Screenshot 2026-10-11 10-10-10.png](attachments/"+hashName(t, spaced)+")\n"+
 		"![it's here.png](attachments/"+hashName(t, quoted)+")\n"+
-		"![shot #3.png](attachments/"+hashName(t, uri)+")", m.project.Categories[0].Tasks[0].Description)
+		"![shot #3.png](attachments/"+hashName(t, uri)+")", m.project.Categories()[0].Tasks[0].Description)
 	assert.Equal(t, "Attached 3 images to Alpha", m.ui.Screen.StatusMsg)
 	assert.Len(t, storedFiles(t, store), 3)
 
 	m.undo()
-	assert.Empty(t, m.project.Categories[0].Tasks[0].Description, "one undo step for the whole drop")
+	assert.Empty(t, m.project.Categories()[0].Tasks[0].Description, "one undo step for the whole drop")
 }
 
 func TestDrop_AnythingButImageFilesIsPastedAsBefore(t *testing.T) {
@@ -172,8 +172,8 @@ func TestDrop_AnythingButImageFilesIsPastedAsBefore(t *testing.T) {
 
 			runAll(t, m, send(t, m, tea.PasteMsg{Content: text}))
 
-			assert.Len(t, m.project.Categories[0].Tasks, 4, "pasted as a task, as today")
-			assert.Empty(t, m.project.Categories[0].Tasks[0].Description)
+			assert.Len(t, m.project.Categories()[0].Tasks, 4, "pasted as a task, as today")
+			assert.Empty(t, m.project.Categories()[0].Tasks[0].Description)
 			assert.Empty(t, storedFiles(t, store))
 		})
 	}
@@ -187,7 +187,7 @@ func TestPaste_AnImagePathOnTheClipboardAttachesTheFile(t *testing.T) {
 
 	runAll(t, m, m.paste())
 
-	assert.Equal(t, "![clip-1.png](attachments/"+hashName(t, img)+")", m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "![clip-1.png](attachments/"+hashName(t, img)+")", m.project.Categories()[0].Tasks[0].Description)
 }
 
 func TestPaste_CopiedFilesAttachWhenAllAreImages(t *testing.T) {
@@ -196,18 +196,18 @@ func TestPaste_CopiedFilesAttachWhenAllAreImages(t *testing.T) {
 	img := imageFile(t, "My Shot.png", 4)
 
 	runAll(t, m, send(t, m, clipboardLinesMsg{text: img, paths: []string{img}}))
-	assert.Equal(t, "![My Shot.png](attachments/"+hashName(t, img)+")", m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "![My Shot.png](attachments/"+hashName(t, img)+")", m.project.Categories()[0].Tasks[0].Description)
 
 	require.True(t, m.selectTaskIdx(0, 1))
 	runAll(t, m, send(t, m, clipboardLinesMsg{text: "/nowhere/a.png", paths: []string{"/nowhere/a.png"}}))
-	assert.Empty(t, m.project.Categories[0].Tasks[1].Description)
-	assert.Len(t, m.project.Categories[0].Tasks, 4, "a missing file is pasted as text")
+	assert.Empty(t, m.project.Categories()[0].Tasks[1].Description)
+	assert.Len(t, m.project.Categories()[0].Tasks, 4, "a missing file is pasted as text")
 }
 
 func TestDescriptionEditor_InsertsTheImageAtTheCursor(t *testing.T) {
 	t.Run("ctrl+v", func(t *testing.T) {
 		m, _ := newAttachModel(t)
-		m.project.Categories[0].Tasks[0].Description = "before after"
+		m.project.Categories()[0].Tasks[0].Description = "before after"
 		m.rebuildPositions()
 		require.True(t, m.selectTaskIdx(0, 0))
 		m.startDescriptionInlineEdit(0, 0)
@@ -222,9 +222,9 @@ func TestDescriptionEditor_InsertsTheImageAtTheCursor(t *testing.T) {
 		assert.Regexp(t, `^Attached Screenshot .* to Alpha$`, m.ui.Screen.StatusMsg)
 
 		m.finishDescriptionEdit()
-		assert.Equal(t, value, m.project.Categories[0].Tasks[0].Description)
+		assert.Equal(t, value, m.project.Categories()[0].Tasks[0].Description)
 		m.undo()
-		assert.Equal(t, "before after", m.project.Categories[0].Tasks[0].Description)
+		assert.Equal(t, "before after", m.project.Categories()[0].Tasks[0].Description)
 	})
 	t.Run("a drop", func(t *testing.T) {
 		m, _ := newAttachModel(t)
@@ -235,7 +235,7 @@ func TestDescriptionEditor_InsertsTheImageAtTheCursor(t *testing.T) {
 		runAll(t, m, send(t, m, tea.PasteMsg{Content: strings.ReplaceAll(img, " ", `\ `)}))
 
 		assert.Equal(t, "![a b.png](attachments/"+hashName(t, img)+")", m.ui.DescriptionEdit.textarea.Value())
-		assert.Empty(t, m.project.Categories[0].Tasks[0].Description, "saved only when the editor is")
+		assert.Empty(t, m.project.Categories()[0].Tasks[0].Description, "saved only when the editor is")
 	})
 	t.Run("a pasted text stays text", func(t *testing.T) {
 		m, _ := newAttachModel(t)
@@ -273,7 +273,7 @@ func TestAttach_ReportsWhatItRefuses(t *testing.T) {
 	require.True(t, m.selectTaskIdx(0, 0))
 	runAll(t, m, send(t, m, tea.PasteMsg{Content: big}))
 	assert.Equal(t, "big.png is over 25 MB: not attached", m.ui.Screen.StatusMsg)
-	assert.Empty(t, m.project.Categories[0].Tasks[0].Description)
+	assert.Empty(t, m.project.Categories()[0].Tasks[0].Description)
 	assert.Empty(t, storedFiles(t, store))
 
 	runAll(t, m, send(t, m, tea.PasteMsg{Content: large}))
@@ -286,7 +286,7 @@ func TestAttach_TheTaskCanGoWhileTheImageIsStored(t *testing.T) {
 	img := imageFile(t, "a.png", 4)
 	cmd := send(t, m, tea.PasteMsg{Content: img})
 	require.NotNil(t, cmd)
-	m.project.Categories[0].Tasks = m.project.Categories[0].Tasks[1:]
+	require.NoError(t, m.project.RemoveTask(0, 0))
 	m.rebuildPositions()
 
 	send(t, m, cmd())
@@ -304,7 +304,7 @@ func TestAttach_LandsInTheTasksOpenEditor(t *testing.T) {
 
 	assert.True(t, m.ui.Modes.Current() == modes.ModeDescriptionEdit)
 	assert.Contains(t, m.ui.DescriptionEdit.textarea.Value(), "![a.png](attachments/")
-	assert.Empty(t, m.project.Categories[0].Tasks[0].Description, "finishing the editor must not drop it")
+	assert.Empty(t, m.project.Categories()[0].Tasks[0].Description, "finishing the editor must not drop it")
 }
 
 func TestAttach_WaitsForNormalModeOutsideTheTasksEditor(t *testing.T) {
@@ -312,13 +312,13 @@ func TestAttach_WaitsForNormalModeOutsideTheTasksEditor(t *testing.T) {
 	require.True(t, m.selectTaskIdx(0, 0))
 	cmd := m.attachImages(imageFiles([]string{imageFile(t, "a.png", 4)}), false)
 	m.startAddingTask()
-	before := len(m.project.Categories[0].Tasks)
+	before := len(m.project.Categories()[0].Tasks)
 
 	runAll(t, m, cmd)
 
 	assert.True(t, m.ui.Modes.IsEdit(), "the new task's editor stays open")
-	assert.Len(t, m.project.Categories[0].Tasks, before)
-	assert.Empty(t, m.project.Categories[0].Tasks[0].Description)
+	assert.Len(t, m.project.Categories()[0].Tasks, before)
+	assert.Empty(t, m.project.Categories()[0].Tasks[0].Description)
 	assert.Equal(t, "Image not attached: it arrived mid-edit, press p again", m.ui.Screen.StatusMsg)
 }
 

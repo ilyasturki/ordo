@@ -318,10 +318,10 @@ func (r *scriptRun) settle() {
 
 func (r *scriptRun) outsideRetitle(n int, from, to string) {
 	_, err := r.outside.WithProjectLocked(r.project, func(p *domain.Project) error {
-		for ci := range p.Categories {
-			for ti := range p.Categories[ci].Tasks {
-				if p.Categories[ci].Tasks[ti].Title == from {
-					p.Categories[ci].Tasks[ti].Title = to
+		for ci := range p.Categories() {
+			for ti := range p.Categories()[ci].Tasks {
+				if p.Categories()[ci].Tasks[ti].Title == from {
+					p.Categories()[ci].Tasks[ti].Title = to
 					return nil
 				}
 			}
@@ -349,7 +349,7 @@ func (r *scriptRun) saved(id string) string {
 		r.t.Fatal(err)
 	}
 	var b strings.Builder
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		fmt.Fprintf(&b, "# %s\n", c.Name)
 		depth := map[string]int{}
 		for _, task := range c.Tasks {

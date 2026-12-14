@@ -43,7 +43,7 @@ func TestShiftEnterInTitle_MovesTheRestToTheDescription(t *testing.T) {
 
 	m = shiftEnter(m)
 
-	task := m.project.Categories[0].Tasks[0]
+	task := m.project.Categories()[0].Tasks[0]
 	assert.Equal(t, "Alpha", task.Title)
 	assert.Equal(t, "it fails on DST", task.Description)
 	require.Equal(t, modes.ModeDescriptionEdit, m.ui.Modes.Current())
@@ -54,13 +54,13 @@ func TestShiftEnterInTitle_MovesTheRestToTheDescription(t *testing.T) {
 
 func TestShiftEnterInTitle_PutsTheMovedTextAboveTheDescription(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "older notes"
+	p.Categories()[0].Tasks[0].Description = "older notes"
 	m := newTestModel(t, p)
 	m = editTitleWithCursor(t, m, "Alpha it fails on DST", len("Alpha "))
 
 	m = shiftEnter(m)
 
-	assert.Equal(t, "it fails on DST\n\nolder notes", m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "it fails on DST\n\nolder notes", m.project.Categories()[0].Tasks[0].Description)
 	ta := m.ui.DescriptionEdit.textarea
 	assert.Equal(t, 0, ta.Line())
 	assert.Equal(t, len("it fails on DST"), ta.Column())
@@ -68,7 +68,7 @@ func TestShiftEnterInTitle_PutsTheMovedTextAboveTheDescription(t *testing.T) {
 
 func TestShiftEnterInTitle_ShowsTheMovedTextAboveALongDescription(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = numberedLines(100)
+	p.Categories()[0].Tasks[0].Description = numberedLines(100)
 	m := newTestModel(t, p)
 	m = editTitleWithCursor(t, m, "Alpha it fails on DST", len("Alpha "))
 
@@ -87,7 +87,7 @@ func TestShiftEnterInTitle_IsOneUndoStep(t *testing.T) {
 
 	m = pressAll(m, "u")
 
-	task := m.project.Categories[0].Tasks[0]
+	task := m.project.Categories()[0].Tasks[0]
 	assert.Equal(t, "Alpha", task.Title, "one u takes the split back")
 	assert.Empty(t, task.Description)
 }
@@ -104,24 +104,24 @@ func TestShiftEnterInTitle_WhileAddingIsTheAddsUndoStep(t *testing.T) {
 	require.Equal(t, modes.ModeDescriptionEdit, m.ui.Modes.Current())
 	m = pressAll(m, "enter")
 
-	added := m.project.Categories[0].Tasks[1]
+	added := m.project.Categories()[0].Tasks[1]
 	assert.Equal(t, "Ferry", added.Title)
 	assert.Equal(t, "a much longer story", added.Description)
 	require.Len(t, m.ui.History.undo, 1)
 
 	m = pressAll(m, "u")
-	assert.Len(t, m.project.Categories[0].Tasks, 3, "one u removes the added task")
+	assert.Len(t, m.project.Categories()[0].Tasks, 3, "one u removes the added task")
 }
 
 func TestShiftEnterInTitle_AtTheEndSavesAndOpensTheDescription(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "kept"
+	p.Categories()[0].Tasks[0].Description = "kept"
 	m := newTestModel(t, p)
 	m = editTitleWithCursor(t, m, "Alpha renamed", len("Alpha renamed"))
 
 	m = shiftEnter(m)
 
-	task := m.project.Categories[0].Tasks[0]
+	task := m.project.Categories()[0].Tasks[0]
 	assert.Equal(t, "Alpha renamed", task.Title)
 	assert.Equal(t, "kept", task.Description)
 	require.Equal(t, modes.ModeDescriptionEdit, m.ui.Modes.Current())
@@ -137,7 +137,7 @@ func TestShiftEnterInTitle_RefusesAnEmptyTitle(t *testing.T) {
 	assert.True(t, m.ui.Modes.IsEdit(), "the editor stays open")
 	assert.Equal(t, "  everything after", m.ui.Edit.input.Value())
 	assert.Equal(t, "Put the cursor where the title ends", m.ui.Screen.StatusMsg)
-	assert.Equal(t, "Alpha", m.project.Categories[0].Tasks[0].Title)
+	assert.Equal(t, "Alpha", m.project.Categories()[0].Tasks[0].Title)
 }
 
 func TestShiftEnterInTitle_AltEnterToo(t *testing.T) {
@@ -147,7 +147,7 @@ func TestShiftEnterInTitle_AltEnterToo(t *testing.T) {
 	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModAlt})
 	updated := asModel(next)
 
-	assert.Equal(t, "rest", updated.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "rest", updated.project.Categories()[0].Tasks[0].Description)
 }
 
 func TestShiftEnterInCategoryName_SaysOnlyATaskHasOne(t *testing.T) {

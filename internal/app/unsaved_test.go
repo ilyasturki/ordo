@@ -38,9 +38,9 @@ func withSamples(t *testing.T, store *data.Store, p domain.Project) domain.Proje
 		for _, title := range []string{name + " one", name + " two"} {
 			task, err := domain.NewTask(title)
 			require.NoError(t, err)
-			c.AddTask(task)
+			c.Tasks = append(c.Tasks, task)
 		}
-		p.Categories = append(p.Categories, c)
+		p.AddCategory(c)
 	}
 	require.NoError(t, store.SaveProjectLocked(p))
 	p, err := store.LoadProjectByID(p.ID)
@@ -58,7 +58,7 @@ func withSaver(t *testing.T, m *model) *data.Saver {
 // tasksIn returns the first task of the first n categories that have one.
 func tasksIn(p domain.Project, n int) []domain.Task {
 	var out []domain.Task
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		if len(c.Tasks) > 0 && len(out) < n {
 			out = append(out, c.Tasks[0])
 		}
@@ -76,10 +76,10 @@ func onWeb(t *testing.T, web *data.Store, id string, fn func(*domain.Project)) {
 }
 
 func retitle(p *domain.Project, taskID, title string) {
-	for ci := range p.Categories {
-		for ti := range p.Categories[ci].Tasks {
-			if p.Categories[ci].Tasks[ti].ID == taskID {
-				p.Categories[ci].Tasks[ti].Title = title
+	for ci := range p.Categories() {
+		for ti := range p.Categories()[ci].Tasks {
+			if p.Categories()[ci].Tasks[ti].ID == taskID {
+				p.Categories()[ci].Tasks[ti].Title = title
 			}
 		}
 	}
@@ -93,7 +93,7 @@ func onDisk(t *testing.T, s *data.Store, id string) domain.Project {
 }
 
 func findTask(p domain.Project, id string) (domain.Task, bool) {
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		for _, task := range c.Tasks {
 			if task.ID == id {
 				return task, true
@@ -169,10 +169,10 @@ func TestEditorOpenWhileTheWebDeletesItsTask(t *testing.T) {
 	hit(m, "enter")
 	require.True(t, m.ui.Modes.IsEdit())
 	onWeb(t, web, p.ID, func(p *domain.Project) {
-		for ci := range p.Categories {
-			for ti, other := range p.Categories[ci].Tasks {
+		for ci := range p.Categories() {
+			for ti, other := range p.Categories()[ci].Tasks {
 				if other.ID == task.ID {
-					require.NoError(t, p.Categories[ci].RemoveTask(ti))
+					require.NoError(t, p.RemoveTask(ci, ti))
 					return
 				}
 			}
@@ -226,7 +226,7 @@ func TestRefusedPasteLandsOnReload(t *testing.T) {
 	m, web, p := sharedModel(t)
 	picked := tasksIn(p, 2)
 	cut, theirs := picked[0], picked[1]
-	target := p.Categories[len(p.Categories)-1].ID
+	target := p.Categories()[len(p.Categories())-1].ID
 	m.selectItem(selection.FocusTask, cut.ID)
 	m.cutSelectedTask()
 	onWeb(t, web, p.ID, func(p *domain.Project) { retitle(p, theirs.ID, "Web title") })
@@ -238,7 +238,7 @@ func TestRefusedPasteLandsOnReload(t *testing.T) {
 
 	copies := 0
 	disk := onDisk(t, web, p.ID)
-	for _, c := range disk.Categories {
+	for _, c := range disk.Categories() {
 		for _, task := range c.Tasks {
 			if task.Title == cut.Title {
 				copies++
@@ -255,7 +255,7 @@ func TestReloadKeepsTheCopyOfACutThatLanded(t *testing.T) {
 	cut := tasksIn(p, 1)[0]
 	m.selectItem(selection.FocusTask, cut.ID)
 	m.cutSelectedTask()
-	m.selectItem(selection.FocusCategory, p.Categories[len(p.Categories)-1].ID)
+	m.selectItem(selection.FocusCategory, p.Categories()[len(p.Categories())-1].ID)
 	m.pasteTasks()
 
 	m.reloadProject()

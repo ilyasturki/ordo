@@ -152,7 +152,7 @@ func TestMovePicker_DigitsPickWhileDigitsFilterOnceTyping(t *testing.T) {
 	m = movePickerKeys(m, "2")
 	assert.False(t, m.ui.Modes.IsMovePicker())
 	ci, _ := m.findTaskByID("n2")
-	assert.Equal(t, want, m.project.Categories[ci].ID)
+	assert.Equal(t, want, m.project.Categories()[ci].ID)
 
 	require.True(t, m.selectItem(selection.FocusTask, "n2"))
 	m.startMove()
@@ -163,8 +163,8 @@ func TestMovePicker_DigitsPickWhileDigitsFilterOnceTyping(t *testing.T) {
 
 func TestTagPicker_DigitsPickAndSpaceStillTogglesTheBatch(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].TagColor = domain.TagGreen
-	p.Categories[0].Tasks[1].TagColor = domain.TagGreen
+	p.Categories()[0].Tasks[0].TagColor = domain.TagGreen
+	p.Categories()[0].Tasks[1].TagColor = domain.TagGreen
 	m := newTestModel(t, p)
 	m.ui.Selection.SetSelected(2)
 
@@ -176,8 +176,8 @@ func TestTagPicker_DigitsPickAndSpaceStillTogglesTheBatch(t *testing.T) {
 	require.True(t, m.ui.TagEdit.batch)
 	m.handleTagEditKey(keyPress("3"))
 	assert.True(t, m.ui.Modes.IsNormal())
-	assert.Equal(t, domain.TagBlue, m.project.Categories[0].Tasks[0].TagColor)
-	assert.Equal(t, domain.TagBlue, m.project.Categories[0].Tasks[1].TagColor, "the batch took it")
+	assert.Equal(t, domain.TagBlue, m.project.Categories()[0].Tasks[0].TagColor)
+	assert.Equal(t, domain.TagBlue, m.project.Categories()[0].Tasks[1].TagColor, "the batch took it")
 }
 
 func TestEveryDialogKeepsItsMnemonicsFree(t *testing.T) {
@@ -194,7 +194,7 @@ func TestEveryDialogKeepsItsMnemonicsFree(t *testing.T) {
 	require.True(t, p.ui.Modes.IsPasteChooser())
 	checkMnemonics(t, "paste", p.pasteChoice())
 	hit(p, "a")
-	assert.Contains(t, p.project.Categories[0].Tasks[0].Description, "milk", "a appends at once")
+	assert.Contains(t, p.project.Categories()[0].Tasks[0].Description, "milk", "a appends at once")
 }
 
 func checkMnemonics(t *testing.T, name string, c ui.Choice) {

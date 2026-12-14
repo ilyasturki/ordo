@@ -46,7 +46,7 @@ func TestShiftBackspaceDeletesInTextInput(t *testing.T) {
 // which shares the same delete-backward binding gap as the single-line input.
 func TestShiftBackspaceDeletesInDescriptionEditor(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "hello"
+	p.Categories()[0].Tasks[0].Description = "hello"
 	m := newTestModel(t, p)
 	selectFirstTask(m)
 

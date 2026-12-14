@@ -145,7 +145,7 @@ func TestSearch_MatchesCategoryName(t *testing.T) {
 
 func TestRowMatches_TitleCategoryAndCollapsedDescription(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "secret sauce"
+	p.Categories()[0].Tasks[0].Description = "secret sauce"
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = false
 
@@ -160,7 +160,7 @@ func TestRowMatches_TitleCategoryAndCollapsedDescription(t *testing.T) {
 
 func TestRowMatches_ExpandedDescriptionOwnsItsMatch(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "secret sauce"
+	p.Categories()[0].Tasks[0].Description = "secret sauce"
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = true
 

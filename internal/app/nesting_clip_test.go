@@ -12,15 +12,12 @@ import (
 
 func assertNestingValid(t *testing.T, p domain.Project) {
 	t.Helper()
-	want := domain.Project{Categories: make([]domain.Category, len(p.Categories))}
-	for i, c := range p.Categories {
-		c.Tasks = append([]domain.Task(nil), c.Tasks...)
-		want.Categories[i] = c
-	}
+	want := p
+	want.Tasks = append([]domain.Task(nil), p.Tasks...)
 	domain.NormalizeNesting(&want)
 	assert.Equal(t, categoryOrder(want), categoryOrder(p), "categories break the nesting rules")
-	for i := range p.Categories {
-		assert.Equal(t, shapeOf(want.Categories[i]), shapeOf(p.Categories[i]), "tasks of %s break the nesting rules", p.Categories[i].ID)
+	for i := range p.Categories() {
+		assert.Equal(t, shapeOf(want.Categories()[i]), shapeOf(p.Categories()[i]), "tasks of %s break the nesting rules", p.Categories()[i].ID)
 	}
 }
 
@@ -43,9 +40,7 @@ func TestCutPasteTakesSubtasksAddedSinceTheCut(t *testing.T) {
 	selectRow(t, m, selection.FocusTask, "timer")
 	m.cutSelectedTask()
 	ui, _ := m.project.FindCategoryByID("ui")
-	m.project.Categories[ui].Tasks = append(m.project.Categories[ui].Tasks[:3:3],
-		domain.Task{ID: "late", ParentID: "timer", Title: "Late", Status: domain.StatusTodo},
-		m.project.Categories[ui].Tasks[3])
+	m.project.InsertTask(ui, 3, domain.Task{ID: "late", ParentID: "timer", Title: "Late", Status: domain.StatusTodo})
 	m.rebuildPositions()
 	selectRow(t, m, selection.FocusTask, "auth")
 	m.pasteInternal()
@@ -108,10 +103,10 @@ func TestPastedBulletsBecomeSubtasks(t *testing.T) {
 		require.Len(t, ui.Tasks, 8)
 		charts := ui.Tasks[4]
 		assert.Equal(t, "Charts", charts.Title)
-		assert.Empty(t, charts.ParentID)
+		assert.Equal(t, ui.ID, charts.ParentID)
 		assert.Equal(t, charts.ID, ui.Tasks[5].ParentID)
 		assert.Equal(t, charts.ID, ui.Tasks[6].ParentID)
-		assert.Empty(t, ui.Tasks[7].ParentID)
+		assert.Equal(t, ui.ID, ui.Tasks[7].ParentID)
 		assertNestingValid(t, m.project)
 	})
 	t.Run("plain lines pasted among subtasks join them", func(t *testing.T) {
@@ -145,7 +140,7 @@ func TestPastedBulletsBecomeSubtasks(t *testing.T) {
 		assert.Equal(t, "sets", ui.Tasks[4].ParentID)
 		assert.Equal(t, "sets", ui.Tasks[5].ParentID)
 		assert.Equal(t, "New", ui.Tasks[6].Title)
-		assert.Empty(t, ui.Tasks[6].ParentID)
+		assert.Equal(t, ui.ID, ui.Tasks[6].ParentID)
 		assertNestingValid(t, m.project)
 	})
 	t.Run("in the title editor of a nested row, indented lines nest under it and the rest sit beside it", func(t *testing.T) {
@@ -176,7 +171,7 @@ func TestPastedBulletsBecomeSubtasks(t *testing.T) {
 		assert.Equal(t, "reps", ui.Tasks[5].Title)
 		assert.Equal(t, ui.Tasks[4].ID, ui.Tasks[5].ParentID)
 		assert.Equal(t, "New", ui.Tasks[6].Title)
-		assert.Empty(t, ui.Tasks[6].ParentID)
+		assert.Equal(t, ui.ID, ui.Tasks[6].ParentID)
 		assertNestingValid(t, m.project)
 	})
 }
@@ -226,14 +221,14 @@ func TestCategoryClipboardCarriesNestedRows(t *testing.T) {
 
 		selectRow(t, m, selection.FocusCategory, "v1")
 		m.pasteInternal()
-		require.Len(t, m.project.Categories, 5)
-		copied := m.project.Categories[3]
+		require.Len(t, m.project.Categories(), 5)
+		copied := m.project.Categories()[3]
 		assert.Equal(t, "ui (2)", copied.Name, "a name is unique in the project")
 		require.Len(t, copied.Tasks, 4)
 		assert.NotEqual(t, "timer", copied.Tasks[0].ID)
 		assert.Equal(t, copied.Tasks[0].ID, copied.Tasks[1].ParentID, "subtasks follow their copied parent")
 		assert.Equal(t, copied.Tasks[0].ID, copied.Tasks[2].ParentID)
-		assert.Empty(t, copied.Tasks[3].ParentID)
+		assert.Equal(t, copied.ID, copied.Tasks[3].ParentID)
 		assertNestingValid(t, m.project)
 	})
 	t.Run("a cut category lands at the cursor with its rows", func(t *testing.T) {
@@ -252,12 +247,12 @@ func TestCutPasteMovesADeepSubtreeWhole(t *testing.T) {
 	m := newDeepModel(t)
 	selectRow(t, m, selection.FocusTask, "epic")
 	m.cutSelectedTask()
-	assert.True(t, m.taskRowCut(m.project.Categories[0].Tasks[3]), "a row two levels under the cut one is cut too")
+	assert.True(t, m.taskRowCut(m.project.Categories()[0].Tasks[3]), "a row two levels under the cut one is cut too")
 	selectRow(t, m, selection.FocusTask, "solo")
 	m.pasteInternal()
 
 	assert.Equal(t, []string{"area", "memo<area", "chore<area", "solo", "epic", "story<epic", "leaf<story", "twig<story"},
-		shapeOf(m.project.Categories[0]))
+		shapeOf(m.project.Categories()[0]))
 	assert.Equal(t, "task:epic", cursorItem(t, m))
 	assertNestingValid(t, m.project)
 }
@@ -269,12 +264,12 @@ func TestCopyPasteRelinksADeepSubtree(t *testing.T) {
 	selectRow(t, m, selection.FocusTask, "solo")
 	m.pasteInternal()
 
-	rows := m.project.Categories[0].Tasks
+	rows := m.project.Categories()[0].Tasks
 	require.Len(t, rows, 12)
 	copied := rows[8:]
 	assert.Equal(t, []string{"Epic", "Story", "Leaf", "Twig"}, []string{copied[0].Title, copied[1].Title, copied[2].Title, copied[3].Title})
 	assert.NotEqual(t, "epic", copied[0].ID, "a copy gets fresh IDs")
-	assert.Empty(t, copied[0].ParentID, "it lands at the cursor's depth")
+	assert.Equal(t, m.project.Categories()[0].ID, copied[0].ParentID, "it lands at the cursor's depth")
 	assert.Equal(t, copied[0].ID, copied[1].ParentID)
 	assert.Equal(t, copied[1].ID, copied[2].ParentID, "every level follows its copied parent")
 	assert.Equal(t, copied[1].ID, copied[3].ParentID)
@@ -294,7 +289,7 @@ func TestCutRowsNestedSinceTheCutPasteParentFirst(t *testing.T) {
 	m.nestSelected(true)
 	selectRow(t, m, selection.FocusTask, "t4")
 	m.pasteInternal()
-	assert.Equal(t, []string{"t4", "t2", "t1<t2", "t5"}, shapeOf(m.project.Categories[1]))
+	assert.Equal(t, []string{"t4", "t2", "t1<t2", "t5"}, shapeOf(m.project.Categories()[1]))
 	assertNestingValid(t, m.project)
 }
 

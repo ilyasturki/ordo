@@ -16,7 +16,7 @@ func badgedProject(title string) domain.Project {
 	return domain.Project{
 		ID:   "p1",
 		Name: "Probe",
-		Categories: []domain.Category{{
+		Tasks: domain.Rows([]domain.Category{{
 			ID:   "c1",
 			Name: title,
 			Tasks: []domain.Task{{
@@ -24,7 +24,7 @@ func badgedProject(title string) domain.Project {
 				Priority: domain.PriorityHigh, TagColor: domain.TagGreen,
 				Description: "body",
 			}},
-		}},
+		}}),
 	}
 }
 

@@ -53,7 +53,7 @@ func sonarNamed(id, name string) domain.Project {
 			}
 			cat.Tasks = append(cat.Tasks, task)
 		}
-		p.Categories = append(p.Categories, cat)
+		p.AddCategory(cat)
 	}
 	return p
 }
@@ -360,7 +360,7 @@ func TestPerfLeavingWaitsForTheOpenProjectsSave(t *testing.T) {
 	assert.Less(t, took, 2*time.Second)
 	saved, err := data.NewStore(dataDir).LoadProjectByID(a.ID)
 	require.NoError(t, err)
-	assert.NotEqual(t, sonarSized("x").Categories[0].Tasks[0].Status, saved.Categories[0].Tasks[0].Status, "the edit was on disk before the switch finished")
+	assert.NotEqual(t, sonarSized("x").Categories()[0].Tasks[0].Status, saved.Categories()[0].Tasks[0].Status, "the edit was on disk before the switch finished")
 }
 
 func TestPerfOutsideChangeUnderSlowFsync(t *testing.T) {
@@ -374,7 +374,7 @@ func TestPerfOutsideChangeUnderSlowFsync(t *testing.T) {
 	outside := data.NewStore(dataDir)
 	for i := range 3 {
 		_, err := outside.WithProjectLocked(p.ID, func(p *domain.Project) error {
-			p.Categories[5].Tasks[1].Title = fmt.Sprintf("Retitled from outside %d", i)
+			p.Categories()[5].Tasks[1].Title = fmt.Sprintf("Retitled from outside %d", i)
 			return nil
 		})
 		require.NoError(t, err)
@@ -383,7 +383,7 @@ func TestPerfOutsideChangeUnderSlowFsync(t *testing.T) {
 		r.press("j", "space", "j")
 		assert.Less(t, r.worst, frameBudget, "round %d: slowest Update was on %q", i, r.worstKey)
 	}
-	assert.Contains(t, r.m.project.Categories[5].Tasks[1].Title, "Retitled from outside")
+	assert.Contains(t, r.m.project.Categories()[5].Tasks[1].Title, "Retitled from outside")
 }
 
 func skipTimingUnderRace(t *testing.T) {

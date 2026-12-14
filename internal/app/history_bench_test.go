@@ -15,11 +15,11 @@ func fullHistory() (*model, domain.Project) {
 	prios := []string{domain.PriorityLow, domain.PriorityHigh}
 	for i := range historyLimit {
 		m.recordHistory()
-		c := &m.project.Categories[i%len(m.project.Categories)]
+		c := &m.project.Categories()[i%len(m.project.Categories())]
 		c.Tasks[i%len(c.Tasks)].Priority = prios[i%2]
 	}
 	merged := merge.Clone(m.project)
-	merged.Categories[7].Tasks[3].Title = "Retitled elsewhere"
+	merged.Categories()[7].Tasks[3].Title = "Retitled elsewhere"
 	return m, merged
 }
 

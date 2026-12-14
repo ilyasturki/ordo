@@ -16,7 +16,7 @@ func foldedRunProject(withOpenBelow bool) domain.Project {
 	p := domain.Project{
 		ID:   "p1",
 		Name: "P",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{ID: "ca", Name: "A", Tasks: []domain.Task{
 				{ID: "t1", Title: "Alpha", Status: domain.StatusTodo},
 				{ID: "t2", Title: "Beta", Status: domain.StatusTodo},
@@ -30,10 +30,10 @@ func foldedRunProject(withOpenBelow bool) domain.Project {
 				{ID: "c1", Title: "C1", Status: domain.StatusTodo},
 				{ID: "c11", ParentID: "c1", Title: "C11", Status: domain.StatusTodo},
 			}},
-		},
+		}),
 	}
 	if withOpenBelow {
-		p.Categories = append(p.Categories, domain.Category{ID: "cd", Name: "D", Tasks: []domain.Task{
+		p.AddCategory(domain.Category{ID: "cd", Name: "D", Tasks: []domain.Task{
 			{ID: "d1", Title: "Delta", Status: domain.StatusTodo},
 		}})
 	}
@@ -125,8 +125,8 @@ func TestVisualFold_CutMovesTheFoldedRows(t *testing.T) {
 	require.True(t, m.selectTaskIdx(3, 0)) // Delta
 	m.resolvePaste(clipboardLinesMsg{text: m.ui.Clipboard.Text})
 
-	assert.Equal(t, []string{"d1", "t2", "b1", "bs", "b2"}, taskIDs(m.project.Categories[3]))
-	assert.Empty(t, m.project.Categories[1].Tasks, "folded B is left empty")
+	assert.Equal(t, []string{"d1", "t2", "b1", "bs", "b2"}, taskIDs(m.project.Categories()[3]))
+	assert.Empty(t, m.project.Categories()[1].Tasks, "folded B is left empty")
 	assert.True(t, m.ui.Fold.IsFolded("cb"))
 }
 
@@ -141,8 +141,8 @@ func TestVisualFold_DeleteTakesTheFoldedRows(t *testing.T) {
 
 	send(t, m, key("y"))
 	assert.Equal(t, "Deleted 4 rows", m.ui.Screen.StatusMsg)
-	assert.Equal(t, []string{"t1"}, taskIDs(m.project.Categories[0]))
-	assert.Empty(t, m.project.Categories[1].Tasks)
+	assert.Equal(t, []string{"t1"}, taskIDs(m.project.Categories()[0]))
+	assert.Empty(t, m.project.Categories()[1].Tasks)
 }
 
 func TestVisualDelete_PromptCountsASeparatorAsARow(t *testing.T) {
@@ -169,8 +169,8 @@ func TestVisualFold_PerRowEditsSkipTheFoldedRows(t *testing.T) {
 	send(t, m, key("j"))
 	send(t, m, key("space"))
 
-	assert.Equal(t, domain.StatusInProgress, m.project.Categories[0].Tasks[1].Status)
-	assert.Equal(t, domain.StatusTodo, m.project.Categories[1].Tasks[0].Status, "B1 stays as it was")
+	assert.Equal(t, domain.StatusInProgress, m.project.Categories()[0].Tasks[1].Status)
+	assert.Equal(t, domain.StatusTodo, m.project.Categories()[1].Tasks[0].Status, "B1 stays as it was")
 	assert.Equal(t, "Set 1 task to In Progress", m.ui.Screen.StatusMsg)
 }
 
@@ -183,8 +183,8 @@ func TestVisualFold_ShiftAndNestRefuse(t *testing.T) {
 			send(t, m, key(k))
 
 			assert.Equal(t, "Can't: the selection holds a folded category", m.ui.Screen.StatusMsg)
-			assert.Equal(t, []string{"t1", "t2"}, taskIDs(m.project.Categories[0]))
-			assert.Equal(t, []string{"b1", "bs", "b2"}, taskIDs(m.project.Categories[1]))
+			assert.Equal(t, []string{"t1", "t2"}, taskIDs(m.project.Categories()[0]))
+			assert.Equal(t, []string{"b1", "bs", "b2"}, taskIDs(m.project.Categories()[1]))
 		})
 	}
 }
@@ -209,7 +209,7 @@ func TestVisualFold_SwapAnchorsOnTheHeader(t *testing.T) {
 
 func TestVisualFold_FilterHiddenRowsStayOut(t *testing.T) {
 	p := foldedRunProject(false)
-	p.Categories[1].Tasks[2].Status = domain.StatusCompleted
+	p.Categories()[1].Tasks[2].Status = domain.StatusCompleted
 	m := newTestModel(t, p)
 	withStubStateManager(m)
 	m.ui.Fold = NewFoldStateFrom([]string{"cb", "cc"})

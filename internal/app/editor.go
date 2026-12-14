@@ -103,13 +103,13 @@ func (m *model) startExternalEdit() tea.Cmd {
 	case selection.FocusProject:
 		content = formatProjectForEdit(m.project)
 	case selection.FocusCategory:
-		content = formatCategoryForEdit(m.project.Categories[pos.CategoryIndex])
+		content = formatCategoryForEdit(m.project.Categories()[pos.CategoryIndex])
 	case selection.FocusTask:
-		content = formatTaskForEdit(m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex])
+		content = formatTaskForEdit(m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex])
 	case selection.FocusDescription, selection.FocusSeparator:
 		// `e` from a description row edits the whole task externally
 		// (title + description), matching the user-facing intent.
-		content = formatTaskForEdit(m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex])
+		content = formatTaskForEdit(m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex])
 		itemType = selection.FocusTask
 	}
 
@@ -264,7 +264,7 @@ func (m *model) applyProjectEdit(content string) {
 
 func (m *model) applyCategoryEdit(content string) {
 	idx := m.ui.ExternalEdit.CategoryIndex
-	if idx < 0 || idx >= len(m.project.Categories) {
+	if idx < 0 || idx >= len(m.project.Categories()) {
 		m.ui.Screen.StatusMsg = "Category no longer exists"
 		return
 	}
@@ -275,7 +275,7 @@ func (m *model) applyCategoryEdit(content string) {
 		return
 	}
 
-	if name == m.project.Categories[idx].Name {
+	if name == m.project.Categories()[idx].Name {
 		return
 	}
 
@@ -299,16 +299,16 @@ func (m *model) applyTaskEdit(content string) {
 	catIdx := m.ui.ExternalEdit.CategoryIndex
 	taskIdx := m.ui.ExternalEdit.TaskIndex
 
-	if catIdx < 0 || catIdx >= len(m.project.Categories) {
+	if catIdx < 0 || catIdx >= len(m.project.Categories()) {
 		m.ui.Screen.StatusMsg = "Category no longer exists"
 		return
 	}
-	if taskIdx < 0 || taskIdx >= len(m.project.Categories[catIdx].Tasks) {
+	if taskIdx < 0 || taskIdx >= len(m.project.Categories()[catIdx].Tasks) {
 		m.ui.Screen.StatusMsg = "Task no longer exists"
 		return
 	}
 
-	task := &m.project.Categories[catIdx].Tasks[taskIdx]
+	task := &m.project.Categories()[catIdx].Tasks[taskIdx]
 	noun := "Task"
 	if task.IsNote() {
 		noun = "Note"

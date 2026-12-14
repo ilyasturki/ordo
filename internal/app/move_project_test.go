@@ -27,21 +27,21 @@ func TestMoveOneRowToAnotherProject(t *testing.T) {
 	hit(m, "enter")
 
 	assert.Equal(t, "Moved 1 row to Beta › Trip", m.ui.Screen.StatusMsg)
-	assert.Equal(t, []string{"t1", "t1a"}, taskIDs(m.project.Categories[0]))
-	assert.Equal(t, []string{"t1", "t1a"}, taskIDs(onDisk(t, store, alpha.ID).Categories[0]))
-	dest := onDisk(t, store, beta.ID).Categories[0].Tasks
+	assert.Equal(t, []string{"t1", "t1a"}, taskIDs(m.project.Categories()[0]))
+	assert.Equal(t, []string{"t1", "t1a"}, taskIDs(onDisk(t, store, alpha.ID).Categories()[0]))
+	dest := onDisk(t, store, beta.ID).Categories()[0].Tasks
 	require.Len(t, dest, 2)
 	assert.Equal(t, "Stay", dest[1].Title)
 	assert.NotEqual(t, "t2", dest[1].ID, "an ID the project already holds is minted again")
 
 	hit(m, "u")
-	assert.Equal(t, []string{"t1", "t1a", "t2"}, taskIDs(m.project.Categories[0]))
-	assert.Equal(t, []string{"t2"}, taskIDs(onDisk(t, store, beta.ID).Categories[0]), "undo takes them out of Beta")
-	assert.Equal(t, []string{"t1", "t1a", "t2"}, taskIDs(onDisk(t, store, alpha.ID).Categories[0]))
+	assert.Equal(t, []string{"t1", "t1a", "t2"}, taskIDs(m.project.Categories()[0]))
+	assert.Equal(t, []string{"t2"}, taskIDs(onDisk(t, store, beta.ID).Categories()[0]), "undo takes them out of Beta")
+	assert.Equal(t, []string{"t1", "t1a", "t2"}, taskIDs(onDisk(t, store, alpha.ID).Categories()[0]))
 
 	hit(m, "ctrl+r")
-	assert.Equal(t, []string{"t1", "t1a"}, taskIDs(m.project.Categories[0]))
-	assert.Len(t, onDisk(t, store, beta.ID).Categories[0].Tasks, 2, "redo puts them back in Beta")
+	assert.Equal(t, []string{"t1", "t1a"}, taskIDs(m.project.Categories()[0]))
+	assert.Len(t, onDisk(t, store, beta.ID).Categories()[0].Tasks, 2, "redo puts them back in Beta")
 }
 
 func TestMoveVisualRangeWithNestedRowsToAnotherProject(t *testing.T) {
@@ -56,16 +56,16 @@ func TestMoveVisualRangeWithNestedRowsToAnotherProject(t *testing.T) {
 	hit(m, "enter")
 
 	assert.Equal(t, "Moved 3 rows to Beta › Trip", m.ui.Screen.StatusMsg)
-	assert.Empty(t, m.project.Categories[0].Tasks)
-	assert.Empty(t, onDisk(t, store, alpha.ID).Categories[0].Tasks)
-	dest := onDisk(t, store, beta.ID).Categories[0].Tasks
+	assert.Empty(t, m.project.Categories()[0].Tasks)
+	assert.Empty(t, onDisk(t, store, alpha.ID).Categories()[0].Tasks)
+	dest := onDisk(t, store, beta.ID).Categories()[0].Tasks
 	require.Len(t, dest, 4)
 	assert.Equal(t, []string{"Same ID elsewhere", "Pack", "Socks", "Stay"}, []string{dest[0].Title, dest[1].Title, dest[2].Title, dest[3].Title})
 	assert.Equal(t, dest[1].ID, dest[2].ParentID, "the subtask stays under its parent")
 
 	hit(m, "u")
-	assert.Equal(t, []string{"t1", "t1a", "t2"}, taskIDs(onDisk(t, store, alpha.ID).Categories[0]))
-	assert.Equal(t, []string{"t2"}, taskIDs(onDisk(t, store, beta.ID).Categories[0]))
+	assert.Equal(t, []string{"t1", "t1a", "t2"}, taskIDs(onDisk(t, store, alpha.ID).Categories()[0]))
+	assert.Equal(t, []string{"t2"}, taskIDs(onDisk(t, store, beta.ID).Categories()[0]))
 }
 
 func TestMoveAwayWithOnlyOneProject(t *testing.T) {

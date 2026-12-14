@@ -18,7 +18,7 @@ import (
 func lineTagProject() domain.Project {
 	return domain.Project{
 		ID: "p1", Name: "P",
-		Categories: []domain.Category{{
+		Tasks: domain.Rows([]domain.Category{{
 			ID: "c1", Name: "Cat A",
 			Tasks: []domain.Task{
 				{ID: "t1", Title: "Alpha", Status: domain.StatusTodo},
@@ -26,7 +26,7 @@ func lineTagProject() domain.Project {
 				{ID: "n1", Kind: domain.KindNote, Title: "ask Sam"},
 				{ID: "t2", Title: "Beta", Status: domain.StatusTodo},
 			},
-		}},
+		}}),
 	}
 }
 
@@ -92,8 +92,8 @@ func TestVisualTagAnchoredOnALine(t *testing.T) {
 
 func TestTagBatchNamesLinesByKind(t *testing.T) {
 	p := lineTagProject()
-	for i := range p.Categories[0].Tasks {
-		p.Categories[0].Tasks[i].TagColor = domain.TagBlue
+	for i := range p.Categories()[0].Tasks {
+		p.Categories()[0].Tasks[i].TagColor = domain.TagBlue
 	}
 	m := newTestModel(t, p)
 	require.True(t, m.selectRow("s1"))
@@ -110,16 +110,16 @@ func TestTagBatchNamesLinesByKind(t *testing.T) {
 
 func TestTaggedLinesDrawTheDot(t *testing.T) {
 	p := lineTagProject()
-	p.Categories[0].Tasks[1].TagColor = domain.TagGreen
-	p.Categories[0].Tasks[2].TagColor = domain.TagGreen
+	p.Categories()[0].Tasks[1].TagColor = domain.TagGreen
+	p.Categories()[0].Tasks[2].TagColor = domain.TagGreen
 	m := newTestModel(t, p)
 	m.ui.Screen.Width = 60
 
-	sep := ansi.Strip(m.renderSeparatorLine(p.Categories[0].Tasks[1], 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle))
+	sep := ansi.Strip(m.renderSeparatorLine(p.Categories()[0].Tasks[1], 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle))
 	assert.True(t, strings.HasPrefix(sep, "  ━━ "+ui.TagGlyph+" mid ━"), sep)
 	assert.Equal(t, 2+sepContentCap, ansi.StringWidth(sep), "the dot takes room from the rule")
 
-	bare := p.Categories[0].Tasks[1]
+	bare := p.Categories()[0].Tasks[1]
 	bare.Title = ""
 	assert.True(t, strings.HasPrefix(ansi.Strip(m.renderSeparatorLine(bare, 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle)), "  ━━ "+ui.TagGlyph+" ━"))
 	assert.NotContains(t, ansi.Strip(m.renderSeparatorLine(bare, 0, 0, true, true, false, false, false, 60, "", ui.HeaderStyle)), "mid")
@@ -133,12 +133,12 @@ func TestTaggedLinesDrawTheDot(t *testing.T) {
 
 func TestTaggedSeparatorCutShortKeepsItsEllipsisWhole(t *testing.T) {
 	p := lineTagProject()
-	p.Categories[0].Tasks[1].TagColor = domain.TagGreen
-	p.Categories[0].Tasks[1].Title = "a long separator label"
+	p.Categories()[0].Tasks[1].TagColor = domain.TagGreen
+	p.Categories()[0].Tasks[1].Title = "a long separator label"
 	m := newTestModel(t, p)
 	for width := 8; width <= 40; width++ {
 		for _, selected := range []bool{false, true} {
-			sep := ansi.Strip(m.renderSeparatorLine(p.Categories[0].Tasks[1], 0, 0, selected, true, false, false, false, width, "", ui.HeaderStyle))
+			sep := ansi.Strip(m.renderSeparatorLine(p.Categories()[0].Tasks[1], 0, 0, selected, true, false, false, false, width, "", ui.HeaderStyle))
 			assert.True(t, utf8.ValidString(sep), "width %d: %q", width, sep)
 		}
 	}
@@ -148,8 +148,8 @@ func TestTaggedNoteLayoutMatchesRender(t *testing.T) {
 	for _, display := range []string{config.StatusDisplayIcons, config.StatusDisplayText} {
 		for n := 1; n <= 30; n++ {
 			p := lineTagProject()
-			p.Categories[0].Tasks[2].TagColor = domain.TagMagenta
-			p.Categories[0].Tasks[2].Title = strings.TrimSpace(strings.Repeat("word ", n))
+			p.Categories()[0].Tasks[2].TagColor = domain.TagMagenta
+			p.Categories()[0].Tasks[2].Title = strings.TrimSpace(strings.Repeat("word ", n))
 			m := newTestModel(t, p)
 			m.ui.Screen.Width = 50
 			_ = m.deps.CfgManager.Update(func(cfg *config.Config) { cfg.StatusDisplay = display })

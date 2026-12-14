@@ -15,7 +15,7 @@ func separatorProject() domain.Project {
 	return domain.Project{
 		ID:   "p1",
 		Name: "P",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{
 				ID:   "c1",
 				Name: "Cat A",
@@ -25,7 +25,7 @@ func separatorProject() domain.Project {
 					{ID: "t2", Title: "Beta", Status: domain.StatusTodo},
 				},
 			},
-		},
+		}),
 	}
 }
 
@@ -54,7 +54,7 @@ func TestStartAddingSeparatorInsertsBelow(t *testing.T) {
 	}))
 	m.startAddingSeparator()
 
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	require.Len(t, tasks, 4)
 	assert.True(t, tasks[1].IsSeparator(), "new separator should sit right below Alpha")
 	assert.Equal(t, "", tasks[1].Title, "new separator should be bare")
@@ -73,7 +73,7 @@ func TestStartAddingTaskBelowSeparator(t *testing.T) {
 	require.True(t, m.selectSeparator(0, 1))
 	m.startAddingTask()
 
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	require.Len(t, tasks, 4)
 	// New task must sit directly below the separator, not jump to the top.
 	assert.True(t, tasks[1].IsSeparator(), "separator stays at index 1")
@@ -96,13 +96,13 @@ func TestDeleteSeparatorInstant(t *testing.T) {
 
 	// No confirm dialog: mode stays normal and the separator is already gone.
 	assert.True(t, m.ui.Modes.IsNormal(), "separator delete must not open the confirm dialog")
-	for _, tk := range m.project.Categories[0].Tasks {
+	for _, tk := range m.project.Categories()[0].Tasks {
 		assert.False(t, tk.IsSeparator(), "separator should be deleted")
 	}
 	// Undo restores it.
 	m.undo()
-	require.Len(t, m.project.Categories[0].Tasks, 3)
-	assert.True(t, m.project.Categories[0].Tasks[1].IsSeparator())
+	require.Len(t, m.project.Categories()[0].Tasks, 3)
+	assert.True(t, m.project.Categories()[0].Tasks[1].IsSeparator())
 }
 
 func TestMoveSeparatorDown(t *testing.T) {
@@ -111,7 +111,7 @@ func TestMoveSeparatorDown(t *testing.T) {
 
 	m.moveSelectedRow(1)
 
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	assert.Equal(t, "t1", tasks[0].ID)
 	assert.Equal(t, "t2", tasks[1].ID)
 	assert.Equal(t, "s1", tasks[2].ID, "separator should have moved down past Beta")
@@ -132,15 +132,15 @@ func TestSeparatorLabelEditAndClear(t *testing.T) {
 	require.True(t, m.ui.Modes.IsEdit())
 	m.ui.Edit.input.SetValue("Milestone")
 	m.finishEditing()
-	assert.Equal(t, "Milestone", m.project.Categories[0].Tasks[1].Title)
+	assert.Equal(t, "Milestone", m.project.Categories()[0].Tasks[1].Title)
 
 	// Clearing the label back to bare is allowed (unlike task titles).
 	require.True(t, m.selectSeparator(0, 1))
 	m.startEditing()
 	m.ui.Edit.input.SetValue("")
 	m.finishEditing()
-	assert.Equal(t, "", m.project.Categories[0].Tasks[1].Title)
-	assert.True(t, m.project.Categories[0].Tasks[1].IsSeparator())
+	assert.Equal(t, "", m.project.Categories()[0].Tasks[1].Title)
+	assert.True(t, m.project.Categories()[0].Tasks[1].IsSeparator())
 }
 
 func TestSeparatorTaskActionsAreNoOps(t *testing.T) {
@@ -149,7 +149,7 @@ func TestSeparatorTaskActionsAreNoOps(t *testing.T) {
 
 	// Status cycle: no change.
 	m.toggleSelectedTask()
-	assert.Equal(t, "", m.project.Categories[0].Tasks[1].Status)
+	assert.Equal(t, "", m.project.Categories()[0].Tasks[1].Status)
 
 	assert.True(t, m.ui.Modes.Current() == modes.ModeNormal)
 }
@@ -216,7 +216,7 @@ func TestVisualCopyText_WritesSeparatorLines(t *testing.T) {
 	assert.Equal(t, "- Alpha\n### mid\n- Beta", m.visualMarkdownText(sel, false))
 	assert.Equal(t, "- [ ] Alpha\n### mid\n- [ ] Beta", m.visualMarkdownText(sel, true))
 
-	m.project.Categories[0].Tasks[1].Title = ""
+	m.project.Categories()[0].Tasks[1].Title = ""
 	assert.Equal(t, "- Alpha\n---\n- Beta", m.visualMarkdownText(sel, false), "bare separator")
 
 	_ = m.visualCopyBullets()
@@ -226,7 +226,7 @@ func TestVisualCopyText_WritesSeparatorLines(t *testing.T) {
 
 func TestVisualCopyText_SeparatorsOnly(t *testing.T) {
 	p := separatorProject()
-	p.Categories[0].Tasks = append(p.Categories[0].Tasks[:2], domain.Task{ID: "s2", Kind: domain.KindSeparator}, p.Categories[0].Tasks[2])
+	p.InsertTask(0, 2, domain.Task{ID: "s2", Kind: domain.KindSeparator})
 	m := newTestModel(t, p)
 	require.True(t, m.selectSeparator(0, 1))
 	m.enterVisualMode()
@@ -249,9 +249,9 @@ func TestVisualCopy_SeparatorSurvivesAnotherSessionsPaste(t *testing.T) {
 	require.True(t, other.ui.Modes.IsPasteChooser())
 	send(t, other, key("enter"))
 
-	tasks := other.project.Categories[1].Tasks
+	tasks := other.project.Categories()[1].Tasks
 	require.Len(t, tasks, 5)
-	assert.Equal(t, []string{"Delta", "Epsilon", "Alpha", "mid", "Beta"}, taskTitles(other.project.Categories[1]))
+	assert.Equal(t, []string{"Delta", "Epsilon", "Alpha", "mid", "Beta"}, taskTitles(other.project.Categories()[1]))
 	assert.True(t, tasks[3].IsSeparator())
 }
 
@@ -278,7 +278,7 @@ func TestVisualDelete_RemovesInteriorSeparator(t *testing.T) {
 	assert.Equal(t, []string{"t1", "s1", "t2"}, m.ui.ConfirmDelete.TaskIDs)
 
 	m.confirmDeleteVisualRange()
-	assert.Empty(t, m.project.Categories[0].Tasks, "block including the separator is gone")
+	assert.Empty(t, m.project.Categories()[0].Tasks, "block including the separator is gone")
 	assert.Equal(t, "Deleted 3 rows", m.ui.Screen.StatusMsg)
 }
 
@@ -286,7 +286,7 @@ func TestVisualCutPaste_PreservesSeparator(t *testing.T) {
 	project := domain.Project{
 		ID:   "p1",
 		Name: "P",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{
 				ID:   "c1",
 				Name: "Cat A",
@@ -297,7 +297,7 @@ func TestVisualCutPaste_PreservesSeparator(t *testing.T) {
 				},
 			},
 			{ID: "c2", Name: "Cat B", Tasks: []domain.Task{{ID: "t3", Title: "Gamma", Status: domain.StatusTodo}}},
-		},
+		}),
 	}
 	m := newTestModel(t, project)
 	require.True(t, m.selectTaskIdx(0, 0))
@@ -309,8 +309,8 @@ func TestVisualCutPaste_PreservesSeparator(t *testing.T) {
 	m.pasteInternal()
 
 	// Source category is emptied; the block lands after Gamma, divider intact.
-	assert.Empty(t, m.project.Categories[0].Tasks)
-	got := m.project.Categories[1].Tasks
+	assert.Empty(t, m.project.Categories()[0].Tasks)
+	got := m.project.Categories()[1].Tasks
 	require.Len(t, got, 4)
 	assert.Equal(t, "Gamma", got[0].Title)
 	assert.Equal(t, "Alpha", got[1].Title)
@@ -324,7 +324,7 @@ func TestVisualMoveDown_CarriesInteriorSeparator(t *testing.T) {
 	project := domain.Project{
 		ID:   "p1",
 		Name: "P",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{
 				ID:   "c1",
 				Name: "Cat A",
@@ -335,7 +335,7 @@ func TestVisualMoveDown_CarriesInteriorSeparator(t *testing.T) {
 					{ID: "t3", Title: "Gamma", Status: domain.StatusTodo},
 				},
 			},
-		},
+		}),
 	}
 	m := newTestModel(t, project)
 	require.True(t, m.selectTaskIdx(0, 0)) // Alpha
@@ -344,7 +344,7 @@ func TestVisualMoveDown_CarriesInteriorSeparator(t *testing.T) {
 
 	m.visualMoveDown() // Beta (the neighbor) hops above the block
 
-	assert.Equal(t, []string{"t2", "t1", "s1", "t3"}, taskIDs(m.project.Categories[0]),
+	assert.Equal(t, []string{"t2", "t1", "s1", "t3"}, taskIDs(m.project.Categories()[0]),
 		"the separator travels with its block, staying adjacent to Alpha")
 }
 

@@ -33,7 +33,7 @@ func (m model) clashNames() (operations.Clash, bool) {
 		return operations.Clash{}, false
 	}
 	p := m.project
-	clash := operations.CategoryClash(&p, operations.Op{Action: "category.rename", Cat: p.Categories[src].ID, Title: m.ui.Edit.input.Value()})
+	clash := operations.CategoryClash(&p, operations.Op{Action: "category.rename", Cat: p.Categories()[src].ID, Title: m.ui.Edit.input.Value()})
 	if clash == nil {
 		return operations.Clash{}, false
 	}
@@ -46,7 +46,7 @@ func (m model) clashOptions() []clashOption {
 		return nil
 	}
 	_, dst, _ := m.mergeOffer()
-	taken := truncateText(m.project.Categories[dst].Name, 30)
+	taken := truncateText(m.project.Categories()[dst].Name, 30)
 	which := "this one"
 	if m.ui.Edit.isAdding {
 		which = "the new one"
@@ -78,7 +78,7 @@ func (m model) clashChoice() (ui.Choice, []clashOption) {
 	}
 	options := m.clashOptions()
 	c := ui.Choice{
-		Title:    fmt.Sprintf("“%s” is taken", truncateText(m.project.Categories[dst].Name, 30)),
+		Title:    fmt.Sprintf("“%s” is taken", truncateText(m.project.Categories()[dst].Name, 30)),
 		Selected: m.ui.Edit.clashPick,
 	}
 	for _, o := range options {
@@ -116,7 +116,7 @@ func (m *model) resolveClash(choice clashChoice) {
 		m.cancelEditing()
 		return
 	}
-	edited, taken := m.project.Categories[src], m.project.Categories[dst]
+	edited, taken := m.project.Categories()[src], m.project.Categories()[dst]
 	typed := strings.TrimSpace(m.ui.Edit.input.Value())
 	if !m.ui.Edit.isAdding {
 		m.recordHistory()

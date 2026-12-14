@@ -182,7 +182,7 @@ type categoryHeader struct {
 }
 
 func headerOf(p *domain.Project, ci int, fold *FoldState, cut, showCounts bool) categoryHeader {
-	cat := p.Categories[ci]
+	cat := p.Categories()[ci]
 	h := categoryHeader{
 		name:   cat.Name,
 		status: cat.AggregateStatus(),
@@ -198,10 +198,10 @@ func headerOf(p *domain.Project, ci int, fold *FoldState, cut, showCounts bool) 
 }
 
 func (m model) rowIndent(catIdx, taskIdx int) int {
-	if catIdx < 0 || catIdx >= len(m.project.Categories) {
+	if catIdx < 0 || catIdx >= len(m.project.Categories()) {
 		return 0
 	}
-	cat := m.project.Categories[catIdx]
+	cat := m.project.Categories()[catIdx]
 	if taskIdx < 0 || taskIdx >= len(cat.Tasks) {
 		return 0
 	}

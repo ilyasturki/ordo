@@ -70,7 +70,7 @@ func TestShiftArrowsNeedTheBoardToCarry(t *testing.T) {
 	m, _ = pressKeys(m, "shift+right")
 
 	assert.Equal(t, "Carrying a row to another column needs the board (B)", m.ui.Screen.StatusMsg)
-	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories()[0]))
 }
 
 func TestCarryRefusesAFoldedColumnAndTheEnds(t *testing.T) {
@@ -84,7 +84,7 @@ func TestCarryRefusesAFoldedColumnAndTheEnds(t *testing.T) {
 
 	m, _ = pressKeys(m, "shift+left")
 	assert.Equal(t, "No column to the left", m.ui.Screen.StatusMsg)
-	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories()[0]))
 }
 
 func TestHelpListsTheBoardKeys(t *testing.T) {

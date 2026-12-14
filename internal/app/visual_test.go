@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -21,7 +22,8 @@ func (s *stubConfigReader) Update(fn func(*config.Config)) error { fn(&s.cfg); r
 
 func newTestModel(t *testing.T, project domain.Project) *model {
 	t.Helper()
-	positions := rebuildPositions(project.Categories, nil, nil, false, "")
+	project.Tasks = slices.Clone(project.Tasks)
+	positions := rebuildPositions(project.Categories(), nil, nil, false, "")
 	sel := selection.NewManager(positions, 0)
 	mode := modes.NewMachine(modes.ModeNormal)
 	ui := NewUIState(sel, mode)
@@ -47,7 +49,7 @@ func sampleProject() domain.Project {
 	return domain.Project{
 		ID:   "p1",
 		Name: "P",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{
 				ID:   "c1",
 				Name: "Cat A",
@@ -65,7 +67,7 @@ func sampleProject() domain.Project {
 					{ID: "t5", Title: "Epsilon", Status: domain.StatusTodo},
 				},
 			},
-		},
+		}),
 	}
 }
 
@@ -160,15 +162,15 @@ func TestPasteMultiTasks_FlattensIntoCursorCategory(t *testing.T) {
 	m.pasteInternal()
 
 	// Cat A should now have just t3
-	require.Len(t, m.project.Categories[0].Tasks, 1)
-	assert.Equal(t, "t3", m.project.Categories[0].Tasks[0].ID)
+	require.Len(t, m.project.Categories()[0].Tasks, 1)
+	assert.Equal(t, "t3", m.project.Categories()[0].Tasks[0].ID)
 
 	// Cat B should now have t4, then pasted t1, t2 (after cursor), then t5
-	require.Len(t, m.project.Categories[1].Tasks, 4)
-	assert.Equal(t, "Delta", m.project.Categories[1].Tasks[0].Title)
-	assert.Equal(t, "Alpha", m.project.Categories[1].Tasks[1].Title)
-	assert.Equal(t, "Beta", m.project.Categories[1].Tasks[2].Title)
-	assert.Equal(t, "Epsilon", m.project.Categories[1].Tasks[3].Title)
+	require.Len(t, m.project.Categories()[1].Tasks, 4)
+	assert.Equal(t, "Delta", m.project.Categories()[1].Tasks[0].Title)
+	assert.Equal(t, "Alpha", m.project.Categories()[1].Tasks[1].Title)
+	assert.Equal(t, "Beta", m.project.Categories()[1].Tasks[2].Title)
+	assert.Equal(t, "Epsilon", m.project.Categories()[1].Tasks[3].Title)
 
 	assert.False(t, m.ui.Clipboard.IsCut, "the move used the cut up")
 }
@@ -192,16 +194,16 @@ func TestVisualYank_PopulatesInternalClipboardForPaste(t *testing.T) {
 	m.pasteInternal()
 
 	// Cat A unchanged (still 3 tasks t1, t2, t3)
-	require.Len(t, m.project.Categories[0].Tasks, 3)
-	assert.Equal(t, "t1", m.project.Categories[0].Tasks[0].ID)
-	assert.Equal(t, "t2", m.project.Categories[0].Tasks[1].ID)
+	require.Len(t, m.project.Categories()[0].Tasks, 3)
+	assert.Equal(t, "t1", m.project.Categories()[0].Tasks[0].ID)
+	assert.Equal(t, "t2", m.project.Categories()[0].Tasks[1].ID)
 
 	// Cat B: cursor was on t4 (Delta); paste inserts AFTER cursor.
-	require.Len(t, m.project.Categories[1].Tasks, 4)
-	assert.Equal(t, "Delta", m.project.Categories[1].Tasks[0].Title)
-	assert.Equal(t, "Alpha", m.project.Categories[1].Tasks[1].Title)
-	assert.Equal(t, "Beta", m.project.Categories[1].Tasks[2].Title)
-	assert.Equal(t, "Epsilon", m.project.Categories[1].Tasks[3].Title)
+	require.Len(t, m.project.Categories()[1].Tasks, 4)
+	assert.Equal(t, "Delta", m.project.Categories()[1].Tasks[0].Title)
+	assert.Equal(t, "Alpha", m.project.Categories()[1].Tasks[1].Title)
+	assert.Equal(t, "Beta", m.project.Categories()[1].Tasks[2].Title)
+	assert.Equal(t, "Epsilon", m.project.Categories()[1].Tasks[3].Title)
 }
 
 func TestVisualDelete_OpensConfirmThenRemovesAll(t *testing.T) {
@@ -219,8 +221,8 @@ func TestVisualDelete_OpensConfirmThenRemovesAll(t *testing.T) {
 	m.confirmDeleteVisualRange()
 
 	// Cat A is now empty; Cat B untouched.
-	assert.Empty(t, m.project.Categories[0].Tasks)
-	require.Len(t, m.project.Categories[1].Tasks, 2)
+	assert.Empty(t, m.project.Categories()[0].Tasks)
+	require.Len(t, m.project.Categories()[1].Tasks, 2)
 	assert.True(t, m.ui.Modes.IsNormal())
 	assert.Contains(t, m.ui.Screen.StatusMsg, "Deleted 3")
 }
@@ -264,7 +266,7 @@ func TestVisualDelete_CursorThroughTheKeys(t *testing.T) {
 		_, _ = m.Update(tea.KeyPressMsg{Code: key})
 	}
 
-	assert.Equal(t, []string{"t3"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"t3"}, taskIDs(m.project.Categories()[0]))
 	pos, _ := m.ui.Selection.SelectedPosition()
 	assert.Equal(t, "t3", pos.ID)
 }
@@ -297,7 +299,7 @@ func TestVisualDelete_CursorSkipsNothingOnALongRange(t *testing.T) {
 
 func TestVisualDelete_CursorAfterDeletingCategories(t *testing.T) {
 	p := sampleProject()
-	p.Categories = append(p.Categories, domain.Category{ID: "c3", Name: "Cat C", Tasks: []domain.Task{{ID: "t6", Title: "Zeta"}}})
+	p.AddCategory(domain.Category{ID: "c3", Name: "Cat C", Tasks: []domain.Task{{ID: "t6", Title: "Zeta"}}})
 	m := newTestModel(t, p)
 	m.ui.Selection.MoveTo(1) // Cat A
 	m.enterVisualMode()
@@ -331,7 +333,7 @@ func TestVisualDelete_CategoryRangeRemovesCategoriesAndTasks(t *testing.T) {
 	assert.Equal(t, []string{"c1", "c2"}, m.ui.ConfirmDelete.CategoryIDs)
 	m.confirmDeleteVisualRange()
 
-	assert.Empty(t, m.project.Categories)
+	assert.Empty(t, m.project.Categories())
 	assert.Contains(t, m.ui.Screen.StatusMsg, "Deleted 2 categories")
 }
 
@@ -409,12 +411,12 @@ func TestVisualMoveDown_ShiftsTaskBlockWithinCategory(t *testing.T) {
 	m.visualMoveDown()
 
 	// Cat A order is now t3, t1, t2
-	require.Len(t, m.project.Categories[0].Tasks, 3)
+	require.Len(t, m.project.Categories()[0].Tasks, 3)
 	assert.Equal(t, []string{"t3", "t1", "t2"},
 		[]string{
-			m.project.Categories[0].Tasks[0].ID,
-			m.project.Categories[0].Tasks[1].ID,
-			m.project.Categories[0].Tasks[2].ID,
+			m.project.Categories()[0].Tasks[0].ID,
+			m.project.Categories()[0].Tasks[1].ID,
+			m.project.Categories()[0].Tasks[2].ID,
 		})
 
 	// Cursor follows t2 to its new position.
@@ -440,12 +442,12 @@ func TestVisualMoveUp_ShiftsTaskBlockWithinCategory(t *testing.T) {
 
 	m.visualMoveUp()
 
-	require.Len(t, m.project.Categories[0].Tasks, 3)
+	require.Len(t, m.project.Categories()[0].Tasks, 3)
 	assert.Equal(t, []string{"t2", "t3", "t1"},
 		[]string{
-			m.project.Categories[0].Tasks[0].ID,
-			m.project.Categories[0].Tasks[1].ID,
-			m.project.Categories[0].Tasks[2].ID,
+			m.project.Categories()[0].Tasks[0].ID,
+			m.project.Categories()[0].Tasks[1].ID,
+			m.project.Categories()[0].Tasks[2].ID,
 		})
 }
 
@@ -463,8 +465,8 @@ func TestVisualMoveDown_NoOpAtBottomOfLastCategory(t *testing.T) {
 	// No category below to receive the block: order unchanged.
 	assert.Equal(t, []string{"t4", "t5"},
 		[]string{
-			m.project.Categories[1].Tasks[0].ID,
-			m.project.Categories[1].Tasks[1].ID,
+			m.project.Categories()[1].Tasks[0].ID,
+			m.project.Categories()[1].Tasks[1].ID,
 		})
 }
 
@@ -477,19 +479,19 @@ func TestVisualMoveDown_CrossesBlockIntoNextCategory(t *testing.T) {
 	m.visualMoveDown()
 
 	// Block lands at the top of Cat B, in order.
-	assert.Equal(t, []string{"t1"}, taskIDs(m.project.Categories[0]))
-	assert.Equal(t, []string{"t2", "t3", "t4", "t5"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, []string{"t1"}, taskIDs(m.project.Categories()[0]))
+	assert.Equal(t, []string{"t2", "t3", "t4", "t5"}, taskIDs(m.project.Categories()[1]))
 
 	// Cursor follows t3; anchor (t2) still anchors the range.
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusTask, pos.Kind)
-	assert.Equal(t, "t3", m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].ID)
+	assert.Equal(t, "t3", m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID)
 	assert.Equal(t, "t2", m.ui.Visual.AnchorTaskID)
 	selPositions := m.visualSelectedPositions()
 	require.Len(t, selPositions, 2)
-	assert.Equal(t, "t2", m.project.Categories[selPositions[0].CategoryIndex].Tasks[selPositions[0].TaskIndex].ID)
-	assert.Equal(t, "t3", m.project.Categories[selPositions[1].CategoryIndex].Tasks[selPositions[1].TaskIndex].ID)
+	assert.Equal(t, "t2", m.project.Categories()[selPositions[0].CategoryIndex].Tasks[selPositions[0].TaskIndex].ID)
+	assert.Equal(t, "t3", m.project.Categories()[selPositions[1].CategoryIndex].Tasks[selPositions[1].TaskIndex].ID)
 }
 
 func TestVisualMoveUp_CrossesBlockIntoPrevCategory(t *testing.T) {
@@ -504,8 +506,8 @@ func TestVisualMoveUp_CrossesBlockIntoPrevCategory(t *testing.T) {
 	m.visualMoveUp()
 
 	// Block lands at the bottom of Cat A, in order; Cat B is now empty.
-	assert.Equal(t, []string{"t1", "t2", "t3", "t4", "t5"}, taskIDs(m.project.Categories[0]))
-	assert.Empty(t, m.project.Categories[1].Tasks)
+	assert.Equal(t, []string{"t1", "t2", "t3", "t4", "t5"}, taskIDs(m.project.Categories()[0]))
+	assert.Empty(t, m.project.Categories()[1].Tasks)
 }
 
 func TestVisualMoveDown_NoOpAcrossCategories(t *testing.T) {
@@ -519,20 +521,20 @@ func TestVisualMoveDown_NoOpAcrossCategories(t *testing.T) {
 	// No mutation — block spans categories.
 	assert.Equal(t, []string{"t1", "t2", "t3"},
 		[]string{
-			m.project.Categories[0].Tasks[0].ID,
-			m.project.Categories[0].Tasks[1].ID,
-			m.project.Categories[0].Tasks[2].ID,
+			m.project.Categories()[0].Tasks[0].ID,
+			m.project.Categories()[0].Tasks[1].ID,
+			m.project.Categories()[0].Tasks[2].ID,
 		})
 	assert.Equal(t, []string{"t4", "t5"},
 		[]string{
-			m.project.Categories[1].Tasks[0].ID,
-			m.project.Categories[1].Tasks[1].ID,
+			m.project.Categories()[1].Tasks[0].ID,
+			m.project.Categories()[1].Tasks[1].ID,
 		})
 }
 
 func TestVisualMoveDown_ShiftsCategoryBlock(t *testing.T) {
 	project := sampleProject()
-	project.Categories = append(project.Categories, domain.Category{ID: "c3", Name: "Cat C"})
+	project.AddCategory(domain.Category{ID: "c3", Name: "Cat C"})
 	m := newTestModel(t, project)
 	m.ui.Selection.MoveTo(1) // Cat A header
 	m.enterVisualMode()
@@ -540,25 +542,25 @@ func TestVisualMoveDown_ShiftsCategoryBlock(t *testing.T) {
 
 	m.visualMoveDown()
 
-	require.Len(t, m.project.Categories, 3)
+	require.Len(t, m.project.Categories(), 3)
 	assert.Equal(t, []string{"c3", "c1", "c2"},
 		[]string{
-			m.project.Categories[0].ID,
-			m.project.Categories[1].ID,
-			m.project.Categories[2].ID,
+			m.project.Categories()[0].ID,
+			m.project.Categories()[1].ID,
+			m.project.Categories()[2].ID,
 		})
 	// Anchor stable on Cat A.
 	assert.Equal(t, "c1", m.ui.Visual.AnchorCategoryID)
 	// Range still covers Cat A + Cat B.
 	selPositions := m.visualSelectedPositions()
 	require.Len(t, selPositions, 2)
-	assert.Equal(t, "c1", m.project.Categories[selPositions[0].CategoryIndex].ID)
-	assert.Equal(t, "c2", m.project.Categories[selPositions[1].CategoryIndex].ID)
+	assert.Equal(t, "c1", m.project.Categories()[selPositions[0].CategoryIndex].ID)
+	assert.Equal(t, "c2", m.project.Categories()[selPositions[1].CategoryIndex].ID)
 }
 
 func TestVisualMoveUp_ShiftsCategoryBlock(t *testing.T) {
 	project := sampleProject()
-	project.Categories = append(project.Categories, domain.Category{ID: "c3", Name: "Cat C"})
+	project.AddCategory(domain.Category{ID: "c3", Name: "Cat C"})
 	m := newTestModel(t, project)
 	// Start on Cat B (position 5 = Cat B header in [Project, CatA, t1, t2, t3, CatB, t4, t5, CatC])
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
@@ -569,12 +571,12 @@ func TestVisualMoveUp_ShiftsCategoryBlock(t *testing.T) {
 
 	m.visualMoveUp()
 
-	require.Len(t, m.project.Categories, 3)
+	require.Len(t, m.project.Categories(), 3)
 	assert.Equal(t, []string{"c2", "c3", "c1"},
 		[]string{
-			m.project.Categories[0].ID,
-			m.project.Categories[1].ID,
-			m.project.Categories[2].ID,
+			m.project.Categories()[0].ID,
+			m.project.Categories()[1].ID,
+			m.project.Categories()[2].ID,
 		})
 }
 
@@ -587,8 +589,8 @@ func TestVisualMoveUp_NoOpAtTop(t *testing.T) {
 
 	assert.Equal(t, []string{"c1", "c2"},
 		[]string{
-			m.project.Categories[0].ID,
-			m.project.Categories[1].ID,
+			m.project.Categories()[0].ID,
+			m.project.Categories()[1].ID,
 		})
 }
 
@@ -617,7 +619,7 @@ func TestVisualMode_CategoryAnchorSelectsOnlyCategories(t *testing.T) {
 func newTestModelWithDescription(t *testing.T) *model {
 	t.Helper()
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "alpha details"
+	p.Categories()[0].Tasks[0].Description = "alpha details"
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
@@ -689,8 +691,8 @@ func TestVisualDelete_RoundsUpOrphanDescription(t *testing.T) {
 	assert.Equal(t, []string{"t1", "t2"}, m.ui.ConfirmDelete.TaskIDs)
 	m.confirmDeleteVisualRange()
 
-	require.Len(t, m.project.Categories[0].Tasks, 1)
-	assert.Equal(t, "t3", m.project.Categories[0].Tasks[0].ID)
+	require.Len(t, m.project.Categories()[0].Tasks, 1)
+	assert.Equal(t, "t3", m.project.Categories()[0].Tasks[0].ID)
 	assert.Contains(t, m.ui.Screen.StatusMsg, "Deleted 2")
 }
 
@@ -714,7 +716,7 @@ func TestVisualCycleTag_AppliesOncePerTask(t *testing.T) {
 	m.visualCycleTag()
 
 	// Task + its description row count as one task: the tag advances one step.
-	assert.Equal(t, domain.NextTagColor(""), m.project.Categories[0].Tasks[0].TagColor)
+	assert.Equal(t, domain.NextTagColor(""), m.project.Categories()[0].Tasks[0].TagColor)
 }
 
 func TestVisualMoveDown_CursorFollowsDescriptionRow(t *testing.T) {
@@ -725,7 +727,7 @@ func TestVisualMoveDown_CursorFollowsDescriptionRow(t *testing.T) {
 	m.visualMoveDown()
 
 	// t2 hopped above the block.
-	assert.Equal(t, []string{"t2", "t1", "t3"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"t2", "t1", "t3"}, taskIDs(m.project.Categories()[0]))
 	// The cursor re-attaches to t1's description row at its new index.
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
@@ -768,7 +770,7 @@ func TestVisualCycleStatus_AppliesSharedNextStatusToWholeRange(t *testing.T) {
 	m.visualCycleStatus(false)
 
 	// The whole block steps from the first task's status, not each its own.
-	cat := m.project.Categories[0]
+	cat := m.project.Categories()[0]
 	assert.Equal(t, domain.StatusInProgress, cat.Tasks[0].Status)
 	assert.Equal(t, domain.StatusInProgress, cat.Tasks[1].Status)
 	assert.Equal(t, domain.StatusInProgress, cat.Tasks[2].Status)
@@ -776,7 +778,7 @@ func TestVisualCycleStatus_AppliesSharedNextStatusToWholeRange(t *testing.T) {
 
 	// A second press walks the block on together.
 	m.visualCycleStatus(false)
-	cat = m.project.Categories[0]
+	cat = m.project.Categories()[0]
 	assert.Equal(t, domain.StatusCompleted, cat.Tasks[0].Status)
 	assert.Equal(t, domain.StatusCompleted, cat.Tasks[2].Status)
 }
@@ -789,7 +791,7 @@ func TestVisualCycleStatus_ReverseWalksBackwards(t *testing.T) {
 
 	m.visualCycleStatus(true)
 
-	cat := m.project.Categories[0]
+	cat := m.project.Categories()[0]
 	assert.Equal(t, domain.StatusCancelled, cat.Tasks[0].Status)
 	assert.Equal(t, domain.StatusCancelled, cat.Tasks[1].Status)
 }
@@ -802,7 +804,7 @@ func TestVisualCycleStatus_SkipsSeparatorsInRange(t *testing.T) {
 
 	m.visualCycleStatus(false)
 
-	cat := m.project.Categories[0]
+	cat := m.project.Categories()[0]
 	assert.Equal(t, domain.StatusInProgress, cat.Tasks[0].Status)
 	assert.Empty(t, cat.Tasks[1].Status, "separator carries no status")
 	assert.Equal(t, domain.StatusInProgress, cat.Tasks[2].Status)
@@ -816,7 +818,7 @@ func TestVisualCycleStatus_NoOpOnCategorySelection(t *testing.T) {
 
 	m.visualCycleStatus(false)
 
-	assert.Equal(t, domain.StatusTodo, m.project.Categories[0].Tasks[0].Status)
+	assert.Equal(t, domain.StatusTodo, m.project.Categories()[0].Tasks[0].Status)
 }
 
 func TestVisualCycleStatus_RoundsDescriptionUpToParentOnce(t *testing.T) {
@@ -826,7 +828,7 @@ func TestVisualCycleStatus_RoundsDescriptionUpToParentOnce(t *testing.T) {
 
 	m.visualCycleStatus(false)
 
-	assert.Equal(t, domain.StatusInProgress, m.project.Categories[0].Tasks[0].Status)
+	assert.Equal(t, domain.StatusInProgress, m.project.Categories()[0].Tasks[0].Status)
 }
 
 func TestEscCancelsVisualCut(t *testing.T) {

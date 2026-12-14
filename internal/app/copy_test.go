@@ -23,7 +23,7 @@ func copyProject() domain.Project {
 	return domain.Project{
 		ID:   "p1",
 		Name: "My Project",
-		Categories: []domain.Category{{
+		Tasks: domain.Rows([]domain.Category{{
 			ID:   "c1",
 			Name: "Cat A",
 			Tasks: []domain.Task{
@@ -31,7 +31,7 @@ func copyProject() domain.Project {
 				{ID: "sep", Title: "— divider —", Status: domain.StatusTodo, Kind: domain.KindSeparator},
 				{ID: "t2", Title: "Bravo", Status: domain.StatusTodo},
 			},
-		}},
+		}}),
 	}
 }
 
@@ -56,7 +56,7 @@ func TestCopyTextForPosition(t *testing.T) {
 		})
 	}
 
-	m.project.Categories[0].Tasks[1].Title = "  "
+	m.project.Categories()[0].Tasks[1].Title = "  "
 	assert.Equal(t, "---", m.copyTextForPosition(selection.Position{Kind: selection.FocusSeparator, CategoryIndex: 0, TaskIndex: 1}), "bare separator")
 }
 
@@ -72,7 +72,7 @@ func TestCopySelected_SeparatorPastesBackAsSeparator(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := separatorProject()
-			p.Categories[0].Tasks[1].Title = tc.label
+			p.Categories()[0].Tasks[1].Title = tc.label
 			m := newTestModel(t, p)
 			if tc.copiedTaskBefore {
 				require.True(t, m.selectTaskIdx(0, 0))
@@ -87,7 +87,7 @@ func TestCopySelected_SeparatorPastesBackAsSeparator(t *testing.T) {
 			require.True(t, m.selectTaskIdx(0, 2))
 			m.resolvePaste(clipboardLinesMsg{text: tc.text})
 
-			tasks := m.project.Categories[0].Tasks
+			tasks := m.project.Categories()[0].Tasks
 			require.Len(t, tasks, 4)
 			assert.True(t, tasks[3].IsSeparator(), "pasted %+v", tasks[3])
 			assert.Equal(t, tc.label, tasks[3].Title)
@@ -96,7 +96,7 @@ func TestCopySelected_SeparatorPastesBackAsSeparator(t *testing.T) {
 			other := newTestModel(t, sampleProject())
 			require.True(t, other.selectTaskIdx(0, 0))
 			other.resolvePaste(clipboardLinesMsg{text: tc.text})
-			got := other.project.Categories[0].Tasks[1]
+			got := other.project.Categories()[0].Tasks[1]
 			assert.True(t, got.IsSeparator(), "another session pastes %+v", got)
 			assert.Equal(t, tc.label, got.Title)
 		})
@@ -110,7 +110,7 @@ func TestCutSelected_SeparatorMovesBackAsSeparator(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := separatorProject()
-			p.Categories[0].Tasks[1].Title = tc.label
+			p.Categories()[0].Tasks[1].Title = tc.label
 			m := newTestModel(t, p)
 			require.True(t, m.selectSeparator(0, 1))
 			require.NotNil(t, m.cutSelectedTask())
@@ -124,8 +124,8 @@ func TestCutSelected_SeparatorMovesBackAsSeparator(t *testing.T) {
 			require.True(t, m.selectTaskIdx(0, 2))
 			m.resolvePaste(clipboardLinesMsg{text: tc.text})
 
-			tasks := m.project.Categories[0].Tasks
-			require.Equal(t, []string{"t1", "t2", "s1"}, taskIDs(m.project.Categories[0]))
+			tasks := m.project.Categories()[0].Tasks
+			require.Equal(t, []string{"t1", "t2", "s1"}, taskIDs(m.project.Categories()[0]))
 			assert.True(t, tasks[2].IsSeparator())
 			assert.Equal(t, tc.label, tasks[2].Title)
 			assert.Equal(t, "Moved!", m.ui.Screen.StatusMsg)
@@ -142,19 +142,19 @@ func TestDeleteSelected_SeparatorPastesBackAsSeparator(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			label := tc.label
 			p := separatorProject()
-			p.Categories[0].Tasks[1].Title = label
+			p.Categories()[0].Tasks[1].Title = label
 			m := newTestModel(t, p)
 			before := cloneProject(m.project)
 			require.True(t, m.selectSeparator(0, 1))
 			m.deleteSelected()
 
-			require.Equal(t, []string{"t1", "t2"}, taskIDs(m.project.Categories[0]))
+			require.Equal(t, []string{"t1", "t2"}, taskIDs(m.project.Categories()[0]))
 			require.Len(t, m.ui.Clipboard.Tasks, 1)
 			assert.False(t, m.ui.Clipboard.Written, "d writes nothing to the system clipboard")
 
 			require.True(t, m.selectTaskIdx(0, 1))
 			assert.Nil(t, m.paste())
-			tasks := m.project.Categories[0].Tasks
+			tasks := m.project.Categories()[0].Tasks
 			require.Len(t, tasks, 3)
 			assert.True(t, tasks[2].IsSeparator(), "pasted %+v", tasks[2])
 			assert.Equal(t, label, tasks[2].Title)
@@ -290,5 +290,5 @@ func TestClipboardFile_CarriesCopiesBothWays(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte("from the browser"), 0o600))
 	require.True(t, m.selectTaskIdx(0, 2))
 	send(t, m, m.paste()())
-	assert.Equal(t, []string{"Alpha", "— divider —", "Bravo", "from the browser"}, taskTitles(m.project.Categories[0]))
+	assert.Equal(t, []string{"Alpha", "— divider —", "Bravo", "from the browser"}, taskTitles(m.project.Categories()[0]))
 }

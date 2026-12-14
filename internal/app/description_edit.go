@@ -19,10 +19,10 @@ import (
 // startDescriptionInlineEdit opens the in-app textarea editor for the task's
 // description at (catIdx, taskIdx). Use this instead of an external editor.
 func (m *model) startDescriptionInlineEdit(catIdx, taskIdx int) tea.Cmd {
-	if catIdx < 0 || catIdx >= len(m.project.Categories) {
+	if catIdx < 0 || catIdx >= len(m.project.Categories()) {
 		return nil
 	}
-	cat := &m.project.Categories[catIdx]
+	cat := &m.project.Categories()[catIdx]
 	if taskIdx < 0 || taskIdx >= len(cat.Tasks) {
 		return nil
 	}
@@ -162,11 +162,11 @@ func (m *model) cancelDescriptionEdit() {
 
 func (m *model) finishDescriptionEdit() {
 	state := m.ui.DescriptionEdit
-	if state.categoryIndex < 0 || state.categoryIndex >= len(m.project.Categories) {
+	if state.categoryIndex < 0 || state.categoryIndex >= len(m.project.Categories()) {
 		m.cancelDescriptionEdit()
 		return
 	}
-	cat := &m.project.Categories[state.categoryIndex]
+	cat := &m.project.Categories()[state.categoryIndex]
 	if state.taskIndex < 0 || state.taskIndex >= len(cat.Tasks) {
 		m.cancelDescriptionEdit()
 		return
@@ -203,10 +203,10 @@ func (m *model) finishDescriptionEdit() {
 	// Restore selection: prefer the description row if it still exists, else the task row.
 	if newDesc != "" && m.ui.Screen.ExpandDescriptions {
 		m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-			if p.Kind != selection.FocusDescription || p.CategoryIndex < 0 || p.CategoryIndex >= len(m.project.Categories) {
+			if p.Kind != selection.FocusDescription || p.CategoryIndex < 0 || p.CategoryIndex >= len(m.project.Categories()) {
 				return false
 			}
-			c := m.project.Categories[p.CategoryIndex]
+			c := m.project.Categories()[p.CategoryIndex]
 			return p.TaskIndex >= 0 && p.TaskIndex < len(c.Tasks) && c.Tasks[p.TaskIndex].ID == taskID
 		})
 	} else {
@@ -302,10 +302,10 @@ func (m model) descriptionHints(width int) string {
 
 func (m model) descriptionEditTask() (domain.Task, bool) {
 	s := m.ui.DescriptionEdit
-	if s.categoryIndex < 0 || s.categoryIndex >= len(m.project.Categories) {
+	if s.categoryIndex < 0 || s.categoryIndex >= len(m.project.Categories()) {
 		return domain.Task{}, false
 	}
-	cat := m.project.Categories[s.categoryIndex]
+	cat := m.project.Categories()[s.categoryIndex]
 	if s.taskIndex < 0 || s.taskIndex >= len(cat.Tasks) {
 		return domain.Task{}, false
 	}

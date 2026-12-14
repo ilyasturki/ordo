@@ -18,9 +18,9 @@ func (m *model) nestSelected(in bool) {
 	case selection.FocusCategory:
 		m.ui.Screen.StatusMsg = operations.ErrSubCategories.Error()
 	case selection.FocusTask, selection.FocusDescription:
-		m.nestTasks([]string{m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].ID}, in)
+		m.nestTasks([]string{m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID}, in)
 	case selection.FocusSeparator:
-		row := m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex]
+		row := m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex]
 		if !row.Nests() {
 			m.ui.Screen.StatusMsg = "A separator doesn't nest"
 			return

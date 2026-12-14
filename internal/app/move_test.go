@@ -13,7 +13,7 @@ import (
 
 func TestMoveSelectedRow_DescriptionRowMovesParentTask(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "alpha details"
+	p.Categories()[0].Tasks[0].Description = "alpha details"
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
@@ -23,7 +23,7 @@ func TestMoveSelectedRow_DescriptionRowMovesParentTask(t *testing.T) {
 
 	m.moveSelectedRow(1)
 
-	assert.Equal(t, []string{"t2", "t1", "t3"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"t2", "t1", "t3"}, taskIDs(m.project.Categories()[0]))
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusDescription, pos.Kind)
@@ -31,7 +31,7 @@ func TestMoveSelectedRow_DescriptionRowMovesParentTask(t *testing.T) {
 }
 
 func TestMoveSelectedRow_HopsFilteredRunDownInOneStep(t *testing.T) {
-	p := domain.Project{Categories: []domain.Category{{
+	p := domain.Project{Tasks: domain.Rows([]domain.Category{{
 		ID: "c1",
 		Tasks: []domain.Task{
 			{ID: "a", Title: "a", Status: domain.StatusTodo},
@@ -39,7 +39,7 @@ func TestMoveSelectedRow_HopsFilteredRunDownInOneStep(t *testing.T) {
 			{ID: "c", Title: "c", Status: domain.StatusCompleted},
 			{ID: "d", Title: "d", Status: domain.StatusTodo},
 		},
-	}}}
+	}})}
 	m := newTestModel(t, p)
 	m.ui.Filter = NewFilterState()
 	m.ui.Filter.statuses = map[string]bool{domain.StatusTodo: true}
@@ -50,21 +50,21 @@ func TestMoveSelectedRow_HopsFilteredRunDownInOneStep(t *testing.T) {
 
 	// a hops past the hidden b/c run AND the visible neighbor d in one press,
 	// so the visible order actually changes (a below d).
-	assert.Equal(t, []string{"b", "c", "d", "a"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"b", "c", "d", "a"}, taskIDs(m.project.Categories()[0]))
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, "a", m.project.Categories[0].Tasks[pos.TaskIndex].ID)
+	assert.Equal(t, "a", m.project.Categories()[0].Tasks[pos.TaskIndex].ID)
 }
 
 func TestMoveSelectedRow_HopsFilteredRunUpInOneStep(t *testing.T) {
-	p := domain.Project{Categories: []domain.Category{{
+	p := domain.Project{Tasks: domain.Rows([]domain.Category{{
 		ID: "c1",
 		Tasks: []domain.Task{
 			{ID: "a", Title: "a", Status: domain.StatusTodo},
 			{ID: "b", Title: "b", Status: domain.StatusCompleted},
 			{ID: "c", Title: "c", Status: domain.StatusTodo},
 		},
-	}}}
+	}})}
 	m := newTestModel(t, p)
 	m.ui.Filter = NewFilterState()
 	m.ui.Filter.statuses = map[string]bool{domain.StatusTodo: true}
@@ -73,14 +73,14 @@ func TestMoveSelectedRow_HopsFilteredRunUpInOneStep(t *testing.T) {
 
 	m.moveSelectedRow(-1)
 
-	assert.Equal(t, []string{"c", "a", "b"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"c", "a", "b"}, taskIDs(m.project.Categories()[0]))
 }
 
 func TestMoveSelectedRow_EdgesReportStatus(t *testing.T) {
-	p := domain.Project{Categories: []domain.Category{{
+	p := domain.Project{Tasks: domain.Rows([]domain.Category{{
 		ID:    "c1",
 		Tasks: []domain.Task{{ID: "a", Title: "a", Status: domain.StatusTodo}},
-	}}}
+	}})}
 	m := newTestModel(t, p)
 	require.True(t, m.selectTaskIdx(0, 0))
 
@@ -102,12 +102,12 @@ func TestMoveSelectedRow_RefusesWhenFilterHidesDestination(t *testing.T) {
 	m.moveSelectedRow(1)
 
 	assert.Contains(t, m.ui.Screen.StatusMsg, "filter")
-	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories[0]))
-	assert.Equal(t, []string{"t4", "t5"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, []string{"t1", "t2", "t3"}, taskIDs(m.project.Categories()[0]))
+	assert.Equal(t, []string{"t4", "t5"}, taskIDs(m.project.Categories()[1]))
 }
 
 func TestVisualShift_ReportsNonContiguousSelection(t *testing.T) {
-	p := domain.Project{Categories: []domain.Category{{
+	p := domain.Project{Tasks: domain.Rows([]domain.Category{{
 		ID: "c1",
 		Tasks: []domain.Task{
 			{ID: "a", Title: "a", Status: domain.StatusTodo},
@@ -115,7 +115,7 @@ func TestVisualShift_ReportsNonContiguousSelection(t *testing.T) {
 			{ID: "c", Title: "c", Status: domain.StatusTodo},
 			{ID: "d", Title: "d", Status: domain.StatusTodo},
 		},
-	}}}
+	}})}
 	m := newTestModel(t, p)
 	m.ui.Filter = NewFilterState()
 	m.ui.Filter.statuses = map[string]bool{domain.StatusTodo: true}
@@ -127,5 +127,5 @@ func TestVisualShift_ReportsNonContiguousSelection(t *testing.T) {
 	m.visualShift(1)
 
 	assert.Contains(t, strings.ToLower(m.ui.Screen.StatusMsg), "contiguous")
-	assert.Equal(t, []string{"a", "b", "c", "d"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"a", "b", "c", "d"}, taskIDs(m.project.Categories()[0]))
 }

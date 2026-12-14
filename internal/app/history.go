@@ -108,13 +108,7 @@ func (h *HistoryState) trim() {
 
 func cloneProject(p domain.Project) domain.Project {
 	out := p
-	out.Categories = make([]domain.Category, len(p.Categories))
-	for i, c := range p.Categories {
-		nc := c
-		nc.Tasks = make([]domain.Task, len(c.Tasks))
-		copy(nc.Tasks, c.Tasks)
-		out.Categories[i] = nc
-	}
+	out.Tasks = slices.Clone(p.Tasks)
 	return out
 }
 

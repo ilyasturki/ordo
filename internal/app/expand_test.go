@@ -28,13 +28,13 @@ func press(t *testing.T, m model, keys ...string) model {
 func expandProject(title, description string) domain.Project {
 	return domain.Project{
 		ID: "p1", Name: "P",
-		Categories: []domain.Category{{
+		Tasks: domain.Rows([]domain.Category{{
 			ID: "c1", Name: "Cat",
 			Tasks: []domain.Task{
 				{ID: "t1", Title: title, Status: domain.StatusTodo, Description: description},
 				{ID: "t2", Title: "after", Status: domain.StatusTodo},
 			},
-		}},
+		}}),
 	}
 }
 
@@ -195,7 +195,7 @@ func TestExpandRow_SearchEscReturnsToTheExpandedDescription(t *testing.T) {
 
 func TestExpandRow_NextMatchFromTheExpandedDescription(t *testing.T) {
 	p := expandProject("hit one", numberedLines(5))
-	p.Categories[0].Tasks = append(p.Categories[0].Tasks, domain.Task{ID: "t3", Title: "hit two", Status: domain.StatusTodo})
+	p.InsertTasks(0, -1, []domain.Task{domain.Task{ID: "t3", Title: "hit two", Status: domain.StatusTodo}})
 	m := newTestModel(t, p)
 	withStubStateManager(m)
 	m.ui.Search.query = "hit"

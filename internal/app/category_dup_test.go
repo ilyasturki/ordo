@@ -27,7 +27,7 @@ func TestYankPasteCategory_SuffixesTheName(t *testing.T) {
 
 func categoryNamesOf(m *model) []string {
 	var names []string
-	for _, c := range m.project.Categories {
+	for _, c := range m.project.Categories() {
 		names = append(names, c.Name)
 	}
 	return names
@@ -119,7 +119,7 @@ func TestAddCategory_MergeDropsTheNewRowAndJumpsToTheExisting(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusCategory, pos.Kind)
-	assert.Equal(t, "c2", m.project.Categories[pos.CategoryIndex].ID)
+	assert.Equal(t, "c2", m.project.Categories()[pos.CategoryIndex].ID)
 	assert.False(t, m.ui.History.CanUndo(), "dropping the new row leaves nothing to undo")
 }
 
@@ -135,8 +135,8 @@ func TestRenameCategory_MergeMovesTasksUnderTheOldNameInOneUndo(t *testing.T) {
 	pressKey(m, tea.KeyEnter)
 
 	require.True(t, m.ui.Modes.IsNormal())
-	require.Len(t, m.project.Categories, 1)
-	tasks := m.project.Categories[0].Tasks
+	require.Len(t, m.project.Categories(), 1)
+	tasks := m.project.Categories()[0].Tasks
 	require.Len(t, tasks, 6)
 	assert.Equal(t, []string{"t4", "t5"}, []string{tasks[0].ID, tasks[1].ID})
 	assert.True(t, tasks[2].IsSeparator())
@@ -149,8 +149,8 @@ func TestRenameCategory_MergeMovesTasksUnderTheOldNameInOneUndo(t *testing.T) {
 
 	m.undo()
 	assert.Equal(t, []string{"Cat A", "Cat B"}, categoryNamesOf(m))
-	assert.Len(t, m.project.Categories[0].Tasks, 3)
-	assert.Len(t, m.project.Categories[1].Tasks, 2)
+	assert.Len(t, m.project.Categories()[0].Tasks, 3)
+	assert.Len(t, m.project.Categories()[1].Tasks, 2)
 }
 
 func TestRenameCategory_EscapeAfterTheOfferStillCancels(t *testing.T) {

@@ -19,9 +19,9 @@ func TestEscInTitle_SavesAndUndoTakesItBack(t *testing.T) {
 	m = pressAll(m, "esc")
 
 	assert.True(t, m.ui.Modes.IsNormal())
-	assert.Equal(t, "Alpha and more", m.project.Categories[0].Tasks[0].Title)
+	assert.Equal(t, "Alpha and more", m.project.Categories()[0].Tasks[0].Title)
 	m = pressAll(m, "u")
-	assert.Equal(t, "Alpha", m.project.Categories[0].Tasks[0].Title)
+	assert.Equal(t, "Alpha", m.project.Categories()[0].Tasks[0].Title)
 }
 
 func TestEscInTitle_AnEmptiedTitleKeepsTheOldOne(t *testing.T) {
@@ -33,7 +33,7 @@ func TestEscInTitle_AnEmptiedTitleKeepsTheOldOne(t *testing.T) {
 	m = pressAll(m, "esc")
 
 	assert.True(t, m.ui.Modes.IsNormal())
-	assert.Equal(t, "Alpha", m.project.Categories[0].Tasks[0].Title)
+	assert.Equal(t, "Alpha", m.project.Categories()[0].Tasks[0].Title)
 	assert.False(t, m.ui.History.CanUndo())
 }
 
@@ -46,10 +46,10 @@ func TestEscWhileAdding_KeepsTheTaskAndOneUndoRemovesIt(t *testing.T) {
 	m = pressAll(m, "esc")
 
 	require.True(t, m.ui.Modes.IsNormal())
-	require.Len(t, m.project.Categories[0].Tasks, 4)
-	assert.Equal(t, "A long title I typed", m.project.Categories[0].Tasks[1].Title)
+	require.Len(t, m.project.Categories()[0].Tasks, 4)
+	assert.Equal(t, "A long title I typed", m.project.Categories()[0].Tasks[1].Title)
 	m = pressAll(m, "u")
-	assert.Len(t, m.project.Categories[0].Tasks, 3)
+	assert.Len(t, m.project.Categories()[0].Tasks, 3)
 }
 
 func TestEscWhileAdding_AnEmptyRowGoes(t *testing.T) {
@@ -58,7 +58,7 @@ func TestEscWhileAdding_AnEmptyRowGoes(t *testing.T) {
 	m = pressAll(m, "a", "esc")
 
 	assert.True(t, m.ui.Modes.IsNormal())
-	assert.Len(t, m.project.Categories[0].Tasks, 3)
+	assert.Len(t, m.project.Categories()[0].Tasks, 3)
 	assert.False(t, m.ui.History.CanUndo(), "nothing was added, nothing to undo")
 }
 
@@ -73,7 +73,7 @@ func TestEscWhileAddingANote_KeepsIt(t *testing.T) {
 
 	assert.True(t, m.ui.Modes.IsNormal())
 	var notes []string
-	for _, task := range m.project.Categories[0].Tasks {
+	for _, task := range m.project.Categories()[0].Tasks {
 		if task.IsNote() {
 			notes = append(notes, task.Title)
 		}
@@ -95,7 +95,7 @@ func TestEscInSeparatorLabel_Saves(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	require.Equal(t, selection.FocusSeparator, pos.Kind)
-	assert.Equal(t, "Later", m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].Title)
+	assert.Equal(t, "Later", m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].Title)
 }
 
 func TestEscInCategoryName_SavesANewOne(t *testing.T) {

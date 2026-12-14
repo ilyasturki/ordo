@@ -193,7 +193,7 @@ func TestTaskCommand_ListedInHelpAndBarOnlyWhenConfigured(t *testing.T) {
 
 func TestTaskCommandEnvNamesANestedRowsCategory(t *testing.T) {
 	p := deepProject()
-	env := taskCommandEnv(p, 0, p.Categories[0].Tasks[3], nil, "")
+	env := taskCommandEnv(p, 0, p.Categories()[0].Tasks[3], nil, "")
 	assert.Contains(t, env, "ORDO_CATEGORY=Cat")
 	assert.Contains(t, env, "ORDO_CATEGORY_ID=c")
 	assert.Contains(t, env, "ORDO_TASK_ID=leaf")

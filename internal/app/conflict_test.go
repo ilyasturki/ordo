@@ -107,7 +107,7 @@ func TestPickingBothKeepsACopyBelow(t *testing.T) {
 
 func flatTasks(p domain.Project) []domain.Task {
 	var out []domain.Task
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		out = append(out, c.Tasks...)
 	}
 	return out
@@ -270,10 +270,10 @@ func TestAForeignWriterBuiltOnMyEditsIsNoConflict(t *testing.T) {
 
 	built := onDisk(t, web, p.ID)
 	retitle(&built, picked[0].ID, "Foreign")
-	for ci := range built.Categories {
-		for ti := range built.Categories[ci].Tasks {
-			if built.Categories[ci].Tasks[ti].ID == picked[0].ID {
-				built.Categories[ci].Tasks[ti].Priority = domain.PriorityTrivial
+	for ci := range built.Categories() {
+		for ti := range built.Categories()[ci].Tasks {
+			if built.Categories()[ci].Tasks[ti].ID == picked[0].ID {
+				built.Categories()[ci].Tasks[ti].Priority = domain.PriorityTrivial
 			}
 		}
 	}

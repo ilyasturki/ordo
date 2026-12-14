@@ -29,7 +29,7 @@ func TestClashChooserNamesTheNewOneWithAFreeNumber(t *testing.T) {
 
 	assert.True(t, m.ui.Modes.IsNormal())
 	assert.Equal(t, []string{"Cat A", "cat b (2)", "Cat B"}, categoryNamesOf(m))
-	assert.Equal(t, "cat b (2)", m.project.Categories[focusIndex(t, m)].Name)
+	assert.Equal(t, "cat b (2)", m.project.Categories()[focusIndex(t, m)].Name)
 	m.undo()
 	assert.Equal(t, []string{"Cat A", "Cat B"}, categoryNamesOf(m))
 }
@@ -49,8 +49,8 @@ func TestClashChooserRenamesTheOtherOne(t *testing.T) {
 
 	assert.True(t, m.ui.Modes.IsNormal())
 	assert.Equal(t, []string{"Cat A", "Cat B", "Cat B (2)"}, categoryNamesOf(m))
-	assert.Equal(t, "c2", m.project.Categories[2].ID)
-	assert.Equal(t, "Cat B", m.project.Categories[focusIndex(t, m)].Name)
+	assert.Equal(t, "c2", m.project.Categories()[2].ID)
+	assert.Equal(t, "Cat B", m.project.Categories()[focusIndex(t, m)].Name)
 	assert.Equal(t, `Renamed "Cat B" to "Cat B (2)"`, m.ui.Screen.StatusMsg)
 	m.undo()
 	assert.Equal(t, []string{"Cat A", "Cat B"}, categoryNamesOf(m), "one undo takes back both names")
@@ -70,7 +70,7 @@ func TestClashChooserOnARename(t *testing.T) {
 	})
 	t.Run("the other, past the name this one still holds", func(t *testing.T) {
 		p := sampleProject()
-		p.Categories[0].Name = "Cat B (2)"
+		p.Tasks[p.Categories()[0].Index].Title = "Cat B (2)"
 		m := newTestModel(t, p)
 		m.ui.Selection.MoveTo(1)
 		m.startEditing()
@@ -78,7 +78,7 @@ func TestClashChooserOnARename(t *testing.T) {
 		pressKey(m, tea.KeyEnter)
 		pressKey(m, 'o')
 		assert.Equal(t, []string{"Cat B", "Cat B (3)"}, categoryNamesOf(m))
-		assert.Equal(t, "c2", m.project.Categories[1].ID)
+		assert.Equal(t, "c2", m.project.Categories()[1].ID)
 		m.undo()
 		assert.Equal(t, []string{"Cat B (2)", "Cat B"}, categoryNamesOf(m))
 	})
@@ -110,7 +110,7 @@ func TestClashChooserStepsANumber(t *testing.T) {
 	} {
 		t.Run(string(c.key), func(t *testing.T) {
 			p := sampleProject()
-			p.Categories[0].Name, p.Categories[1].Name = "Sprint 3", "Sprint 4"
+			p.Tasks[p.Categories()[0].Index].Title, p.Tasks[p.Categories()[1].Index].Title = "Sprint 3", "Sprint 4"
 			m := newTestModel(t, p)
 			m.ui.Selection.MoveTo(1)
 			m.startEditing()
@@ -133,9 +133,9 @@ func TestClashChooserStepsANumber(t *testing.T) {
 func shiftModel(t *testing.T, names []string, edit int, typed string) *model {
 	t.Helper()
 	p := sampleProject()
-	p.Categories = p.Categories[:0]
+	p.Tasks = p.Tasks[:0]
 	for i, n := range names {
-		p.Categories = append(p.Categories, domain.Category{ID: fmt.Sprintf("k%d", i), Name: n})
+		p.AddCategory(domain.Category{ID: fmt.Sprintf("k%d", i), Name: n})
 	}
 	m := newTestModel(t, p)
 	m.ui.Selection.MoveTo(edit + 1)

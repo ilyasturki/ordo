@@ -17,7 +17,7 @@ func TestComputeVisibility_ScrollOffsetZero_ProjectVisible(t *testing.T) {
 	// Create a simple project with categories and tasks
 	project := domain.Project{
 		Name: "Test Project",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{
 				Name: "Category 1",
 				Tasks: []domain.Task{
@@ -25,7 +25,7 @@ func TestComputeVisibility_ScrollOffsetZero_ProjectVisible(t *testing.T) {
 					{Title: "Task 2", Status: domain.StatusTodo},
 				},
 			},
-		},
+		}),
 	}
 
 	// Build positions (mimicking what the app does)
@@ -60,14 +60,14 @@ func TestComputeVisibility_ZeroHeight_ProjectStillVisible(t *testing.T) {
 	// This simulates the startup condition where Height is 0
 	project := domain.Project{
 		Name: "Test Project",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{
 				Name: "Category 1",
 				Tasks: []domain.Task{
 					{Title: "Task 1", Status: domain.StatusTodo},
 				},
 			},
-		},
+		}),
 	}
 
 	positions := []selection.Position{
@@ -97,7 +97,7 @@ func TestView_FillsScreen_StatusOnProjectLine(t *testing.T) {
 	project := domain.Project{
 		ID:   "p1",
 		Name: "Test",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{
 				ID:   "c1",
 				Name: "Cat",
@@ -115,7 +115,7 @@ func TestView_FillsScreen_StatusOnProjectLine(t *testing.T) {
 					{ID: "t9", Title: "short9", Status: domain.StatusTodo},
 				},
 			},
-		},
+		}),
 	}
 	m := newTestModel(t, project)
 	m.ui.Screen.Width = 30
@@ -162,7 +162,7 @@ func TestComputeVisibility_RemainingContentHeight(t *testing.T) {
 	// after a sequence of small items. Verifies the unused rows are reported.
 	project := domain.Project{
 		Name: "Test",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{
 				Name: "Cat",
 				Tasks: []domain.Task{
@@ -170,7 +170,7 @@ func TestComputeVisibility_RemainingContentHeight(t *testing.T) {
 					{Title: "short", Status: domain.StatusTodo},
 				},
 			},
-		},
+		}),
 	}
 	positions := []selection.Position{
 		{Kind: selection.FocusProject, CategoryIndex: -1, TaskIndex: -1},
@@ -195,7 +195,7 @@ func TestComputeVisibility_RemainingContentHeight(t *testing.T) {
 func TestComputeVisibility_ScrollOffsetNonZero(t *testing.T) {
 	project := domain.Project{
 		Name: "Test Project",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{
 				Name: "Category 1",
 				Tasks: []domain.Task{
@@ -203,7 +203,7 @@ func TestComputeVisibility_ScrollOffsetNonZero(t *testing.T) {
 					{Title: "Task 2", Status: domain.StatusTodo},
 				},
 			},
-		},
+		}),
 	}
 
 	positions := []selection.Position{
@@ -236,8 +236,8 @@ func TestCenterOnPosition_ConsistentlyCentered(t *testing.T) {
 		tasks = append(tasks, domain.Task{Title: "Task", Status: domain.StatusTodo})
 	}
 	project := domain.Project{
-		Name:       "P",
-		Categories: []domain.Category{{Name: "C", Tasks: tasks}},
+		Name:  "P",
+		Tasks: domain.Rows([]domain.Category{{Name: "C", Tasks: tasks}}),
 	}
 	positions := []selection.Position{
 		{Kind: selection.FocusProject, CategoryIndex: -1, TaskIndex: -1},
@@ -285,13 +285,13 @@ func TestCenterOnPosition_ConsistentlyCentered(t *testing.T) {
 func TestLayoutBuilder_ExpandedDescriptions_AddsSeparateRow(t *testing.T) {
 	project := domain.Project{
 		Name: "P",
-		Categories: []domain.Category{{
+		Tasks: domain.Rows([]domain.Category{{
 			Name: "C",
 			Tasks: []domain.Task{
 				{Title: "Task A", Status: domain.StatusTodo, Description: "Line one\nLine two"},
 				{Title: "Task B", Status: domain.StatusTodo}, // no description
 			},
-		}},
+		}}),
 	}
 	// Positions for the expanded case: project, cat, task A, desc A, task B.
 	expandedPositions := []selection.Position{

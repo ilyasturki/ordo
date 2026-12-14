@@ -12,7 +12,7 @@ const emptyProjectHint = "No categories yet: A adds one, ? shows the keys"
 
 // withEmptyHint centres the hint in the rows left under content, above the bottom bar.
 func (m model) withEmptyHint(content string) string {
-	if len(m.project.Categories) > 0 {
+	if len(m.project.Categories()) > 0 {
 		return content
 	}
 	hint := ui.MutedStyle.Width(m.ui.Screen.Width).Align(lipgloss.Center).Render(emptyProjectHint)

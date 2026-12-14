@@ -18,7 +18,7 @@ func moveProject() domain.Project {
 	return domain.Project{
 		ID:   "p1",
 		Name: "P",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{ID: "inbox", Name: "next", Tasks: []domain.Task{
 				{ID: "n1", Title: "Idea", Status: domain.StatusTodo},
 				{ID: "n1a", ParentID: "n1", Title: "Detail", Status: domain.StatusTodo},
@@ -36,7 +36,7 @@ func moveProject() domain.Project {
 			{ID: "fut", Name: "MARKETING + SEO", Tasks: []domain.Task{
 				{ID: "f1", Title: "Landing page", Status: domain.StatusTodo},
 			}},
-		},
+		}),
 	}
 }
 
@@ -97,16 +97,16 @@ func TestMoveKeepsIDsLeavesTheCursorAndUndoesInOneStep(t *testing.T) {
 	m = movePickerKeys(m, "j", "enter")
 
 	assert.False(t, m.ui.Modes.IsMovePicker())
-	assert.Equal(t, []string{"n2", "n3"}, taskIDs(m.project.Categories[0]))
-	assert.Equal(t, []string{"a1", "n1", "n1a"}, taskIDs(m.project.Categories[2]))
-	assert.Equal(t, "n1", m.project.Categories[2].Tasks[2].ParentID, "the subtask keeps its parent")
+	assert.Equal(t, []string{"n2", "n3"}, taskIDs(m.project.Categories()[0]))
+	assert.Equal(t, []string{"a1", "n1", "n1a"}, taskIDs(m.project.Categories()[2]))
+	assert.Equal(t, "n1", m.project.Categories()[2].Tasks[2].ParentID, "the subtask keeps its parent")
 	pos, _ := m.selectedPosition()
 	assert.Equal(t, "n2", pos.ID, "the cursor stays in the source for the next triage")
 	assert.Equal(t, "Moved 2 rows to v0.9.1", m.ui.Screen.StatusMsg)
 
 	m.undo()
-	assert.Equal(t, []string{"n1", "n1a", "n2", "n3"}, taskIDs(m.project.Categories[0]))
-	assert.Equal(t, []string{"a1"}, taskIDs(m.project.Categories[2]))
+	assert.Equal(t, []string{"n1", "n1a", "n2", "n3"}, taskIDs(m.project.Categories()[0]))
+	assert.Equal(t, []string{"a1"}, taskIDs(m.project.Categories()[2]))
 	assert.False(t, m.ui.History.CanUndo())
 }
 
@@ -117,7 +117,7 @@ func TestMoveToANonVersionCategory(t *testing.T) {
 
 	m = movePickerKeys(m, "enter")
 
-	assert.Equal(t, []string{"f1", "b1"}, taskIDs(m.project.Categories[5]), "tasks land at the end")
+	assert.Equal(t, []string{"f1", "b1"}, taskIDs(m.project.Categories()[5]), "tasks land at the end")
 	assert.Equal(t, "Moved to MARKETING + SEO", m.ui.Screen.StatusMsg)
 }
 
@@ -126,7 +126,7 @@ func TestMovePickerRemembersTheLastTarget(t *testing.T) {
 	require.True(t, m.selectItem(selection.FocusTask, "n2"))
 	m.startMove()
 	m = movePickerKeys(m, "G", "enter")
-	assert.Equal(t, []string{"f1", "n2"}, taskIDs(m.project.Categories[5]))
+	assert.Equal(t, []string{"f1", "n2"}, taskIDs(m.project.Categories()[5]))
 
 	m.startMove()
 	assert.Equal(t, "fut", selectedTarget(m))
@@ -158,7 +158,7 @@ func TestMoveToAFoldedCategorySaysSo(t *testing.T) {
 
 	m = movePickerKeys(m, "enter")
 
-	assert.Equal(t, []string{"n2"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, []string{"n2"}, taskIDs(m.project.Categories()[1]))
 	assert.Equal(t, "Moved to v0.10.0 (folded)", m.ui.Screen.StatusMsg)
 	assert.True(t, m.ui.Fold.IsFolded("v10"), "the move doesn't unfold it")
 }
@@ -183,7 +183,7 @@ func TestMovePickerFilter(t *testing.T) {
 
 	m = movePickerKeys(m, "/", "M", "A", "R", "enter")
 	assert.False(t, m.ui.Modes.IsMovePicker())
-	assert.Equal(t, []string{"f1", "n2"}, taskIDs(m.project.Categories[5]))
+	assert.Equal(t, []string{"f1", "n2"}, taskIDs(m.project.Categories()[5]))
 }
 
 func TestMovePickerFilterTakesJAsText(t *testing.T) {
@@ -198,7 +198,7 @@ func TestMovePickerFilterTakesJAsText(t *testing.T) {
 
 	m = movePickerKeys(m, "enter")
 	assert.True(t, m.ui.Modes.IsMovePicker(), "enter with no match does nothing")
-	assert.Equal(t, []string{"n1", "n1a", "n2", "n3"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"n1", "n1a", "n2", "n3"}, taskIDs(m.project.Categories()[0]))
 }
 
 func TestVisualMoveSendsTheRange(t *testing.T) {
@@ -212,11 +212,11 @@ func TestVisualMoveSendsTheRange(t *testing.T) {
 	assert.Equal(t, []string{"n2", "n3"}, m.ui.MovePicker.taskIDs)
 	m = movePickerKeys(m, "j", "enter")
 
-	assert.Equal(t, []string{"a1", "n2", "n3"}, taskIDs(m.project.Categories[2]))
+	assert.Equal(t, []string{"a1", "n2", "n3"}, taskIDs(m.project.Categories()[2]))
 	pos, _ := m.selectedPosition()
 	assert.Equal(t, "n1a", pos.ID)
 	m.undo()
-	assert.Equal(t, []string{"n1", "n1a", "n2", "n3"}, taskIDs(m.project.Categories[0]))
+	assert.Equal(t, []string{"n1", "n1a", "n2", "n3"}, taskIDs(m.project.Categories()[0]))
 }
 
 func TestVisualMoveRefusesCategories(t *testing.T) {
@@ -238,9 +238,9 @@ func TestMoveRefusals(t *testing.T) {
 	assert.False(t, m.ui.Modes.IsMovePicker())
 	assert.Equal(t, "Put the cursor on a task to move it", m.ui.Screen.StatusMsg)
 
-	lone := newTestModel(t, domain.Project{ID: "p1", Categories: []domain.Category{
+	lone := newTestModel(t, domain.Project{ID: "p1", Tasks: domain.Rows([]domain.Category{
 		{ID: "c1", Name: "todo", Tasks: []domain.Task{{ID: "t1", Title: "Alpha", Status: domain.StatusTodo}}},
-	}})
+	})})
 	lone.rebuildPositions()
 	require.True(t, lone.selectItem(selection.FocusTask, "t1"))
 	lone.startMove()
@@ -259,9 +259,9 @@ func TestMKeyOpensThePicker(t *testing.T) {
 }
 
 func TestMovePickerScrollsALongList(t *testing.T) {
-	p := domain.Project{ID: "p1", Categories: []domain.Category{{ID: "src", Name: "inbox", Tasks: []domain.Task{{ID: "x", Title: "x", Status: domain.StatusTodo}}}}}
+	p := domain.Project{ID: "p1", Tasks: domain.Rows([]domain.Category{{ID: "src", Name: "inbox", Tasks: []domain.Task{{ID: "x", Title: "x", Status: domain.StatusTodo}}}})}
 	for i := range 30 {
-		p.Categories = append(p.Categories, domain.Category{ID: fmt.Sprintf("c%02d", i+1), Name: fmt.Sprintf("cat %02d", i+1)})
+		p.AddCategory(domain.Category{ID: fmt.Sprintf("c%02d", i+1), Name: fmt.Sprintf("cat %02d", i+1)})
 	}
 	m := newTestModel(t, p)
 	m.ui.Screen.Height = 20
@@ -281,7 +281,7 @@ func TestMovePickerScrollsALongList(t *testing.T) {
 
 func TestMovePickerOffersTheNotesThatHoldRows(t *testing.T) {
 	p := deepProject()
-	p.Categories = append(p.Categories, domain.Category{ID: "d", Name: "Dock", Tasks: []domain.Task{
+	p.AddCategory(domain.Category{ID: "d", Name: "Dock", Tasks: []domain.Task{
 		{ID: "meet", Kind: domain.KindNote, Title: "Meeting"},
 		{ID: "point", ParentID: "meet", Kind: domain.KindNote, Title: "Point"},
 		{ID: "lone", Kind: domain.KindNote, Title: "Lone"},

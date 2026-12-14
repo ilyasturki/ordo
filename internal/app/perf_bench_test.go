@@ -35,13 +35,13 @@ func benchProject(cats, tasksPer int) domain.Project {
 			}
 			cat.Tasks = append(cat.Tasks, task)
 		}
-		p.Categories = append(p.Categories, cat)
+		p.AddCategory(cat)
 	}
 	return p
 }
 
 func benchModel(p domain.Project, expandDesc bool) *model {
-	positions := rebuildPositions(p.Categories, nil, nil, expandDesc, "")
+	positions := rebuildPositions(p.Categories(), nil, nil, expandDesc, "")
 	sel := selection.NewManager(positions, 0)
 	mode := modes.NewMachine(modes.ModeNormal)
 	ui := NewUIState(sel, mode)
@@ -104,7 +104,7 @@ func BenchmarkRenderAfterEdit(b *testing.B) {
 func BenchmarkRenderLongTitle(b *testing.B) {
 	for _, n := range []int{64, 1024, 65536, 1_000_000} {
 		p := benchProject(1, 3)
-		p.Categories[0].Tasks[1].Title = strings.Repeat("word ", n/5)
+		p.Categories()[0].Tasks[1].Title = strings.Repeat("word ", n/5)
 		m := benchModel(p, false)
 		b.Run(fmt.Sprintf("len_%d", n), func(b *testing.B) {
 			b.ReportAllocs()

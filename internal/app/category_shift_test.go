@@ -14,7 +14,7 @@ func focusedCategory(t *testing.T, m *model) string {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	require.Equal(t, selection.FocusCategory, pos.Kind)
-	return m.project.Categories[pos.CategoryIndex].ID
+	return m.project.Categories()[pos.CategoryIndex].ID
 }
 
 func TestJKOnACategoryAtTheEdgeRefuses(t *testing.T) {

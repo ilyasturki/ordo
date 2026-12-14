@@ -88,7 +88,7 @@ func TestPasteChooser_SingleRowSkipsIt(t *testing.T) {
 	require.True(t, m.selectTaskIdx(0, 0))
 	send(t, m, tea.PasteMsg{Content: "buy milk\n"})
 	assert.True(t, m.ui.Modes.IsNormal())
-	assert.Equal(t, "buy milk", m.project.Categories[0].Tasks[1].Title)
+	assert.Equal(t, "buy milk", m.project.Categories()[0].Tasks[1].Title)
 
 	m.startEditing()
 	m.ui.Edit.input.SetCursor(0)
@@ -102,7 +102,7 @@ func TestPasteChooser_EditorClipboardReadLandsOnlyWhereItWasAsked(t *testing.T) 
 	require.True(t, m.selectTaskIdx(0, 0))
 	send(t, m, editorClipboardMsg{mode: modes.ModeEdit, text: threeLines})
 	assert.True(t, m.ui.Modes.IsNormal(), "the editor closed before the read came back")
-	assert.Len(t, m.project.Categories[0].Tasks, 3)
+	assert.Len(t, m.project.Categories()[0].Tasks, 3)
 
 	m.startEditing()
 	send(t, m, editorClipboardMsg{mode: modes.ModeEdit, err: clipboard.ErrTimeout})
@@ -127,7 +127,7 @@ func TestPaste_ANewerClipboardRetiresTheCopyInThePastesUndoStep(t *testing.T) {
 
 	m.undo()
 	assert.True(t, m.isTaskCut("t1"), "and undoing the paste brings the cut back")
-	assert.Equal(t, []string{"t4", "t5"}, taskIDs(m.project.Categories[1]))
+	assert.Equal(t, []string{"t4", "t5"}, taskIDs(m.project.Categories()[1]))
 }
 
 func TestPasteChooser_TitleSummarisesTheParse(t *testing.T) {
@@ -163,7 +163,7 @@ func TestPasteChooser_NavigatesWithJKAndEnter(t *testing.T) {
 	send(t, m, key("enter"))
 
 	assert.True(t, m.ui.Modes.IsNormal())
-	assert.Equal(t, "Groceries - milk - [x] bread", m.project.Categories[0].Tasks[1].Title,
+	assert.Equal(t, "Groceries - milk - [x] bread", m.project.Categories()[0].Tasks[1].Title,
 		"the third option joins every line as it came")
 }
 
@@ -174,7 +174,7 @@ func TestPasteChooser_EscCancels(t *testing.T) {
 	send(t, m, key("esc"))
 
 	assert.True(t, m.ui.Modes.IsNormal())
-	assert.Len(t, m.project.Categories[0].Tasks, 3)
+	assert.Len(t, m.project.Categories()[0].Tasks, 3)
 	assert.Equal(t, "Paste cancelled", m.ui.Screen.StatusMsg)
 	assert.False(t, m.ui.History.CanUndo())
 }
@@ -206,7 +206,7 @@ func TestPasteChooser_EachModeFromNormal(t *testing.T) {
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			p := sampleProject()
-			p.Categories[0].Tasks[0].Description = "old"
+			p.Categories()[0].Tasks[0].Description = "old"
 			m := newTestModel(t, p)
 			require.True(t, m.selectTaskIdx(0, 0))
 			before := cloneProject(m.project)
@@ -216,7 +216,7 @@ func TestPasteChooser_EachModeFromNormal(t *testing.T) {
 			send(t, m, key(tc.key))
 
 			assert.True(t, m.ui.Modes.IsNormal())
-			tc.check(t, m.project.Categories[0])
+			tc.check(t, m.project.Categories()[0])
 			m.undo()
 			assert.Equal(t, before, m.project, "one undo step takes the paste back")
 		})
@@ -226,7 +226,7 @@ func TestPasteChooser_EachModeFromNormal(t *testing.T) {
 func TestPasteChooser_EachModeFromTheEditor(t *testing.T) {
 	setup := func(t *testing.T) *model {
 		p := sampleProject()
-		p.Categories[0].Tasks[0].Description = "old"
+		p.Categories()[0].Tasks[0].Description = "old"
 		m := newTestModel(t, p)
 		require.True(t, m.selectTaskIdx(0, 0))
 		m.startEditing()
@@ -240,24 +240,24 @@ func TestPasteChooser_EachModeFromTheEditor(t *testing.T) {
 		m := setup(t)
 		send(t, m, key("t"))
 		assert.True(t, m.ui.Modes.IsNormal())
-		cat := m.project.Categories[0]
+		cat := m.project.Categories()[0]
 		assert.Equal(t, []string{"Alpha Call the bank", "and the card", "Beta", "Gamma"}, taskTitles(cat))
 		assert.Equal(t, "old\nask about fees", cat.Tasks[0].Description)
 		m.undo()
-		assert.Equal(t, []string{"Alpha", "Beta", "Gamma"}, taskTitles(m.project.Categories[0]))
+		assert.Equal(t, []string{"Alpha", "Beta", "Gamma"}, taskTitles(m.project.Categories()[0]))
 	})
 	t.Run("d puts the first line in the title and the rest in the description", func(t *testing.T) {
 		m := setup(t)
 		send(t, m, key("d"))
 		assert.True(t, m.ui.Modes.IsNormal())
-		task := m.project.Categories[0].Tasks[0]
+		task := m.project.Categories()[0].Tasks[0]
 		assert.Equal(t, "Alpha Call the bank", task.Title, "the first line follows the typed title, as with t")
 		assert.Equal(t, "Pasted into the title and description", m.ui.Screen.StatusMsg, "an edit adds no task")
 		assert.Equal(t, domain.StatusTodo, task.Status, "an edited task keeps its status")
 		assert.Equal(t, "old\nask about fees\n\n- and the card", task.Description)
 		m.undo()
-		assert.Equal(t, "Alpha", m.project.Categories[0].Tasks[0].Title)
-		assert.Equal(t, "old", m.project.Categories[0].Tasks[0].Description)
+		assert.Equal(t, "Alpha", m.project.Categories()[0].Tasks[0].Title)
+		assert.Equal(t, "old", m.project.Categories()[0].Tasks[0].Description)
 	})
 	t.Run("o joins the lines at the caret and keeps editing", func(t *testing.T) {
 		m := setup(t)
@@ -271,10 +271,10 @@ func TestPasteChooser_EachModeFromTheEditor(t *testing.T) {
 		send(t, m, key("a"))
 		assert.True(t, m.ui.Modes.IsEdit())
 		assert.Equal(t, "Alpha", m.ui.Edit.input.Value())
-		assert.Equal(t, "old\n- [~] Call the bank\n\n  ask about fees\n\n  - and the card", m.project.Categories[0].Tasks[0].Description)
+		assert.Equal(t, "old\n- [~] Call the bank\n\n  ask about fees\n\n  - and the card", m.project.Categories()[0].Tasks[0].Description)
 		m.cancelEditing()
 		m.undo()
-		assert.Equal(t, "old", m.project.Categories[0].Tasks[0].Description)
+		assert.Equal(t, "old", m.project.Categories()[0].Tasks[0].Description)
 	})
 	t.Run("esc goes back to the editor untouched", func(t *testing.T) {
 		m := setup(t)
@@ -296,10 +296,10 @@ func TestPasteChooser_AddFlowStaysOneUndoStep(t *testing.T) {
 				m.ui.Edit.input.SetValue("Typed")
 				m.finishEditing()
 			}
-			require.Greater(t, len(m.project.Categories[0].Tasks), 3)
+			require.Greater(t, len(m.project.Categories()[0].Tasks), 3)
 
 			m.undo()
-			assert.Equal(t, []string{"Alpha", "Beta", "Gamma"}, taskTitles(m.project.Categories[0]))
+			assert.Equal(t, []string{"Alpha", "Beta", "Gamma"}, taskTitles(m.project.Categories()[0]))
 			assert.False(t, m.ui.History.CanUndo())
 		})
 	}
@@ -319,7 +319,7 @@ func TestPaste_OneLineInputsFlattenIt(t *testing.T) {
 		send(t, m, tea.PasteMsg{Content: "Gam\n"})
 		assert.Equal(t, "Gam", m.ui.Search.input.Value())
 		pos, _ := m.selectedPosition()
-		assert.Equal(t, "Gamma", m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].Title,
+		assert.Equal(t, "Gamma", m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].Title,
 			"the search follows the pasted query")
 	})
 	t.Run("tag picker", func(t *testing.T) {
@@ -388,7 +388,7 @@ func TestPasteChooser_DescriptionModeNeverSavesAnEmptyTitle(t *testing.T) {
 	send(t, m, key("d"))
 
 	assert.True(t, m.ui.Modes.IsEdit(), "the editor stays open")
-	assert.Equal(t, "Alpha", m.project.Categories[0].Tasks[0].Title)
+	assert.Equal(t, "Alpha", m.project.Categories()[0].Tasks[0].Title)
 	assert.False(t, m.ui.History.CanUndo())
 }
 
@@ -401,7 +401,7 @@ func TestPasteChooser_KeepsTheTaskFocused(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusDescription, pos.Kind)
-	assert.Equal(t, "alpha details\nGroceries\n- milk\n- [x] bread", m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "alpha details\nGroceries\n- milk\n- [x] bread", m.project.Categories()[0].Tasks[0].Description)
 }
 
 // bubbles' own clipboard keys run atotto, whose tools can't be killed.

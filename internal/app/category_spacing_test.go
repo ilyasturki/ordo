@@ -20,14 +20,14 @@ func foldedRunsProject() domain.Project {
 	return domain.Project{
 		ID:   "p1",
 		Name: "P",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{ID: "a", Name: "v0.0.1", Tasks: done("a1")},
 			{ID: "b", Name: "v0.0.2", Tasks: done("b1")},
 			{ID: "c", Name: "v0.0.3", Tasks: done("c1")},
 			{ID: "now", Name: "now", Tasks: []domain.Task{{ID: "n1", Title: "open work", Status: domain.StatusTodo}}},
 			{ID: "lone", Name: "lone", Tasks: done("l1")},
 			{ID: "tail", Name: "tail", Tasks: []domain.Task{{ID: "t1", Title: "last task", Status: domain.StatusTodo}}},
-		},
+		}),
 	}
 }
 

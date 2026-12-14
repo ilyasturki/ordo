@@ -68,7 +68,7 @@ func TestBuildYankItemsSeparatorOffersItsLabel(t *testing.T) {
 	if got := entityValues(m.buildYankItems(pos)); !reflect.DeepEqual(got, []string{"mid"}) {
 		t.Errorf("labelled separator = %#v, want the plain label", got)
 	}
-	m.project.Categories[0].Tasks[1].Title = ""
+	m.project.Categories()[0].Tasks[1].Title = ""
 	if got := m.buildYankItems(pos); len(got) != 0 {
 		t.Errorf("bare separator = %#v, want nothing", got)
 	}
@@ -78,7 +78,7 @@ func TestBuildYankItemsTask(t *testing.T) {
 	project := domain.Project{
 		ID:   "p1",
 		Name: "P",
-		Categories: []domain.Category{{
+		Tasks: domain.Rows([]domain.Category{{
 			ID:   "c1",
 			Name: "Cat A",
 			Tasks: []domain.Task{{
@@ -87,7 +87,7 @@ func TestBuildYankItemsTask(t *testing.T) {
 				Status:      domain.StatusTodo,
 				Description: "details at https://example.com/issue",
 			}},
-		}},
+		}}),
 	}
 	m := newTestModel(t, project)
 	m.ui.Selection.MoveTo(2) // 0=project, 1=Cat A header, 2=task

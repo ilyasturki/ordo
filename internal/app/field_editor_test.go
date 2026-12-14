@@ -77,7 +77,7 @@ func TestCtrlG_TitleTakesTheEditorTextFolded(t *testing.T) {
 
 	saved, _ := pressKeys(m, "enter")
 	assert.True(t, saved.ui.Modes.IsNormal())
-	assert.Equal(t, "first line second line", saved.project.Categories[0].Tasks[0].Title)
+	assert.Equal(t, "first line second line", saved.project.Categories()[0].Tasks[0].Title)
 }
 
 func TestCtrlG_UndoTakesTheEditorTextBack(t *testing.T) {
@@ -121,7 +121,7 @@ func TestExternalEdit_FailureKeepsTheEditorsFile(t *testing.T) {
 	am = asModel(next)
 
 	assert.True(t, am.ui.Modes.IsNormal())
-	assert.Empty(t, am.project.Categories[0].Tasks[0].Description, "a failed editor applies nothing")
+	assert.Empty(t, am.project.Categories()[0].Tasks[0].Description, "a failed editor applies nothing")
 	assert.Contains(t, am.ui.Screen.StatusMsg, path)
 	content, readErr := os.ReadFile(path)
 	require.NoError(t, readErr)
@@ -132,7 +132,7 @@ func TestExternalEdit_FailureKeepsTheEditorsFile(t *testing.T) {
 func TestCtrlG_DescriptionTakesTheEditorTextAndEscSavesIt(t *testing.T) {
 	ed := useFakeEditor(t, "one\n\ntwo\n", "0")
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "saved"
+	p.Categories()[0].Tasks[0].Description = "saved"
 	m := newTestModel(t, p)
 	_ = m.startDescriptionInlineEdit(0, 0)
 	m.ui.DescriptionEdit.textarea.InsertString(" unsaved")
@@ -149,7 +149,7 @@ func TestCtrlG_DescriptionTakesTheEditorTextAndEscSavesIt(t *testing.T) {
 
 	next, _ := m.Update(keyPress("esc"))
 	saved := asModel(next)
-	assert.Equal(t, "one\n\ntwo", saved.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "one\n\ntwo", saved.project.Categories()[0].Tasks[0].Description)
 }
 
 func TestCtrlG_LongDescriptionShowsTheCursorAtTheEnd(t *testing.T) {
@@ -177,5 +177,5 @@ func TestCtrlG_DescriptionSavesWithEnter(t *testing.T) {
 	saved := asModel(next)
 
 	assert.True(t, saved.ui.Modes.IsNormal())
-	assert.Equal(t, "from the editor", saved.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "from the editor", saved.project.Categories()[0].Tasks[0].Description)
 }

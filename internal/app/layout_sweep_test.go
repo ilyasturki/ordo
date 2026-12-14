@@ -74,12 +74,12 @@ func sweepProject(emptyLast bool) domain.Project {
 				domain.Task{ID: "s3", ParentID: "s2", Title: "Deeper task", Status: domain.StatusTodo, Description: "deep notes"},
 			)
 		}
-		p.Categories = append(p.Categories, cat)
+		p.AddCategory(cat)
 	}
-	last := &p.Categories[len(p.Categories)-1]
+	last := &p.Categories()[len(p.Categories())-1]
 	last.Tasks[len(last.Tasks)-1].Description = "notes under the last task"
 	if emptyLast {
-		p.Categories = append(p.Categories, domain.Category{ID: "empty", Name: "Empty"})
+		p.AddCategory(domain.Category{ID: "empty", Name: "Empty"})
 	}
 	return p
 }

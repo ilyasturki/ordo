@@ -35,10 +35,10 @@ func (m *model) deleteSelected() {
 }
 
 func (m *model) clearDescription(pos selection.Position) {
-	if pos.CategoryIndex < 0 || pos.CategoryIndex >= len(m.project.Categories) {
+	if pos.CategoryIndex < 0 || pos.CategoryIndex >= len(m.project.Categories()) {
 		return
 	}
-	cat := &m.project.Categories[pos.CategoryIndex]
+	cat := &m.project.Categories()[pos.CategoryIndex]
 	if pos.TaskIndex < 0 || pos.TaskIndex >= len(cat.Tasks) {
 		return
 	}
@@ -82,11 +82,11 @@ func (m model) deletedChildren(pos selection.Position) int {
 	if pos.Kind != selection.FocusTask && pos.Kind != selection.FocusSeparator {
 		return 0
 	}
-	return domain.DescendantCount(m.project.Categories[pos.CategoryIndex].Tasks, pos.TaskIndex)
+	return domain.DescendantCount(m.project.Categories()[pos.CategoryIndex].Tasks, pos.TaskIndex)
 }
 
 func (m *model) deleteTask(position selection.Position, keepChildren bool) {
-	id := m.project.Categories[position.CategoryIndex].Tasks[position.TaskIndex].ID
+	id := m.project.Categories()[position.CategoryIndex].Tasks[position.TaskIndex].ID
 	// Snapshot BEFORE stashing the task in the clipboard, so that undo
 	// restores both the project (task back) AND the clipboard (back to its
 	// pre-delete contents). Otherwise `d`→`u`→`p` would paste a duplicate of
@@ -137,7 +137,7 @@ func (m *model) cycleSelectedTask(reverse bool) {
 	if !ok || position.Kind != selection.FocusTask {
 		return
 	}
-	id := m.project.Categories[position.CategoryIndex].Tasks[position.TaskIndex].ID
+	id := m.project.Categories()[position.CategoryIndex].Tasks[position.TaskIndex].ID
 	m.recordHistory()
 	if _, _, err := operations.CycleStatus(&m.project, []string{id}, reverse); m.applied(err) {
 		m.storeTaskUpdate()
@@ -153,7 +153,7 @@ func (m *model) increasePriority() {
 	if !ok || position.Kind != selection.FocusTask {
 		return
 	}
-	id := m.project.Categories[position.CategoryIndex].Tasks[position.TaskIndex].ID
+	id := m.project.Categories()[position.CategoryIndex].Tasks[position.TaskIndex].ID
 	m.recordHistory()
 	if m.applied(operations.StepPriority(&m.project, id, true)) {
 		m.storeTaskUpdate()
@@ -169,7 +169,7 @@ func (m *model) decreasePriority() {
 	if !ok || position.Kind != selection.FocusTask {
 		return
 	}
-	id := m.project.Categories[position.CategoryIndex].Tasks[position.TaskIndex].ID
+	id := m.project.Categories()[position.CategoryIndex].Tasks[position.TaskIndex].ID
 	m.recordHistory()
 	if m.applied(operations.StepPriority(&m.project, id, false)) {
 		m.storeTaskUpdate()
@@ -186,8 +186,7 @@ func (m *model) reverseCategories() {
 	if !m.ui.Modes.CanPerformAction(modes.ActionMoveItem) {
 		return
 	}
-	cats := m.project.Categories
-	if len(cats) < 2 {
+	if len(m.project.Categories()) < 2 {
 		return
 	}
 	m.recordHistory()
@@ -209,7 +208,7 @@ func (m *model) cutSelectedTask() tea.Cmd {
 		return nil
 	}
 
-	task := m.project.Categories[position.CategoryIndex].Tasks[position.TaskIndex]
+	task := m.project.Categories()[position.CategoryIndex].Tasks[position.TaskIndex]
 	text := m.copyTextForPosition(position)
 	tasks, ids := m.taskBlock(position)
 	m.ui.Clipboard = ClipboardState{Tasks: tasks, TaskIDs: ids, IsCut: true, Text: text, Written: true, Source: m.project.ID, SourceName: m.project.Name}
@@ -234,7 +233,7 @@ func (m *model) cutSelectedTask() tea.Cmd {
 }
 
 func (m *model) taskBlock(pos selection.Position) ([]domain.Task, []string) {
-	cat := m.project.Categories[pos.CategoryIndex]
+	cat := m.project.Categories()[pos.CategoryIndex]
 	tasks := slices.Clone(cat.Tasks[pos.TaskIndex:domain.BlockEnd(cat.Tasks, pos.TaskIndex)])
 	ids := make([]string, len(tasks))
 	for i, t := range tasks {
@@ -244,19 +243,17 @@ func (m *model) taskBlock(pos selection.Position) ([]domain.Task, []string) {
 }
 
 func (m *model) removeTaskByID(id string) {
-	for catIdx := range m.project.Categories {
-		for taskIdx, task := range m.project.Categories[catIdx].Tasks {
-			if task.ID == id {
-				_ = m.project.Categories[catIdx].RemoveTask(taskIdx)
-				return
-			}
+	for catIdx, cat := range m.project.Categories() {
+		if taskIdx := slices.IndexFunc(cat.Tasks, func(t domain.Task) bool { return t.ID == id }); taskIdx >= 0 {
+			_ = m.project.RemoveTask(catIdx, taskIdx)
+			return
 		}
 	}
 }
 
 func (m *model) findTaskByID(id string) (int, int) {
-	for catIdx := range m.project.Categories {
-		for taskIdx, task := range m.project.Categories[catIdx].Tasks {
+	for catIdx := range m.project.Categories() {
+		for taskIdx, task := range m.project.Categories()[catIdx].Tasks {
 			if task.ID == id {
 				return catIdx, taskIdx
 			}
@@ -273,7 +270,7 @@ func (m *model) selectTaskByID(id string) bool {
 		if p.Kind != selection.FocusTask {
 			return false
 		}
-		return m.project.Categories[p.CategoryIndex].Tasks[p.TaskIndex].ID == id
+		return m.project.Categories()[p.CategoryIndex].Tasks[p.TaskIndex].ID == id
 	})
 }
 
@@ -283,6 +280,6 @@ func (m *model) focusTask(selector string) error {
 		return fmt.Errorf("task %q not found in project %q", selector, m.project.Name)
 	}
 	m.landOnRow(selection.Position{Kind: selection.FocusTask, CategoryIndex: catIdx, TaskIndex: taskIdx,
-		ID: m.project.Categories[catIdx].Tasks[taskIdx].ID})
+		ID: m.project.Categories()[catIdx].Tasks[taskIdx].ID})
 	return nil
 }

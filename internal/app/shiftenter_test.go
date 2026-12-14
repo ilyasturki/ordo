@@ -40,7 +40,7 @@ func TestShiftEnterWireEncodings(t *testing.T) {
 func TestDescriptionBindingAcceptsShiftEnterForms(t *testing.T) {
 	for _, key := range []string{"shift+enter", "alt+enter"} {
 		p := sampleProject()
-		p.Categories[0].Tasks[0].Description = "Some details"
+		p.Categories()[0].Tasks[0].Description = "Some details"
 		m := newTestModel(t, p)
 		selectFirstTask(m)
 
@@ -59,7 +59,7 @@ func TestPlainEnterEditsTitle(t *testing.T) {
 	assert.Equal(t, "enter", decodeKey(t, "\r"))
 
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "Some details"
+	p.Categories()[0].Tasks[0].Description = "Some details"
 	m := newTestModel(t, p)
 	selectFirstTask(m)
 

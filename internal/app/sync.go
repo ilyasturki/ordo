@@ -214,15 +214,15 @@ func (m *model) holdsDescription(pos selection.Position) bool {
 	case selection.FocusTask, selection.FocusDescription:
 		return true
 	case selection.FocusSeparator:
-		return m.project.Categories[pos.CategoryIndex].Tasks[pos.TaskIndex].IsNote()
+		return m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].IsNote()
 	}
 	return false
 }
 
 func (m *model) rebuildPositions() {
-	m.ui.Filter.pruneCategories(m.project.Categories)
+	m.ui.Filter.pruneCategories(m.project.Categories())
 	prev, had := m.selectedPosition()
-	positions := rebuildPositions(m.project.Categories, &m.ui.Filter, &m.ui.Fold, m.ui.Screen.ExpandDescriptions, m.ui.Screen.ExpandedTaskID)
+	positions := rebuildPositions(m.project.Categories(), &m.ui.Filter, &m.ui.Fold, m.ui.Screen.ExpandDescriptions, m.ui.Screen.ExpandedTaskID)
 	m.ui.Selection.SetPositions(positions)
 	if had {
 		m.selectItem(prev.Kind, prev.ID)

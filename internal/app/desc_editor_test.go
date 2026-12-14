@@ -14,7 +14,7 @@ import (
 func openDescription(t *testing.T, text string) *model {
 	t.Helper()
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = text
+	p.Categories()[0].Tasks[0].Description = text
 	m := newTestModel(t, p)
 	m.ui.Screen.Width, m.ui.Screen.Height = 80, 30
 	m.startDescriptionInlineEdit(0, 0)
@@ -183,7 +183,7 @@ func TestDescriptionEdit_EnterStillSaves(t *testing.T) {
 	m := openDescription(t, "- one")
 	descKeys(t, m, "enter")
 	assert.False(t, m.ui.Modes.IsDescriptionEdit())
-	assert.Equal(t, "- one", m.project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "- one", m.project.Categories()[0].Tasks[0].Description)
 }
 
 func TestDescriptionEdit_TabIndentsAListItemAndShiftTabOutdentsIt(t *testing.T) {

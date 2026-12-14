@@ -30,7 +30,7 @@ func TestPaste_NoBlurSinceOurWriteSkipsTheRead(t *testing.T) {
 	m := copiedWhileFocused(t)
 
 	assert.Nil(t, m.paste(), "nothing else can have copied: no read")
-	assert.Equal(t, []string{"Delta", "Alpha", "Epsilon"}, taskTitles(m.project.Categories[1]))
+	assert.Equal(t, []string{"Delta", "Alpha", "Epsilon"}, taskTitles(m.project.Categories()[1]))
 }
 
 func TestPaste_ABlurSinceOurWriteReadsAgain(t *testing.T) {
@@ -69,7 +69,7 @@ func TestPaste_OurLastWriteOfOtherTextPastesThatText(t *testing.T) {
 	m.handleClipboardResult(clipboardResultMsg{text: "9652ac64-1187"})
 
 	assert.Nil(t, m.paste(), "ordo itself put the ID there")
-	assert.Equal(t, []string{"Delta", "9652ac64-1187", "Epsilon"}, taskTitles(m.project.Categories[1]))
+	assert.Equal(t, []string{"Delta", "9652ac64-1187", "Epsilon"}, taskTitles(m.project.Categories()[1]))
 	assert.True(t, m.ui.Clipboard.empty(), "the clipboard no longer holds the copy, so the copy retires")
 }
 
@@ -78,7 +78,7 @@ func TestPaste_AFailedWriteLeavesTheEarlierOneFresh(t *testing.T) {
 	m.handleClipboardResult(clipboardResultMsg{text: "never arrived", err: assert.AnError})
 
 	assert.Nil(t, m.paste())
-	assert.Equal(t, []string{"Delta", "Alpha", "Epsilon"}, taskTitles(m.project.Categories[1]))
+	assert.Equal(t, []string{"Delta", "Alpha", "Epsilon"}, taskTitles(m.project.Categories()[1]))
 }
 
 func TestPaste_ANewWriteAfterABlurIsFreshAgain(t *testing.T) {
@@ -90,7 +90,7 @@ func TestPaste_ANewWriteAfterABlurIsFreshAgain(t *testing.T) {
 
 	require.True(t, m.selectTaskIdx(0, 0))
 	assert.Nil(t, m.paste())
-	assert.Equal(t, []string{"Alpha", "Delta", "Beta", "Gamma"}, taskTitles(m.project.Categories[0]))
+	assert.Equal(t, []string{"Alpha", "Delta", "Beta", "Gamma"}, taskTitles(m.project.Categories()[0]))
 }
 
 func TestPaste_ATaskCommandMayHaveCopiedSoPReadsAgain(t *testing.T) {

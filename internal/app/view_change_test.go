@@ -153,7 +153,7 @@ func TestAFilterArrivingBeforeItsCategoryKeepsIt(t *testing.T) {
 	assert.Equal(t, string(before), string(after), "applying a view never writes it")
 
 	onWeb(t, other, id, func(p *domain.Project) {
-		p.Categories = append(p.Categories, domain.Category{ID: "new-cat", Name: "Arrived"})
+		p.AddCategory(domain.Category{ID: "new-cat", Name: "Arrived"})
 	})
 	tick(t, m)
 

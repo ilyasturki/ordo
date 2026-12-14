@@ -14,7 +14,7 @@ import (
 
 // scopedProject is Inbox [a todo, b done, sep "Later", c todo, d done] and Work [w1 todo, w2 done, unnamed sep].
 func scopedProject() domain.Project {
-	return domain.Project{ID: "p1", Name: "P", Categories: []domain.Category{
+	return domain.Project{ID: "p1", Name: "P", Tasks: domain.Rows([]domain.Category{
 		{ID: "c1", Name: "Inbox", Tasks: []domain.Task{
 			{ID: "a", Title: "Alpha", Status: domain.StatusTodo},
 			{ID: "b", Title: "Bravo", Status: domain.StatusCompleted},
@@ -27,7 +27,7 @@ func scopedProject() domain.Project {
 			{ID: "w2", Title: "Weld", Status: domain.StatusCompleted},
 			{ID: "bare", Kind: domain.KindSeparator},
 		}},
-	}}
+	})}
 }
 
 func dialogText(m *model) string { return ansi.Strip(m.filterView()) }
@@ -107,14 +107,14 @@ func TestACategorysOwnFilterSurvivesARestart(t *testing.T) {
 	saved := m.ui.Filter.saved()
 
 	restored := filterStateFrom(saved)
-	restored.pruneCategories(scopedProject().Categories)
+	restored.pruneCategories(scopedProject().Categories())
 	assert.True(t, restored.HasOwn("c1"))
 	assert.Equal(t, 1, restored.OwnCount("c1"))
 	assert.True(t, restored.IsSectionEnabled("sep"))
 
 	p := scopedProject()
-	p.Categories = p.Categories[1:]
+	p.Tasks = domain.Rows(p.Categories()[1:])
 	pruned := filterStateFrom(saved)
-	pruned.pruneCategories(p.Categories)
+	pruned.pruneCategories(p.Categories())
 	assert.False(t, pruned.HasOwn("c1"), "a deleted category's own filter goes")
 }

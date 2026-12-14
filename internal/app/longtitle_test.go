@@ -32,7 +32,7 @@ func longTitleProject(title string) domain.Project {
 	return domain.Project{
 		ID:   "p1",
 		Name: "Probe",
-		Categories: []domain.Category{{
+		Tasks: domain.Rows([]domain.Category{{
 			ID:   "c1",
 			Name: "Cat",
 			Tasks: []domain.Task{
@@ -40,7 +40,7 @@ func longTitleProject(title string) domain.Project {
 				{ID: "t2", Title: title, Status: domain.StatusTodo},
 				{ID: "t3", Title: "after", Status: domain.StatusTodo},
 			},
-		}},
+		}}),
 	}
 }
 
@@ -275,8 +275,7 @@ func TestLongTitle_EveryEditedRowWraps(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			project := longTitleProject("short")
-			project.Categories[0].Tasks = append(project.Categories[0].Tasks,
-				domain.Task{ID: "s1", Kind: domain.KindSeparator, Title: "divider"})
+			project.InsertTasks(0, -1, []domain.Task{domain.Task{ID: "s1", Kind: domain.KindSeparator, Title: "divider"}})
 			m := newTestModel(t, project)
 			m.ui.Screen.Width, m.ui.Screen.Height = 80, 60
 			m.invalidateLayout()

@@ -11,8 +11,8 @@ import (
 
 func TestDescriptionMark_DropsOnARowExpandedWithZe(t *testing.T) {
 	p := nestedProject()
-	p.Categories[0].Tasks[0].Description = "loose body"
-	p.Categories[1].Tasks[0].Description = "timer body"
+	p.Categories()[0].Tasks[0].Description = "loose body"
+	p.Categories()[1].Tasks[0].Description = "timer body"
 	m := newTestModel(t, p)
 
 	assert.Contains(t, lineWith(t, screen(m), "Loose"), "¶")

@@ -120,7 +120,7 @@ func (m model) normalHints() []ui.Hint {
 	pos, ok := m.selectedPosition()
 	switch {
 	case ok && pos.Kind == selection.FocusHidden:
-		cat := m.project.Categories[pos.CategoryIndex]
+		cat := m.project.Categories()[pos.CategoryIndex]
 		label := "show "
 		if m.ui.Filter.peeksRows(cat.ID) {
 			label = "hide "
@@ -140,7 +140,7 @@ func (m model) peekEscHint() (ui.Hint, bool) {
 	if err != nil {
 		return ui.Hint{}, false
 	}
-	cat := m.project.Categories[ci]
+	cat := m.project.Categories()[ci]
 	n := hiddenByFilter(cat, &m.ui.Filter)
 	return ui.Hint{Key: "esc", Label: "hide " + strconv.Itoa(n)}, n > 0
 }

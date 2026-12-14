@@ -251,7 +251,7 @@ func TestTitleEditUndoesThroughTheKeyHandler(t *testing.T) {
 func TestDescriptionEditUndoesThroughTheKeyHandler(t *testing.T) {
 	freshKillRing(t)
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "line one\nline two"
+	p.Categories()[0].Tasks[0].Description = "line one\nline two"
 	m := newTestModel(t, p)
 	selectFirstTask(m)
 	m.startDescriptionInlineEdit(0, 0)

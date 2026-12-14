@@ -15,14 +15,14 @@ func lineCapProject() domain.Project {
 	long := longWords(1200)
 	return domain.Project{
 		ID: "p1", Name: "P",
-		Categories: []domain.Category{{
+		Tasks: domain.Rows([]domain.Category{{
 			ID: "c1", Name: long,
 			Tasks: []domain.Task{
 				{ID: "t1", Title: long, Status: domain.StatusTodo, Description: numberedLines(30)},
 				{ID: "n1", Kind: domain.KindNote, Title: long},
 				{ID: "t2", Title: "after", Status: domain.StatusTodo},
 			},
-		}},
+		}}),
 	}
 }
 
@@ -98,9 +98,9 @@ func TestLineCap_StartsAtTheDefaultEachSession(t *testing.T) {
 
 func TestLineCap_JScrollsThroughARowTallerThanTheScreen(t *testing.T) {
 	p := lineCapProject()
-	p.Categories[0].Name = "Cat"
-	p.Categories[0].Tasks[0].Title = "short"
-	p.Categories[0].Tasks[0].Description = numberedLines(60)
+	p.Tasks[p.Categories()[0].Index].Title = "Cat"
+	p.Categories()[0].Tasks[0].Title = "short"
+	p.Categories()[0].Tasks[0].Description = numberedLines(60)
 	m := newTestModel(t, p)
 	m.ui.Screen.Height = 20
 	m.ui.Screen.ExpandDescriptions = true

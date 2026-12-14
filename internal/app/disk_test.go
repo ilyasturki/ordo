@@ -51,9 +51,9 @@ func TestOutsideChangeCursorFallsToTheCategoryWhenItsRowGoes(t *testing.T) {
 	task := tasksIn(p, 1)[0]
 	m.selectItem(selection.FocusTask, task.ID)
 	ci, ti := m.findTaskByID(task.ID)
-	cat := p.Categories[ci].ID
+	cat := p.Categories()[ci].ID
 
-	onWeb(t, web, p.ID, func(p *domain.Project) { require.NoError(t, p.Categories[ci].RemoveTask(ti)) })
+	onWeb(t, web, p.ID, func(p *domain.Project) { require.NoError(t, p.RemoveTask(ci, ti)) })
 	tick(t, m)
 
 	assert.Equal(t, "category:"+cat, cursorItem(t, m))
@@ -219,7 +219,7 @@ func TestOutsideChangeKeepsThePeekAndTheCursorOnItsRow(t *testing.T) {
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.saveFilter()
 	m.rebuildPositions()
-	cat := m.project.Categories[0].ID
+	cat := m.project.Categories()[0].ID
 	selectRow(t, m, selection.FocusHidden, cat)
 	m, _ = pressKeys(m, "enter")
 	peeked := cursorItem(t, m)
@@ -239,7 +239,7 @@ func TestOutsideChangeKeepsARowHeldForTheFilter(t *testing.T) {
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.saveFilter()
 	m.rebuildPositions()
-	first := m.project.Categories[0].Tasks[0].ID
+	first := m.project.Categories()[0].Tasks[0].ID
 	selectRow(t, m, selection.FocusTask, first)
 	m, _ = pressKeys(m, "space")
 	require.True(t, m.ui.Filter.holds(first))

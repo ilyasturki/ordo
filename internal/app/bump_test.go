@@ -15,7 +15,7 @@ func bumpProject() domain.Project {
 		ID:        "p1",
 		Name:      "aplorio",
 		UpdatedAt: "2026-01-01T00:00:00Z",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{ID: "v001", Name: "v0.0.1", Tasks: []domain.Task{{ID: "a", Title: "Old", Status: domain.StatusTodo}}},
 			{ID: "v010", Name: "v0.1.0 - app polish", UpdatedAt: "2026-01-01T00:00:00Z"},
 			{ID: "v011", Name: "v0.1.1"},
@@ -23,7 +23,7 @@ func bumpProject() domain.Project {
 			{ID: "mkt", Name: "MARKETING + SEO", Tasks: []domain.Task{{ID: "nix", Title: "update nixpkgs to 26.05", Status: domain.StatusTodo}}},
 			{ID: "v100", Name: "v1.0.0"},
 			{ID: "fut", Name: "FUTURE"},
-		},
+		}),
 	}
 }
 
@@ -48,7 +48,7 @@ func categoryName(m *model, id string) string {
 	if err != nil {
 		return ""
 	}
-	return m.project.Categories[ci].Name
+	return m.project.Categories()[ci].Name
 }
 
 func TestBumpKeysOnACategoryHeader(t *testing.T) {
@@ -65,7 +65,7 @@ func TestBumpKeysOnACategoryHeader(t *testing.T) {
 		m = pressSweep(m, tc.keys...)
 		assert.Equal(t, tc.want, categoryName(m, "v010"), tc.keys)
 		assert.Equal(t, "Bumped to "+tc.want, m.ui.Screen.StatusMsg)
-		assert.NotEqual(t, "2026-01-01T00:00:00Z", m.project.Categories[1].UpdatedAt)
+		assert.NotEqual(t, "2026-01-01T00:00:00Z", m.project.Categories()[1].UpdatedAt)
 		assert.NotEqual(t, "2026-01-01T00:00:00Z", m.project.UpdatedAt)
 	}
 }
@@ -97,7 +97,7 @@ func TestBumpFromATaskActsOnItsCategory(t *testing.T) {
 	selectRow(t, m, selection.FocusTask, "a")
 	m = pressSweep(m, "g", "-")
 	assert.Equal(t, "v0.0.0", categoryName(m, "v001"))
-	assert.Equal(t, "Old", m.project.Categories[0].Tasks[0].Title)
+	assert.Equal(t, "Old", m.project.Categories()[0].Tasks[0].Title)
 }
 
 func TestBumpWithoutAVersionLeavesTaskTitlesAlone(t *testing.T) {
@@ -105,7 +105,7 @@ func TestBumpWithoutAVersionLeavesTaskTitlesAlone(t *testing.T) {
 	selectRow(t, m, selection.FocusTask, "nix")
 	m = pressSweep(m, "g", "+")
 	assert.Equal(t, "No version in this name", m.ui.Screen.StatusMsg)
-	assert.Equal(t, "update nixpkgs to 26.05", m.project.Categories[4].Tasks[0].Title)
+	assert.Equal(t, "update nixpkgs to 26.05", m.project.Categories()[4].Tasks[0].Title)
 	assert.Equal(t, "MARKETING + SEO", categoryName(m, "mkt"))
 	assert.False(t, m.ui.History.CanUndo())
 }

@@ -141,7 +141,7 @@ func TestParsePastedRows_TheAppsOwnCopiesComeBackWhole(t *testing.T) {
 		sep("Later"),
 		note("after the freeze"),
 		{title: "Ship", status: domain.StatusTodo, description: "on friday\n---\nafter review"},
-	}, parsePastedRows(export.CategoryMarkdown(domain.Project{Categories: []domain.Category{cat}}, 0, export.Options{})),
+	}, parsePastedRows(export.CategoryMarkdown(domain.Project{Tasks: domain.Rows([]domain.Category{cat})}, 0, export.Options{})),
 		"Y: descriptions fold back, a list inside one splits off as subtasks")
 
 	deep := domain.Category{Name: "Meetings", Tasks: []domain.Task{
@@ -156,7 +156,7 @@ func TestParsePastedRows_TheAppsOwnCopiesComeBackWhole(t *testing.T) {
 		{title: "Send the quote", status: domain.StatusTodo, depth: 1, description: "to both"},
 		{title: "Proofread", status: domain.StatusCompleted, depth: 2},
 		{title: "next on the 17th", kind: domain.KindNote, depth: 1},
-	}, parsePastedRows(export.CategoryMarkdown(domain.Project{Categories: []domain.Category{deep}}, 0, export.Options{})),
+	}, parsePastedRows(export.CategoryMarkdown(domain.Project{Tasks: domain.Rows([]domain.Category{deep})}, 0, export.Options{})),
 		"Y: every level comes back")
 
 	m := newTestModelWithDescription(t)
@@ -175,7 +175,7 @@ func TestParsePastedRows_TheAppsOwnCopiesComeBackWhole(t *testing.T) {
 	want := []pastedRow{task("Alpha", domain.StatusTodo), sep("mid"), task("Beta", domain.StatusTodo)}
 	assert.Equal(t, want, parsePastedRows(m.visualMarkdownText(m.visualSelectedPositions(), false)), "visual y over a separator")
 	assert.Equal(t, want, parsePastedRows(m.visualMarkdownText(m.visualSelectedPositions(), true)), "visual Y over a separator")
-	m.project.Categories[0].Tasks[1].Title = ""
+	m.project.Categories()[0].Tasks[1].Title = ""
 	want[1] = sep("")
 	assert.Equal(t, want, parsePastedRows(m.visualMarkdownText(m.visualSelectedPositions(), false)), "visual y over a bare separator")
 }
@@ -188,7 +188,7 @@ func TestPasteClipboardLines_KeepsFoldedDescriptions(t *testing.T) {
 	require.True(t, m.ui.Modes.IsPasteChooser())
 	send(t, m, key("enter"))
 
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	require.Len(t, tasks, 5)
 	assert.Equal(t, "handlers", tasks[1].Title)
 	assert.Equal(t, "GET and PUT", tasks[1].Description)
@@ -212,7 +212,7 @@ func TestPasteLinesInEdit_CreatesOneTaskPerLine(t *testing.T) {
 	handled := m.pasteLinesInEdit("- [x] First\n- Second\n")
 
 	require.True(t, handled)
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	require.Len(t, tasks, 5)
 	assert.Equal(t, "pre First", tasks[1].Title, "the typed text prepends to the first row")
 	assert.Equal(t, domain.StatusCompleted, tasks[1].Status)
@@ -223,7 +223,7 @@ func TestPasteLinesInEdit_CreatesOneTaskPerLine(t *testing.T) {
 	assert.True(t, m.ui.Modes.IsNormal())
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, "Second", m.project.Categories[0].Tasks[pos.TaskIndex].Title)
+	assert.Equal(t, "Second", m.project.Categories()[0].Tasks[pos.TaskIndex].Title)
 	assert.Equal(t, "Added 2 tasks", m.ui.Screen.StatusMsg)
 }
 
@@ -233,7 +233,7 @@ func TestPasteLinesInEdit_MixedPasteConvertsPendingRowToSeparator(t *testing.T) 
 
 	require.True(t, m.pasteLinesInEdit("Design the API\n- write handlers\n- write tests\nShip it"))
 
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	require.Len(t, tasks, 7)
 	assert.True(t, tasks[1].IsSeparator())
 	assert.Equal(t, "Design the API", tasks[1].Title)
@@ -247,7 +247,7 @@ func TestPasteLinesInEdit_MixedPasteConvertsPendingRowToSeparator(t *testing.T) 
 	assert.Equal(t, "Added 2 tasks, 2 separators", m.ui.Screen.StatusMsg)
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, "Ship it", m.project.Categories[0].Tasks[pos.TaskIndex].Title,
+	assert.Equal(t, "Ship it", m.project.Categories()[0].Tasks[pos.TaskIndex].Title,
 		"the cursor lands on the last row even when it is a separator")
 }
 
@@ -263,13 +263,13 @@ func TestPasteLinesInEdit_SingleLineFallsThrough(t *testing.T) {
 func TestPasteLinesInEdit_SplitsAnExistingTitle(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	require.True(t, m.selectTaskIdx(0, 0))
-	require.NoError(t, m.project.Categories[0].Tasks[0].SetStatus(domain.StatusInProgress))
-	first := m.project.Categories[0].Tasks[0].Title
+	require.NoError(t, m.project.Categories()[0].Tasks[0].SetStatus(domain.StatusInProgress))
+	first := m.project.Categories()[0].Tasks[0].Title
 	m.startEditing() // editing t1, not adding
 
 	require.True(t, m.pasteLinesInEdit("- a\n- b"))
 
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	require.Len(t, tasks, 4)
 	assert.Equal(t, first+" a", tasks[0].Title, "the first row merges into the edited title")
 	assert.Equal(t, domain.StatusInProgress, tasks[0].Status,
@@ -280,33 +280,33 @@ func TestPasteLinesInEdit_SplitsAnExistingTitle(t *testing.T) {
 
 	m.undo()
 
-	require.Len(t, m.project.Categories[0].Tasks, 3, "the batch undoes in one step")
-	assert.Equal(t, first, m.project.Categories[0].Tasks[0].Title)
-	assert.Equal(t, domain.StatusInProgress, m.project.Categories[0].Tasks[0].Status)
+	require.Len(t, m.project.Categories()[0].Tasks, 3, "the batch undoes in one step")
+	assert.Equal(t, first, m.project.Categories()[0].Tasks[0].Title)
+	assert.Equal(t, domain.StatusInProgress, m.project.Categories()[0].Tasks[0].Status)
 }
 
 func TestPasteLinesInEdit_FirstRowsDescriptionJoinsTheEditedTask(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	require.True(t, m.selectTaskIdx(0, 0))
-	m.project.Categories[0].Tasks[0].Description = "already here"
+	m.project.Categories()[0].Tasks[0].Description = "already here"
 	m.startEditing()
 
 	require.True(t, m.pasteLinesInEdit("- a\n  about a\n- b"))
 
-	assert.Equal(t, "already here\nabout a", m.project.Categories[0].Tasks[0].Description)
-	assert.Equal(t, "b", m.project.Categories[0].Tasks[1].Title)
+	assert.Equal(t, "already here\nabout a", m.project.Categories()[0].Tasks[0].Description)
+	assert.Equal(t, "b", m.project.Categories()[0].Tasks[1].Title)
 }
 
 func TestPasteLinesInEdit_LeadingSeparatorSpareTheEditedTask(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	require.True(t, m.selectTaskIdx(0, 0))
-	m.project.Categories[0].Tasks[0].Description = "keep me"
-	first := m.project.Categories[0].Tasks[0].Title
+	m.project.Categories()[0].Tasks[0].Description = "keep me"
+	first := m.project.Categories()[0].Tasks[0].Title
 	m.startEditing()
 
 	require.True(t, m.pasteLinesInEdit("Design the API\n- write handlers"))
 
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	require.Len(t, tasks, 5)
 	assert.Equal(t, first, tasks[0].Title, "the edited task keeps its title")
 	assert.False(t, tasks[0].IsSeparator())
@@ -320,12 +320,12 @@ func TestPasteLinesInEdit_UndoesAsOneBatch(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	startAddTaskAt(t, m, 0, 0)
 	require.True(t, m.pasteLinesInEdit("a\nb\nc"))
-	require.Len(t, m.project.Categories[0].Tasks, 6)
+	require.Len(t, m.project.Categories()[0].Tasks, 6)
 
 	m.undo()
 
-	assert.Len(t, m.project.Categories[0].Tasks, 3)
-	for _, task := range m.project.Categories[0].Tasks {
+	assert.Len(t, m.project.Categories()[0].Tasks, 3)
+	for _, task := range m.project.Categories()[0].Tasks {
 		assert.NotEmpty(t, task.ID)
 	}
 	// Guard: no leftover selection on a vanished row.
@@ -341,7 +341,7 @@ func TestPasteClipboardLines_InsertsBelowSelection(t *testing.T) {
 	require.True(t, m.ui.Modes.IsPasteChooser(), "several rows ask how to paste")
 	send(t, m, key("enter"))
 
-	tasks := m.project.Categories[0].Tasks
+	tasks := m.project.Categories()[0].Tasks
 	require.Len(t, tasks, 6)
 	assert.True(t, tasks[1].IsSeparator())
 	assert.Equal(t, "Backend", tasks[1].Title)
@@ -351,7 +351,7 @@ func TestPasteClipboardLines_InsertsBelowSelection(t *testing.T) {
 	assert.Equal(t, "Added 2 tasks, 1 separator", m.ui.Screen.StatusMsg)
 
 	m.undo()
-	assert.Len(t, m.project.Categories[0].Tasks, 3)
+	assert.Len(t, m.project.Categories()[0].Tasks, 3)
 }
 
 func TestPasteClipboardLines_SingleLineBecomesOneTask(t *testing.T) {
@@ -360,7 +360,7 @@ func TestPasteClipboardLines_SingleLineBecomesOneTask(t *testing.T) {
 
 	m.resolvePaste(clipboardLinesMsg{text: "  buy milk  "})
 
-	assert.Equal(t, "buy milk", m.project.Categories[0].Tasks[1].Title)
+	assert.Equal(t, "buy milk", m.project.Categories()[0].Tasks[1].Title)
 	assert.Equal(t, "Added 1 task", m.ui.Screen.StatusMsg)
 }
 
@@ -377,5 +377,5 @@ func TestPasteClipboardLines_EmptyOrFailedClipboard(t *testing.T) {
 	m.resolvePaste(clipboardLinesMsg{err: clipboard.ErrNoBackend})
 	assert.Equal(t, "Can't read the clipboard: paste with the terminal instead", m.ui.Screen.StatusMsg)
 
-	assert.Len(t, m.project.Categories[0].Tasks, 3, "nothing was inserted")
+	assert.Len(t, m.project.Categories()[0].Tasks, 3, "nothing was inserted")
 }

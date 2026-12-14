@@ -21,7 +21,7 @@ func (m *model) bumpSelected(part domain.VersionPart, delta int) {
 
 // bumpCategories checks every new name against the others' final names before renaming any, so a range never clashes with itself halfway.
 func (m *model) bumpCategories(idxs []int, part domain.VersionPart, delta int) {
-	cats := m.project.Categories
+	cats := m.project.Categories()
 	final := slices.Clone(cats)
 	var bumped []int
 	none, atZero := 0, 0
@@ -60,8 +60,8 @@ func (m *model) bumpCategories(idxs []int, part domain.VersionPart, delta int) {
 	m.recordHistory()
 	now := domain.NowTimestamp()
 	for _, i := range bumped {
-		m.project.Categories[i].Name = final[i].Name
-		m.project.Categories[i].UpdatedAt = now
+		head := &m.project.Tasks[cats[i].Index]
+		head.Title, head.UpdatedAt = final[i].Name, now
 	}
 	m.project.UpdatedAt = now
 	m.rebuildPositions()

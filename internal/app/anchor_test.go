@@ -37,8 +37,8 @@ func selectRow(t *testing.T, m *model, kind selection.FocusKind, id string) {
 
 func describedProject() domain.Project {
 	p := sampleProject()
-	p.Categories[0].Tasks[0].Description = "first body"
-	p.Categories[0].Tasks[1].Description = "second body\nmore"
+	p.Categories()[0].Tasks[0].Description = "first body"
+	p.Categories()[0].Tasks[1].Description = "second body\nmore"
 	return p
 }
 
@@ -70,8 +70,8 @@ func TestFilterKeepsTheCursorOnItsTask(t *testing.T) {
 
 func TestFilterKeepsTheCursorInView(t *testing.T) {
 	p := longProject()
-	for i := range p.Categories[0].Tasks[:30] {
-		p.Categories[0].Tasks[i].Status = domain.StatusCompleted
+	for i := range p.Categories()[0].Tasks[:30] {
+		p.Categories()[0].Tasks[i].Status = domain.StatusCompleted
 	}
 	m := newTestModel(t, p)
 	m.ui.Screen.Height = 12
@@ -93,7 +93,7 @@ func TestFilterKeepsTheCursorInView(t *testing.T) {
 
 func TestFoldAllFromASeparatorLandsOnItsCategory(t *testing.T) {
 	p := sampleProject()
-	p.Categories[1].Tasks = append(p.Categories[1].Tasks, domain.Task{ID: "s1", Kind: domain.KindSeparator})
+	p.InsertTasks(1, -1, []domain.Task{domain.Task{ID: "s1", Kind: domain.KindSeparator}})
 	m := newTestModel(t, p)
 	withStubStateManager(m)
 	selectRow(t, m, selection.FocusSeparator, "s1")
@@ -106,7 +106,7 @@ func TestRebuildAfterAnEditElsewhereKeepsTheCursor(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	selectRow(t, m, selection.FocusTask, "t4")
 
-	m.project.Categories[0].Tasks = append([]domain.Task{{ID: "new", Title: "New", Status: domain.StatusTodo}}, m.project.Categories[0].Tasks...)
+	m.project.InsertTasks(0, 0, []domain.Task{{ID: "new", Title: "New", Status: domain.StatusTodo}})
 	m.rebuildPositions()
 	assert.Equal(t, "task:t4", cursorItem(t, m))
 }
@@ -120,12 +120,12 @@ func TestDeletingTheCursorTaskKeepsItsRow(t *testing.T) {
 
 func TestUndoReturnsTheCursorToASeparator(t *testing.T) {
 	p := sampleProject()
-	p.Categories[0].Tasks = append(p.Categories[0].Tasks, domain.Task{ID: "s1", Kind: domain.KindSeparator})
+	p.InsertTasks(0, -1, []domain.Task{domain.Task{ID: "s1", Kind: domain.KindSeparator}})
 	m := newTestModel(t, p)
 	selectRow(t, m, selection.FocusSeparator, "s1")
 
 	m.recordHistory()
-	m.project.Categories[0].Tasks[0].Title = "renamed"
+	m.project.Categories()[0].Tasks[0].Title = "renamed"
 	selectRow(t, m, selection.FocusTask, "t4")
 	m.undo()
 	assert.Equal(t, "separator:s1", cursorItem(t, m))

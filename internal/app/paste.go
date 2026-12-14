@@ -76,15 +76,19 @@ func (m *model) pasteInternal() {
 
 func (m *model) pasteDestination() (catIndex, index int, parentID string, ok bool) {
 	pos, found := m.selectedPosition()
-	if !found || len(m.project.Categories) == 0 {
+	if !found || len(m.project.Categories()) == 0 {
 		return 0, 0, "", false
 	}
 	switch pos.Kind {
 	case selection.FocusProject:
 		return 0, 0, "", true
 	case selection.FocusTask, selection.FocusDescription, selection.FocusSeparator:
-		tasks := m.project.Categories[pos.CategoryIndex].Tasks
-		return pos.CategoryIndex, domain.BlockEnd(tasks, pos.TaskIndex), tasks[pos.TaskIndex].ParentID, true
+		cat := m.project.Categories()[pos.CategoryIndex]
+		parentID := cat.Tasks[pos.TaskIndex].ParentID
+		if parentID == cat.ID {
+			parentID = ""
+		}
+		return pos.CategoryIndex, domain.BlockEnd(cat.Tasks, pos.TaskIndex), parentID, true
 	}
 	return pos.CategoryIndex, 0, "", true
 }
@@ -131,10 +135,10 @@ func (m *model) pasteTasks() {
 			}
 		}
 		m.recordHistory()
-		cat := &m.project.Categories[catIndex]
-		index = operations.SettleTasks(cat.Tasks, rows, index, parentID)
-		cat.Tasks = slices.Insert(cat.Tasks, index, rows...)
-		cat.UpdatedAt = domain.NowTimestamp()
+		cat := m.project.Categories()[catIndex]
+		index = operations.SettleTasks(cat.ID, cat.Tasks, rows, index, parentID)
+		m.project.InsertTasks(catIndex, index, rows)
+		m.project.Tasks[cat.Index].UpdatedAt = domain.NowTimestamp()
 	}
 
 	if clip.IsCut {
@@ -153,7 +157,7 @@ func (m *model) pasteTasks() {
 }
 
 func (m *model) moveRows(ids []string, catIndex, index int, parentID string) []domain.Task {
-	rows, err := operations.MoveRows(&m.project, ids, m.project.Categories[catIndex].ID, index, parentID)
+	rows, err := operations.MoveRows(&m.project, ids, m.project.Categories()[catIndex].ID, index, parentID)
 	if err != nil {
 		return nil
 	}
@@ -237,9 +241,11 @@ func (m *model) pasteCategories() {
 			cats[i] = cat
 		}
 		m.recordHistory()
-		uniqueCategoryNames(m.project.Categories, cats)
-		m.project.Categories = slices.Insert(m.project.Categories, index, cats...)
-		domain.SettlePinned(m.project.Categories)
+		uniqueCategoryNames(m.project.Categories(), cats)
+		for i, c := range cats {
+			m.project.InsertCategory(index+i, c)
+		}
+		m.project.SettlePinned()
 		m.project.UpdatedAt = domain.NowTimestamp()
 	}
 
@@ -263,15 +269,20 @@ func (m *model) pasteCategories() {
 
 // moveCategories counts index before the lift and skips an ID no longer in the project.
 func (m *model) moveCategories(ids []string, index int) []domain.Category {
-	cats := m.project.Categories
-	var moved, kept []domain.Category
+	cats := m.project.Categories()
+	var moved []domain.Category
+	var kept, lifted []domain.Task
+	keptCount := 0
 	at := index
 	for i, c := range cats {
+		block := m.project.Tasks[c.Index : c.Index+1+len(c.Tasks)]
 		if !slices.Contains(ids, c.ID) {
-			kept = append(kept, c)
+			kept = append(kept, block...)
+			keptCount++
 			continue
 		}
-		moved = append(moved, c)
+		moved = append(moved, domain.CategoryCopy(c))
+		lifted = append(lifted, block...)
 		if i < at {
 			index--
 		}
@@ -279,9 +290,13 @@ func (m *model) moveCategories(ids []string, index int) []domain.Category {
 	if len(moved) == 0 {
 		return nil
 	}
-	index = max(0, min(index, len(kept)))
-	m.project.Categories = slices.Insert(kept, index, moved...)
-	domain.SettlePinned(m.project.Categories)
+	index = max(0, min(index, keptCount))
+	cut := len(kept)
+	if index < keptCount {
+		cut = domain.TopLevel(kept)[index]
+	}
+	m.project.Tasks = slices.Concat(kept[:cut], lifted, kept[cut:])
+	m.project.SettlePinned()
 	m.project.UpdatedAt = domain.NowTimestamp()
 	return moved
 }

@@ -56,7 +56,7 @@ func (m model) confirmDeleteSelectionTitle() (title, keep string) {
 	}
 	children := m.deletedChildren(position)
 	if position.Kind == selection.FocusTask || position.Kind == selection.FocusSeparator {
-		task := m.project.Categories[position.CategoryIndex].Tasks[position.TaskIndex]
+		task := m.project.Categories()[position.CategoryIndex].Tasks[position.TaskIndex]
 		if children > 0 {
 			kind := "task"
 			if task.IsNote() {
@@ -66,7 +66,7 @@ func (m model) confirmDeleteSelectionTitle() (title, keep string) {
 		}
 		return fmt.Sprintf("Delete task %q?", truncateText(task.Title, 30)), ""
 	}
-	cat := m.project.Categories[position.CategoryIndex]
+	cat := m.project.Categories()[position.CategoryIndex]
 	return fmt.Sprintf("Delete category %q%s?", truncateText(cat.Name, 30), andRows(len(cat.Tasks))), ""
 }
 
@@ -78,7 +78,7 @@ func (m model) confirmDeleteVisualRangeTitle() string {
 			drop[id] = true
 		}
 		cats, rows := 0, 0
-		for _, c := range m.project.Categories {
+		for _, c := range m.project.Categories() {
 			if drop[c.ID] {
 				cats++
 				rows += len(c.Tasks)
@@ -104,8 +104,8 @@ func (m model) mergeLines() []string {
 	if !ok {
 		return nil
 	}
-	target := truncateText(m.project.Categories[dst].Name, 30)
-	src := m.project.Categories[srcIdx]
+	target := truncateText(m.project.Categories()[dst].Name, 30)
+	src := m.project.Categories()[srcIdx]
 	srcName := truncateText(src.Name, 30)
 	moved := "Its " + rowCount(len(src.Tasks)) + " move"
 	switch {

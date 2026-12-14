@@ -248,7 +248,7 @@ func categoryNameWidth(width int, h categoryHeader) int {
 
 func (m model) renderTaskLine(catIdx, taskIdx int, guide rowGuide, selected bool, width int, focused bool, visualMode bool, isCursor bool, cut bool) string {
 	cfg := m.deps.CfgManager.Get()
-	cat := m.project.Categories[catIdx]
+	cat := m.project.Categories()[catIdx]
 	task := cat.Tasks[taskIdx]
 	limits := m.rowLimits()
 	renderer := components.NewTaskLineRenderer(width, cfg.StatusDisplay, cfg.PriorityColor, focused).
@@ -268,7 +268,7 @@ func (m model) renderTaskLine(catIdx, taskIdx int, guide rowGuide, selected bool
 
 func (m model) renderTaskDescription(catIdx, taskIdx int, guide rowGuide, descriptionRows int, selected bool, width int, focused bool, visualMode bool, isCursor bool, cut bool) string {
 	cfg := m.deps.CfgManager.Get()
-	task := m.project.Categories[catIdx].Tasks[taskIdx]
+	task := m.project.Categories()[catIdx].Tasks[taskIdx]
 	renderer := components.NewTaskLineRenderer(width, cfg.StatusDisplay, cfg.PriorityColor, focused).
 		WithGuides(guide.lead, guide.rest).
 		WithVisualMode(visualMode).
@@ -561,7 +561,7 @@ func noteRows(limits rowLimits, note domain.Task) int {
 // titles start, in the terminal's own colour and weight, wrapped and clamped like a title.
 // A note that holds rows reads bold, as the heading of the rows under it.
 func (m model) renderNoteLine(catIdx, taskIdx int, guide rowGuide, selected, focused, visualMode, isCursor, cut bool) string {
-	cat := m.project.Categories[catIdx]
+	cat := m.project.Categories()[catIdx]
 	note := cat.Tasks[taskIdx]
 	indent := m.rowIndent(catIdx, taskIdx)
 	width := m.contentWidth()
@@ -673,12 +673,12 @@ func (m model) statusText() string {
 // visualRowsLabel counts a task-level selection by kind, a description standing for its task.
 func (m model) visualRowsLabel(positions []selection.Position) string {
 	tasks, seps, notes, folded, hidden := 0, 0, 0, 0, 0
-	for _, p := range visualRoundUpPositions(m.project.Categories, positions) {
+	for _, p := range visualRoundUpPositions(m.project.Categories(), positions) {
 		switch p.Kind {
 		case selection.FocusTask:
 			tasks++
 		case selection.FocusSeparator:
-			if m.project.Categories[p.CategoryIndex].Tasks[p.TaskIndex].IsNote() {
+			if m.project.Categories()[p.CategoryIndex].Tasks[p.TaskIndex].IsNote() {
 				notes++
 			} else {
 				seps++
