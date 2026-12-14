@@ -27,6 +27,7 @@ const (
 	mdRule
 	mdBoxOpen
 	mdBoxDone
+	mdStrike
 )
 
 const ruleGlyph = "───"
@@ -44,6 +45,9 @@ func (f mdFlag) style(base lipgloss.Style) lipgloss.Style {
 	}
 	if f&mdItalic != 0 {
 		s = s.Italic(true)
+	}
+	if f&mdStrike != 0 {
+		s = s.Strikethrough(true)
 	}
 	if f&mdCode != 0 {
 		s = s.Foreground(lipgloss.Color("6"))
@@ -71,6 +75,8 @@ func spanFlag(k markdown.Kind) mdFlag {
 		return mdBold
 	case markdown.Italic:
 		return mdItalic
+	case markdown.Strike:
+		return mdStrike
 	case markdown.Link, markdown.URL, markdown.Image:
 		return mdLink
 	}

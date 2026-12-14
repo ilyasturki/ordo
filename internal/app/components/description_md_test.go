@@ -93,3 +93,11 @@ func TestPreview_ReadsTheFirstLineWithoutMarkers(t *testing.T) {
 	got := ansi.Strip(NewTaskLineRenderer(70, "text", "full", true).Render(task, false))
 	assert.Contains(t, got, "Build ¶ Dashboard v1")
 }
+
+func TestRenderDescription_StrikesTextThroughWithoutItsMarkers(t *testing.T) {
+	r := NewTaskLineRenderer(60, "text", "full", true)
+	out := r.RenderDescription(domain.Task{Description: "keep ~~gone~~ **~~both~~**"}, 0, false)
+	assert.Contains(t, out, "\x1b[9m", "struck through")
+	assert.Contains(t, out, "\x1b[1;9m", "bold and struck")
+	assert.Equal(t, []string{"▎ keep gone both"}, plainRows(out))
+}

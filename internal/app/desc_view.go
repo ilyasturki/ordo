@@ -24,6 +24,7 @@ const (
 	markQuote
 	markBoxOpen
 	markBoxDone
+	markStrike
 )
 
 // descMarks is the style of every rune of text, by the markdown it sits in.
@@ -57,6 +58,8 @@ func descMarks(text string) []descMark {
 				paint(s.Start, s.End, markBold)
 			case markdown.Italic:
 				paint(s.Start, s.End, markItalic)
+			case markdown.Strike:
+				paint(s.Start, s.End, markStrike)
 			case markdown.Code:
 				paint(s.Start, s.End, markCode)
 			case markdown.Link, markdown.URL, markdown.Image:
@@ -89,6 +92,9 @@ func (m descMark) style() lipgloss.Style {
 	}
 	if m&markItalic != 0 {
 		s = s.Italic(true)
+	}
+	if m&markStrike != 0 {
+		s = s.Strikethrough(true)
 	}
 	if m&markCode != 0 {
 		s = s.Foreground(lipgloss.Color("6"))

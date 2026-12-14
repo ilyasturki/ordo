@@ -382,3 +382,12 @@ func TestDescriptionEdit_AnEditKeepsTheCaretWhereTheTextPutsIt(t *testing.T) {
 	assert.Equal(t, "first line\n- item\n- x|", descCaret(m))
 	_ = tea.KeyPressMsg{}
 }
+
+func TestDescMarksStrikeTheTextAndDimTheMarkers(t *testing.T) {
+	marks := descMarks("a ~~gone~~ b")
+	assert.Zero(t, marks[0]&markStrike)
+	assert.Equal(t, markStrike|markFaint, marks[2]&(markStrike|markFaint), "the opening ~~ is struck and dimmed")
+	assert.Equal(t, markStrike, marks[4]&(markStrike|markFaint), "the word is struck only")
+	assert.Contains(t, marks[4].style().Render("g"), "\x1b[9m")
+	assert.Zero(t, marks[len(marks)-1]&markStrike)
+}
