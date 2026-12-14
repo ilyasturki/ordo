@@ -30,6 +30,8 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - On the phone, a key in a description of 3000 lines re-styles it in about 17 ms instead of 70 ms, as only the lines around the edit are read again
 - In the TUI, typing in a description of a few thousand lines no longer takes seconds a key: a key in 1000 lines goes from about 560 ms to 28 ms, and in 3000 lines from 1.7 s to 85 ms
 - On the web, typing in a description of a few thousand lines no longer freezes the editor: styling 3000 lines goes from 2.3 s to under 70 ms
+- A category is now a top-level note, and a project file is one list of rows (schema 6). Update every device before one of them saves: the first save turns a file into schema 6 and an older ordo refuses it, and the old file is kept once in `recovery/<id>.schema5.json`. Pinned categories stay pinned, folds and filters keep working, and a top-level task, which has no category, shows as its own block
+- `-C` on the command line also names a top-level task, by its title or its id
 
 ## [0.17.1] - 2026-12-12
 

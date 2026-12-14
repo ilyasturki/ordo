@@ -36,25 +36,29 @@ A file in `projects/` is a project only when its name is `<id>.json`, `<id>` is 
   "name": "Default",
   "created_at": "2026-05-23T16:37:34Z",
   "updated_at": "2026-10-07T09:12:03Z",
-  "categories": [
+  "tasks": [
     {
       "id": "de2e32f7-b882-b2cb-309a-9048dbf3936c",
-      "name": "Feature",
+      "kind": "note",
+      "title": "Feature",
+      "status": "",
       "created_at": "2026-05-23T16:37:34Z",
-      "tasks": [
-        {
-          "id": "9652ac64-1187-6d0e-3f4c-5a2b7d8e9f01",
-          "title": "Build the main dashboard",
-          "status": "in_progress",
-          "created_at": "2026-05-23T16:37:34Z",
-          "updated_at": "2026-06-02T18:40:11Z",
-          "priority": "high"
-        }
-      ]
+      "updated_at": "2026-05-23T16:37:34Z"
+    },
+    {
+      "id": "9652ac64-1187-6d0e-3f4c-5a2b7d8e9f01",
+      "parent_id": "de2e32f7-b882-b2cb-309a-9048dbf3936c",
+      "title": "Build the main dashboard",
+      "status": "in_progress",
+      "created_at": "2026-05-23T16:37:34Z",
+      "updated_at": "2026-06-02T18:40:11Z",
+      "priority": "high"
     }
   ]
 }
 ```
+
+A project is one list of rows, `tasks`, in the order the tree reads top to bottom. A row with no `parent_id` is a top-level row. What earlier versions called a category is a top-level note and its rows are the rows under it. Where this page says "category", it means a top-level note that holds rows.
 
 Fields marked optional are left out of the file when empty or zero, and a reader treats a missing one as empty or zero.
 
@@ -69,27 +73,15 @@ Fields marked optional are left out of the file when empty or zero, and a reader
 | `created_at` | timestamp | |
 | `pinned` | boolean | Optional. `true` lists the project first. See [Project pins](#project-pins). |
 | `updated_at` | timestamp | Restamped on every save, but one that changes only `group` or `pinned`. |
-| `categories` | array | In display order. |
-
-### Category
-
-| Field | Type | Rule |
-| --- | --- | --- |
-| `id` | string | |
-| `name` | string | One line. Unique in the project, compared trimmed and case-insensitive. |
-| `parent_id` | string | Only in a file from before schema 5, where it made a sub-category. Ordo never writes it, see [Sub-categories](#sub-categories). |
-| `created_at` | timestamp | |
-| `updated_at` | timestamp | Optional. |
-| `pinned` | boolean | Optional. A pinned category comes before the unpinned ones, see [Pins](#pins). |
-| `tasks` | array | In display order, separators and notes included. |
+| `tasks` | array | Every row of the project in tree order, see [Nesting](#nesting). The shape before schema 6 had `categories` here, see [Categories before schema 6](#categories-before-schema-6); ordo no longer writes that key. |
 
 ### Task
 
 | Field | Type | Rule |
 | --- | --- | --- |
 | `id` | string | |
-| `parent_id` | string | Optional. Puts the row under that task or note, see [Nesting](#nesting). |
-| `title` | string | One line. On a separator, its label, often empty. On a note, its text, never empty. |
+| `parent_id` | string | Optional. Puts the row under that task or note, see [Nesting](#nesting). A top-level row has none. |
+| `title` | string | One line. On a separator, its label, often empty. On a note, its text, never empty. On a top-level note, the name of what was a category: unique among the top-level notes, trimmed and case-insensitive. A top-level task may repeat a title. |
 | `status` | string | `todo`, `in_progress`, `completed` or `cancelled`. Empty on a separator or a note. |
 | `created_at` | timestamp | |
 | `updated_at` | timestamp | Restamped whenever the task changes. |
@@ -97,6 +89,7 @@ Fields marked optional are left out of the file when empty or zero, and a reader
 | `completion_date` | timestamp | Optional. Set when the status becomes `completed`, cleared when it leaves it. |
 | `description` | string | Optional. The one field that may hold newlines and tabs. A task's or a note's, never a separator's. |
 | `kind` | string | Optional. `separator` turns the row into a divider, `note` into a line of free text; missing means an ordinary task. A separator keeps only its `title` and `tag_color`, a note those and its `description`: neither has a status or a priority. Before 0.16 ordo refused a description on a note but kept one it read. |
+| `pinned` | boolean | Optional. Only on a top-level row: a pinned one comes before the unpinned ones, see [Pins](#pins). |
 | `tag_color` | string | Optional. A mark, drawn as a dot, on a task, a separator or a note: `green`, `blue`, `magenta` or `cyan`. Older builds also wrote these names with `-diamond` appended; a reader takes such a name as its colour's dot, and ordo writes the plain name back on its next save. |
 
 Every string is valid UTF-8 with no control characters: nothing below U+0020, no U+007F, nothing from U+0080 to U+009F. `description` is the exception for newline and tab. Ordo strips control characters from any file it loads, since a terminal would run them as commands.
@@ -120,29 +113,41 @@ Images change no field, so they need no schema bump: an older ordo keeps the ref
 
 ## Nesting
 
-A task or a note can hold tasks and notes, to any depth. A separator is never a parent or a child, and a category holds no category.
+A task or a note can hold tasks and notes, to any depth. A separator is a leaf: it holds nothing, and it may sit only directly under a top-level row, where it still splits that row's rows into sections.
 
-- A child names its parent in `parent_id`. It stays in its category's `tasks`, the array its parent is in, and nothing marks the parent itself.
+- A child names its parent in `parent_id`; nothing marks the parent itself. A row with no `parent_id` is top-level, a task as well as a note.
 - A row's children follow it directly, each followed by its own, before the row's next sibling: the array reads top to bottom as the tree shows.
 - A parent task keeps its own status, and nothing completes it when the rows under it are done. Its progress counts the tasks under it at every depth, notes left out.
 
 ```json
-"categories": [
-  {
-    "id": "c1",
-    "name": "Meetings",
-    "created_at": "2026-10-01T09:00:00Z",
-    "tasks": [
-      { "id": "n1", "kind": "note", "title": "Kickoff", "status": "", "created_at": "2026-10-01T09:05:00Z", "updated_at": "2026-10-01T09:05:00Z" },
-      { "id": "t1", "parent_id": "n1", "title": "Send the notes", "status": "todo", "created_at": "2026-10-01T09:06:00Z", "updated_at": "2026-10-01T09:06:00Z" },
-      { "id": "t2", "parent_id": "t1", "title": "Ask Sam for the slides", "status": "todo", "created_at": "2026-10-01T09:07:00Z", "updated_at": "2026-10-01T09:07:00Z" },
-      { "id": "n2", "parent_id": "n1", "kind": "note", "title": "Budget is frozen until March", "status": "", "created_at": "2026-10-01T09:08:00Z", "updated_at": "2026-10-01T09:08:00Z" }
-    ]
-  }
+"tasks": [
+  { "id": "c1", "kind": "note", "title": "Meetings", "status": "", "created_at": "2026-10-01T09:00:00Z", "updated_at": "2026-10-01T09:00:00Z" },
+  { "id": "n1", "parent_id": "c1", "kind": "note", "title": "Kickoff", "status": "", "created_at": "2026-10-01T09:05:00Z", "updated_at": "2026-10-01T09:05:00Z" },
+  { "id": "t1", "parent_id": "n1", "title": "Send the notes", "status": "todo", "created_at": "2026-10-01T09:06:00Z", "updated_at": "2026-10-01T09:06:00Z" },
+  { "id": "t2", "parent_id": "t1", "title": "Ask Sam for the slides", "status": "todo", "created_at": "2026-10-01T09:07:00Z", "updated_at": "2026-10-01T09:07:00Z" },
+  { "id": "n2", "parent_id": "n1", "kind": "note", "title": "Budget is frozen until March", "status": "", "created_at": "2026-10-01T09:08:00Z", "updated_at": "2026-10-01T09:08:00Z" },
+  { "id": "s1", "parent_id": "c1", "kind": "separator", "title": "Later", "status": "", "created_at": "2026-10-01T09:09:00Z", "updated_at": "2026-10-01T09:09:00Z" }
 ]
 ```
 
-Ordo repairs a file that breaks these rules when it loads it. A child whose parent is missing or is a separator becomes top-level where it stands, and so does a separator with a `parent_id` and a row that sits under itself through its own children. Every other child joins its parent's children, which follow the parent in the order they had in the file. The repair reaches the file on the next save.
+Ordo repairs a file that breaks these rules when it loads it. A child whose parent is missing or is a separator becomes top-level where it stands, and so does a separator whose parent isn't a top-level row, and a row that sits under itself through its own children. Every other child joins its parent's children, which follow the parent in the order they had in the file. `pinned` on a row that isn't top-level is dropped. The repair reaches the file on the next save.
+
+### Categories before schema 6
+
+A file up to schema 5 holds `categories`, each with its own `tasks`, and no top-level `tasks`. Ordo turns it into rows when it loads it, the same way on every device, and stamps nothing:
+
+- Each category becomes a top-level note with the category's `id`, its `name` as `title`, its `pinned`, `created_at` and `updated_at`, followed by its rows, in the order of `categories`. A row with no `parent_id` gets the note as its parent, a separator included. A view that folded the category still folds that note, and a filter that names it still names it.
+- A category name that another has gets a number after it, as before. A category whose `id` a row already holds gets an ID derived from its own.
+- A category with a blank name is named `Untitled`.
+- The rows of a file with top-level `tasks` and no `categories` are read as they are, whatever its `schema` says.
+
+The change reaches the file on the next save, which stamps schema 6. A build before 6 refuses that file from then on, saying to upgrade ordo, so every device moves to a build that reads schema 6 before one of them saves. Before that first save ordo copies the old bytes, see [Backup](#backup).
+
+A top-level row that isn't a note, a task with no category above it, is allowed. The apps that still show categories group a run of such rows under a category named `Untitled`.
+
+### Backup
+
+The first save of a file loaded at a schema before 6 writes its old bytes, once, to `recovery/<id>.schema5.json`, a sibling of `projects/` that Syncthing doesn't carry. The copy is fsynced, and its directory, before the schema 6 file lands, and an existing copy is never overwritten, so the oldest bytes stay. Ordo never reads or deletes it: to go back, put it in `projects/<id>.json` by hand.
 
 ### Sub-categories
 
@@ -154,16 +159,16 @@ Before schema 5 a category could hold sub-categories, one level deep, and a task
 - A category whose `parent_id` names no category, or a sub-category, stays a category and loses the field.
 - A category name that another category now has gets a number after it.
 
-The change reaches the file on the next save, which stamps schema 5: a build before it refuses the file from then on, so every device moves to a build that reads schema 5 before one of them saves. A view that filtered on the sub-category keeps its ID in `filter.categories`, where it now names no category and is skipped like any other the project doesn't hold.
+The change reaches the file on the next save, which stamps schema 6 as in [Categories before schema 6](#categories-before-schema-6). A view that filtered on the sub-category keeps its ID in `filter.categories`, where it now names no category and is skipped like any other the project doesn't hold.
 
 ## Pins
 
-Pinned categories come first. `categories` holds them in that order, so a reader shows the list as the array has it, with no sorting of its own.
+Pinned top-level rows come first. `tasks` holds them in that order, so a reader shows the list as the array has it, with no sorting of its own. A pinned row brings its rows along, as any top-level row does.
 
-- Pinning a category moves it to the end of the pinned run; unpinning moves it to the start of the unpinned ones. A writer that adds or moves a category keeps the order: an unpinned category never lands among the pinned ones.
-- Ordo repairs a file that breaks the order when it loads it, moving each pinned category ahead of the unpinned ones and keeping the order within each run. The repair reaches the file on the next save.
+- Pinning a row moves it, with its rows, to the end of the pinned run; unpinning moves it to the start of the unpinned ones. A writer that adds or moves a top-level row keeps the order: an unpinned one never lands among the pinned ones.
+- Ordo repairs a file that breaks the order when it loads it, moving each pinned top-level row ahead of the unpinned ones and keeping the order within each run. The repair reaches the file on the next save.
 
-Pins need no schema bump: an older ordo that saves the file drops `pinned` but keeps the order, so only the pin itself is lost.
+A category's pin in a file before schema 6 becomes the `pinned` of its note, so it carries over.
 
 ## Groups
 
@@ -199,15 +204,15 @@ Project pins need no schema bump: an older ordo that saves the file drops `pinne
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `folds` | array | Optional. IDs of the folded categories and of the folded tasks and notes that hold rows. |
-| `filter` | object | Optional. A list holds the values to keep, any of which matches, and a task must match every list that isn't empty. A note has no status or priority, so those lists leave it showing; `tags` keeps it when its own tag is listed, and `categories` when its category is. A row that shows brings the rows it sits under, whatever they match. Every separator of a category the filter keeps shows. |
+| `folds` | array | Optional. IDs of the folded tasks and notes that hold rows, top-level ones included. |
+| `filter` | object | Optional. A list holds the values to keep, any of which matches, and a task must match every list that isn't empty. A note has no status or priority, so those lists leave it showing; `tags` keeps it when its own tag is listed, and `categories` when the top-level row it sits under is listed. A row that shows brings the rows it sits under, whatever they match. Every separator of a category the filter keeps shows. |
 | `filter.off` | boolean | Optional. `true` keeps the lists but shows every task, as with no filter. Only written beside a list; older builds ignore it, show the filter on and drop `off` when they write the filter. |
 | `filter.statuses` | array | Optional. Task statuses. |
 | `filter.priorities` | array | Optional. Priorities, with `none` for medium, the task without one. Older builds also wrote `medium`, which a reader folds into `none`. |
-| `filter.categories` | array | Optional. Category IDs. |
+| `filter.categories` | array | Optional. IDs of top-level rows. |
 | `filter.tags` | array | Optional. Tag marks, with `none` for a task without one. |
 | `filter.sections` | array | Optional. Separator IDs. A row shows only inside a listed section, from that separator to the next or the category's end; the rows above a category's first separator belong to no section. Every separator still shows, an unlisted one with the count of the rows it hides. |
-| `filter.per_category` | object | Optional. A filter for one category alone, keyed by its ID: `statuses`, `priorities` and `tags`, each as above. A row of that category must match it as well as the lists above; the other categories don't see it. A reader drops an entry left with no value. A `filter` written without `per_category` keeps the file's, so an app that doesn't know it can write the rest of the filter; `{}` clears it. |
+| `filter.per_category` | object | Optional. A filter for one category alone, keyed by the ID of its top-level row: `statuses`, `priorities` and `tags`, each as above. A row of that category must match it as well as the lists above; the other categories don't see it. A reader drops an entry left with no value. A `filter` written without `per_category` keeps the file's, so an app that doesn't know it can write the rest of the filter; `{}` clears it. |
 
 - Ordo writes the lists sorted and leaves out what is empty, so two devices that agree write the same bytes.
 - A missing file reads as nothing folded and no filter. A file that doesn't parse reads the same way, and Ordo refuses to write over it.
@@ -242,16 +247,16 @@ Builds before these files kept folds, filter and links in `state.json`, as `fold
 
 ## IDs and timestamps
 
-An ID is 1 to 64 characters from `A-Z`, `a-z`, `0-9`, `-` and `_`. Ordo makes them from 16 random bytes printed as lowercase hex in 8-4-4-4-12 groups, the same for projects, categories and tasks. An ID never changes and is never reused, even after the thing it named is deleted.
+An ID is 1 to 64 characters from `A-Z`, `a-z`, `0-9`, `-` and `_`. Ordo makes them from 16 random bytes printed as lowercase hex in 8-4-4-4-12 groups, the same for projects and rows. An ID never changes and is never reused, even after the thing it named is deleted.
 
 Timestamps are RFC 3339 in UTC to the second: `2026-05-23T16:37:34Z`.
 
 ## Schema
 
-`schema` is the version of this format. A reader accepts up to 5, and a writer stamps 5, 4, 2 or 1.
+`schema` is the version of this format. A reader accepts up to 6, and a writer stamps 6.
 
-- A reader refuses a file whose `schema` is higher than the one it knows, saying `schema version 5, this build reads up to 4: written by a newer ordo; upgrade ordo to open it` with its own numbers. Loading it and saving it back would drop whatever the newer version added.
-- A writer stamps, on every save, the lowest version that holds everything in the file: 5 while a row sits more than one level deep, or a note is a parent or a child, else 4 while any row is a note, else 2 while any task has a `parent_id`, else 1. A project without nesting thus stays open to a ordo that only knows version 1, and gains version 2 with its first subtask. A project gains version 4 with its first note, version 5 with its first row nested beyond what version 2 held, and drops back once the last one is gone.
+- A reader refuses a file whose `schema` is higher than the one it knows, saying `schema version 6, this build reads up to 5: written by a newer ordo; upgrade ordo to open it` with its own numbers. Loading it and saving it back would drop whatever the newer version added.
+- A writer stamps 6 on every save. Builds before schema 6 stamped the lowest version that held the file's content, 5, 4, 2 or 1; the first save by a build that reads 6 makes the file schema 6, whatever it holds.
 - A file without the field reads as version 1.
 
 | Version | Adds |
@@ -261,6 +266,7 @@ Timestamps are RFC 3339 in UTC to the second: `2026-05-23T16:37:34Z`.
 | 3 | `released_at` on categories, written by 0.10.0 only. Later builds open such a file and drop the field on save. |
 | 4 | `kind: "note"` rows. An older ordo would read a note as a task with no status. |
 | 5 | Rows nested to any depth, under a task or a note, and no sub-categories. An older ordo would flatten the tree to one level on load and save it that way. |
+| 6 | One flat `tasks` array holds every row, and `categories` is gone: a category is a top-level note, a top-level row may be a task, and `pinned` is on top-level rows. An older ordo refuses the file. |
 
 The number goes up when an older ordo would misread a file, or would lose data by saving it without a field it does not know (see below). A new field whose loss is harmless needs no bump.
 
@@ -299,8 +305,8 @@ A change merges into the open copy, whichever writer made it, row by row and fie
 - **What the merge starts from:** the version the copy last wrote when the file was built on it, otherwise the version its edits started from. A file is built on a write when `writes/<id>` chains from one to the other, or when it still holds a row that write changed, `updated_at` included. A file that was swapped in without those edits thus gets them back, and a later edit over them stays.
 - **No collision:** the TUI says `Changed on disk: reloaded` when the file already holds everything, and `Changed on disk: merged with your edits` when the merge added to it and saved over it. No dialog opens.
 - **A collision**, one field changed to two values, opens a dialog. `m` keeps mine, `t` theirs and `b` both, with mine as a copy just below the task; `M` and `T` settle the rest. `u` takes the picks back. `ctrl+c` leaves the file as theirs and exits with status 1, naming where mine is.
-- **Delete against edit:** the edited row stays, and with it the category that holds it.
-- **Order:** the file's order, with the rows the copy added or moved placed after the row they follow in it. A row both moved stays where the file has it. Two categories added under one name join.
+- **Delete against edit:** the edited row stays, and with it the rows it sits under.
+- **Order:** the file's order, with the rows the copy added or moved placed after the row they follow in it. A row both moved stays where the file has it. Two top-level notes added under one name join.
 - **The file is gone or unreadable:** the copy stays on screen and the status line says so once. Its saves stay refused, and the next readable version merges as above. `q`, `ctrl+c`, switching projects and creating one ask before dropping those edits and keep a copy in `recovery/`; quitting anyway exits with status 1 and names them on stderr.
 
 `r` runs the same merge at once, and saves again an edit a failed write left behind, so it never drops one. Undo history survives: each step keeps what came from the file.

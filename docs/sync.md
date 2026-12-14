@@ -61,6 +61,8 @@ One round trip sends the queue and brings back every project that changed.
 
 A client and a server with different `protocol` numbers refuse to sync: the server answers 409.
 
+The `data` of a project is the schema 6 file. A device keeps an older client's shape by asking its core for it: a core opened without choosing a shape hands the project out as schema 5 categories, and one told to use the rows reads and writes schema 6 as the file has it. The protocol stays 2 for both, since the ops are the same.
+
 ## Ops
 
 An op names its rows by ID and says where they end up, never how far they moved, because it can be sent twice when an answer is lost, and land on a file another device changed in the meantime. Sending an op a second time changes nothing and answers `unchanged`.
@@ -91,17 +93,20 @@ An op names its rows by ID and says where they end up, never how far they moved,
 | `category.pin` | `cat`, `value` | `true` pins the category, last among the pinned ones; `false` unpins it, first among the unpinned ones. See [Pins](file-format.md#pins). |
 | `category.delete` | `cat` | Deletes the category with all its rows. |
 | `category.restore` | `cats`, `before` | Puts back a category a delete removed, above `before`, or last without it. `cats` is that one category, with its rows. |
-| `project.create` | `title` | Creates the project `project` names, with no categories. |
+| `row.pin` | `ids`, `value` | `true` pins the top-level rows `ids` name, last among the pinned ones; `false` unpins them, first among the unpinned ones. A row that isn't top-level is skipped. See [Pins](file-format.md#pins). |
+| `project.create` | `title` | Creates the project `project` names, with no rows. |
 | `project.rename` | `title` | Renames the project. |
 | `project.delete` | | Deletes the project. |
 | `project.pin` | `value` | `true` pins the project, `false` unpins it. See [Project pins](file-format.md#project-pins). |
 | `project.group` | `value` | Sets the project's group, or clears it with an empty `value`. See [Groups](file-format.md#groups). |
 
+The file is [schema 6](file-format.md#schema): a category is a top-level note, and the `category.*` ops and every `cat` field keep working over top-level notes. `cat` and `parent` both name a row, and an op that gives only `cat` puts its rows directly under that top-level row, so `parent` is the one to use for a row at any depth, a top-level task included. A queue made before the change replays as it was written.
+
 `new` is a client-minted ID (see [IDs](file-format.md#ids-and-timestamps)), so the ops queued after an add can name its row or category. An add whose `new` is already in the project is `unchanged`. A row an op was made beside can be gone by the time it lands: `task.insert` then adds first in `cat`, `task.add`, `note.add`, `task.place`, `task.restore` and `category.add` drop a missing `parent` and land top-level, and `task.place` and `task.restore` put a missing `before` last. `category.add` and `category.place` put a missing `before` last.
 
 `task.restore` takes `rows` as the Task objects of [file-format.md](file-format.md#task) and checks them like a file it imports. It skips the rows the project holds again; the rows under a row that is back go last under it. A category name another category already has is `refused`, and so is a project name another project has.
 
-`category.restore` takes `cats` as the Category objects of [file-format.md](file-format.md#category) and checks them like a file it imports. It skips a category and the rows the project holds again, and puts a missing `before` last. A name another category already has is `refused`, and so is a second category in `cats` or one with a `parent_id`: sub-categories are gone.
+`category.restore` takes `cats` as the category objects of a [schema 5 file](file-format.md#categories-before-schema-6) and checks them like a file it imports. It skips a category and the rows the project holds again, and puts a missing `before` last. A name another category already has is `refused`, and so is a second category in `cats` or one with a `parent_id`: sub-categories are gone.
 
 `status.cycle`, `task.shift`, `task.nest`, `task.unnest` and `task.swap` step from the state they were made on, one level at a time for the nesting two, so the server refuses them from a queue. The client runs them on its copy and queues the `status.set`, `task.place` or `task.text` that describes where they landed; `operations.Perform` returns that op. `task.swap` makes the first line of the details the title, and the old title the first line of the details, and is `refused` when the details are empty.
 
@@ -140,3 +145,5 @@ The client names an image the way the store does: `<hash>.<ext>`, the first 32 h
 `protocol` goes up when an older client or server would misread the other: an op whose fields change meaning, or an answer shaped differently. A new action doesn't need it: a server that doesn't know an action refuses it with a message to update. Nor does a removed one: `estimate.set`, which an app before 0.15 still queues, is `refused`. Neither does a new field both sides can go without, like `views`: each skips a field it doesn't know.
 
 Protocol 2 came with the row tree of [schema 5](file-format.md#schema): `parent` names a task or a note at any depth where it named a top-level task, `rows` holds a whole subtree, `cats` holds one category, and a category has no parent. `category.nest` and a `category.add` with a `parent` are `refused`, with a message saying to nest rows under a note instead.
+
+Schema 6 changed the data and no op, so the protocol stays 2: `data` is the file's flat `tasks` array, and the ops of a queue made before it land as written. A client that reads `data` as schema 5 categories gets it only through a core that still answers in that shape.
