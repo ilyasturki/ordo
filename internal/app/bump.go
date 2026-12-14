@@ -13,7 +13,7 @@ import (
 func (m *model) bumpSelected(part domain.VersionPart, delta int) {
 	pos, ok := m.selectedPosition()
 	if !ok || pos.Kind == selection.FocusProject {
-		m.ui.Screen.StatusMsg = "Put the cursor on a category to bump its version"
+		m.ui.Screen.StatusMsg = "Put the cursor on a top-level note to bump its version"
 		return
 	}
 	row := m.project.Tasks[pos.Row]

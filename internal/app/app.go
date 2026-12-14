@@ -615,7 +615,7 @@ func (m *model) closeFilter() {
 func (m *model) openOwnFilter() {
 	cat, ok := m.filterOwnCategory()
 	if !ok {
-		m.ui.Screen.StatusMsg = "No category to filter"
+		m.ui.Screen.StatusMsg = "No top-level row to filter"
 		return
 	}
 	m.ui.Filter.enterScope(cat.ID)

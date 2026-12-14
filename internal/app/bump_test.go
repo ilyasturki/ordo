@@ -126,6 +126,6 @@ func TestBumpOnTheProjectRow(t *testing.T) {
 	m := newBumpModel(t)
 	m.ui.Selection.SetSelected(0)
 	m = pressSweep(m, "g", "+")
-	assert.Equal(t, "Put the cursor on a category to bump its version", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Put the cursor on a top-level note to bump its version", m.ui.Screen.StatusMsg)
 	require.False(t, m.ui.History.CanUndo())
 }
