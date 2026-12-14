@@ -47,18 +47,21 @@ type summaryCache struct {
 }
 
 type summaryFile struct {
-	Schema     int    `json:"schema"`
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Group      string `json:"group"`
-	Pinned     bool   `json:"pinned"`
-	UpdatedAt  string `json:"updated_at"`
+	Schema     int          `json:"schema"`
+	ID         string       `json:"id"`
+	Name       string       `json:"name"`
+	Group      string       `json:"group"`
+	Pinned     bool         `json:"pinned"`
+	UpdatedAt  string       `json:"updated_at"`
+	Tasks      []summaryRow `json:"tasks"`
 	Categories []struct {
-		Tasks []struct {
-			Status string `json:"status"`
-			Kind   string `json:"kind"`
-		} `json:"tasks"`
+		Tasks []summaryRow `json:"tasks"`
 	} `json:"categories"`
+}
+
+type summaryRow struct {
+	Status string `json:"status"`
+	Kind   string `json:"kind"`
 }
 
 // ProjectSummaries lists every project's summary, sorted by name. Unchanged files
@@ -157,19 +160,21 @@ func decodeSummary(raw []byte, name string) (ProjectSummary, error) {
 		Pinned:    file.Pinned,
 		UpdatedAt: domain.StripControl(file.UpdatedAt, false),
 	}
+	rows := file.Tasks
 	for _, c := range file.Categories {
-		for _, t := range c.Tasks {
-			if domain.StripControl(t.Kind, false) != "" {
-				continue
-			}
-			switch domain.StripControl(t.Status, false) {
-			case domain.StatusCompleted, domain.StatusCancelled:
-			case domain.StatusInProgress:
-				summary.Open++
-				summary.InProgress++
-			default:
-				summary.Open++
-			}
+		rows = append(rows, c.Tasks...)
+	}
+	for _, t := range rows {
+		if domain.StripControl(t.Kind, false) != "" {
+			continue
+		}
+		switch domain.StripControl(t.Status, false) {
+		case domain.StatusCompleted, domain.StatusCancelled:
+		case domain.StatusInProgress:
+			summary.Open++
+			summary.InProgress++
+		default:
+			summary.Open++
 		}
 	}
 	return summary, nil

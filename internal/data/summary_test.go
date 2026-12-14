@@ -3,6 +3,7 @@ package data
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -19,7 +20,7 @@ func summaryProject(id, name string, statuses ...string) domain.Project {
 		cat.Tasks = append(cat.Tasks, domain.Task{ID: "t" + string(rune('a'+i)), Title: "T", Status: st})
 	}
 	cat.Tasks = append(cat.Tasks, domain.Task{ID: "note", Title: "N", Kind: domain.KindNote})
-	p.Categories = []domain.Category{cat}
+	p.Tasks = domain.Rows([]domain.Category{cat})
 	return p
 }
 
@@ -67,7 +68,7 @@ func TestSummariesDecodeOnlyWhatChanged(t *testing.T) {
 
 	t.Run("size change", func(t *testing.T) {
 		_, err := NewStore(dir).WithProjectLocked("aaaa1111", func(p *domain.Project) error {
-			p.Categories[0].Tasks[0].Status = domain.StatusInProgress
+			p.Categories()[0].Tasks[0].Status = domain.StatusInProgress
 			p.Name = "Alpha longer"
 			return nil
 		})
@@ -134,10 +135,10 @@ func TestSummariesDecodeOnlyWhatChanged(t *testing.T) {
 func TestSummariesCountOnlyTasks(t *testing.T) {
 	s := NewStore(t.TempDir())
 	p := summaryProject("aaaa1111", "Nested", domain.StatusTodo, domain.StatusInProgress)
-	p.Categories[0].Tasks = append(p.Categories[0].Tasks,
-		domain.Task{ID: "sub", Title: "Sub", Status: domain.StatusTodo, ParentID: "ta"},
-		domain.Task{ID: "sep", Title: "", Kind: domain.KindSeparator},
-	)
+	p.InsertTasks(0, -1, []domain.Task{
+		{ID: "sub", Title: "Sub", Status: domain.StatusTodo, ParentID: "ta"},
+		{ID: "sep", Title: "", Kind: domain.KindSeparator},
+	})
 	_, err := s.ImportProject(p)
 	require.NoError(t, err)
 
@@ -146,4 +147,29 @@ func TestSummariesCountOnlyTasks(t *testing.T) {
 	require.Len(t, list, 1)
 	assert.Equal(t, 3, list[0].Open, "a subtask counts, a note or a separator doesn't")
 	assert.Equal(t, 1, list[0].InProgress)
+}
+
+func TestSummariesCountARowsFileAndACategoriesFile(t *testing.T) {
+	dir := t.TempDir()
+	s := NewStore(dir)
+	require.NoError(t, s.Ensure())
+	old := `{"schema":5,"id":"old-1","name":"Old","categories":[{"id":"c","name":"C","tasks":[
+		{"id":"a","title":"A","status":"todo"},{"id":"b","title":"B","status":"in_progress"},{"id":"n","title":"N","kind":"note"}]}]}`
+	rows := `{"schema":6,"id":"new-1","name":"New","tasks":[
+		{"id":"c","title":"C","kind":"note"},{"id":"a","parent_id":"c","title":"A","status":"todo"},
+		{"id":"b","title":"B","status":"in_progress"},{"id":"d","title":"D","status":"completed"}]}`
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "old-1.json"), []byte(old), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "new-1.json"), []byte(rows), 0o644))
+
+	list, err := s.ProjectSummaries()
+	require.NoError(t, err)
+	require.Len(t, list, 2)
+	byName := map[string]ProjectSummary{}
+	for _, p := range list {
+		byName[p.Name] = p
+	}
+	assert.Equal(t, 2, byName["Old"].Open)
+	assert.Equal(t, 1, byName["Old"].InProgress)
+	assert.Equal(t, 2, byName["New"].Open)
+	assert.Equal(t, 1, byName["New"].InProgress)
 }
