@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -130,16 +131,18 @@ func StripControl(s string, allowNewlines bool) string {
 // about what a hand-written file puts there.
 func ValidateProjectText(p Project) error {
 	lines := []string{p.ID, p.Name, p.Group, p.CreatedAt, p.UpdatedAt}
-	for _, c := range p.Categories {
+	rows := slices.Clone(p.Tasks)
+	for _, c := range p.LegacyCategories {
 		lines = append(lines, c.ID, c.Name, c.LegacyParentID, c.CreatedAt, c.UpdatedAt)
-		for _, t := range c.Tasks {
-			lines = append(lines,
-				t.ID, t.ParentID, t.Title, t.Status, t.CreatedAt, t.UpdatedAt,
-				t.Priority, t.CompletionDate, t.Kind, t.TagColor,
-			)
-			if err := ValidateMultiline(t.Description); err != nil {
-				return err
-			}
+		rows = append(rows, c.Tasks...)
+	}
+	for _, t := range rows {
+		lines = append(lines,
+			t.ID, t.ParentID, t.Title, t.Status, t.CreatedAt, t.UpdatedAt,
+			t.Priority, t.CompletionDate, t.Kind, t.TagColor,
+		)
+		if err := ValidateMultiline(t.Description); err != nil {
+			return err
 		}
 	}
 	for _, s := range lines {
@@ -162,27 +165,32 @@ func StripProjectText(p *Project) {
 	p.Name = StripControl(p.Name, false)
 	p.CreatedAt = StripControl(p.CreatedAt, false)
 	p.UpdatedAt = StripControl(p.UpdatedAt, false)
-	for i := range p.Categories {
-		c := &p.Categories[i]
+	stripRows(p.Tasks)
+	for i := range p.LegacyCategories {
+		c := &p.LegacyCategories[i]
 		c.ID = StripControl(c.ID, false)
 		c.Name = StripControl(c.Name, false)
 		c.LegacyParentID = StripControl(c.LegacyParentID, false)
 		c.CreatedAt = StripControl(c.CreatedAt, false)
 		c.UpdatedAt = StripControl(c.UpdatedAt, false)
-		for j := range c.Tasks {
-			t := &c.Tasks[j]
-			t.ID = StripControl(t.ID, false)
-			t.ParentID = StripControl(t.ParentID, false)
-			t.Title = StripControl(t.Title, false)
-			t.Status = StripControl(t.Status, false)
-			t.CreatedAt = StripControl(t.CreatedAt, false)
-			t.UpdatedAt = StripControl(t.UpdatedAt, false)
-			t.Priority = StripControl(t.Priority, false)
-			t.CompletionDate = StripControl(t.CompletionDate, false)
-			t.Kind = StripControl(t.Kind, false)
-			t.TagColor = StripControl(t.TagColor, false)
-			t.Description = StripControl(t.Description, true)
-		}
+		stripRows(c.Tasks)
+	}
+}
+
+func stripRows(tasks []Task) {
+	for j := range tasks {
+		t := &tasks[j]
+		t.ID = StripControl(t.ID, false)
+		t.ParentID = StripControl(t.ParentID, false)
+		t.Title = StripControl(t.Title, false)
+		t.Status = StripControl(t.Status, false)
+		t.CreatedAt = StripControl(t.CreatedAt, false)
+		t.UpdatedAt = StripControl(t.UpdatedAt, false)
+		t.Priority = StripControl(t.Priority, false)
+		t.CompletionDate = StripControl(t.CompletionDate, false)
+		t.Kind = StripControl(t.Kind, false)
+		t.TagColor = StripControl(t.TagColor, false)
+		t.Description = StripControl(t.Description, true)
 	}
 }
 

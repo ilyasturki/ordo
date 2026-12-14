@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -290,71 +291,50 @@ func TestNormalizeRows(t *testing.T) {
 	})
 }
 
-func TestRequiredSchema(t *testing.T) {
-	p := Project{Categories: nestedCategories("v", "w")}
-	p.Categories[0].Tasks = nestedTasks("a", "b", "c")
-	assert.Equal(t, 1, RequiredSchema(p))
-
-	p.Categories[0].Tasks[1].ParentID = "a"
-	assert.Equal(t, 2, RequiredSchema(p), "one level of subtasks is schema 2")
-
-	p.Categories[1].Tasks = []Task{{ID: "n", Kind: KindNote, Title: "N"}}
-	assert.Equal(t, 4, RequiredSchema(p), "a note needs schema 4")
-
-	p.Categories[0].Tasks[2].ParentID = "b"
-	assert.Equal(t, 5, RequiredSchema(p), "a second level needs schema 5")
-
-	p.Categories[0].Tasks[2].ParentID = ""
-	p.Categories[0].Tasks[1].Kind = KindNote
-	assert.Equal(t, 5, RequiredSchema(p), "a note under a task needs schema 5")
-
-	p.Categories[0].Tasks[1].Kind = ""
-	p.Categories[0].Tasks[0].Kind = KindNote
-	assert.Equal(t, 5, RequiredSchema(p), "a note holding a task needs schema 5")
-}
-
-func TestCheckSchemaReadsUpToVersionFive(t *testing.T) {
+func TestCheckSchemaReadsUpToVersionSix(t *testing.T) {
 	assert.NoError(t, CheckSchema(Project{Schema: 0}))
 	assert.NoError(t, CheckSchema(Project{Schema: 4}))
 	assert.NoError(t, CheckSchema(Project{Schema: 5}))
+	assert.NoError(t, CheckSchema(Project{Schema: 6}))
 
-	err := CheckSchema(Project{Schema: 6})
+	err := CheckSchema(Project{Schema: 7})
 	assert.ErrorIs(t, err, ErrSchemaTooNew)
-	assert.EqualError(t, err, "schema version 6, this build reads up to 5: written by a newer ordo; upgrade ordo to open it")
+	assert.EqualError(t, err, "schema version 7, this build reads up to 6: written by a newer ordo; upgrade ordo to open it")
 }
 
 func TestCategoryNamesAreUniqueInTheProject(t *testing.T) {
-	p := Project{Categories: nestedCategories("v1", "ui", "v2")}
-	assert.Equal(t, -1, CategoryNameConflict(p.Categories, "api", -1))
-	assert.Equal(t, 1, CategoryNameConflict(p.Categories, " UI ", -1))
-	assert.Equal(t, -1, CategoryNameConflict(p.Categories, "ui", 1), "a category doesn't clash with itself")
+	p := Project{Tasks: Rows(nestedCategories("v1", "ui", "v2"))}
+	assert.Equal(t, -1, CategoryNameConflict(p.Categories(), "api", -1))
+	assert.Equal(t, 1, CategoryNameConflict(p.Categories(), " UI ", -1))
+	assert.Equal(t, -1, CategoryNameConflict(p.Categories(), "ui", 1), "a category doesn't clash with itself")
 
 	assert.NoError(t, p.RenameCategory(1, "UI"), "renaming to its own name in another case")
 	assert.ErrorIs(t, p.RenameCategory(0, "V2"), ErrDuplicateCategoryName)
 }
 
 func TestAddCategoryWithID(t *testing.T) {
-	p := Project{Categories: nestedCategories("v1")}
+	p := Project{Tasks: Rows(nestedCategories("v1"))}
 	cat, err := p.AddCategoryWithID("mine", "api")
 	require.NoError(t, err)
 	assert.Equal(t, "mine", cat.ID)
-	assert.Equal(t, []string{"v1", "mine"}, categoryShape(p.Categories))
+	assert.Equal(t, []string{"v1", "mine"}, categoryShape(p.Categories()))
 
 	_, err = p.AddCategoryWithID("", "API")
 	assert.ErrorIs(t, err, ErrDuplicateCategoryName)
 }
 
 func TestMoveTaskAcrossCategoriesTakesSubtasks(t *testing.T) {
-	p := Project{Categories: nestedCategories("v1", "v2")}
-	p.Categories[0].Tasks = nestedTasks("a", "a1<a", "a2<a", "b")
-	p.Categories[1].Tasks = nestedTasks("x")
+	cats := nestedCategories("v1", "v2")
+	cats[0].Tasks = nestedTasks("a", "a1<a", "a2<a", "b")
+	cats[1].Tasks = nestedTasks("x")
+	p := Project{Tasks: Rows(cats)}
 
 	require.NoError(t, p.MoveTask(0, 0, 1))
-	assert.Equal(t, []string{"b"}, taskShape(p.Categories[0].Tasks))
-	assert.Equal(t, []string{"x", "a", "a1<a", "a2<a"}, taskShape(p.Categories[1].Tasks))
+	assert.Equal(t, []string{"b<v1"}, taskShape(p.Categories()[0].Tasks))
+	assert.Equal(t, []string{"x<v2", "a<v2", "a1<a", "a2<a"}, taskShape(p.Categories()[1].Tasks))
 
 	require.NoError(t, p.MoveTask(1, 2, 0))
-	assert.Equal(t, []string{"b", "a1"}, taskShape(p.Categories[0].Tasks), "a lone subtask lands top-level")
+	assert.Equal(t, []string{"b<v1", "a1<v1"}, taskShape(p.Categories()[0].Tasks), "a lone subtask lands top-level")
 }
 
 func TestProgressAndTreeCounts(t *testing.T) {
@@ -378,19 +358,30 @@ func TestProgressAndTreeCounts(t *testing.T) {
 }
 
 func TestReleaseAndRemoveBlocks(t *testing.T) {
-	c := Category{Tasks: nestedTasks("a", "a1<a", "a2<a", "b")}
-	c.ReleaseChildren(0)
-	require.NoError(t, c.RemoveTask(0))
-	assert.Equal(t, []string{"a1", "a2", "b"}, taskShape(c.Tasks))
+	cat := func(tasks []Task) Project {
+		return Project{Tasks: Rows([]Category{{ID: "cat", Name: "C", Tasks: tasks}})}
+	}
+	shape := func(p *Project) []string {
+		got := taskShape(p.Categories()[0].Tasks)
+		for i := range got {
+			got[i] = strings.Replace(got[i], "<cat", "", 1)
+		}
+		return got
+	}
 
-	c = Category{Tasks: nestedTasks("a", "b<a", "c<b", "d<c", "e<b")}
-	c.ReleaseChildren(1)
-	require.NoError(t, c.RemoveTask(1))
-	assert.Equal(t, []string{"a", "c<a", "d<c", "e<a"}, taskShape(c.Tasks), "children go to the row's own parent")
+	p := cat(nestedTasks("a", "a1<a", "a2<a", "b"))
+	p.Categories()[0].ReleaseChildren(0)
+	require.NoError(t, p.RemoveTask(0, 0))
+	assert.Equal(t, []string{"a1", "a2", "b"}, shape(&p))
 
-	c = Category{Tasks: nestedTasks("a", "a1<a", "b")}
-	c.RemoveTaskBlock(0)
-	assert.Equal(t, []string{"b"}, taskShape(c.Tasks))
+	p = cat(nestedTasks("a", "b<a", "c<b", "d<c", "e<b"))
+	p.Categories()[0].ReleaseChildren(1)
+	require.NoError(t, p.RemoveTask(0, 1))
+	assert.Equal(t, []string{"a", "c<a", "d<c", "e<a"}, shape(&p), "children go to the row's own parent")
+
+	p = cat(nestedTasks("a", "a1<a", "b"))
+	p.RemoveTaskBlock(0, 0)
+	assert.Equal(t, []string{"b"}, shape(&p))
 }
 
 func TestAnIDLessItemHasNoChildren(t *testing.T) {
@@ -399,9 +390,9 @@ func TestAnIDLessItemHasNoChildren(t *testing.T) {
 	assert.Equal(t, 1, BlockEnd(tasks, 0))
 	assert.Equal(t, []string{"b", "c"}, taskShape(PickBlocks(tasks, map[string]bool{"b": true, "c": true})))
 
-	p := Project{Categories: nestedCategories("", "h", "m")}
+	p := Project{Tasks: Rows(nestedCategories("", "h", "m"))}
 	require.NoError(t, p.MergeCategory(0, 2))
-	assert.Equal(t, []string{"h", "m"}, categoryShape(p.Categories))
+	assert.Equal(t, []string{"h", "m"}, categoryShape(p.Categories()))
 }
 
 func TestPickBlocksKeepsTheOutlineOrder(t *testing.T) {
@@ -411,8 +402,9 @@ func TestPickBlocksKeepsTheOutlineOrder(t *testing.T) {
 }
 
 func TestMoveTaskRestampsASubtaskItUnnests(t *testing.T) {
-	p := Project{Categories: nestedCategories("v1", "v2")}
-	p.Categories[0].Tasks = nestedTasks("a", "a1<a")
+	cats := nestedCategories("v1", "v2")
+	cats[0].Tasks = nestedTasks("a", "a1<a")
+	p := Project{Tasks: Rows(cats)}
 	require.NoError(t, p.MoveTask(0, 1, 1))
-	assert.NotEmpty(t, p.Categories[1].Tasks[0].UpdatedAt)
+	assert.NotEmpty(t, p.Categories()[1].Tasks[0].UpdatedAt)
 }

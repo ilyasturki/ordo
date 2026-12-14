@@ -19,12 +19,12 @@ func TestNewLineMakesANote(t *testing.T) {
 }
 
 func TestNotesAreLeftOutLikeSeparators(t *testing.T) {
-	p := Project{Categories: []Category{{Tasks: []Task{
+	p := Project{Tasks: Rows([]Category{{ID: "c", Tasks: []Task{
 		{ID: "a", Title: "one", Status: StatusCompleted},
 		{ID: "n", Kind: KindNote, Title: "one"},
 		{ID: "b", Title: "two", Status: StatusCompleted, TagColor: TagGreen},
-	}}}}
-	cat := &p.Categories[0]
+	}}})}
+	cat := &p.Categories()[0]
 
 	assert.Equal(t, 2, cat.TaskCount())
 	assert.Equal(t, 2, cat.StatusCounts().Total())

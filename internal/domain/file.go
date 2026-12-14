@@ -8,7 +8,11 @@ import (
 // FileBytes is the project as a save writes it. Stamping on every save is also the migration: a
 // pre-versioning file gains the schema field the first time it is written back.
 func FileBytes(p Project) ([]byte, error) {
-	p.Schema = RequiredSchema(p)
+	p.Schema = ProjectSchemaVersion
+	p.LegacyCategories = nil
+	if p.Tasks == nil {
+		p.Tasks = []Task{}
+	}
 	return json.MarshalIndent(p, "", "  ")
 }
 
@@ -22,8 +26,6 @@ func ParseImport(raw []byte) (Project, error) {
 		return Project{}, err
 	}
 	NormalizeNesting(&p)
-	for i := range p.Categories {
-		p.Categories[i].Name = UniqueCategoryName(p.Categories[:i], p.Categories[i].Name)
-	}
+	p.UniqueNoteNames()
 	return p, nil
 }

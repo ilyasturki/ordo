@@ -155,140 +155,133 @@ func TestTask_CycleStatusReverse(t *testing.T) {
 	})
 }
 
-func TestCategory_AddTask(t *testing.T) {
-	t.Run("adds task to category", func(t *testing.T) {
-		cat := Category{Tasks: []Task{}}
-		task := Task{ID: "test-1", Title: "Test Task"}
-		cat.AddTask(task)
-		assert.Len(t, cat.Tasks, 1)
-		assert.Equal(t, "test-1", cat.Tasks[0].ID)
-	})
+func oneCategory(ids ...string) Project {
+	tasks := make([]Task, len(ids))
+	for i, id := range ids {
+		tasks[i] = Task{ID: id}
+	}
+	return Project{Tasks: Rows([]Category{{ID: "cat", Name: "C", Tasks: tasks}})}
 }
 
-func TestCategory_InsertTask(t *testing.T) {
+func rowIDs(p *Project) []string {
+	var ids []string
+	for _, t := range p.Categories()[0].Tasks {
+		ids = append(ids, t.ID)
+	}
+	return ids
+}
+
+func TestProject_AddTask(t *testing.T) {
+	p := oneCategory()
+	p.AddTask(0, Task{ID: "test-1", Title: "Test Task"})
+	assert.Equal(t, []string{"test-1"}, rowIDs(&p))
+	assert.Equal(t, "cat", p.Categories()[0].Tasks[0].ParentID, "a row of a top-level note is its child")
+}
+
+func TestProject_InsertTask(t *testing.T) {
 	t.Run("inserts task at specified index", func(t *testing.T) {
-		cat := Category{Tasks: []Task{
-			{ID: "1"}, {ID: "3"},
-		}}
-		task := Task{ID: "2"}
-		cat.InsertTask(1, task)
-		assert.Len(t, cat.Tasks, 3)
-		assert.Equal(t, "1", cat.Tasks[0].ID)
-		assert.Equal(t, "2", cat.Tasks[1].ID)
-		assert.Equal(t, "3", cat.Tasks[2].ID)
+		p := oneCategory("1", "3")
+		p.InsertTask(0, 1, Task{ID: "2"})
+		assert.Equal(t, []string{"1", "2", "3"}, rowIDs(&p))
 	})
 
 	t.Run("inserts at beginning with index 0", func(t *testing.T) {
-		cat := Category{Tasks: []Task{{ID: "2"}}}
-		task := Task{ID: "1"}
-		cat.InsertTask(0, task)
-		assert.Len(t, cat.Tasks, 2)
-		assert.Equal(t, "1", cat.Tasks[0].ID)
-		assert.Equal(t, "2", cat.Tasks[1].ID)
+		p := oneCategory("2")
+		p.InsertTask(0, 0, Task{ID: "1"})
+		assert.Equal(t, []string{"1", "2"}, rowIDs(&p))
 	})
 
 	t.Run("appends at end for out of range index", func(t *testing.T) {
-		cat := Category{Tasks: []Task{{ID: "1"}}}
-		task := Task{ID: "2"}
-		cat.InsertTask(100, task)
-		assert.Len(t, cat.Tasks, 2)
-		assert.Equal(t, "2", cat.Tasks[1].ID)
+		p := oneCategory("1")
+		p.InsertTask(0, 100, Task{ID: "2"})
+		assert.Equal(t, []string{"1", "2"}, rowIDs(&p))
 	})
 
 	t.Run("inserts at end for negative index (clamped)", func(t *testing.T) {
-		cat := Category{Tasks: []Task{{ID: "1"}}}
-		task := Task{ID: "2"}
-		cat.InsertTask(-1, task)
-		assert.Len(t, cat.Tasks, 2)
-		assert.Equal(t, "2", cat.Tasks[1].ID)
+		p := oneCategory("1")
+		p.InsertTask(0, -1, Task{ID: "2"})
+		assert.Equal(t, []string{"1", "2"}, rowIDs(&p))
 	})
 }
 
-func TestCategory_RemoveTask(t *testing.T) {
+func TestProject_RemoveTask(t *testing.T) {
 	t.Run("removes task at valid index", func(t *testing.T) {
-		cat := Category{Tasks: []Task{
-			{ID: "1"}, {ID: "2"}, {ID: "3"},
-		}}
-		err := cat.RemoveTask(1)
-		require.NoError(t, err)
-		assert.Len(t, cat.Tasks, 2)
-		assert.Equal(t, "1", cat.Tasks[0].ID)
-		assert.Equal(t, "3", cat.Tasks[1].ID)
+		p := oneCategory("1", "2", "3")
+		require.NoError(t, p.RemoveTask(0, 1))
+		assert.Equal(t, []string{"1", "3"}, rowIDs(&p))
 	})
 
 	t.Run("returns error for negative index", func(t *testing.T) {
-		cat := Category{Tasks: []Task{{ID: "1"}}}
-		err := cat.RemoveTask(-1)
-		assert.Error(t, err)
+		p := oneCategory("1")
+		assert.Error(t, p.RemoveTask(0, -1))
 	})
 
 	t.Run("returns error for index out of range", func(t *testing.T) {
-		cat := Category{Tasks: []Task{{ID: "1"}}}
-		err := cat.RemoveTask(5)
-		assert.Error(t, err)
+		p := oneCategory("1")
+		assert.Error(t, p.RemoveTask(0, 5))
 	})
 }
 
 func TestProject_AddCategory(t *testing.T) {
 	t.Run("adds category to project", func(t *testing.T) {
-		proj := Project{Categories: []Category{}}
+		proj := Project{Tasks: Rows([]Category{})}
 		cat := Category{ID: "cat-1", Name: "Test"}
 		proj.AddCategory(cat)
-		assert.Len(t, proj.Categories, 1)
-		assert.Equal(t, "cat-1", proj.Categories[0].ID)
+		assert.Len(t, proj.Categories(), 1)
+		assert.Equal(t, "cat-1", proj.Categories()[0].ID)
 	})
 }
 
 func TestProject_InsertCategory(t *testing.T) {
 	t.Run("inserts category at specified index", func(t *testing.T) {
-		proj := Project{Categories: []Category{
+		proj := Project{Tasks: Rows([]Category{
 			{ID: "1"}, {ID: "3"},
-		}}
+		})}
 		cat := Category{ID: "2"}
 		proj.InsertCategory(1, cat)
-		assert.Len(t, proj.Categories, 3)
-		assert.Equal(t, "1", proj.Categories[0].ID)
-		assert.Equal(t, "2", proj.Categories[1].ID)
-		assert.Equal(t, "3", proj.Categories[2].ID)
+		assert.Len(t, proj.Categories(), 3)
+		assert.Equal(t, "1", proj.Categories()[0].ID)
+		assert.Equal(t, "2", proj.Categories()[1].ID)
+		assert.Equal(t, "3", proj.Categories()[2].ID)
 	})
 
 	t.Run("appends at end for out of range index", func(t *testing.T) {
-		proj := Project{Categories: []Category{{ID: "1"}}}
+		proj := Project{Tasks: Rows([]Category{{ID: "1"}})}
 		cat := Category{ID: "2"}
 		proj.InsertCategory(100, cat)
-		assert.Len(t, proj.Categories, 2)
-		assert.Equal(t, "2", proj.Categories[1].ID)
+		assert.Len(t, proj.Categories(), 2)
+		assert.Equal(t, "2", proj.Categories()[1].ID)
 	})
 
 	t.Run("inserts at end for negative index (clamped)", func(t *testing.T) {
-		proj := Project{Categories: []Category{{ID: "1"}}}
+		proj := Project{Tasks: Rows([]Category{{ID: "1"}})}
 		cat := Category{ID: "2"}
 		proj.InsertCategory(-1, cat)
-		assert.Len(t, proj.Categories, 2)
-		assert.Equal(t, "2", proj.Categories[1].ID)
+		assert.Len(t, proj.Categories(), 2)
+		assert.Equal(t, "2", proj.Categories()[1].ID)
 	})
 }
 
 func TestProject_RemoveCategory(t *testing.T) {
 	t.Run("removes category at valid index", func(t *testing.T) {
-		proj := Project{Categories: []Category{
+		proj := Project{Tasks: Rows([]Category{
 			{ID: "1"}, {ID: "2"}, {ID: "3"},
-		}}
+		})}
 		err := proj.RemoveCategory(1)
 		require.NoError(t, err)
-		assert.Len(t, proj.Categories, 2)
-		assert.Equal(t, "1", proj.Categories[0].ID)
-		assert.Equal(t, "3", proj.Categories[1].ID)
+		assert.Len(t, proj.Categories(), 2)
+		assert.Equal(t, "1", proj.Categories()[0].ID)
+		assert.Equal(t, "3", proj.Categories()[1].ID)
 	})
 
 	t.Run("returns error for negative index", func(t *testing.T) {
-		proj := Project{Categories: []Category{{ID: "1"}}}
+		proj := Project{Tasks: Rows([]Category{{ID: "1"}})}
 		err := proj.RemoveCategory(-1)
 		assert.Error(t, err)
 	})
 
 	t.Run("returns error for index out of range", func(t *testing.T) {
-		proj := Project{Categories: []Category{{ID: "1"}}}
+		proj := Project{Tasks: Rows([]Category{{ID: "1"}})}
 		err := proj.RemoveCategory(5)
 		assert.Error(t, err)
 	})
@@ -296,45 +289,45 @@ func TestProject_RemoveCategory(t *testing.T) {
 
 func TestProject_ReverseCategories(t *testing.T) {
 	t.Run("reverses order of multiple categories", func(t *testing.T) {
-		proj := Project{Categories: []Category{
+		proj := Project{Tasks: Rows([]Category{
 			{ID: "1"}, {ID: "2"}, {ID: "3"},
-		}}
+		})}
 		proj.ReverseCategories()
 		assert.Equal(t, []string{"3", "2", "1"},
-			[]string{proj.Categories[0].ID, proj.Categories[1].ID, proj.Categories[2].ID})
+			[]string{proj.Categories()[0].ID, proj.Categories()[1].ID, proj.Categories()[2].ID})
 	})
 
 	t.Run("keeps task order within each category", func(t *testing.T) {
-		proj := Project{Categories: []Category{
+		proj := Project{Tasks: Rows([]Category{
 			{ID: "1", Tasks: []Task{{ID: "a"}, {ID: "b"}}},
 			{ID: "2", Tasks: []Task{{ID: "c"}}},
-		}}
+		})}
 		proj.ReverseCategories()
-		assert.Equal(t, "2", proj.Categories[0].ID)
-		assert.Equal(t, "1", proj.Categories[1].ID)
+		assert.Equal(t, "2", proj.Categories()[0].ID)
+		assert.Equal(t, "1", proj.Categories()[1].ID)
 		assert.Equal(t, []string{"a", "b"},
-			[]string{proj.Categories[1].Tasks[0].ID, proj.Categories[1].Tasks[1].ID})
+			[]string{proj.Categories()[1].Tasks[0].ID, proj.Categories()[1].Tasks[1].ID})
 	})
 
 	t.Run("is its own inverse", func(t *testing.T) {
-		proj := Project{Categories: []Category{
+		proj := Project{Tasks: Rows([]Category{
 			{ID: "1"}, {ID: "2"}, {ID: "3"}, {ID: "4"},
-		}}
+		})}
 		proj.ReverseCategories()
 		proj.ReverseCategories()
 		assert.Equal(t, []string{"1", "2", "3", "4"},
-			[]string{proj.Categories[0].ID, proj.Categories[1].ID, proj.Categories[2].ID, proj.Categories[3].ID})
+			[]string{proj.Categories()[0].ID, proj.Categories()[1].ID, proj.Categories()[2].ID, proj.Categories()[3].ID})
 	})
 
 	t.Run("no-op for zero or one category", func(t *testing.T) {
-		empty := Project{Categories: []Category{}, UpdatedAt: "before"}
+		empty := Project{Tasks: Rows([]Category{}), UpdatedAt: "before"}
 		empty.ReverseCategories()
-		assert.Empty(t, empty.Categories)
+		assert.Empty(t, empty.Categories())
 		assert.Equal(t, "before", empty.UpdatedAt, "UpdatedAt untouched when nothing moves")
 
-		single := Project{Categories: []Category{{ID: "1"}}, UpdatedAt: "before"}
+		single := Project{Tasks: Rows([]Category{{ID: "1"}}), UpdatedAt: "before"}
 		single.ReverseCategories()
-		assert.Len(t, single.Categories, 1)
+		assert.Len(t, single.Categories(), 1)
 		assert.Equal(t, "before", single.UpdatedAt, "UpdatedAt untouched when nothing moves")
 	})
 }
@@ -543,20 +536,20 @@ func TestCanonicalTagColor_ReadsADiamondAsItsDot(t *testing.T) {
 }
 
 func TestNormalizeTags(t *testing.T) {
-	p := Project{Categories: []Category{{Tasks: []Task{
+	p := Project{Tasks: Rows([]Category{{ID: "c", Tasks: []Task{
 		{ID: "a", TagColor: "cyan-diamond"}, {ID: "b", TagColor: TagBlue}, {ID: "c"},
-	}}}}
+	}}})}
 	NormalizeTags(&p)
-	got := []string{p.Categories[0].Tasks[0].TagColor, p.Categories[0].Tasks[1].TagColor, p.Categories[0].Tasks[2].TagColor}
+	got := []string{p.Categories()[0].Tasks[0].TagColor, p.Categories()[0].Tasks[1].TagColor, p.Categories()[0].Tasks[2].TagColor}
 	assert.Equal(t, []string{TagCyan, TagBlue, ""}, got)
 }
 
 func TestNormalizeTags_ReadsLegacyMediumAsMissing(t *testing.T) {
-	p := Project{Categories: []Category{{Tasks: []Task{
+	p := Project{Tasks: Rows([]Category{{ID: "c", Tasks: []Task{
 		{ID: "a", Priority: LegacyPriorityMedium}, {ID: "b", Priority: PriorityHigh}, {ID: "c"},
-	}}}}
+	}}})}
 	NormalizeTags(&p)
-	got := []string{p.Categories[0].Tasks[0].Priority, p.Categories[0].Tasks[1].Priority, p.Categories[0].Tasks[2].Priority}
+	got := []string{p.Categories()[0].Tasks[0].Priority, p.Categories()[0].Tasks[1].Priority, p.Categories()[0].Tasks[2].Priority}
 	assert.Equal(t, []string{"", PriorityHigh, ""}, got)
 }
 

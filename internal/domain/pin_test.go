@@ -41,23 +41,23 @@ func TestSettlePinnedPutsPinnedFirst(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			cats := pinnedCategories(tc.in...)
-			SettlePinned(cats)
-			assert.Equal(t, tc.want, pinShape(cats))
+			p := Project{Tasks: Rows(pinnedCategories(tc.in...))}
+			p.SettlePinned()
+			assert.Equal(t, tc.want, pinShape(p.Categories()))
 		})
 	}
 }
 
 func TestNormalizeNestingSettlesPins(t *testing.T) {
-	p := Project{Categories: pinnedCategories("a", "*b", "c")}
+	p := Project{Tasks: Rows(pinnedCategories("a", "*b", "c"))}
 	NormalizeNesting(&p)
-	assert.Equal(t, []string{"*b", "a", "c"}, pinShape(p.Categories))
+	assert.Equal(t, []string{"*b", "a", "c"}, pinShape(p.Categories()))
 }
 
 func TestReverseCategoriesReversesEachRun(t *testing.T) {
-	p := Project{Categories: pinnedCategories("*a", "*b", "c", "d")}
+	p := Project{Tasks: Rows(pinnedCategories("*a", "*b", "c", "d"))}
 	p.ReverseCategories()
-	assert.Equal(t, []string{"*b", "*a", "d", "c"}, pinShape(p.Categories))
+	assert.Equal(t, []string{"*b", "*a", "d", "c"}, pinShape(p.Categories()))
 	p.ReverseCategories()
-	assert.Equal(t, []string{"*a", "*b", "c", "d"}, pinShape(p.Categories))
+	assert.Equal(t, []string{"*a", "*b", "c", "d"}, pinShape(p.Categories()))
 }

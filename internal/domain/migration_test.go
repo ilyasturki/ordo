@@ -32,24 +32,24 @@ func kindShape(tasks []Task) []string {
 func TestSubCategoriesBecomeNotes(t *testing.T) {
 	p := loadFixture(t, "migration", "meetings.json")
 
-	assert.Equal(t, []string{"c-perso", "c-reunions"}, categoryShape(p.Categories), "categories are flat, pinned first")
+	assert.Equal(t, []string{"c-perso", "c-reunions"}, categoryShape(p.Categories()), "categories are flat, pinned first")
 	assert.Equal(t, []string{
-		"note:n-rappel",
-		"separator:s-anciennes",
-		"t-archiver",
-		"note:c-client",
+		"note:n-rappel<c-reunions",
+		"separator:s-anciennes<c-reunions",
+		"t-archiver<c-reunions",
+		"note:c-client<c-reunions",
 		"note:n-contrat<c-client",
 		"note:n-livraison<c-client",
-		"note:c-equipe",
+		"note:c-equipe<c-reunions",
 		"note:n-budget<c-equipe",
 		"note:n-recrutement<c-equipe",
 		"note:s-todo<c-equipe",
 		"t-devis<s-todo",
 		"t-devis-relire<t-devis",
 		"note:n-prochaine<c-equipe",
-	}, kindShape(p.Categories[1].Tasks), "each sub-category is a note with its ID, the pinned one first, after the category's own rows")
+	}, kindShape(p.Categories()[1].Tasks), "each sub-category is a note with its ID, the pinned one first, after the category's own rows")
 
-	rows := p.Categories[1].Tasks
+	rows := p.Categories()[1].Tasks
 	assert.Equal(t, "client Dupont", rows[3].Title)
 	assert.Equal(t, "2026-11-10T14:00:00Z", rows[3].CreatedAt)
 	assert.Equal(t, "2026-11-10T14:00:00Z", rows[3].UpdatedAt, "the note's stamp never comes from the clock")
@@ -60,83 +60,77 @@ func TestSubCategoriesBecomeNotes(t *testing.T) {
 	assert.Equal(t, StatusCompleted, rows[11].Status)
 	assert.NoError(t, ValidateProjectText(p))
 
-	assert.Equal(t, 5, RequiredSchema(p))
 	data, err := FileBytes(p)
 	require.NoError(t, err)
-	assert.NotContains(t, string(data), `"parent_id": "c-reunions"`, "no category keeps a parent")
+	assert.NotContains(t, string(data), `"categories"`)
 
 	again, err := ParseImport(data)
 	require.NoError(t, err)
-	assert.Equal(t, kindShape(rows), kindShape(again.Categories[1].Tasks), "a migrated file reads back the same")
+	assert.Equal(t, kindShape(rows), kindShape(again.Categories()[1].Tasks), "a migrated file reads back the same")
 }
 
 func TestTheNestedFixtureMigrates(t *testing.T) {
 	p := loadFixture(t, "vhs", "nested.json")
 
-	assert.Equal(t, []string{"c-v020", "c-v013", "c-next"}, categoryShape(p.Categories))
+	assert.Equal(t, []string{"c-v020", "c-v013", "c-next"}, categoryShape(p.Categories()))
 	assert.Equal(t, []string{
-		"t-onboard",
-		"note:c-workout",
+		"t-onboard<c-v020",
+		"note:c-workout<c-v020",
 		"t-timer<c-workout",
 		"t-timer-default<t-timer",
 		"t-timer-sound<t-timer",
 		"t-timer-skip<t-timer",
 		"t-sets<c-workout",
 		"t-history<c-workout",
-		"note:c-ui",
+		"note:c-ui<c-v020",
 		"t-dark<c-ui",
 		"t-icons<c-ui",
 		"t-icons-draw<t-icons",
 		"t-icons-ship<t-icons",
-	}, kindShape(p.Categories[0].Tasks))
+	}, kindShape(p.Categories()[0].Tasks))
 	assert.Equal(t, []string{
-		"t-crash", "separator:s-later", "t-export", "note:c-exercises", "t-library<c-exercises",
-	}, kindShape(p.Categories[1].Tasks))
-	assert.Equal(t, 5, RequiredSchema(p))
+		"t-crash<c-v013", "separator:s-later<c-v013", "t-export<c-v013", "note:c-exercises<c-v013", "t-library<c-exercises",
+	}, kindShape(p.Categories()[1].Tasks))
 }
 
 func TestMigrationIsTheSameOnEveryDevice(t *testing.T) {
 	a := loadFixture(t, "migration", "meetings.json")
 	b := loadFixture(t, "migration", "meetings.json")
-	left, err := json.Marshal(a.Categories)
+	left, err := json.Marshal(a.Tasks)
 	require.NoError(t, err)
-	right, err := json.Marshal(b.Categories)
+	right, err := json.Marshal(b.Tasks)
 	require.NoError(t, err)
 	assert.JSONEq(t, string(left), string(right))
 
 	NormalizeNesting(&a)
-	settled, err := json.Marshal(a.Categories)
+	settled, err := json.Marshal(a.Tasks)
 	require.NoError(t, err)
 	assert.JSONEq(t, string(left), string(settled), "a settled project is left alone")
 }
 
 func TestASubCategoryWithoutItsParentStaysACategory(t *testing.T) {
-	p := Project{Categories: nestedCategories("a<gone", "b", "c<b", "d<c")}
-	p.Categories[2].Tasks = nestedTasks("x")
-	p.Categories[3].Tasks = nestedTasks("y")
+	p := Project{LegacyCategories: nestedCategories("a<gone", "b", "c<b", "d<c")}
+	p.LegacyCategories[2].Tasks = nestedTasks("x")
+	p.LegacyCategories[3].Tasks = nestedTasks("y")
 	NormalizeNesting(&p)
-	assert.Equal(t, []string{"a", "b", "d"}, categoryShape(p.Categories), "a sub-category of a sub-category was already top-level")
-	assert.Equal(t, []string{"note:c", "x<c"}, kindShape(p.Categories[1].Tasks))
+	assert.Equal(t, []string{"a", "b", "d"}, categoryShape(p.Categories()), "a sub-category of a sub-category was already top-level")
+	assert.Equal(t, []string{"note:c<b", "x<c"}, kindShape(p.Categories()[1].Tasks))
 }
 
 func TestASubCategoryThatStaysACategoryTakesAFreeName(t *testing.T) {
-	p := Project{Categories: nestedCategories("a<gone", "b", "c<gone")}
-	p.Categories[0].Name, p.Categories[2].Name = "B", "b"
+	p := Project{LegacyCategories: nestedCategories("a<gone", "b", "c<gone")}
+	p.LegacyCategories[0].Name, p.LegacyCategories[2].Name = "B", "b"
 	NormalizeNesting(&p)
-	assert.Equal(t, []string{"B (2)", "b", "b (3)"}, []string{p.Categories[0].Name, p.Categories[1].Name, p.Categories[2].Name})
+	assert.Equal(t, []string{"B (2)", "b", "b (3)"}, []string{p.Categories()[0].Name, p.Categories()[1].Name, p.Categories()[2].Name})
 
 	NormalizeNesting(&p)
-	assert.Equal(t, "B (2)", p.Categories[0].Name, "a settled project is left alone")
+	assert.Equal(t, "B (2)", p.Categories()[0].Name, "a settled project is left alone")
 }
 
-func TestAFileThatNeedsNoTreeKeepsItsSchema(t *testing.T) {
-	p := Project{Name: "P", Categories: []Category{{ID: "c", Name: "c", Tasks: nestedTasks("a", "a1<a", "-")}}}
+func TestEveryFileIsWrittenAsSchemaSix(t *testing.T) {
+	p := Project{Name: "P", Tasks: Rows([]Category{{ID: "c", Name: "c", Tasks: nestedTasks("a", "a1<a")}})}
 	data, err := FileBytes(p)
 	require.NoError(t, err)
-	assert.Contains(t, string(data), `"schema": 2`)
-
-	p.Categories[0].Tasks = nestedTasks("a", "a1<a", "a2<a1")
-	data, err = FileBytes(p)
-	require.NoError(t, err)
-	assert.Contains(t, string(data), `"schema": 5`)
+	assert.Contains(t, string(data), `"schema": 6`)
+	assert.NotContains(t, string(data), `"categories"`)
 }

@@ -67,8 +67,9 @@ var (
 // older binary would misread a file, or would lose data by saving it without
 // a field it does not know; never reuse a number. 3 was 0.10.0's released_at,
 // which later builds read and drop. 5 is the row tree: rows nest at any depth,
-// notes too, and sub-categories are gone.
-const ProjectSchemaVersion = 5
+// notes too, and sub-categories are gone. 6 is one flat list of rows: a category is a top-level
+// note, and a top-level row may be a task too.
+const ProjectSchemaVersion = 6
 
 // ErrSchemaTooNew is returned when a project file declares a schema version
 // newer than this binary understands. Refusing beats loading: saving through a
@@ -81,14 +82,19 @@ type Project struct {
 	// Schema versions the on-disk format; see ProjectSchemaVersion. Zero means
 	// the file predates versioning and is read as version 1. Saves stamp the
 	// current version.
-	Schema     int        `json:"schema,omitempty"`
-	ID         string     `json:"id"`
-	Name       string     `json:"name"`
-	Group      string     `json:"group,omitempty"`
-	Pinned     bool       `json:"pinned,omitempty"`
-	CreatedAt  string     `json:"created_at"`
-	UpdatedAt  string     `json:"updated_at"`
-	Categories []Category `json:"categories"`
+	Schema    int    `json:"schema,omitempty"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Group     string `json:"group,omitempty"`
+	Pinned    bool   `json:"pinned,omitempty"`
+	CreatedAt string `json:"created_at"`
+	UpdatedAt string `json:"updated_at"`
+	// Tasks is every row of the project in tree order: a row follows its parent, and a row with no
+	// ParentID is top-level.
+	Tasks []Task `json:"tasks"`
+	// LegacyCategories is the categories of a file older than schema 6; NormalizeNesting turns them
+	// into top-level notes and nothing writes the field back.
+	LegacyCategories []Category `json:"categories,omitempty"`
 }
 
 // CheckSchema reports whether a decoded project's schema version is one this
@@ -101,6 +107,8 @@ func CheckSchema(p Project) error {
 	return nil
 }
 
+// Category is a category of a file older than schema 6, and what Categories derives from the rows:
+// a top-level row and its subtree, whose Tasks share the project's backing array.
 type Category struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -111,6 +119,10 @@ type Category struct {
 	UpdatedAt      string `json:"updated_at,omitempty"`
 	Pinned         bool   `json:"pinned,omitempty"`
 	Tasks          []Task `json:"tasks"`
+	// Index and Loose are set only by Categories: the top-level row's place in Project.Tasks, and
+	// whether it is something other than a note.
+	Index int  `json:"-"`
+	Loose bool `json:"-"`
 }
 
 type Task struct {
@@ -125,6 +137,8 @@ type Task struct {
 	Description    string `json:"description,omitempty"`
 	Kind           string `json:"kind,omitempty"`
 	TagColor       string `json:"tag_color,omitempty"`
+	// Pinned keeps a top-level row first among the top-level rows.
+	Pinned bool `json:"pinned,omitempty"`
 }
 
 // IsSeparator reports whether this task is a separator row rather than a real
@@ -220,11 +234,11 @@ func NewProject(name string) (Project, error) {
 	}
 	now := NowTimestamp()
 	project := Project{
-		ID:         id,
-		Name:       name,
-		CreatedAt:  now,
-		UpdatedAt:  now,
-		Categories: []Category{},
+		ID:        id,
+		Name:      name,
+		CreatedAt: now,
+		UpdatedAt: now,
+		Tasks:     []Task{},
 	}
 	return project, nil
 }
@@ -417,12 +431,10 @@ func CanonicalPriority(priority string) string {
 }
 
 func NormalizeTags(p *Project) {
-	for i := range p.Categories {
-		for j := range p.Categories[i].Tasks {
-			t := &p.Categories[i].Tasks[j]
-			t.TagColor = CanonicalTagColor(t.TagColor)
-			t.Priority = CanonicalPriority(t.Priority)
-		}
+	for i := range p.Tasks {
+		t := &p.Tasks[i]
+		t.TagColor = CanonicalTagColor(t.TagColor)
+		t.Priority = CanonicalPriority(t.Priority)
 	}
 }
 
@@ -565,15 +577,7 @@ func statusCounts(tasks iter.Seq[Task]) StatusCounts {
 }
 
 func (p *Project) StatusCounts() StatusCounts {
-	var counts StatusCounts
-	for _, cat := range p.Categories {
-		c := cat.StatusCounts()
-		counts.Todo += c.Todo
-		counts.InProgress += c.InProgress
-		counts.Completed += c.Completed
-		counts.Cancelled += c.Cancelled
-	}
-	return counts
+	return statusCounts(slices.Values(p.Tasks))
 }
 
 func (c *Category) AggregateStatus() string {
@@ -612,202 +616,4 @@ func aggregateStatus(tasks iter.Seq[Task]) string {
 		return StatusInProgress
 	}
 	return StatusTodo
-}
-
-func (c *Category) AddTask(task Task) {
-	c.Tasks = append(c.Tasks, task)
-	c.UpdatedAt = NowTimestamp()
-}
-
-func (c *Category) InsertTask(index int, task Task) {
-	if index < 0 || index > len(c.Tasks) {
-		index = len(c.Tasks)
-	}
-	c.Tasks = append(c.Tasks, Task{})
-	copy(c.Tasks[index+1:], c.Tasks[index:])
-	c.Tasks[index] = task
-	c.UpdatedAt = NowTimestamp()
-}
-
-func (c *Category) RemoveTask(index int) error {
-	if index < 0 || index >= len(c.Tasks) {
-		return errors.New("task index out of range")
-	}
-	c.Tasks = append(c.Tasks[:index], c.Tasks[index+1:]...)
-	c.UpdatedAt = NowTimestamp()
-	return nil
-}
-
-func (p *Project) AddCategory(cat Category) {
-	p.Categories = append(p.Categories, cat)
-	p.UpdatedAt = NowTimestamp()
-}
-
-func (p *Project) InsertCategory(index int, cat Category) {
-	if index < 0 || index > len(p.Categories) {
-		index = len(p.Categories)
-	}
-	p.Categories = append(p.Categories, Category{})
-	copy(p.Categories[index+1:], p.Categories[index:])
-	p.Categories[index] = cat
-	p.UpdatedAt = NowTimestamp()
-}
-
-func (p *Project) RemoveCategory(index int) error {
-	if index < 0 || index >= len(p.Categories) {
-		return errors.New("category index out of range")
-	}
-	p.Categories = append(p.Categories[:index], p.Categories[index+1:]...)
-	p.UpdatedAt = NowTimestamp()
-	return nil
-}
-
-// UniqueCategoryName returns name, or name with the first free " (n)" suffix
-// from 2 up when a category in cats already carries it.
-func UniqueCategoryName(cats []Category, name string) string {
-	candidate := name
-	for n := 2; CategoryNameConflict(cats, candidate, -1) >= 0; n++ {
-		candidate = fmt.Sprintf("%s (%d)", name, n)
-	}
-	return candidate
-}
-
-// MergeCategory appends src's tasks to dst under a separator named src.
-func (p *Project) MergeCategory(src, dst int) error {
-	if src < 0 || src >= len(p.Categories) || dst < 0 || dst >= len(p.Categories) {
-		return errors.New("category index out of range")
-	}
-	if src == dst {
-		return errors.New("cannot merge a category into itself")
-	}
-	if err := mergeTasks(&p.Categories[dst], p.Categories[src]); err != nil {
-		return err
-	}
-	return p.RemoveCategory(src)
-}
-
-func mergeTasks(dst *Category, from Category) error {
-	if len(from.Tasks) == 0 {
-		return nil
-	}
-	sep, err := NewSeparator()
-	if err != nil {
-		return err
-	}
-	sep.Title = strings.TrimSpace(from.Name)
-	dst.Tasks = append(append(dst.Tasks, sep), from.Tasks...)
-	dst.UpdatedAt = NowTimestamp()
-	return nil
-}
-
-func (p *Project) RenameCategory(index int, name string) error {
-	if index < 0 || index >= len(p.Categories) {
-		return errors.New("category index out of range")
-	}
-	if CategoryNameConflict(p.Categories, name, index) >= 0 {
-		return ErrDuplicateCategoryName
-	}
-	p.Categories[index].Name = name
-	now := NowTimestamp()
-	p.Categories[index].UpdatedAt = now
-	p.UpdatedAt = now
-	return nil
-}
-
-// AddCategoryWithID adds a category last, keeping an ID the caller minted; empty mints one.
-func (p *Project) AddCategoryWithID(id, name string) (*Category, error) {
-	if CategoryNameConflict(p.Categories, name, -1) >= 0 {
-		return nil, ErrDuplicateCategoryName
-	}
-	cat, err := NewCategory(name)
-	if err != nil {
-		return nil, err
-	}
-	if id != "" {
-		cat.ID = id
-	}
-	p.AddCategory(cat)
-	return &p.Categories[len(p.Categories)-1], nil
-}
-
-func (p *Project) FindCategoryByID(id string) (int, error) {
-	for i := range p.Categories {
-		if p.Categories[i].ID == id {
-			return i, nil
-		}
-	}
-	return -1, ErrCategoryNotFound
-}
-
-func (c *Category) FindTaskByID(id string) (int, error) {
-	for i := range c.Tasks {
-		if c.Tasks[i].ID == id {
-			return i, nil
-		}
-	}
-	return -1, ErrTaskNotFound
-}
-
-const minTaskIDPrefix = 4
-
-// FindTask matches a full ID, an ID prefix or a title; separators never match.
-func (p *Project) FindTask(selector string) (catIdx, taskIdx int, err error) {
-	selector = strings.TrimSpace(selector)
-	if selector == "" {
-		return -1, -1, ErrTaskNotFound
-	}
-	needle := NormalizeName(selector)
-	lower := strings.ToLower(selector)
-	for c := range p.Categories {
-		for t, task := range p.Categories[c].Tasks {
-			if !task.IsTask() {
-				continue
-			}
-			if task.ID == selector ||
-				(len(selector) >= minTaskIDPrefix && strings.HasPrefix(strings.ToLower(task.ID), lower)) ||
-				NormalizeName(task.Title) == needle {
-				return c, t, nil
-			}
-		}
-	}
-	return -1, -1, ErrTaskNotFound
-}
-
-// ReverseCategories reverses the pinned and the unpinned run; it is its own inverse.
-func (p *Project) ReverseCategories() {
-	if len(p.Categories) < 2 {
-		return
-	}
-	slices.Reverse(p.Categories)
-	SettlePinned(p.Categories)
-	p.UpdatedAt = NowTimestamp()
-}
-
-func (p *Project) MoveTask(srcCatIdx, taskIdx, dstCatIdx int) error {
-	if srcCatIdx < 0 || srcCatIdx >= len(p.Categories) {
-		return errors.New("source category index out of range")
-	}
-	if dstCatIdx < 0 || dstCatIdx >= len(p.Categories) {
-		return errors.New("destination category index out of range")
-	}
-	if srcCatIdx == dstCatIdx {
-		return errors.New("source and destination categories are the same")
-	}
-	src := &p.Categories[srcCatIdx]
-	if taskIdx < 0 || taskIdx >= len(src.Tasks) {
-		return errors.New("task index out of range")
-	}
-	now := NowTimestamp()
-	end := BlockEnd(src.Tasks, taskIdx)
-	block := slices.Clone(src.Tasks[taskIdx:end])
-	if block[0].ParentID != "" {
-		block[0].ParentID = ""
-		block[0].UpdatedAt = now
-	}
-	src.Tasks = slices.Delete(src.Tasks, taskIdx, end)
-	src.UpdatedAt = now
-	dst := &p.Categories[dstCatIdx]
-	dst.Tasks = append(dst.Tasks, block...)
-	dst.UpdatedAt, p.UpdatedAt = now, now
-	return nil
 }

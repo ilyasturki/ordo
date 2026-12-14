@@ -2,7 +2,10 @@ package domain
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -264,8 +267,9 @@ func SwapRanges[T any](items []T, a, b, c int) {
 	slices.Reverse(items[a:c])
 }
 
-// NormalizeRows implements the repair docs/file-format.md promises; change them together.
-func NormalizeRows(tasks []Task) []Task {
+// normalizeCategoryRows repairs the rows of a category of a file older than schema 6, where a separator
+// is never a child.
+func normalizeCategoryRows(tasks []Task) []Task {
 	first := make(map[string]int, len(tasks))
 	for i, t := range tasks {
 		if _, dup := first[t.ID]; !dup {
@@ -312,31 +316,138 @@ func NormalizeRows(tasks []Task) []Task {
 	return out
 }
 
-// NormalizeNesting repairs each category's rows and turns the sub-categories of a file older than
-// schema 5 into note rows; it changes nothing in a project it already settled.
+// NormalizeRows implements the repair docs/file-format.md promises; change them together. A row's
+// parent must be a task or a note before it; a separator is a leaf and sits only under a top-level
+// row, and only top-level rows are pinned.
+func NormalizeRows(tasks []Task) []Task {
+	first := make(map[string]int, len(tasks))
+	for i, t := range tasks {
+		if _, dup := first[t.ID]; !dup {
+			first[t.ID] = i
+		}
+	}
+	parentOf := make([]int, len(tasks))
+	for i, t := range tasks {
+		parentOf[i] = -1
+		if j, ok := first[t.ParentID]; ok && t.ParentID != "" && j != i && t.Nests() && tasks[j].Nests() {
+			parentOf[i] = j
+		}
+	}
+	for i := range tasks {
+		for j, steps := parentOf[i], 0; j >= 0 && steps <= len(tasks); j, steps = parentOf[j], steps+1 {
+			if j == i {
+				parentOf[i] = -1
+				break
+			}
+		}
+	}
+	for i, t := range tasks {
+		if j, ok := first[t.ParentID]; ok && t.ParentID != "" && t.IsSeparator() && j != i && tasks[j].Nests() && parentOf[j] < 0 {
+			parentOf[i] = j
+		}
+	}
+
+	children := make(map[int][]int)
+	for i, j := range parentOf {
+		if j >= 0 {
+			children[j] = append(children[j], i)
+		}
+	}
+	out := make([]Task, 0, len(tasks))
+	var emit func(i int)
+	emit = func(i int) {
+		out = append(out, tasks[i])
+		for _, c := range children[i] {
+			emit(c)
+		}
+	}
+	for i := range tasks {
+		if parentOf[i] < 0 {
+			at := len(out)
+			emit(i)
+			out[at].ParentID = ""
+		}
+	}
+	for i := range out {
+		if out[i].ParentID != "" {
+			out[i].Pinned = false
+		}
+	}
+	return out
+}
+
+// NormalizeNesting turns a file older than schema 6 into rows (its categories into top-level notes,
+// its sub-categories into notes under them) and repairs the rows; it changes nothing in a project
+// it already settled, and stamps nothing, so every device settles a file the same way.
 func NormalizeNesting(p *Project) {
 	foldSubCategories(p)
-	SettlePinned(p.Categories)
-	for i := range p.Categories {
-		p.Categories[i].Tasks = NormalizeRows(p.Categories[i].Tasks)
+	migrateCategories(p)
+	p.Tasks = NormalizeRows(p.Tasks)
+	p.SettlePinned()
+}
+
+// migrateCategories turns each category into a note with the category's ID, name, pin and stamps,
+// followed by its rows: those with no parent, separators included, go under the note.
+func migrateCategories(p *Project) {
+	if len(p.LegacyCategories) == 0 {
+		p.LegacyCategories = nil
+		return
 	}
+	taken := make(map[string]bool, len(p.Tasks))
+	for _, t := range p.Tasks {
+		taken[t.ID] = true
+	}
+	for _, c := range p.LegacyCategories {
+		for _, t := range c.Tasks {
+			taken[t.ID] = true
+		}
+	}
+	notes := make([]Category, 0, len(p.LegacyCategories))
+	for _, c := range p.LegacyCategories {
+		c.Name = strings.TrimSpace(c.Name)
+		if c.Name == "" {
+			c.Name = "Untitled"
+		}
+		c.Name = UniqueCategoryName(notes, c.Name)
+		c.Tasks = normalizeCategoryRows(c.Tasks)
+		if taken[c.ID] {
+			c = withFreeID(c, taken)
+		}
+		taken[c.ID] = true
+		notes = append(notes, c)
+		p.Tasks = append(p.Tasks, CategoryRows(c)...)
+	}
+	p.LegacyCategories = nil
+}
+
+// withFreeID gives c an ID derived from its own, the same on every device, that no row holds.
+func withFreeID(c Category, taken map[string]bool) Category {
+	sum := sha256.Sum256([]byte(c.ID))
+	base := c.ID[:min(len(c.ID), MaxIDLen-16)] + "-" + hex.EncodeToString(sum[:4])
+	id := base
+	for n := 2; taken[id]; n++ {
+		id = fmt.Sprintf("%s-%d", base, n)
+	}
+	c.ID = id
+	return c
 }
 
 // foldSubCategories gives each sub-category's rows to its parent, under a note that takes the
 // sub-category's ID and name, after the parent's own rows and in the order the list showed them:
 // pinned first. It stamps nothing, so every device folds a file the same way.
 func foldSubCategories(p *Project) {
-	if !slices.ContainsFunc(p.Categories, func(c Category) bool { return c.LegacyParentID != "" }) {
+	cats := p.LegacyCategories
+	if !slices.ContainsFunc(cats, func(c Category) bool { return c.LegacyParentID != "" }) {
 		return
 	}
-	at := make(map[string]int, len(p.Categories))
-	for i, c := range p.Categories {
+	at := make(map[string]int, len(cats))
+	for i, c := range cats {
 		if _, dup := at[c.ID]; !dup {
 			at[c.ID] = i
 		}
 	}
-	parentOf := make([]int, len(p.Categories))
-	for i, c := range p.Categories {
+	parentOf := make([]int, len(cats))
+	for i, c := range cats {
 		parentOf[i] = -1
 		if j, ok := at[c.LegacyParentID]; ok && c.LegacyParentID != "" && j != i {
 			parentOf[i] = j
@@ -351,16 +462,16 @@ func foldSubCategories(p *Project) {
 	folded := make(map[int]bool)
 	for parent, list := range subs {
 		slices.SortStableFunc(list, func(a, b int) int {
-			return cmp.Compare(pinRank(p.Categories[a]), pinRank(p.Categories[b]))
+			return cmp.Compare(pinRank(cats[a]), pinRank(cats[b]))
 		})
 		for _, i := range list {
-			p.Categories[parent].Tasks = append(p.Categories[parent].Tasks, subCategoryRows(p.Categories[i])...)
+			cats[parent].Tasks = append(cats[parent].Tasks, subCategoryRows(cats[i])...)
 			folded[i] = true
 		}
 	}
-	kept := p.Categories[:0]
+	kept := cats[:0]
 	var stayed []int
-	for i, c := range p.Categories {
+	for i, c := range cats {
 		if !folded[i] {
 			if c.LegacyParentID != "" {
 				stayed = append(stayed, len(kept))
@@ -372,7 +483,7 @@ func foldSubCategories(p *Project) {
 	for _, i := range stayed {
 		kept[i].Name = UniqueCategoryName(slices.Concat(kept[:i], kept[i+1:]), kept[i].Name)
 	}
-	p.Categories = kept
+	p.LegacyCategories = kept
 }
 
 // subCategoryRows is the note a sub-category becomes, then its rows under it. A separator can't
@@ -390,7 +501,7 @@ func subCategoryRows(sub Category) []Task {
 	}
 	rows := []Task{head}
 	section := head.ID
-	for _, t := range NormalizeRows(sub.Tasks) {
+	for _, t := range normalizeCategoryRows(sub.Tasks) {
 		switch {
 		case t.IsSeparator() && strings.TrimSpace(t.Title) == "":
 			section = head.ID
@@ -406,45 +517,11 @@ func subCategoryRows(sub Category) []Task {
 	return rows
 }
 
-// SettlePinned puts pinned categories first, the order otherwise kept: a category pinned last
-// ends the pinned run, one unpinned starts the rest.
-func SettlePinned(cats []Category) {
-	slices.SortStableFunc(cats, func(a, b Category) int { return cmp.Compare(pinRank(a), pinRank(b)) })
-}
-
 func pinRank(c Category) int {
 	if c.Pinned {
 		return 0
 	}
 	return 1
-}
-
-// RequiredSchema is the lowest version holding the file, so older binaries keep opening what they can.
-func RequiredSchema(p Project) int {
-	schema := 1
-	for _, c := range p.Categories {
-		if c.LegacyParentID != "" {
-			schema = max(schema, 2)
-		}
-		byID := make(map[string]Task, len(c.Tasks))
-		for _, t := range c.Tasks {
-			byID[t.ID] = t
-		}
-		for _, t := range c.Tasks {
-			if t.IsNote() {
-				schema = max(schema, 4)
-			}
-			if t.ParentID == "" {
-				continue
-			}
-			// Builds before schema 5 flatten a row deeper than one level and a note that nests.
-			if parent := byID[t.ParentID]; t.IsNote() || parent.IsNote() || parent.ParentID != "" {
-				return 5
-			}
-			schema = max(schema, 2)
-		}
-	}
-	return schema
 }
 
 func (c *Category) IndentTasks(lo, hi int) error {
@@ -480,17 +557,6 @@ func (c *Category) OutdentTasks(lo, hi int) (int, error) {
 	return at, nil
 }
 
-// CategoryNameConflict is the one name rule, unique in the project: a clash's index, or -1.
-func CategoryNameConflict(cats []Category, name string, except int) int {
-	normalized := NormalizeName(name)
-	for i, cat := range cats {
-		if i != except && NormalizeName(cat.Name) == normalized {
-			return i
-		}
-	}
-	return -1
-}
-
 // ChildProgress counts the tasks under c.Tasks[i], at every depth, and the finished ones among them.
 func (c *Category) ChildProgress(i int) (done, total int) {
 	for _, t := range c.Tasks[i+1 : BlockEnd(c.Tasks, i)] {
@@ -511,11 +577,6 @@ func (c *Category) MoveTaskBlock(i, dir int) (int, bool) {
 		c.UpdatedAt = NowTimestamp()
 	}
 	return at, ok
-}
-
-func (c *Category) RemoveTaskBlock(i int) {
-	c.Tasks = slices.Delete(c.Tasks, i, BlockEnd(c.Tasks, i))
-	c.UpdatedAt = NowTimestamp()
 }
 
 func (c *Category) ReleaseChildren(i int) {
