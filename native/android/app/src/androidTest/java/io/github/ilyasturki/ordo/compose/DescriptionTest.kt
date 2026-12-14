@@ -15,9 +15,11 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.isNotFocused
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -49,6 +51,11 @@ import org.junit.runner.RunWith
 class DescriptionTest : AppFixture() {
     private val long = (1..80).joinToString("\n") { "TEST line $it" }
     private val field = hasSetTextAction() and hasText("TEST line 1", substring = true)
+    private val reader = hasTestTag("description-read")
+    private val page = field or reader
+
+    // The field while the cursor is in it, the rendered text while it reads.
+    private fun body() = if (compose.onAllNodes(field).fetchSemanticsNodes().isNotEmpty()) field else reader
 
     private fun top(): Activity? {
         var a: Activity? = null
@@ -124,12 +131,12 @@ class DescriptionTest : AppFixture() {
         compose.onNode(hasSetTextAction() and hasText(long)).assertExists()
     }
 
-    private fun fieldTop(): Float = compose.onNode(field).fetchSemanticsNode().positionInRoot.y
+    private fun fieldTop(): Float = compose.onNode(body()).fetchSemanticsNode().positionInRoot.y
 
     // The cursor typed on line 10, then the page swiped by hand to the lines below, out of the cursor's sight.
     private fun readElsewhere(): Float {
         typeLong(10)
-        compose.onNode(hasScrollAction() and hasAnyDescendant(field)).performTouchInput { swipeUp(bottom - 20f, top + 20f, 1_000) }
+        compose.onNode(hasScrollAction() and hasAnyDescendant(page)).performTouchInput { swipeUp(bottom - 20f, top + 20f, 1_000) }
         compose.waitUntil(30_000) { !cursorOnScreen() }
         compose.waitForIdle()
         return fieldTop()
@@ -158,25 +165,25 @@ class DescriptionTest : AppFixture() {
         compose.waitUntil(30_000) { !keyboardIsUp() }
     }
 
-    // The text and the lines on screen where they were, the cursor gone from the field.
+    // The text and the lines on screen where they were, the field put away for the rendered text.
     private fun assertLetGo(top: Float) {
-        compose.waitUntil(30_000) { compose.onAllNodes(field and isNotFocused()).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodes(reader).fetchSemanticsNodes().isNotEmpty() }
         Thread.sleep(1_000)
         compose.waitForIdle()
         assertEquals(top, fieldTop(), 2f)
-        compose.onNode(field).assert(isNotFocused())
-        compose.onNode(hasSetTextAction() and hasText(long)).assertExists()
+        compose.onAllNodes(hasSetTextAction() and hasText("TEST line 1", substring = true)).assertCountEquals(0)
+        compose.onNode(reader).assertTextEquals(long)
     }
 
     private fun layout(): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNode(field).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        compose.onNode(body()).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
         return layouts.first()
     }
 
     // The line in the middle of the page.
     private fun middleLine(): Int {
-        val middle = compose.onNode(hasScrollAction() and hasAnyDescendant(field)).fetchSemanticsNode().boundsInRoot.center.y
+        val middle = compose.onNode(hasScrollAction() and hasAnyDescendant(page)).fetchSemanticsNode().boundsInRoot.center.y
         val y = middle - fieldTop() - with(compose.density) { 16.dp.toPx() }
         return layout().getLineForVerticalPosition(y) + 1
     }
@@ -186,22 +193,22 @@ class DescriptionTest : AppFixture() {
         val l = layout()
         val pad = with(compose.density) { 16.dp.toPx() }
         // A touch counts from the field's visible top, not from its own top scrolled off the screen.
-        val hidden = compose.onNode(field).fetchSemanticsNode().let { it.boundsInRoot.top - it.positionInRoot.y }
-        compose.onNode(field).performTouchInput { click(Offset(pad + l.getLineRight(line - 1) + 40f, pad + (l.getLineTop(line - 1) + l.getLineBottom(line - 1)) / 2 - hidden)) }
+        val hidden = compose.onNode(body()).fetchSemanticsNode().let { it.boundsInRoot.top - it.positionInRoot.y }
+        compose.onNode(body()).performTouchInput { click(Offset(pad + l.getLineRight(line - 1) + 40f, pad + (l.getLineTop(line - 1) + l.getLineBottom(line - 1)) / 2 - hidden)) }
         compose.waitUntil(30_000) { keyboardIsUp() }
         assertBack(line)
     }
 
     // The page swiped by hand to its end.
     private fun scrollToEnd() {
-        val page = compose.onNode(hasScrollAction() and hasAnyDescendant(field))
+        val page = compose.onNode(hasScrollAction() and hasAnyDescendant(page))
         repeat(3) { page.performTouchInput { swipeUp(bottom - 20f, top + 20f, 300) } }
         compose.waitForIdle()
     }
 
     // The line that far down the page's visible part.
     private fun lineAt(share: Float): Int {
-        val page = compose.onNode(hasScrollAction() and hasAnyDescendant(field)).fetchSemanticsNode().boundsInRoot
+        val page = compose.onNode(hasScrollAction() and hasAnyDescendant(page)).fetchSemanticsNode().boundsInRoot
         val y = page.top + page.height * share - fieldTop() - with(compose.density) { 16.dp.toPx() }
         return layout().getLineForVerticalPosition(y) + 1
     }
@@ -299,11 +306,11 @@ class DescriptionTest : AppFixture() {
     fun aLineTappedAtTheBottomRisesJustAboveTheKeyboard() {
         typeLong(10)
         dropKeyboard(byBack = true)
-        compose.waitUntil(30_000) { compose.onAllNodes(field and isNotFocused()).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodes(reader).fetchSemanticsNodes().isNotEmpty() }
         scrollToEnd()
         tapUnderTheKeyboard(80)
         dropKeyboard(byBack = false)
-        compose.waitUntil(30_000) { compose.onAllNodes(field and isNotFocused()).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodes(reader).fetchSemanticsNodes().isNotEmpty() }
         scrollToEnd()
         tapUnderTheKeyboard(lineAt(0.8f))
     }

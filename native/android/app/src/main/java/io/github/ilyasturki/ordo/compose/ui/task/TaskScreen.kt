@@ -79,9 +79,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -131,6 +136,8 @@ import io.github.ilyasturki.ordo.compose.ui.markdownKeys
 import io.github.ilyasturki.ordo.compose.ui.rememberEditorStyles
 import io.github.ilyasturki.ordo.compose.ui.rememberFeedback
 import io.github.ilyasturki.ordo.compose.ui.rememberMarkdownTransformation
+import io.github.ilyasturki.ordo.compose.ui.rememberPreviewStyles
+import io.github.ilyasturki.ordo.compose.ui.rendered
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -250,6 +257,8 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
     var detailsBase by rememberSaveable(tid) { mutableStateOf(fields.first) }
     var descBase by rememberSaveable(tid) { mutableStateOf(task.description) }
     var editingDetails by remember { mutableStateOf(false) }
+    // A description with text reads rendered; a tap on it brings the field back, and leaving the field puts it away.
+    var tapped by remember { mutableStateOf(false) }
     // Off once the user scrolls the page by hand, on again as they type or move the cursor.
     var followCursor by rememberSaveable(tid) { mutableStateOf(true) }
     var editing by rememberSaveable(tid) { mutableStateOf("") }
@@ -550,6 +559,11 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
             val y = if (at < 0) px else (anchor.top + l.getLineTop(l.getLineForOffset(at.coerceAtMost(l.layoutInput.text.length))) + into).roundToInt()
             scroll.scrollTo(y)
         }
+        LaunchedEffect(tapped) {
+            if (!tapped) return@LaunchedEffect
+            followCursor = true
+            detailsFocus.requestFocus()
+        }
         // A description replaced from elsewhere keeps what was under the eye in place.
         LaunchedEffect(layout) {
             val l = layout ?: return@LaunchedEffect
@@ -599,7 +613,38 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                 colors = plainFieldColors(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             )
-            if (!task.separator) {
+            val reading = !task.separator && !tapped && !editingDetails && editing != "details" && details.text.isNotBlank()
+            if (reading) {
+                val readStyles = rememberPreviewStyles()
+                val text = remember(details.text, readStyles) { rendered(details.text, readStyles) }
+                var readLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                // The cursor goes to the end of the line tapped when the render kept every line, else to the end of the text.
+                fun startEditing(y: Float?) {
+                    val raw = details.text
+                    val l = readLayout
+                    var at = raw.length
+                    if (y != null && l != null && l.lineCount == raw.count { it == '\n' } + 1) {
+                        val line = l.getLineForVerticalPosition(y.coerceIn(0f, l.size.height.toFloat()))
+                        at = raw.indices.filter { raw[it] == '\n' }.plus(raw.length)[line]
+                    }
+                    details = details.copy(selection = TextRange(at))
+                    tapped = true
+                }
+                val pad = with(density) { DETAILS_PAD.toPx() }
+                Text(
+                    text ?: AnnotatedString(details.text),
+                    Modifier
+                        .fillMaxWidth()
+                        .testTag("description-read")
+                        .semantics { onClick("Edit description") { startEditing(null); true } }
+                        .pointerInput(Unit) { detectTapGestures { startEditing(it.y - pad) } }
+                        .padding(DETAILS_PAD),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = bodyStyle,
+                    onTextLayout = { readLayout = it },
+                )
+            }
+            if (!task.separator && !reading) {
                 TextField(
                     details,
                     {
@@ -627,6 +672,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                             }
                             // Not as the field attaches or the page goes: the page saves its state after, and a recreated one refocuses the field.
                             if (was && lifecycle.currentState != Lifecycle.State.DESTROYED) editing = ""
+                            if (was) tapped = false
                             if (details.text == detailsBase) adoptDetails() else scope.launch { saveDetails() }
                         },
                     placeholder = { Text("Add a description") },
