@@ -142,6 +142,9 @@ func TestSignalsLandTheQueuedWrites(t *testing.T) {
 				t.Fatalf("ordo did not exit: %s", out.String())
 			}
 
+			assert.NotContains(t, out.String(), "run:", "no error on a signal exit")
+			assert.NotContains(t, out.String(), "interrupted")
+
 			state := data.NewStateManager(root, "")
 			assert.Equal(t, []string{"c00t00"}, state.GetFoldedCategories(p.ID), "the fold")
 		})

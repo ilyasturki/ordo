@@ -1118,6 +1118,9 @@ func Run(dataDir, projectSelector, taskSelector string, cfgManager config.Reader
 		return nil
 	}
 	_, err = program.Run()
+	if errors.Is(err, tea.ErrInterrupted) {
+		return nil
+	}
 	return err
 }
 
