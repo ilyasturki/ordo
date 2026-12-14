@@ -84,6 +84,7 @@ func completeTasks(cmd *cobra.Command, args []string, toComplete string) ([]stri
 	}
 	var completions []string
 	for _, cat := range project.Categories() {
+		completions = append(completions, cat.ID)
 		for _, row := range cat.Tasks {
 			completions = append(completions, row.ID)
 		}
@@ -98,6 +99,9 @@ func completeParents(cmd *cobra.Command, args []string, toComplete string) ([]st
 	}
 	var completions []string
 	for _, cat := range project.Categories() {
+		if project.Tasks[cat.Index].Nests() {
+			completions = append(completions, cat.ID)
+		}
 		for _, row := range cat.Tasks {
 			if row.Nests() {
 				completions = append(completions, row.ID)

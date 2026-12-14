@@ -239,7 +239,7 @@ func TestTaskMoveRefuses(t *testing.T) {
 			t.Errorf("task move %v went through:\n%s", refused, out)
 		}
 	}
-	if out, err := runCLI(t, dir, "task", "move", "Workout", "--top", "--project", "Nested"); err == nil || !strings.Contains(err.Error(), "already at the top level") {
+	if out, err := runCLI(t, dir, "task", "move", "ui", "--top", "--project", "Nested"); err == nil || !strings.Contains(err.Error(), "already at the top level") {
 		t.Fatalf("a top-level row: %v\n%s", err, out)
 	}
 }

@@ -104,7 +104,7 @@ reads right; -j leaves those rows out.`,
 	return cmd
 }
 
-const taskIdentifierHelp = "The <task> argument accepts a task title or ID (full or 4+ char prefix). A note answers to its text or ID, and a separator to its label or ID."
+const taskIdentifierHelp = "The <task> argument accepts a task title or ID (full or 4+ char prefix). A note answers to its text or ID, and a separator to its label or ID. A top-level row, task or note, answers the same way."
 
 const subCategoryHelp = `A task or a note that holds rows is what a sub-category was: "ordo task add --parent <id>" adds a row under it, "ordo task move <row> --parent <id>" moves one there, and "ordo task edit <id> --kind note" turns a task into a note heading.`
 
@@ -342,11 +342,7 @@ label.
 				if cmd.Flags().Changed("description") {
 					u.Description = &description
 				}
-				ci, _, err := operations.LocateTask(project, id)
-				if err != nil {
-					return err
-				}
-				if _, err := operations.UpdateTask(project, project.Categories()[ci].ID, id, u); err != nil && !errors.Is(err, operations.ErrNoChange) {
+				if _, err := operations.UpdateTask(project, "", id, u); err != nil && !errors.Is(err, operations.ErrNoChange) {
 					return err
 				}
 				after = operations.Clone(*project)
@@ -355,11 +351,11 @@ label.
 			if err != nil {
 				return err
 			}
-			ci, ti, err := operations.LocateTask(&after, id)
+			i, err := operations.RowIndex(&after, id)
 			if err != nil {
 				return err
 			}
-			return writeRowResult(cmd.OutOrStdout(), after, id, rowMessage("Updated", after.Categories()[ci].Tasks[ti]))
+			return writeRowResult(cmd.OutOrStdout(), after, id, rowMessage("Updated", after.Tasks[i]))
 		},
 	}
 
@@ -395,7 +391,7 @@ func newTaskDeleteCmd() *cobra.Command {
 				return fmt.Errorf("task %q not found", args[0])
 			}
 
-			subtasks := domain.DescendantCount(project.Categories()[ref.CategoryIndex].Tasks, ref.TaskIndex)
+			subtasks := rowsUnder(project, ref)
 			if !yes {
 				what := rowName(*ref.Task)
 				if subtasks > 0 {
@@ -414,9 +410,11 @@ func newTaskDeleteCmd() *cobra.Command {
 				if err != nil {
 					return fmt.Errorf("task %q not found", args[0])
 				}
-				cat := p.Categories()[r.CategoryIndex]
-				if !yes && domain.DescendantCount(cat.Tasks, r.TaskIndex) > subtasks {
+				if !yes && rowsUnder(*p, r) > subtasks {
 					return fmt.Errorf("%s gained rows under it since the prompt; re-run with --yes to confirm", rowName(*r.Task))
+				}
+				if r.Top() {
+					return p.RemoveCategory(r.CategoryIndex)
 				}
 				p.RemoveTaskBlock(r.CategoryIndex, r.TaskIndex)
 				return nil
@@ -466,7 +464,7 @@ func newTaskStatusCmd() *cobra.Command {
 				if !ref.Task.IsTask() {
 					return fmt.Errorf("a %s has no status", rowNoun(*ref.Task))
 				}
-				row := &project.Categories()[ref.CategoryIndex].Tasks[ref.TaskIndex]
+				row := ref.Task
 				if err := row.SetStatus(status); err != nil {
 					return err
 				}
@@ -512,7 +510,7 @@ func newTaskPriorityCmd() *cobra.Command {
 				if !ref.Task.IsTask() {
 					return fmt.Errorf("a %s has no priority", rowNoun(*ref.Task))
 				}
-				row := &project.Categories()[ref.CategoryIndex].Tasks[ref.TaskIndex]
+				row := ref.Task
 				if err := row.SetPriority(priority); err != nil {
 					return err
 				}
@@ -554,7 +552,7 @@ func newTaskMoveCmd() *cobra.Command {
 		Long: `Move a task, a note or a separator with the rows under it:
   ordo task move <task> <category>         last in that category, at the top level
   ordo task move <task> --parent <row>     last under that task or note, in any category
-  ordo task move <task> --top              out of every row it sits under, right after them
+  ordo task move <task> --top              out of every row it sits under, right after them; a row directly under a top-level note leaves the note, to the top level of the project
   ordo task move <task> --before <row>     just above that row, at its level
   ordo task move <task> --after <row>      just below that row and the rows under it, at its level
 
@@ -597,13 +595,19 @@ func newTaskMoveCmd() *cobra.Command {
 					if err != nil {
 						return err
 					}
-					if ref.CategoryIndex == dstCatIdx {
+					switch {
+					case ref.Top():
+						if err := moveTopInto(project, moved, dstCatIdx, &msg); err != nil {
+							return err
+						}
+					case ref.CategoryIndex == dstCatIdx:
 						return fmt.Errorf("task is already in category %s", asTyped(args[1]))
+					default:
+						if err := project.MoveTask(ref.CategoryIndex, ref.TaskIndex, dstCatIdx); err != nil {
+							return err
+						}
+						msg = fmt.Sprintf("Moved %s %s to %s", rowNoun(moved), moved.Title, project.Categories()[dstCatIdx].Name)
 					}
-					if err := project.MoveTask(ref.CategoryIndex, ref.TaskIndex, dstCatIdx); err != nil {
-						return err
-					}
-					msg = fmt.Sprintf("Moved %s %s to %s", rowNoun(moved), moved.Title, project.Categories()[dstCatIdx].Name)
 				} else {
 					op, where, err := placeOp(*project, ref, parent, top, before, after, args[1:])
 					if err != nil {
@@ -641,6 +645,29 @@ func newTaskMoveCmd() *cobra.Command {
 	return cmd
 }
 
+// rowsUnder counts the rows a row holds, at every depth.
+func rowsUnder(project domain.Project, ref TaskRef) int {
+	cat := project.Categories()[ref.CategoryIndex]
+	if ref.Top() {
+		return len(cat.Tasks)
+	}
+	return domain.DescendantCount(cat.Tasks, ref.TaskIndex)
+}
+
+// moveTopInto puts a top-level row, with its rows, last under the top-level row at dst.
+func moveTopInto(project *domain.Project, moved domain.Task, dst int, msg *string) error {
+	cat := project.Categories()[dst]
+	if cat.ID == moved.ID {
+		return errors.New("a row can't move relative to itself")
+	}
+	op := operations.Op{Action: "task.place", IDs: []string{moved.ID}, Cat: cat.ID}
+	if _, err := operations.Apply(project, op); err != nil {
+		return err
+	}
+	*msg = fmt.Sprintf("Moved %s %s to %s", rowNoun(moved), moved.Title, cat.Name)
+	return nil
+}
+
 func placeOp(project domain.Project, ref TaskRef, parent string, top bool, before, after string, category []string) (operations.Op, string, error) {
 	op := operations.Op{Action: "task.place", IDs: []string{ref.Task.ID}, Cat: project.Categories()[ref.CategoryIndex].ID}
 	anchor := func(selector string) (TaskRef, error) {
@@ -652,6 +679,10 @@ func placeOp(project domain.Project, ref TaskRef, parent string, top bool, befor
 			return a, errors.New("a row can't move relative to itself")
 		case ref.Task.IsSeparator() && rowParent(project.Categories()[a.CategoryIndex], *a.Task) != "":
 			return a, errors.New("a separator stays at the top level of its category")
+		}
+		if a.Top() {
+			op.Cat, op.Parent = "", ""
+			return a, nil
 		}
 		op.Cat, op.Parent = project.Categories()[a.CategoryIndex].ID, rowParent(project.Categories()[a.CategoryIndex], *a.Task)
 		return a, nil
@@ -668,6 +699,9 @@ func placeOp(project domain.Project, ref TaskRef, parent string, top bool, befor
 		if !p.Task.Nests() {
 			return op, "", errors.New("a separator holds no rows: pass a task or a note to --parent")
 		}
+		if p.Top() {
+			op.Cat = p.Task.ID
+		}
 		op.Parent = p.Task.ID
 		return op, "under " + p.Task.Title, nil
 	case before != "":
@@ -682,8 +716,11 @@ func placeOp(project domain.Project, ref TaskRef, parent string, top bool, befor
 		if err != nil {
 			return op, "", err
 		}
-		tasks := project.Categories()[a.CategoryIndex].Tasks
-		if end := domain.BlockEnd(tasks, a.TaskIndex); end < len(tasks) && tasks[end].ParentID == a.Task.ParentID {
+		tasks, at := project.Categories()[a.CategoryIndex].Tasks, a.TaskIndex
+		if a.Top() {
+			tasks, at = project.Tasks, project.Categories()[a.CategoryIndex].Index
+		}
+		if end := domain.BlockEnd(tasks, at); end < len(tasks) && tasks[end].ParentID == a.Task.ParentID {
 			op.Before = tasks[end].ID
 		}
 		return op, "below " + rowName(*a.Task), nil
@@ -696,10 +733,18 @@ func placeOp(project domain.Project, ref TaskRef, parent string, top bool, befor
 		op.Cat = cat.ID
 		return op, "at the top level of " + cat.Name, nil
 	}
-	tasks := project.Categories()[ref.CategoryIndex].Tasks
+	cat := project.Categories()[ref.CategoryIndex]
+	if ref.Top() {
+		return op, "", fmt.Errorf("%s is already at the top level", rowName(*ref.Task))
+	}
+	tasks := cat.Tasks
 	root := domain.RootIndex(tasks, ref.TaskIndex)
 	if root == ref.TaskIndex {
-		return op, "", fmt.Errorf("%s is already at the top level", rowName(*ref.Task))
+		op.Cat = ""
+		if end := domain.BlockEnd(project.Tasks, cat.Index); end < len(project.Tasks) {
+			op.Before = project.Tasks[end].ID
+		}
+		return op, "out of " + rowName(project.Tasks[cat.Index]) + ", at the top level", nil
 	}
 	if end := domain.BlockEnd(tasks, root); end < len(tasks) {
 		op.Before = tasks[end].ID

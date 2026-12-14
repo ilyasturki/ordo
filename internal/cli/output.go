@@ -13,7 +13,6 @@ import (
 	"github.com/ilyasturki/ordo/internal/app"
 	"github.com/ilyasturki/ordo/internal/attachments"
 	"github.com/ilyasturki/ordo/internal/domain"
-	"github.com/ilyasturki/ordo/internal/operations"
 )
 
 type OutputFormat int
@@ -311,15 +310,25 @@ func taskImages(store *attachments.Store, task domain.Task) []TaskImage {
 
 func writeTaskDetail(w io.Writer, project domain.Project, catIdx, taskIdx int, store *attachments.Store) error {
 	cat := project.Categories()[catIdx]
-	task := cat.Tasks[taskIdx]
+	task := project.Tasks[cat.Index]
+	rows := domain.Category{Tasks: project.Tasks}
+	parent, progress := "", func() (int, int) { return rows.ChildProgress(cat.Index) }
+	category := cat.Name
+	if taskIdx >= 0 {
+		task = cat.Tasks[taskIdx]
+		parent = rowParent(cat, task)
+		progress = func() (int, int) { return cat.ChildProgress(taskIdx) }
+	} else {
+		category = ""
+	}
 	detail := TaskDetail{
 		ID:             task.ID,
-		ParentID:       rowParent(cat, task),
+		ParentID:       parent,
 		Kind:           task.Kind,
 		Title:          task.Title,
 		Status:         task.Status,
 		Priority:       rowPriority(task),
-		Category:       project.Categories()[catIdx].Name,
+		Category:       category,
 		TagColor:       task.TagColor,
 		CreatedAt:      task.CreatedAt,
 		UpdatedAt:      task.UpdatedAt,
@@ -335,11 +344,13 @@ func writeTaskDetail(w io.Writer, project domain.Project, catIdx, taskIdx int, s
 
 	fmt.Fprintf(w, "Title:    %s\n", detail.Title)
 	fmt.Fprintf(w, "ID:       %s\n", detail.ID)
-	fmt.Fprintf(w, "Category: %s\n", detail.Category)
-	if parent := domain.ParentIndex(cat.Tasks, taskIdx); parent >= 0 {
-		fmt.Fprintf(w, "Parent:   %s\n", cat.Tasks[parent].Title)
+	if taskIdx >= 0 {
+		fmt.Fprintf(w, "Category: %s\n", detail.Category)
+		if parent := domain.ParentIndex(cat.Tasks, taskIdx); parent >= 0 {
+			fmt.Fprintf(w, "Parent:   %s\n", cat.Tasks[parent].Title)
+		}
 	}
-	if done, total := cat.ChildProgress(taskIdx); total > 0 {
+	if done, total := progress(); total > 0 {
 		fmt.Fprintf(w, "Subtasks: %d of %d done\n", done, total)
 	}
 	if task.IsTask() {
@@ -501,7 +512,7 @@ func writeRowResult(w io.Writer, project domain.Project, id, msg string) error {
 		writeSuccess(w, msg)
 		return nil
 	}
-	ci, ti, err := operations.LocateTask(&project, id)
+	ci, ti, err := locateRow(&project, id)
 	if err != nil {
 		return err
 	}

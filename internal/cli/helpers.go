@@ -14,6 +14,7 @@ import (
 	"github.com/ilyasturki/ordo/internal/config"
 	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
+	"github.com/ilyasturki/ordo/internal/operations"
 )
 
 // argHint returns a short description of what an argument placeholder accepts,
@@ -157,24 +158,63 @@ type TaskRef struct {
 	Task          *domain.Task
 	CategoryName  string
 	CategoryIndex int
-	TaskIndex     int
+	// TaskIndex is -1 for a top-level row, which Categories holds as the head of its category.
+	TaskIndex int
 }
 
-// resolveTask also finds a note or a separator, by ID, ID prefix or text.
+func (r TaskRef) Top() bool { return r.TaskIndex < 0 }
+
+// resolveTask also finds a note, a separator or a top-level row, by ID, ID prefix or text.
 func resolveTask(project domain.Project, selector string) (TaskRef, error) {
 	cIdx, tIdx, err := project.FindTask(selector)
 	if err != nil {
 		var ok bool
 		if cIdx, tIdx, ok = findLine(project, selector); !ok {
-			return TaskRef{}, ErrNotFound
+			if cIdx, ok = findTop(project, selector); !ok {
+				return TaskRef{}, ErrNotFound
+			}
+			tIdx = -1
 		}
 	}
-	return TaskRef{
-		Task:          &project.Categories()[cIdx].Tasks[tIdx],
-		CategoryName:  project.Categories()[cIdx].Name,
-		CategoryIndex: cIdx,
-		TaskIndex:     tIdx,
-	}, nil
+	cat := project.Categories()[cIdx]
+	row := &project.Tasks[cat.Index]
+	if tIdx >= 0 {
+		row = &cat.Tasks[tIdx]
+	}
+	return TaskRef{Task: row, CategoryName: cat.Name, CategoryIndex: cIdx, TaskIndex: tIdx}, nil
+}
+
+// locateRow is operations.LocateTask for a top-level row too, which answers task index -1.
+func locateRow(project *domain.Project, id string) (catIdx, taskIdx int, err error) {
+	if catIdx, taskIdx, err = operations.LocateTask(project, id); err == nil {
+		return catIdx, taskIdx, nil
+	}
+	if i, rerr := operations.RowIndex(project, id); rerr == nil && project.Tasks[i].ParentID == "" {
+		for ci, cat := range project.Categories() {
+			if cat.Index == i {
+				return ci, -1, nil
+			}
+		}
+	}
+	return -1, -1, err
+}
+
+func findTop(project domain.Project, selector string) (catIdx int, ok bool) {
+	selector = strings.TrimSpace(selector)
+	if selector == "" {
+		return -1, false
+	}
+	needle := domain.NormalizeName(selector)
+	lower := strings.ToLower(selector)
+	for ci, c := range project.Categories() {
+		row := project.Tasks[c.Index]
+		if row.ID == selector ||
+			(len(selector) >= minIDPrefix && strings.HasPrefix(strings.ToLower(row.ID), lower)) ||
+			(row.Title != "" && domain.NormalizeName(row.Title) == needle) {
+			return ci, true
+		}
+	}
+	return -1, false
 }
 
 func findLine(project domain.Project, selector string) (catIdx, rowIdx int, ok bool) {
