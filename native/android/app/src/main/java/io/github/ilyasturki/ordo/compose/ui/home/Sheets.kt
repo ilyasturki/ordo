@@ -182,7 +182,7 @@ fun ClashDialog(takenName: String, clash: Clash, onPick: (ClashPick?) -> Unit) {
     AlertDialog(
         onDismissRequest = { onPick(null) },
         title = { Text("“$takenName” is taken") },
-        text = { Text("Another category here has that name.") },
+        text = { Text("Another top-level note has that name.") },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
                 if (clash.shiftUp.isNotEmpty()) TextButton(onClick = { onPick(ClashPick.SHIFT_UP) }) { Text("Shift up: ${clash.shiftUpLabel}") }
@@ -379,7 +379,7 @@ fun AddBar(
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f, fill = false).padding(end = 4.dp)) {
-                MarkChip(categories.firstOrNull { it.id == cat }?.name ?: "Category", Modifier.padding(start = 8.dp), trailing = Icons.ExpandMore) { menu = "cat" }
+                MarkChip(categories.firstOrNull { it.id == cat }?.name ?: "Top-level note", Modifier.padding(start = 8.dp), trailing = Icons.ExpandMore) { menu = "cat" }
                 Picker(menu == "cat", { menu = "" }, categories, { it.name }, { onCategory(it.id) }, properties = keepsKeyboard)
             }
             if (!describing) BarIcon(Icons.Notes, "Description", onDescription)
@@ -435,7 +435,7 @@ fun FilterSheet(project: Project, filter: Filter, onChange: (Filter) -> Unit, on
                 }
             }
             if (project.categories.isNotEmpty()) {
-                Section("Category") {
+                Section("Top-level rows") {
                     for (c in project.categories) {
                         Toggle(c.name, c.id in filter.categories) {
                             onChange(filter.copy(off = false, categories = filter.categories.flip(c.id)))

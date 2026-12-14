@@ -647,12 +647,12 @@ class AppTest : AppFixture() {
     fun deletingACategoryAsksFirst() {
         scrollTo("Research")
         header("Research").performClick()
-        compose.onNodeWithText("Delete category").performClick()
-        compose.waitUntilAtLeastOneExists(hasText("Delete category “Research”?"), 20_000)
-        compose.onNodeWithText("Delete category “Research”?").assertIsDisplayed()
+        compose.onNodeWithText("Delete top-level note").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Delete top-level note “Research”?"), 20_000)
+        compose.onNodeWithText("Delete top-level note “Research”?").assertIsDisplayed()
         compose.onNodeWithText("Its 2 tasks go too.").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("Delete category “Research”?").assertDoesNotExist()
+        compose.onNodeWithText("Delete top-level note “Research”?").assertDoesNotExist()
         assertNotNull(engine.state.value.project(PID)!!.project.categories.firstOrNull { it.name == "Research" })
         compose.onAllNodesWithContentDescription("Add a task").onFirst().assertExists()
     }
@@ -662,9 +662,9 @@ class AppTest : AppFixture() {
         val before = engine.state.value.project(PID)!!.project.categories.map { it.name }
         scrollTo("Documentation")
         header("Documentation").performClick()
-        compose.onNodeWithText("Delete category").performClick()
-        compose.waitUntilAtLeastOneExists(hasText("Delete category “Documentation”?"), 20_000)
-        compose.onNodeWithText("Delete category “Documentation”?").assertIsDisplayed()
+        compose.onNodeWithText("Delete top-level note").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Delete top-level note “Documentation”?"), 20_000)
+        compose.onNodeWithText("Delete top-level note “Documentation”?").assertIsDisplayed()
         compose.onNodeWithText("Its 5 tasks go too.").assertIsDisplayed()
         compose.onNodeWithText("Delete").performClick()
         compose.waitUntil(20_000) { engine.state.value.project(PID)!!.project.categories.none { it.name == "Documentation" } }
@@ -694,7 +694,7 @@ class AppTest : AppFixture() {
         for (t in folded.tasks) compose.onNodeWithText(t.title).assertDoesNotExist()
 
         header("Research").performClick()
-        compose.waitUntilAtLeastOneExists(hasText("Delete category"), 20_000)
+        compose.waitUntilAtLeastOneExists(hasText("Delete top-level note"), 20_000)
         // A back while the keyboard is still coming up only stops it.
         compose.waitUntil(30_000) {
             back()

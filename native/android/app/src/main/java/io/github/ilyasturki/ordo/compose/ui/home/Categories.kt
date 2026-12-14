@@ -112,7 +112,7 @@ fun CategorySheets(
         val steps = if (editedId == "") renames.filter { it.cat != "" } else renames.map { if (it.cat == "") it.copy(cat = editedId) else it }
         val ops = listOfNotNull(Ops.categoryRenames(steps.map { it.cat }, steps.map { it.to }).takeIf { steps.isNotEmpty() }, own.takeIf { editedId == "" })
         val n = renames.size - 1
-        return engine.editAll(pid, ops, if (n == 1) "Renamed 1 other category" else "Renamed $n other categories")
+        return engine.editAll(pid, ops, if (n == 1) "Renamed 1 other top-level note" else "Renamed $n other top-level notes")
     }
     suspend fun named(name: String, quiet: Boolean, edit: (String) -> JsonObject): Boolean {
         val a = engine.edit(pid, edit(name), quiet = quiet)
@@ -142,7 +142,7 @@ fun CategorySheets(
     when (sheet) {
         is CategorySheet.Menu -> {
             val cat = entry.project.category(sheet.cat) ?: return TopTaskSheet(entry, sheet.cat, dismiss, onSheet)
-            NameSheet(cat.name, "Category name", "Rename", onDismiss = dismiss, onDone = { name, quiet ->
+            NameSheet(cat.name, "Note name", "Rename", onDismiss = dismiss, onDone = { name, quiet ->
                 name == cat.name || named(name, quiet) { Ops.categoryRename(cat.id, it) }
             }) { leave ->
                 if (hasVersion(cat.name)) {
@@ -173,10 +173,10 @@ fun CategorySheets(
                         scope.launch { engine.edit(pid, Ops.pin(cat.id, !cat.pinned)) }
                     }
                 }
-                SheetAction(Icons.Delete, "Delete category", danger = true) { onSheet(CategorySheet.Delete(cat.id)) }
+                SheetAction(Icons.Delete, "Delete top-level note", danger = true) { onSheet(CategorySheet.Delete(cat.id)) }
             }
         }
-        is CategorySheet.New -> NameSheet("", "New category", "Add", onDismiss = dismiss, onDone = { name, quiet ->
+        is CategorySheet.New -> NameSheet("", "New top-level note", "Add", onDismiss = dismiss, onDone = { name, quiet ->
             named(name, quiet) { Ops.categoryAdd(it) }.also { if (it) feedback.commit() }
         })
         is CategorySheet.NewSeparator -> NameSheet("", "Separator label", "Add", blankAllowed = true, onDismiss = dismiss, onDone = { label, quiet ->
@@ -187,7 +187,7 @@ fun CategorySheets(
         })
         is CategorySheet.Delete -> {
             val cat = entry.project.category(sheet.cat) ?: return TopTaskDelete(entry, sheet.cat, dismiss)
-            ConfirmDialog("Delete category “${cat.name}”?", deletedWith(cat), "Delete", dismiss) {
+            ConfirmDialog("Delete top-level note “${cat.name}”?", deletedWith(cat), "Delete", dismiss) {
                 scope.launch { engine.edit(pid, Ops.categoryDelete(cat.id)) }
             }
         }
@@ -267,7 +267,7 @@ fun CategoriesScreen(pid: String, back: () -> Unit) {
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { sheet = CategorySheet.New }) { Icon(Icons.Add, "New category") }
+            FloatingActionButton(onClick = { sheet = CategorySheet.New }) { Icon(Icons.Add, "New top-level note") }
         },
     ) { pad ->
         if (entry.project.tops.isEmpty()) {

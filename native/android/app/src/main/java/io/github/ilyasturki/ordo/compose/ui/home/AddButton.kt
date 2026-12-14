@@ -33,7 +33,7 @@ import io.github.ilyasturki.ordo.compose.ui.rememberFeedback
 
 enum class AddKind(val label: String, val icon: ImageVector) {
     PROJECT("Project", Icons.Tab),
-    CATEGORY("Category", Icons.NewFolder),
+    CATEGORY("Top-level note", Icons.NewFolder),
     SEPARATOR("Separator", Icons.Separator),
     NOTE("Note", Icons.Note),
     TASK("Task", Icons.Todo),

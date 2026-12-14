@@ -4,6 +4,10 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- On the phone, the project menu and the sheets say top-level note and top-level order where they said category: New top-level note, Reverse top-level order, Delete top-level note
+
 ### Fixed
 
 - On the command line, `ordo task show`, `status`, `priority`, `edit`, `delete` and `move` now find a top-level note or task by its title or id, and `--before`, `--after` and `--parent` accept one as the anchor; `ordo task move <row> --top` takes a row directly under a top-level note out of it, to the top level of the project

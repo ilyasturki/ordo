@@ -349,7 +349,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                 if (!searching && current != null) {
                     val empty = current.project.categories.isEmpty()
                     AddButton(
-                        if (empty) "New category" else "Add a task",
+                        if (empty) "New top-level note" else "Add a task",
                         if (empty) listOf(AddKind.CATEGORY, AddKind.PROJECT) else AddKind.entries.reversed(),
                         adding,
                         onOpen = { adding = it },
@@ -449,7 +449,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                     }
                 }
                 SheetAction(Icons.Group, "Workspace") { leave { sheet = HomeSheet.Group(e.id) } }
-                SheetAction(Icons.NewFolder, "New category") { leave { sheet = HomeSheet.OfCategory(e.id, CategorySheet.New) } }
+                SheetAction(Icons.NewFolder, "New top-level note") { leave { sheet = HomeSheet.OfCategory(e.id, CategorySheet.New) } }
                 SheetAction(Icons.Delete, "Delete project", danger = true) {
                     sheet = null
                     confirm = Confirm.DeleteProject(e.id)
@@ -571,10 +571,10 @@ private fun HomeMenu(
                 Item("Rename project", Icons.Edit) { onRename(current.id) }
                 Item(if (current.project.pinned) "Unpin project" else "Pin project", Icons.Pin) { onPin(current) }
                 Item("Workspace", Icons.Group) { onGroup(current.id) }
-                Item("New category", Icons.NewFolder) { onNewCategory(current.id) }
+                Item("New top-level note", Icons.NewFolder) { onNewCategory(current.id) }
                 Item(if (overview) "List" else "Overview", if (overview) Icons.Categories else Icons.Overview) { onOverview(current) }
                 Item("Top-level rows", Icons.Categories) { onCategories(current.id) }
-                if (current.project.reversedCategories().size > 1) Item("Reverse category order", Icons.Reverse) { onReverse(current) }
+                if (current.project.reversedCategories().size > 1) Item("Reverse top-level order", Icons.Reverse) { onReverse(current) }
                 Item("Delete project", Icons.Delete, danger = true) { onDelete(current.id) }
                 HorizontalDivider()
             }

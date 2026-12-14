@@ -116,7 +116,7 @@ class CategoriesTest : AppFixture() {
         scrollTo("Ergonomy")
         compose.waitUntilAtLeastOneExists(hasContentDescription("Unfold Ergonomy"), 20_000)
         header("Ergonomy").performClick()
-        compose.waitUntilAtLeastOneExists(hasText("Delete category"), 20_000)
+        compose.waitUntilAtLeastOneExists(hasText("Delete top-level note"), 20_000)
         assertEquals(setOf(ergonomy.id), engine.state.value.views[PID]!!.folds)
     }
 
@@ -202,11 +202,31 @@ class CategoriesTest : AppFixture() {
         compose.onNodeWithText("New sub-category").assertDoesNotExist()
         compose.onNodeWithText("Add a separator").assertIsDisplayed()
         compose.onNodeWithText("Add a note").assertIsDisplayed()
-        compose.onNodeWithText("Delete category").performClick()
-        compose.waitUntilAtLeastOneExists(hasText("Delete category “Research”?"), 20_000)
-        compose.onNodeWithText("Delete category “Research”?").assertIsDisplayed()
+        compose.onNodeWithText("Delete top-level note").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Delete top-level note “Research”?"), 20_000)
+        compose.onNodeWithText("Delete top-level note “Research”?").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
         research().assertIsDisplayed()
+    }
+
+    @Test
+    fun theMenusNameATopLevelNoteTheWayTheTuiDoes() {
+        compose.waitUntilAtLeastOneExists(hasTestTag("list"), 20_000)
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("New top-level note"), 20_000)
+        compose.onNodeWithText("New top-level note").assertIsDisplayed()
+        compose.onNodeWithText("Reverse top-level order").assertIsDisplayed()
+        compose.onNodeWithText("New category").assertDoesNotExist()
+        compose.onNodeWithText("Reverse category order").assertDoesNotExist()
+        compose.onNodeWithText("Top-level rows").assertIsDisplayed()
+        compose.onNodeWithText("Top-level rows").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("categories"), 20_000)
+        compose.onNodeWithContentDescription("New top-level note").assertIsDisplayed()
+        compose.onNodeWithContentDescription("New category").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Edit Research").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Delete top-level note"), 20_000)
+        compose.onNodeWithText("Delete top-level note").assertIsDisplayed()
+        compose.onNodeWithText("Delete category").assertDoesNotExist()
     }
 
     private fun category(name: String) = engine.state.value.project(PID)!!.project.categories.first { it.name == name }
@@ -278,7 +298,7 @@ class CategoriesTest : AppFixture() {
     @Test
     fun thePlusAddsACategoryLast() {
         openPage()
-        compose.onNodeWithContentDescription("New category").performClick()
+        compose.onNodeWithContentDescription("New top-level note").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Add"), 20_000)
         compose.onNode(hasSetTextAction()).performTextInput("Backlog")
         compose.onNodeWithText("Add").performClick()
@@ -377,7 +397,7 @@ class CategoriesTest : AppFixture() {
         compose.onNodeWithText("Shift down: ", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Shift up: ", substring = true).performClick()
         compose.waitUntil(20_000) { order().takeLast(3) == listOf("Sprint 1", "Sprint 2", "Sprint 3") }
-        compose.waitUntilAtLeastOneExists(hasText("Renamed 2 other categories"), 20_000)
+        compose.waitUntilAtLeastOneExists(hasText("Renamed 2 other top-level notes"), 20_000)
         compose.onNodeWithText("Undo").performClick()
         compose.waitUntil(20_000) { order().takeLast(3) == listOf("Research", "Sprint 1", "Sprint 2") }
     }
@@ -394,7 +414,7 @@ class CategoriesTest : AppFixture() {
         compose.waitUntilAtLeastOneExists(hasText("“Sprint 1” is taken"), 20_000)
         compose.onNodeWithText("Shift up: Sprint 2 → Sprint 3, Sprint 1 → Sprint 2, then Sprint 3 → Sprint 1").performClick()
         compose.waitUntil(20_000) { order().takeLast(3) == listOf("Sprint 2", "Sprint 3", "Sprint 1") }
-        compose.waitUntilAtLeastOneExists(hasText("Renamed 2 other categories"), 20_000)
+        compose.waitUntilAtLeastOneExists(hasText("Renamed 2 other top-level notes"), 20_000)
         compose.onNodeWithText("Undo").performClick()
         compose.waitUntil(20_000) { order().takeLast(3) == listOf("Sprint 1", "Sprint 2", "Sprint 3") }
     }
@@ -420,8 +440,8 @@ class CategoriesTest : AppFixture() {
         compose.waitUntilAtLeastOneExists(hasTestTag("list"), 20_000)
         val before = order()
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.waitUntilAtLeastOneExists(hasText("Reverse category order"), 20_000)
-        compose.onNodeWithText("Reverse category order").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Reverse top-level order"), 20_000)
+        compose.onNodeWithText("Reverse top-level order").performClick()
         compose.waitUntil(20_000) { order() == before.reversed() }
         compose.waitUntilAtLeastOneExists(hasText("Undo"), 20_000)
         compose.onNodeWithText("Undo").performClick()

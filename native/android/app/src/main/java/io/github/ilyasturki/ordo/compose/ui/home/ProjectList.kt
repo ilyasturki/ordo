@@ -241,7 +241,7 @@ fun ProjectList(
     }
 
     if (entry.project.categories.isEmpty()) {
-        EmptyState("No categories yet", action = "New category", onAction = onNewCategory)
+        EmptyState("No top-level notes yet", action = "New top-level note", onAction = onNewCategory)
         return
     }
 
