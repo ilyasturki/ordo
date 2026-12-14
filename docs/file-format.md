@@ -20,6 +20,7 @@ Version 0.9.0, released as phasionary, carried its own sync, made of a change jo
 ├── writes/<id>                  the versions local writers made of one project, see Edits from outside
 ├── recovery/                    versions a merge could discard, see Edits from outside
 ├── state.json                   this device's UI state
+├── state.json.lock              flock for that file
 └── web.json                     devices paired with `ordo serve` and who paired them, mode 0600
 ```
 
@@ -290,7 +291,7 @@ Syncthing takes no lock, so it can replace `<id>.json` at any moment. Step 3 shr
 
 ## Locks
 
-Ordo holds a flock on `<id>.json.lock` while it reads, changes and writes a project, and on `.global.lock` while it creates or renames one, since that is where it checks names for duplicates. These are advisory locks inside one machine and protect nothing across devices. Two devices that edit the same project between syncs end in a Syncthing conflict, locks or not.
+Ordo holds a flock on `state.json.lock`, beside `state.json`, while it reads, changes and writes that file, so two ordo processes on one machine keep each other's cursors. It holds a flock on `<id>.json.lock` while it reads, changes and writes a project, and on `.global.lock` while it creates or renames one, since that is where it checks names for duplicates. These are advisory locks inside one machine and protect nothing across devices. Two devices that edit the same project between syncs end in a Syncthing conflict, locks or not.
 
 A client on the same machine as ordo takes the same locks, `<id>.json.lock` for `<id>.view.json` too and `.directories.json.lock` for `.directories.json`. A client on another device has no use for them. Keep `*.lock` in `.stignore`, or the lock files replicate as empty files.
 
