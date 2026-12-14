@@ -17,6 +17,14 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - `kill -INT` ends ordo quietly, like `kill -TERM`, with no error printed and your last edits saved
+### Added
+
+- In a description, `~~text~~` is struck through, in the TUI, on the web and on the phone: the editor crosses the words out and dims the tildes, and the rendered description hides them
+
+### Fixed
+
+- In the TUI, typing in a description of a few thousand lines no longer takes seconds a key: a key in 1000 lines goes from about 560 ms to 28 ms, and in 3000 lines from 1.7 s to 85 ms
+- On the web, typing in a description of a few thousand lines no longer freezes the editor: styling 3000 lines goes from 2.3 s to under 70 ms
 
 ## [0.17.1] - 2026-12-12
 
