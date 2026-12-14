@@ -83,7 +83,7 @@ class CategoriesTest : AppFixture() {
 
     private fun heldHeaderOpensThePageAndADragStays(header: String = "Research") {
         openPage(header)
-        compose.onNodeWithText("Ordo categories").assertIsDisplayed()
+        compose.onNodeWithText("Ordo top-level rows").assertIsDisplayed()
         dragHandle("Research", over = "Feature")
         val moved = listOf("Research", "Feature", "Fix", "Ergonomy", "Documentation")
         compose.waitUntil(20_000) { order() == moved }

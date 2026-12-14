@@ -58,7 +58,7 @@ class TabsTest : AppFixture(NAMES) {
         settled()
         compose.onNodeWithText("Zed", useUnmergedTree = true).performScrollTo().performTouchInput { longClick() }
         compose.waitUntilAtLeastOneExists(hasTestTag("categories"), 20_000)
-        compose.onNodeWithText("Zed categories").assertExists()
+        compose.onNodeWithText("Zed top-level rows").assertExists()
         compose.waitUntil(20_000) { engine.state.value.prefs.current == "$PID-${NAMES.indexOf("Zed")}" }
         closePage(until = hasTestTag("indicator"))
         settled()
@@ -70,10 +70,10 @@ class TabsTest : AppFixture(NAMES) {
         settled()
         tap("Zed")
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.waitUntilAtLeastOneExists(hasText("Categories"), 20_000)
-        compose.onNodeWithText("Categories").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Top-level rows"), 20_000)
+        compose.onNodeWithText("Top-level rows").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("categories"), 20_000)
-        compose.onNodeWithText("Zed categories").assertExists()
+        compose.onNodeWithText("Zed top-level rows").assertExists()
         closePage(until = hasTestTag("indicator"))
         settled()
         compose.onNodeWithContentDescription("More options").performClick()
@@ -130,6 +130,7 @@ class TabsTest : AppFixture(NAMES) {
         tap("Zed")
         tap("Zed")
         compose.onNodeWithText("Delete project").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("This can't be undone", substring = true), 20_000)
         compose.onNodeWithText("Delete", useUnmergedTree = true).performClick()
         compose.waitUntil(20_000) { engine.state.value.projects.none { it.name == "Zed" } }
         compose.waitUntil(20_000) { engine.state.value.prefs.current == PID }
