@@ -846,7 +846,7 @@ func TestEachProjectOpensWithItsOwnFilter(t *testing.T) {
 	m.deps.Store = store
 	stub.filters[beta.ID] = data.Filter{Statuses: []string{"todo"}}
 	open := func(target int) {
-		m.ui.Picker = ProjectPickerState{projects: []domain.Project{alpha, beta}, selected: target}
+		m.ui.Picker = ProjectPickerState{projects: summaries(alpha, beta), selected: target}
 		m.selectProject()
 	}
 
@@ -861,7 +861,7 @@ func TestEachProjectOpensWithItsOwnFilter(t *testing.T) {
 	m.createProjectFromPicker()
 	assert.False(t, m.ui.Filter.HasActiveFilter(), "a new project starts clean")
 
-	m.ui.Picker = ProjectPickerState{projects: []domain.Project{alpha, beta}, selected: 1}
+	m.ui.Picker = ProjectPickerState{projects: summaries(alpha, beta), selected: 1}
 	m.ui.ConfirmDelete = ConfirmDeleteState{Kind: ConfirmDeleteProject, ProjectID: beta.ID}
 	m.confirmDeleteProject()
 }

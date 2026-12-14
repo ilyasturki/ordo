@@ -24,6 +24,7 @@ var (
 
 type ProjectRepository interface {
 	ListProjects() ([]domain.Project, error)
+	ProjectSummaries() ([]ProjectSummary, error)
 	LoadProject(selector string) (domain.Project, error)
 	LoadProjectByID(id string) (domain.Project, error)
 	SaveProjectLocked(project domain.Project) error
@@ -45,6 +46,8 @@ type Store struct {
 
 	mu     sync.Mutex
 	copies map[string]*lineage
+
+	summaries summaryCache
 }
 
 var _ ProjectRepository = (*Store)(nil)

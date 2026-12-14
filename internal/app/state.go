@@ -580,7 +580,7 @@ type OptionsState struct {
 }
 
 type ProjectPickerState struct {
-	projects     []domain.Project
+	projects     []data.ProjectSummary
 	selected     int  // index into projects; meaningful only when !onNew
 	onNew        bool // the pinned "+ New Project" affordance is selected
 	scrollOffset int
@@ -592,7 +592,7 @@ type ProjectPickerState struct {
 	filtering   bool
 	filter      lineField
 	query       string
-	allProjects []domain.Project
+	allProjects []data.ProjectSummary
 	fullscreen  bool
 	// choosingGroup picks the group of groupFor; grouping types a new one in input.
 	choosingGroup bool

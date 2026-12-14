@@ -7,6 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/ui"
 )
@@ -198,12 +199,11 @@ func (c pickerColumns) width() int {
 	return total
 }
 
-func measurePickerColumns(projects []domain.Project, contentWidth int) pickerColumns {
+func measurePickerColumns(projects []data.ProjectSummary, contentWidth int) pickerColumns {
 	var cols pickerColumns
 	for _, p := range projects {
-		open, inProgress := projectStats(p)
-		cols.open = max(cols.open, ansi.StringWidth(openCell(open)))
-		cols.inProgress = max(cols.inProgress, ansi.StringWidth(inProgressCell(inProgress)))
+		cols.open = max(cols.open, ansi.StringWidth(openCell(p.Open)))
+		cols.inProgress = max(cols.inProgress, ansi.StringWidth(inProgressCell(p.InProgress)))
 		cols.edited = max(cols.edited, ansi.StringWidth(FormatRelativeShort(p.UpdatedAt)))
 	}
 	for _, drop := range []*int{&cols.edited, &cols.inProgress, &cols.open} {
@@ -218,25 +218,6 @@ func measurePickerColumns(projects []domain.Project, contentWidth int) pickerCol
 // Width of the "  " / "> " cursor gutter.
 const pickerRowPrefixWidth = 2
 
-func projectStats(p domain.Project) (open, inProgress int) {
-	for _, c := range p.Categories {
-		for _, t := range c.Tasks {
-			if !t.IsTask() {
-				continue
-			}
-			switch t.Status {
-			case domain.StatusCompleted, domain.StatusCancelled:
-			case domain.StatusInProgress:
-				open++
-				inProgress++
-			default:
-				open++
-			}
-		}
-	}
-	return open, inProgress
-}
-
 func openCell(open int) string {
 	return fmt.Sprintf("%d open", open)
 }
@@ -248,17 +229,15 @@ func inProgressCell(inProgress int) string {
 	return fmt.Sprintf("%d ▸", inProgress)
 }
 
-func pickerMetaCells(p domain.Project, cols pickerColumns, base lipgloss.Style, focused bool) string {
-	open, inProgress := projectStats(p)
-
+func pickerMetaCells(p data.ProjectSummary, cols pickerColumns, base lipgloss.Style, focused bool) string {
 	type cell struct {
 		text  string
 		width int
 		style lipgloss.Style
 	}
 	cells := []cell{
-		{openCell(open), cols.open, ui.DialogHintStyle},
-		{inProgressCell(inProgress), cols.inProgress, ui.StatusStyle(domain.StatusInProgress)},
+		{openCell(p.Open), cols.open, ui.DialogHintStyle},
+		{inProgressCell(p.InProgress), cols.inProgress, ui.StatusStyle(domain.StatusInProgress)},
 		{FormatRelativeShort(p.UpdatedAt), cols.edited, ui.MutedStyle},
 	}
 

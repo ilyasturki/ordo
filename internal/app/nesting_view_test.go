@@ -381,12 +381,6 @@ func TestSubtaskDescriptionKeepsTheCapAndExpands(t *testing.T) {
 	assert.Equal(t, 31, end-start, "ze shows the subtask's description whole")
 }
 
-func TestPickerCountsNestedTasks(t *testing.T) {
-	open, inProgress := projectStats(nestedProject())
-	assert.Equal(t, 4, open, "loose, timer, sound and auth are open")
-	assert.Equal(t, 1, inProgress)
-}
-
 func TestExpandDescriptionsKeepsTheCursorOnASubtask(t *testing.T) {
 	p := nestedProject()
 	p.Categories[1].Tasks[0].Description = "why"

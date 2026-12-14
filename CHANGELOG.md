@@ -4,6 +4,10 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- `Ctrl+P` and `M` open faster with many projects: a project file is read again only when it changed on disk, and a project that can't be read no longer stops the picker from opening
+
 ## [0.17.1] - 2026-12-12
 
 ### Fixed

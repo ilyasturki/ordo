@@ -11,14 +11,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/ui"
 )
 
-func makeProjects(n int) []domain.Project {
-	ps := make([]domain.Project, n)
+func makeProjects(n int) []data.ProjectSummary {
+	ps := make([]data.ProjectSummary, n)
 	for i := range ps {
-		ps[i] = domain.Project{ID: fmt.Sprintf("p%02d", i), Name: fmt.Sprintf("Project %02d", i)}
+		ps[i] = data.ProjectSummary{ID: fmt.Sprintf("p%02d", i), Name: fmt.Sprintf("Project %02d", i)}
 	}
 	return ps
 }
@@ -201,41 +202,8 @@ func TestHandlePickerKey_HalfPage(t *testing.T) {
 	assert.Less(t, after.ui.Picker.selected, before)
 }
 
-func projectWithTasks(statuses ...string) domain.Project {
-	tasks := make([]domain.Task, len(statuses))
-	for i, s := range statuses {
-		tasks[i] = domain.Task{ID: fmt.Sprintf("t%d", i), Status: s}
-	}
-	return domain.Project{Categories: []domain.Category{{Tasks: tasks}}}
-}
-
-func TestProjectStats(t *testing.T) {
-	open, inProgress := projectStats(projectWithTasks(
-		domain.StatusCompleted, domain.StatusTodo, domain.StatusInProgress, domain.StatusCancelled,
-	))
-	assert.Equal(t, 2, open)
-	assert.Equal(t, 1, inProgress)
-
-	open, _ = projectStats(domain.Project{})
-	assert.Equal(t, 0, open)
-}
-
-func TestProjectStats_SkipsSeparators(t *testing.T) {
-	p := domain.Project{Categories: []domain.Category{{Tasks: []domain.Task{
-		{ID: "t0", Status: domain.StatusTodo},
-		{ID: "s0", Kind: domain.KindSeparator},
-		{ID: "t1", Status: domain.StatusInProgress},
-	}}}}
-	open, inProgress := projectStats(p)
-	assert.Equal(t, 2, open, "a separator is a divider, not work")
-	assert.Equal(t, 1, inProgress)
-}
-
 func TestMeasurePickerColumns_DropsRightToLeft(t *testing.T) {
-	projects := []domain.Project{
-		{Name: "One", UpdatedAt: "2025-01-02T03:04:05Z",
-			Categories: []domain.Category{{Tasks: []domain.Task{{Status: domain.StatusInProgress}}}}},
-	}
+	projects := []data.ProjectSummary{{Name: "One", UpdatedAt: "2025-01-02T03:04:05Z", Open: 1, InProgress: 1}}
 
 	full := measurePickerColumns(projects, 200)
 	assert.Positive(t, full.open)
@@ -256,9 +224,7 @@ func TestMeasurePickerColumns_DropsRightToLeft(t *testing.T) {
 }
 
 func TestMeasurePickerColumns_NoInProgressDropsTheColumn(t *testing.T) {
-	projects := []domain.Project{{Name: "Quiet", Categories: []domain.Category{
-		{Tasks: []domain.Task{{Status: domain.StatusTodo}}},
-	}}}
+	projects := []data.ProjectSummary{{Name: "Quiet", Open: 1}}
 	assert.Zero(t, measurePickerColumns(projects, 70).inProgress,
 		"the column disappears when nothing is in progress")
 }
@@ -310,4 +276,16 @@ func TestHandlePickerKey_AddsFromAnyRow(t *testing.T) {
 	after, _ = after.handleProjectPickerKey(tea.KeyPressMsg{Code: tea.KeyEscape})
 	assert.False(t, after.ui.Picker.isAdding)
 	assert.Equal(t, 4, after.ui.Picker.selected, "cancelling returns to the row a was pressed on")
+}
+
+func summaryFrom(p domain.Project) data.ProjectSummary {
+	return data.ProjectSummary{ID: p.ID, Name: p.Name, Group: p.Group, Pinned: p.Pinned, UpdatedAt: p.UpdatedAt}
+}
+
+func summaries(projects ...domain.Project) []data.ProjectSummary {
+	out := make([]data.ProjectSummary, len(projects))
+	for i, p := range projects {
+		out[i] = summaryFrom(p)
+	}
+	return out
 }

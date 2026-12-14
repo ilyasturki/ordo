@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/operations"
 	"github.com/ilyasturki/ordo/internal/ui"
@@ -23,25 +24,39 @@ func ProjectGroups(projects []domain.Project) []string {
 	return projectGroups(projects)
 }
 
-func groupKey(p domain.Project) string {
+func groupKey(p data.ProjectSummary) string {
 	return domain.NormalizeName(p.Group)
 }
 
 // groupProjects gathers ranked projects into their groups: each group where its most
 // recent project stands, the projects without a group last.
-func groupProjects(ordered []domain.Project) []domain.Project {
+func groupProjects[T interface {
+	domain.Project | data.ProjectSummary
+}](ordered []T) []T {
 	lead := make(map[string]int)
 	for i, p := range ordered {
-		if _, ok := lead[groupKey(p)]; !ok {
-			lead[groupKey(p)] = i
+		if _, ok := lead[groupOf(p)]; !ok {
+			lead[groupOf(p)] = i
 		}
 	}
 	lead[""] = len(ordered)
 	out := slices.Clone(ordered)
-	slices.SortStableFunc(out, func(a, b domain.Project) int {
-		return lead[groupKey(a)] - lead[groupKey(b)]
+	slices.SortStableFunc(out, func(a, b T) int {
+		return lead[groupOf(a)] - lead[groupOf(b)]
 	})
 	return out
+}
+
+func groupOf[T interface {
+	domain.Project | data.ProjectSummary
+}](p T) string {
+	switch v := any(p).(type) {
+	case domain.Project:
+		return domain.NormalizeName(v.Group)
+	case data.ProjectSummary:
+		return groupKey(v)
+	}
+	return ""
 }
 
 type pickerRow struct {
@@ -51,8 +66,8 @@ type pickerRow struct {
 
 // pickerRows heads each group with a separator, the projects without one with a bare rule, and
 // draws none while no project has a group.
-func pickerRows(projects []domain.Project) []pickerRow {
-	grouped := slices.ContainsFunc(projects, func(p domain.Project) bool { return groupKey(p) != "" })
+func pickerRows(projects []data.ProjectSummary) []pickerRow {
+	grouped := slices.ContainsFunc(projects, func(p data.ProjectSummary) bool { return groupKey(p) != "" })
 	rows := make([]pickerRow, 0, len(projects))
 	for i, p := range projects {
 		if grouped && (i == 0 || groupKey(projects[i-1]) != groupKey(p)) {
@@ -64,16 +79,30 @@ func pickerRows(projects []domain.Project) []pickerRow {
 }
 
 // projectGroups are the groups in use, the most recent first, each spelt as its most recent project has it.
-func projectGroups(projects []domain.Project) []string {
+func projectGroups[T interface {
+	domain.Project | data.ProjectSummary
+}](projects []T) []string {
 	var out []string
 	seen := make(map[string]bool)
 	for _, p := range projects {
-		if k := groupKey(p); k != "" && !seen[k] {
+		if k := groupOf(p); k != "" && !seen[k] {
 			seen[k] = true
-			out = append(out, p.Group)
+			out = append(out, groupName(p))
 		}
 	}
 	return out
+}
+
+func groupName[T interface {
+	domain.Project | data.ProjectSummary
+}](p T) string {
+	switch v := any(p).(type) {
+	case domain.Project:
+		return v.Group
+	case data.ProjectSummary:
+		return v.Group
+	}
+	return ""
 }
 
 // startGroupChoice opens the choice of a group for the selected project, on its current one.
@@ -92,10 +121,10 @@ func (m *model) startGroupChoice() {
 	}
 }
 
-func (p *ProjectPickerState) groupProject() (domain.Project, bool) {
-	i := slices.IndexFunc(p.projects, func(pr domain.Project) bool { return pr.ID == p.groupFor })
+func (p *ProjectPickerState) groupProject() (data.ProjectSummary, bool) {
+	i := slices.IndexFunc(p.projects, func(pr data.ProjectSummary) bool { return pr.ID == p.groupFor })
 	if i < 0 {
-		return domain.Project{}, false
+		return data.ProjectSummary{}, false
 	}
 	return p.projects[i], true
 }
@@ -221,10 +250,12 @@ func (m *model) setProjectGroup(id, value string) {
 }
 
 func (m *model) reloadPickerProjects(id string) {
-	projects, err := m.deps.Store.ListProjects()
+	projects, err := m.deps.Store.ProjectSummaries()
 	if err != nil {
 		m.ui.Screen.StatusMsg = fmt.Sprintf("Error reloading projects: %v", err)
-		return
+		if len(projects) == 0 {
+			return
+		}
 	}
 	for i := range projects {
 		if projects[i].ID == m.project.ID {
@@ -232,8 +263,8 @@ func (m *model) reloadPickerProjects(id string) {
 		}
 	}
 	p := &m.ui.Picker
-	p.projects = orderProjects(projects)
-	if i := slices.IndexFunc(p.projects, func(pr domain.Project) bool { return pr.ID == id }); i >= 0 {
+	p.projects = orderSummaries(projects)
+	if i := slices.IndexFunc(p.projects, func(pr data.ProjectSummary) bool { return pr.ID == id }); i >= 0 {
 		p.onNew, p.selected = false, i
 	}
 	p.ensureVisible(m.pickerVisibleCount())

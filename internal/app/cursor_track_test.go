@@ -162,7 +162,7 @@ func TestConfirmDeleteProject_DropsTheQueuedCursor(t *testing.T) {
 	m.deps.Store = store
 	stub.cursors[doomed.ID] = data.Cursor{Kind: "category", CategoryID: "cd"}
 
-	m.ui.Picker = ProjectPickerState{projects: []domain.Project{keep, doomed}, selected: 1}
+	m.ui.Picker = ProjectPickerState{projects: summaries(keep, doomed), selected: 1}
 	m.ui.ConfirmDelete = ConfirmDeleteState{Kind: ConfirmDeleteProject, ProjectID: doomed.ID}
 	m.confirmDeleteProject()
 
@@ -183,7 +183,7 @@ func TestConfirmDeleteProject_FallbackKeepsTheStaleGuard(t *testing.T) {
 	withStubStateManager(m)
 	withStubCursorSaver(m)
 	m.deps.Store = store
-	m.ui.Picker = ProjectPickerState{projects: []domain.Project{doomed, keep}, selected: 0}
+	m.ui.Picker = ProjectPickerState{projects: summaries(doomed, keep), selected: 0}
 	m.ui.ConfirmDelete = ConfirmDeleteState{Kind: ConfirmDeleteProject, ProjectID: doomed.ID}
 
 	m.confirmDeleteProject()

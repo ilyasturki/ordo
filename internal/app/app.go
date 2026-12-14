@@ -1174,8 +1174,8 @@ func newSession(dataDir, projectSelector, taskSelector string, cfgManager config
 	// interval, which covers every ordinary quit path.
 	cursorSaver = data.NewCursorSaver(stateManager)
 
-	projects, err := store.ListProjects()
-	if err != nil {
+	projects, err := store.ProjectSummaries()
+	if err != nil && len(projects) == 0 {
 		return model{}, nil, err
 	}
 
@@ -1188,7 +1188,7 @@ func newSession(dataDir, projectSelector, taskSelector string, cfgManager config
 			return model{}, nil, err
 		}
 		_ = stateManager.SetProjectForDir(project.ID)
-		projects = []domain.Project{project}
+		projects = []data.ProjectSummary{{ID: project.ID, Name: project.Name}}
 	} else if projectSelector != "" {
 		project, err = store.LoadProject(projectSelector)
 		if err != nil {
@@ -1257,7 +1257,7 @@ func newSession(dataDir, projectSelector, taskSelector string, cfgManager config
 	}
 
 	if startMode == modes.ModeProjectPicker {
-		ordered := orderProjects(projects)
+		ordered := orderSummaries(projects)
 		selected := 0
 		for i, p := range ordered {
 			if p.ID == project.ID {

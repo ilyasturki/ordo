@@ -206,7 +206,7 @@ func TestSelectProject_RemembersCursorPerProject(t *testing.T) {
 	m.deps.Store = store
 
 	openPicker := func(target domain.Project) {
-		m.ui.Picker = ProjectPickerState{projects: []domain.Project{alpha, beta}}
+		m.ui.Picker = ProjectPickerState{projects: summaries(alpha, beta)}
 		if target.ID == beta.ID {
 			m.ui.Picker.selected = 1
 		}
@@ -343,7 +343,7 @@ func TestSelectProject_CentersRestoredCursor(t *testing.T) {
 		TaskID:     "t30",
 	}
 
-	m.ui.Picker = ProjectPickerState{projects: []domain.Project{other, deep}, selected: 1}
+	m.ui.Picker = ProjectPickerState{projects: summaries(other, deep), selected: 1}
 	m.selectProject()
 
 	require.Equal(t, deep.ID, m.project.ID)

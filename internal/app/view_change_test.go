@@ -175,7 +175,7 @@ func TestDeletingAProjectFromThePickerRemovesItsView(t *testing.T) {
 	require.NoError(t, err)
 	setFolds(t, other, second.ID, "c1")
 
-	m.ui.Picker = ProjectPickerState{projects: []domain.Project{m.project, second}, selected: 1}
+	m.ui.Picker = ProjectPickerState{projects: summaries(m.project, second), selected: 1}
 	m.ui.ConfirmDelete = ConfirmDeleteState{Kind: ConfirmDeleteProject, ProjectID: second.ID}
 	m.confirmDeleteProject()
 

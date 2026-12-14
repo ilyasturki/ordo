@@ -36,7 +36,7 @@ func TestOrderProjectsGathersGroupsByTheirMostRecentProject(t *testing.T) {
 	}
 	assert.Equal(t,
 		[]string{"Garden", "Books", "Api", "Ferry", "Loose", "Old"},
-		pickerNames(orderProjects(projects)),
+		pickerNames(orderSummaries(summaries(projects...))),
 		"Perso leads on Garden, Work follows on Api whatever its case, the ungrouped come last")
 }
 
@@ -46,11 +46,11 @@ func pickerText(m *model) string {
 
 func TestPickerHeadsEachGroupWithASeparator(t *testing.T) {
 	m := newPickerModel(t, 0, 80, 40)
-	m.ui.Picker.projects = orderProjects([]domain.Project{
+	m.ui.Picker.projects = orderSummaries(summaries(
 		grouped("Ferry", "Work", "2026-03-01T00:00:00Z"),
 		grouped("Garden", "Perso", "2026-02-01T00:00:00Z"),
 		grouped("Loose", "", "2026-04-01T00:00:00Z"),
-	})
+	))
 
 	lines := strings.Split(pickerText(m), "\n")[4:]
 	require.Len(t, lines, 6)
@@ -71,7 +71,7 @@ func TestPickerWithoutGroupsDrawsNoSeparator(t *testing.T) {
 
 // The window counts separators as rows, and scrolling up to a group's first project shows its heading.
 func TestPickerScrollsOverSeparators(t *testing.T) {
-	var projects []domain.Project
+	var projects []data.ProjectSummary
 	for i, g := range []string{"A", "A", "A", "B", "B", "B", "C", "C", "C"} {
 		p := makeProjects(9)[i]
 		p.Group = g
@@ -92,9 +92,9 @@ func TestPickerScrollsOverSeparators(t *testing.T) {
 
 func TestPickerSearchCrossesGroups(t *testing.T) {
 	m := newPickerModel(t, 0, 80, 40)
-	m.ui.Picker.projects = []domain.Project{
+	m.ui.Picker.projects = summaries(
 		grouped("Ferry work", "Work", ""), grouped("Garden", "Perso", ""), grouped("Ferry home", "Perso", ""),
-	}
+	)
 	m.ui.Picker.startFiltering()
 	m.ui.Picker.query = "ferry"
 	m.ui.Picker.applyFilter(10)
@@ -285,7 +285,7 @@ func TestNewGroupFieldSavesOnEscAndAnEmptyNameChangesNothing(t *testing.T) {
 	assert.Equal(t, "Garden", onDisk(t, store, alpha.ID).Group, "esc saves like enter")
 }
 
-func indexOf(projects []domain.Project, id string) int {
+func indexOf(projects []data.ProjectSummary, id string) int {
 	for i, p := range projects {
 		if p.ID == id {
 			return i

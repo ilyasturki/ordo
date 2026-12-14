@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/ilyasturki/ordo/internal/domain"
+	"github.com/ilyasturki/ordo/internal/data"
 )
 
 // namedPickerModel builds a picker-mode model whose projects have the given
@@ -17,9 +17,9 @@ func namedPickerModel(t *testing.T, names ...string) *model {
 	m := newTestModel(t, sampleProject())
 	m.ui.Screen.Width = 160
 	m.ui.Screen.Height = 24
-	projects := make([]domain.Project, len(names))
+	projects := make([]data.ProjectSummary, len(names))
 	for i, n := range names {
-		projects[i] = domain.Project{ID: n, Name: n}
+		projects[i] = data.ProjectSummary{ID: n, Name: n}
 	}
 	m.ui.Picker = ProjectPickerState{projects: projects}
 	m.ui.Modes.ToProjectPicker()
@@ -141,7 +141,7 @@ func TestPickerFilter_PrefillShowsTheQueryAndItsMatches(t *testing.T) {
 	assert.Equal(t, 0, m.ui.Picker.selected)
 }
 
-func pickerNames(projects []domain.Project) []string {
+func pickerNames(projects []data.ProjectSummary) []string {
 	names := make([]string, len(projects))
 	for i, p := range projects {
 		names[i] = p.Name

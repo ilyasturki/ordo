@@ -62,7 +62,7 @@ func newPickerTestModel(t *testing.T, link string) (*model, *linkTrackingState, 
 	m.deps.CfgManager = &stubConfigReader{cfg: config.DefaultConfig()}
 
 	m.ui.Picker = ProjectPickerState{
-		projects: []domain.Project{alpha, beta},
+		projects: summaries(alpha, beta),
 		selected: 1, // Beta
 	}
 	return m, state, alpha, beta
@@ -178,7 +178,7 @@ func TestPickerUnlink_SticksWhenPickingAfterwards(t *testing.T) {
 	assert.Equal(t, beta.ID, m.project.ID)
 	assert.Empty(t, state.link, "picking after an unlink must not relink the directory")
 
-	m.ui.Picker = ProjectPickerState{projects: []domain.Project{alpha, beta}, selected: 0}
+	m.ui.Picker = ProjectPickerState{projects: summaries(alpha, beta), selected: 0}
 	m.selectProject()
 	assert.Equal(t, alpha.ID, m.project.ID)
 	assert.Empty(t, state.setCalls, "the unlink holds for the whole session")

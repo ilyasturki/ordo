@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/ilyasturki/ordo/internal/app/selection"
+	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/operations"
 )
@@ -38,17 +39,19 @@ func (m *model) visualMoveAway() {
 }
 
 func (m *model) openMoveProjectPicker(ids []string) bool {
-	projects, err := m.deps.Store.ListProjects()
+	projects, err := m.deps.Store.ProjectSummaries()
 	if err != nil {
 		m.ui.Screen.StatusMsg = fmt.Sprintf("Error loading projects: %v", err)
-		return false
+		if len(projects) == 0 {
+			return false
+		}
 	}
-	projects = slices.DeleteFunc(projects, func(p domain.Project) bool { return p.ID == m.project.ID })
+	projects = slices.DeleteFunc(projects, func(p data.ProjectSummary) bool { return p.ID == m.project.ID })
 	if len(projects) == 0 {
 		m.ui.Screen.StatusMsg = noOtherProject
 		return false
 	}
-	m.ui.Picker = ProjectPickerState{projects: orderProjects(projects), moveIDs: ids}
+	m.ui.Picker = ProjectPickerState{projects: orderSummaries(projects), moveIDs: ids}
 	m.ui.Picker.ensureVisible(m.pickerVisibleCount())
 	m.ui.Modes.ToProjectPicker()
 	return true

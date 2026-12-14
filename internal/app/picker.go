@@ -8,6 +8,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/ui"
 )
@@ -18,13 +19,15 @@ import (
 const pickerScrollOff = 1
 
 func (m *model) openProjectPicker() {
-	projects, err := m.deps.Store.ListProjects()
+	projects, err := m.deps.Store.ProjectSummaries()
 	if err != nil {
 		m.ui.Screen.StatusMsg = fmt.Sprintf("Error loading projects: %v", err)
-		return
+		if len(projects) == 0 {
+			return
+		}
 	}
 
-	projects = orderProjects(projects)
+	projects = orderSummaries(projects)
 
 	currentIdx := 0
 	for i, p := range projects {
@@ -49,30 +52,50 @@ func orderProjects(projects []domain.Project) []domain.Project {
 	return groupProjects(RankProjects(projects))
 }
 
+func orderSummaries(projects []data.ProjectSummary) []data.ProjectSummary {
+	return groupProjects(rankBy(projects, summaryKey))
+}
+
 // RankProjects is the order the phone, the web and the picker's workspace lists share: pinned
 // first, then the last change (updated_at) newest first, then the name.
 func RankProjects(projects []domain.Project) []domain.Project {
+	return rankBy(projects, func(p domain.Project) rankKey {
+		return rankKey{p.ID, p.Name, p.Group, p.UpdatedAt, p.Pinned}
+	})
+}
+
+type rankKey struct {
+	id, name, group, updatedAt string
+	pinned                     bool
+}
+
+func summaryKey(p data.ProjectSummary) rankKey {
+	return rankKey{p.ID, p.Name, p.Group, p.UpdatedAt, p.Pinned}
+}
+
+func rankBy[T any](projects []T, key func(T) rankKey) []T {
 	ranked := slices.Clone(projects)
-	slices.SortStableFunc(ranked, func(a, b domain.Project) int {
+	slices.SortStableFunc(ranked, func(a, b T) int {
+		ka, kb := key(a), key(b)
 		return cmp.Or(
-			-cmp.Compare(pinRank(a), pinRank(b)),
-			updatedAt(b).Compare(updatedAt(a)),
-			cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)),
-			cmp.Compare(a.ID, b.ID),
+			-cmp.Compare(pinRank(ka.pinned), pinRank(kb.pinned)),
+			parseUpdated(kb.updatedAt).Compare(parseUpdated(ka.updatedAt)),
+			cmp.Compare(strings.ToLower(ka.name), strings.ToLower(kb.name)),
+			cmp.Compare(ka.id, kb.id),
 		)
 	})
 	return ranked
 }
 
-func pinRank(p domain.Project) int {
-	if p.Pinned {
+func pinRank(pinned bool) int {
+	if pinned {
 		return 1
 	}
 	return 0
 }
 
-func updatedAt(p domain.Project) time.Time {
-	t, _ := time.Parse(time.RFC3339, p.UpdatedAt)
+func parseUpdated(s string) time.Time {
+	t, _ := time.Parse(time.RFC3339, s)
 	return t
 }
 
@@ -268,11 +291,12 @@ func (m *model) confirmDeleteProject() {
 		}
 	}
 
-	projects, err := m.deps.Store.ListProjects()
+	projects, err := m.deps.Store.ProjectSummaries()
 	if err != nil {
 		m.ui.Screen.StatusMsg = fmt.Sprintf("Error reloading projects: %v", err)
-	} else {
-		projects = orderProjects(projects)
+	}
+	if err == nil || len(projects) > 0 {
+		projects = orderSummaries(projects)
 		m.ui.Picker.projects = projects
 		if m.ui.Picker.selected >= len(projects) {
 			m.ui.Picker.selected = len(projects) - 1
@@ -479,7 +503,7 @@ func (p *ProjectPickerState) applyFilter(visible int) {
 	if p.query == "" {
 		p.projects = p.allProjects
 	} else {
-		filtered := make([]domain.Project, 0, len(p.allProjects))
+		filtered := make([]data.ProjectSummary, 0, len(p.allProjects))
 		for _, pr := range p.allProjects {
 			if ui.Contains(pr.Name, p.query) {
 				filtered = append(filtered, pr)

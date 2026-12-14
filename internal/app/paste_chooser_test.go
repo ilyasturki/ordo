@@ -11,6 +11,7 @@ import (
 	"github.com/ilyasturki/ordo/internal/app/modes"
 	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/clipboard"
+	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 )
 
@@ -339,7 +340,7 @@ func TestPaste_OneLineInputsFlattenIt(t *testing.T) {
 	})
 	t.Run("picker filter", func(t *testing.T) {
 		m := newTestModel(t, sampleProject())
-		m.ui.Picker = ProjectPickerState{projects: []domain.Project{{ID: "a", Name: "Home"}, {ID: "b", Name: "Work"}}}
+		m.ui.Picker = ProjectPickerState{projects: []data.ProjectSummary{{ID: "a", Name: "Home"}, {ID: "b", Name: "Work"}}}
 		m.ui.Modes.ToProjectPicker()
 		m.ui.Picker.startFiltering()
 		send(t, m, tea.PasteMsg{Content: "wo\n"})

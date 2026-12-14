@@ -2,12 +2,16 @@ package app
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ilyasturki/ordo/internal/app/modes"
 	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/config"
+	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 )
 
@@ -109,5 +113,49 @@ func BenchmarkRenderLongTitle(b *testing.B) {
 				_ = m.renderView()
 			}
 		})
+	}
+}
+
+// BenchmarkOpenProjectPicker is ctrl+p on a session with n sonar-sized projects: "untouched" when
+// no project changed since the last open, "one_changed" when one was rewritten in between.
+func BenchmarkOpenProjectPicker(b *testing.B) {
+	for _, n := range []int{50, 200} {
+		for _, changed := range []bool{false, true} {
+			name := fmt.Sprintf("%d_untouched", n)
+			if changed {
+				name = fmt.Sprintf("%d_one_changed", n)
+			}
+			b.Run(name, func(b *testing.B) {
+				dataDir := filepath.Join(b.TempDir(), "projects")
+				store := data.NewStore(dataDir)
+				if err := store.Ensure(); err != nil {
+					b.Fatal(err)
+				}
+				for i := range n {
+					if _, err := store.ImportProject(sonarNamed(fmt.Sprintf("board%03d", i), fmt.Sprintf("Board %d", i))); err != nil {
+						b.Fatal(err)
+					}
+				}
+				m, closeSession, err := newSession(dataDir, "board000", "", &stubConfigReader{cfg: config.DefaultConfig()}, b.TempDir(), false, "")
+				if err != nil {
+					b.Fatal(err)
+				}
+				defer closeSession()
+				m.ui.Screen.Width, m.ui.Screen.Height = 120, 40
+				touched := filepath.Join(dataDir, "board001.json")
+				b.ResetTimer()
+				for i := range b.N {
+					if changed {
+						when := time.Unix(1_700_000_000+int64(i), 0)
+						if err := os.Chtimes(touched, when, when); err != nil {
+							b.Fatal(err)
+						}
+					}
+					m.openProjectPicker()
+					m.ui.Picker.reset()
+					m.ui.Modes.ToNormal()
+				}
+			})
+		}
 	}
 }

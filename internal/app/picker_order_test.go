@@ -31,17 +31,17 @@ func TestRankProjectsPutsPinnedFirstThenTheLastChangeThenTheName(t *testing.T) {
 
 func TestOrderProjectsRanksByPinThenLastChangeThenName(t *testing.T) {
 	pinned := func(p domain.Project) domain.Project { p.Pinned = true; return p }
-	got := orderProjects([]domain.Project{
+	got := orderSummaries(summaries(
 		projectUpdated("Alpha", "2026-01-01T00:00:00Z"),
 		projectUpdated("Beta", "2026-03-01T00:00:00Z"),
 		pinned(projectUpdated("Cedar", "2026-02-01T00:00:00Z")),
 		projectUpdated("beta2", "2026-03-01T00:00:00Z"),
-	})
+	))
 	assert.Equal(t, []string{"Cedar", "Beta", "beta2", "Alpha"}, pickerNames(got))
 }
 
 func TestOrderProjectsLeavesItsInputAlone(t *testing.T) {
-	in := []domain.Project{projectUpdated("Beta", "2026-01-01T00:00:00Z"), projectUpdated("Alpha", "2026-02-01T00:00:00Z")}
-	orderProjects(in)
+	in := summaries(projectUpdated("Beta", "2026-01-01T00:00:00Z"), projectUpdated("Alpha", "2026-02-01T00:00:00Z"))
+	orderSummaries(in)
 	assert.Equal(t, []string{"Beta", "Alpha"}, pickerNames(in))
 }

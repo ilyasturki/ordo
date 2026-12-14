@@ -276,6 +276,25 @@ func TestPerfStartupWithFiftyProjects(t *testing.T) {
 	assert.Less(t, time.Since(picker), 2*time.Second, "opening the picker with 50 projects")
 }
 
+func TestPerfProjectPickerOpensWithinAFrameOnceWarm(t *testing.T) {
+	skipTimingUnderRace(t)
+	dataDir := perfDataDir(t)
+	var last domain.Project
+	for i := range 50 {
+		last = importPerfProject(t, dataDir, sonarNamed(fmt.Sprintf("board%02d", i), fmt.Sprintf("Board %d", i)))
+	}
+	r := startPerf(t, dataDir, last.ID, t.TempDir())
+
+	var worst time.Duration
+	for range 5 {
+		took := r.update(scriptKey("ctrl+p"))
+		worst = max(worst, took)
+		require.True(t, r.m.ui.Modes.IsProjectPicker())
+		r.update(scriptKey("esc"))
+	}
+	assert.Less(t, worst, frameBudget, "ctrl+p with 50 projects, slowest Update")
+}
+
 func TestPerfIdleTick(t *testing.T) {
 	skipTimingUnderRace(t)
 	dataDir := perfDataDir(t)
