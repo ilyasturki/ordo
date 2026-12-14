@@ -1,0 +1,133 @@
+Top-level tasks with no note above them share one card with no header; a note, or a task
+holding rows, is a card titled by it. a on the project row adds a top-level task, A a top-level note.
+-- seed internal/app/testdata/script/loose.json --
+-- script --
+keys j
+frame loose card
+keys j j
+frame work card
+keys g g
+keys a
+type "Water plants"
+keys enter
+saved a on the project row
+keys u
+keys j j j j j j
+keys a
+type "Mail the form"
+keys enter
+saved a on a loose row
+frame added after the cursor
+keys u
+keys g g A
+type "Errands"
+keys enter
+saved a top-level note
+-- frame loose card --
+  ■ Loose
+
+    [ ] Buy milk
+>   [/] Call Sam
+
+  ▼ Work [/]
+    [ ] Draft the report
+    [x] Review the plan
+
+    [ ] Pay rent
+    [x] Walk the dog
+
+  ▼ Home [ ]
+    [ ] Sweep the floor
+
+
+
+
+
+
+
+
+
+? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+-- frame work card --
+  ■ Loose
+
+    [ ] Buy milk
+    [/] Call Sam
+
+  ▼ Work [/]
+>   [ ] Draft the report
+    [x] Review the plan
+
+    [ ] Pay rent
+    [x] Walk the dog
+
+  ▼ Home [ ]
+    [ ] Sweep the floor
+
+
+
+
+
+
+
+
+
+? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+-- saved a on the project row --
+[ ] Water plants
+[ ] Buy milk
+[~] Call Sam
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+-- saved a on a loose row --
+[ ] Buy milk
+[~] Call Sam
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[ ] Pay rent
+[ ] Mail the form
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+-- frame added after the cursor --
+  ■ Loose
+
+    [ ] Buy milk
+    [/] Call Sam
+
+  ▼ Work [/]
+    [ ] Draft the report
+    [x] Review the plan
+
+    [ ] Pay rent
+>   [ ] Mail the form
+    [x] Walk the dog
+
+  ▼ Home [ ]
+    [ ] Sweep the floor
+
+
+
+
+
+
+
+
+? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+-- saved a top-level note --
+# Errands
+[ ] Buy milk
+[~] Call Sam
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor

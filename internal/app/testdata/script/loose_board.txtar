@@ -1,0 +1,78 @@
+On the board, each run of loose top-level rows is an untitled column and each top-level
+row holding rows a column of its own. H/L carry a row under the next column's row, or to the
+top level in an untitled one.
+-- seed internal/app/testdata/script/loose.json --
+-- script --
+size 120 14
+keys B
+frame columns
+keys l
+keys L
+status "Put the cursor on a row to carry it"
+keys down L
+status "Carried 1 row to the untitled column"
+saved work row to the second untitled column
+keys u H
+status "Carried 1 row to the untitled column"
+saved work row to the first untitled column
+keys u h
+keys L
+status "Carried 1 row to Work"
+saved loose row under Work
+keys u
+saved back
+-- frame columns --
+  ■ Loose   board · Untitled · column 1/4
+
+      Untitled                             ▼ Work [/]                               Untitled
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
+  >   [ ] Buy milk                           [ ] Draft the report                   [ ] Pay rent
+      [/] Call Sam                           [x] Review the plan                    [x] Walk the dog
+
+
+
+
+
+
+  band 1 of 2   ▼ Home                                                                                        3 per band
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+-- saved work row to the second untitled column --
+[ ] Buy milk
+[~] Call Sam
+# Work
+  [x] Review the plan
+[ ] Pay rent
+[x] Walk the dog
+[ ] Draft the report
+# Home
+  [ ] Sweep the floor
+-- saved work row to the first untitled column --
+[ ] Buy milk
+[~] Call Sam
+[ ] Draft the report
+# Work
+  [x] Review the plan
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+-- saved loose row under Work --
+[ ] Buy milk
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+  [~] Call Sam
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+-- saved back --
+[ ] Buy milk
+[~] Call Sam
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor

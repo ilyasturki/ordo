@@ -341,7 +341,7 @@ func (r *scriptRun) frame() string {
 	return strings.TrimRight(strings.Join(lines, "\n"), "\n") + "\n"
 }
 
-// saved is the project file as an outline: one line per category and row, children indented.
+// saved is the project file as an outline: one line per row, a top-level note as "# name", children indented.
 func (r *scriptRun) saved(id string) string {
 	r.settle()
 	p, err := r.outside.LoadProjectByID(id)
@@ -349,15 +349,16 @@ func (r *scriptRun) saved(id string) string {
 		r.t.Fatal(err)
 	}
 	var b strings.Builder
-	for _, c := range p.Categories() {
-		fmt.Fprintf(&b, "# %s\n", c.Name)
-		depth := map[string]int{}
-		for _, task := range c.Tasks {
-			d := 1
-			if task.ParentID != "" {
-				d = depth[task.ParentID] + 1
-			}
-			depth[task.ID] = d
+	depth := map[string]int{}
+	for _, task := range p.Tasks {
+		d := 0
+		if task.ParentID != "" {
+			d = depth[task.ParentID] + 1
+		}
+		depth[task.ID] = d
+		if d == 0 && task.IsNote() {
+			fmt.Fprintf(&b, "# %s", task.Title)
+		} else {
 			b.WriteString(strings.Repeat("  ", d))
 			switch {
 			case task.IsSeparator():
@@ -370,11 +371,11 @@ func (r *scriptRun) saved(id string) string {
 					b.WriteString(" !" + task.Priority)
 				}
 			}
-			if task.Description != "" {
-				b.WriteString(" ¶ " + strings.ReplaceAll(task.Description, "\n", " / "))
-			}
-			b.WriteString("\n")
 		}
+		if task.Description != "" {
+			b.WriteString(" ¶ " + strings.ReplaceAll(task.Description, "\n", " / "))
+		}
+		b.WriteString("\n")
 	}
 	return b.String()
 }

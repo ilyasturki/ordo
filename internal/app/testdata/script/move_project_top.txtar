@@ -1,0 +1,69 @@
+M moves a loose top-level task to another project's top level, or a note's card there
+with its rows; a row of that project takes them under it instead; u brings them back.
+-- seed internal/app/testdata/script/loose.json --
+-- other.json --
+{"id": "harbor", "name": "Harbor", "tasks": [
+  {"id": "trip", "title": "Trip", "status": "", "kind": "note"},
+  {"id": "ticket", "parent_id": "trip", "title": "Ticket", "status": "todo"}
+]}
+-- script --
+keys M enter
+frame target picker
+keys 1
+status "Moved 1 row to Harbor › the top level"
+saved-other loose to the top level
+saved moved
+keys u
+saved-other undone
+keys j j M enter
+keys 1
+status "Moved 3 rows to Harbor › the top level"
+saved-other card at the top level
+keys u M enter
+keys 2
+saved-other card under Trip
+-- frame target picker --
+  ■ Loose
+
+>   [ ] Buy milk
+    [/] Call Sam
+
+  ▼ Work [/]
+    [ ] Draft the report
+    [x] Review the plan
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Move to Harbor                                                          │
+  │                                                                          │
+  │    1  Top level                                                          │
+  │    2  Trip                                                               │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+-- saved-other loose to the top level --
+# Trip
+  [ ] Ticket
+[ ] Buy milk
+-- saved moved --
+[~] Call Sam
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+-- saved-other undone --
+# Trip
+  [ ] Ticket
+-- saved-other card at the top level --
+# Trip
+  [ ] Ticket
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+-- saved-other card under Trip --
+# Trip
+  [ ] Ticket
+  - Work
+    [ ] Draft the report
+    [x] Review the plan

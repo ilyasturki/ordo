@@ -696,6 +696,10 @@ func (m *model) carrySelected(dir int) {
 		m.ui.Screen.StatusMsg = "Put the cursor on a row to carry it"
 		return
 	}
+	if row := m.rowIndex(pos.ID); row >= 0 && headed(m.project.Tasks, row) {
+		m.ui.Screen.StatusMsg = "Put the cursor on a row to carry it"
+		return
+	}
 	m.carryRows([]string{pos.ID}, dir)
 }
 
@@ -706,5 +710,11 @@ func (m *model) visualCarry(dir int) {
 	rows := m.visualTaskRows(m.visualSelectedPositions())
 	ids := rowIDsOf(rows)
 	m.exitVisualMode()
+	for _, id := range ids {
+		if row := m.rowIndex(id); row >= 0 && headed(m.project.Tasks, row) {
+			m.ui.Screen.StatusMsg = "Select rows to carry them"
+			return
+		}
+	}
 	m.carryRows(ids, dir)
 }

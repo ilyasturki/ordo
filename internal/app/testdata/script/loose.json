@@ -1,0 +1,16 @@
+{
+  "schema": 6,
+  "id": "loose",
+  "name": "Loose",
+  "tasks": [
+    {"id": "milk", "title": "Buy milk", "status": "todo"},
+    {"id": "sam", "title": "Call Sam", "status": "in_progress"},
+    {"id": "work", "title": "Work", "status": "", "kind": "note"},
+    {"id": "draft", "parent_id": "work", "title": "Draft the report", "status": "todo"},
+    {"id": "review", "parent_id": "work", "title": "Review the plan", "status": "completed"},
+    {"id": "rent", "title": "Pay rent", "status": "todo"},
+    {"id": "walk", "title": "Walk the dog", "status": "completed"},
+    {"id": "home", "title": "Home", "status": "", "kind": "note"},
+    {"id": "sweep", "parent_id": "home", "title": "Sweep the floor", "status": "todo"}
+  ]
+}

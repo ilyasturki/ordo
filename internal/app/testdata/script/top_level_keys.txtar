@@ -1,0 +1,141 @@
+Top-level rows take every category key: J/K shift them, zc folds them, gp pins them, S reverses
+their order, m moves a row to the top level.
+-- seed internal/app/testdata/script/loose.json --
+-- script --
+keys j j
+keys J
+saved Work down
+keys u K
+saved Work up
+keys g g j j g p
+status "Pinned"
+saved pinned
+frame pinned
+keys u
+keys z c
+frame all folded
+keys z o j j m
+frame move picker
+keys 1
+saved moved to the top level
+keys S
+saved reversed
+-- saved Work down --
+[ ] Buy milk
+[~] Call Sam
+[ ] Pay rent
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+-- saved Work up --
+[ ] Buy milk
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[~] Call Sam
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+-- saved pinned --
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[ ] Buy milk
+[~] Call Sam
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+-- frame pinned --
+  ■ Loose                                                                 Pinned
+
+> ▼ Work ↑ [/]
+    [ ] Draft the report
+    [x] Review the plan
+
+    [ ] Buy milk
+    [/] Call Sam
+    [ ] Pay rent
+    [x] Walk the dog
+
+  ▼ Home [ ]
+    [ ] Sweep the floor
+
+
+
+
+
+
+
+
+
+
+? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+-- frame all folded --
+  ■ Loose
+
+    [ ] Buy milk
+
+> ▶ Work [/]
+
+    [/] Call Sam
+    [ ] Pay rent
+    [x] Walk the dog
+
+  ▶ Home [ ]
+
+
+
+
+
+
+
+
+
+
+
+
+? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+-- frame move picker --
+  ■ Loose
+
+    [ ] Buy milk
+
+  ▼ Work [/]
+    [ ] Draft the report
+> ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Move to                                                                 │
+  │                                                                          │
+  │    1  Top level                                                          │
+  │    2  Buy milk                                                           │
+  │    3  Call Sam                                                           │
+  │    4  Pay rent                                                           │
+  │    5  Walk the dog                                                       │
+  │    6  Home                                                               │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+-- saved moved to the top level --
+[ ] Buy milk
+# Work
+  [ ] Draft the report
+[~] Call Sam
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+[x] Review the plan
+-- saved reversed --
+[x] Review the plan
+# Home
+  [ ] Sweep the floor
+[x] Walk the dog
+[ ] Pay rent
+[~] Call Sam
+# Work
+  [ ] Draft the report
+[ ] Buy milk
