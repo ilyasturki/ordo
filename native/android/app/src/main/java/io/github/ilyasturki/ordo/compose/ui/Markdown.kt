@@ -1,7 +1,10 @@
 package io.github.ilyasturki.ordo.compose.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,10 +14,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -22,12 +30,15 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -38,9 +49,11 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.ilyasturki.ordo.compose.model.Description
 import io.github.ilyasturki.ordo.compose.model.MdDoc
+import io.github.ilyasturki.ordo.compose.model.MdRendered
 import io.github.ilyasturki.ordo.compose.model.Markdown
 
 class MdStyles(
@@ -128,8 +141,9 @@ private val chunks = object : LinkedHashMap<String, MdDoc>(64, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MdDoc>) = size > CHUNK_CACHE
 }
 
-private fun tokenized(text: String, chunkLines: Int): List<Pair<Int, MdDoc>> {
-    val out = ArrayList<Pair<Int, MdDoc>>()
+// Where each run of lines starts and ends, cut at places no fence spans.
+private fun runs(text: String, chunkLines: Int): List<Pair<Int, Int>> {
+    val out = ArrayList<Pair<Int, Int>>()
     var from = 0
     var start = 0
     var lines = 0
@@ -140,8 +154,7 @@ private fun tokenized(text: String, chunkLines: Int): List<Pair<Int, MdDoc>> {
         if (isFence(text, start, end)) inFence = !inFence
         lines++
         if (nl < 0 || (lines >= chunkLines && !inFence)) {
-            val chunk = text.substring(from, end)
-            out.add(from to synchronized(chunks) { chunks.getOrPut(chunk) { Markdown.tokenize(chunk) } })
+            out.add(from to end)
             if (nl < 0) return out
             from = nl + 1
             lines = 0
@@ -149,6 +162,12 @@ private fun tokenized(text: String, chunkLines: Int): List<Pair<Int, MdDoc>> {
         start = nl + 1
     }
 }
+
+private fun tokenized(text: String, chunkLines: Int): List<Pair<Int, MdDoc>> =
+    runs(text, chunkLines).map { (from, end) ->
+        val chunk = text.substring(from, end)
+        from to synchronized(chunks) { chunks.getOrPut(chunk) { Markdown.tokenize(chunk) } }
+    }
 
 private var lastHighlight: Triple<String, MdStyles, AnnotatedString>? = null
 
@@ -214,20 +233,79 @@ fun rememberMarkdownTransformation(): VisualTransformation {
 
 private fun opens(href: String) = href.startsWith("http://", true) || href.startsWith("https://", true) || href.startsWith("mailto:", true)
 
+private fun styled(r: MdRendered, s: MdStyles): AnnotatedString = buildAnnotatedString {
+    append(r.text)
+    for (sp in r.spans) {
+        when (sp.kind) {
+            "checkbox" -> style(if (r.text[sp.start] == '☑') s.boxDone else s.boxOpen, sp.start, sp.end)
+            "heading" -> style(s.heading, sp.start, sp.end)
+            "quote" -> style(s.quote, sp.start, sp.end)
+            else -> styleOf(sp.kind, s)?.let { style(it, sp.start, sp.end) }
+        }
+        if (sp.end > sp.start && opens(sp.href)) addLink(LinkAnnotation.Url(sp.href), sp.start, sp.end)
+    }
+}
+
 // A description as it reads: markers gone, words styled, and a web or mail link opening on a tap; null when nothing is left to show.
 fun rendered(text: String, s: MdStyles): AnnotatedString? {
     val r = Markdown.render(text)
     if (r.text.isBlank()) return null
-    return buildAnnotatedString {
-        append(r.text)
-        for (sp in r.spans) {
-            when (sp.kind) {
-                "checkbox" -> style(if (r.text[sp.start] == '☑') s.boxDone else s.boxOpen, sp.start, sp.end)
-                "heading" -> style(s.heading, sp.start, sp.end)
-                "quote" -> style(s.quote, sp.start, sp.end)
-                else -> styleOf(sp.kind, s)?.let { style(it, sp.start, sp.end) }
+    return styled(r, s)
+}
+
+private val renderings = object : LinkedHashMap<String, MdRendered>(64, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MdRendered>) = size > CHUNK_CACHE
+}
+
+// A run of lines as it reads, with where each of its lines ends in the raw text; null when the render dropped lines and a line can't be told.
+class Reading(val text: AnnotatedString, val ends: IntArray?, val end: Int) {
+    fun at(layout: TextLayoutResult?, tap: Offset): Int {
+        val ends = ends ?: return end
+        if (layout == null) return end
+        val line = text.text.substring(0, layout.getOffsetForPosition(tap)).count { it == '\n' }
+        return ends[line.coerceAtMost(ends.size - 1)]
+    }
+}
+
+// The text in runs of lines, each rendered apart and remembered by its text: a long description reads in time linear in its length, not in its styled words squared.
+fun readings(text: String, s: MdStyles): List<Reading> = runs(text, Description.RUN_LINES).map { (from, end) ->
+    val raw = text.substring(from, end)
+    val r = synchronized(renderings) { renderings.getOrPut(raw) { Markdown.render(raw) } }
+    val shown = if (r.text.isBlank()) AnnotatedString(raw) else styled(r, s)
+    val ends = ArrayList<Int>()
+    for (i in raw.indices) if (raw[i] == '\n') ends.add(from + i)
+    ends.add(end)
+    Reading(shown, ends.toIntArray().takeIf { shown.text.count { it == '\n' } == ends.size - 1 }, end)
+}
+
+// A description as it reads, in runs of lines laid out apart; a tap, padding included, hands over the raw offset of the end of the line it fell on.
+@Composable
+fun DescriptionRead(text: String, modifier: Modifier = Modifier, pad: PaddingValues = PaddingValues(), onTap: (Int) -> Unit) {
+    val styles = rememberPreviewStyles()
+    val runs = remember(text, styles) { readings(text, styles) }
+    val density = LocalDensity.current
+    val shift = with(density) { Offset(pad.calculateLeftPadding(LayoutDirection.Ltr).toPx(), pad.calculateTopPadding().toPx()) }
+    Column(modifier) {
+        runs.forEachIndexed { i, run ->
+            key(i) {
+                var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                val top = if (i == 0) shift.y else 0f
+                Text(
+                    run.text,
+                    Modifier
+                        .fillMaxWidth()
+                        .pointerInput(run) { detectTapGestures { onTap(run.at(layout, it - Offset(shift.x, top))) } }
+                        .padding(
+                            start = pad.calculateLeftPadding(LayoutDirection.Ltr),
+                            top = if (i == 0) pad.calculateTopPadding() else 0.dp,
+                            end = pad.calculateRightPadding(LayoutDirection.Ltr),
+                            bottom = if (i == runs.size - 1) pad.calculateBottomPadding() else 0.dp,
+                        ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyLarge,
+                    onTextLayout = { layout = it },
+                )
             }
-            if (sp.end > sp.start && opens(sp.href)) addLink(LinkAnnotation.Url(sp.href), sp.start, sp.end)
         }
     }
 }

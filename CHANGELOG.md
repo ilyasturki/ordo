@@ -24,6 +24,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - `kill -INT` ends ordo quietly, like `kill -TERM`, with no error printed and your last edits saved
+- On the phone, a description of thousands of lines opens in about a second and a typed letter shows at once, where it froze for many seconds and could crash the page; the editor holds a hundred lines at a time and the lines around them stay rendered above and below, and a tap on them moves the editor there
 ### Added
 
 - On the web, an overview of a project as cards, one per category holding rows plus one for the loose top-level tasks: the `Overview` button in the header or `B` opens it, a click on a row opens it beside the cards, a click on a card's title or its `+n` goes back to the list there, a row dragged onto another card moves there with its rows (one undo), and `H`/`L` carry the selected row to the card before or after

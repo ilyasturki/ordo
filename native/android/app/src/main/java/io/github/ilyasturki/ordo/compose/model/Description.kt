@@ -7,7 +7,11 @@ data class ImageRef(val name: String, val target: String) {
     val file: String? get() = stored.matchEntire(target)?.groupValues?.get(1)
 }
 
+// A long text cut around an offset: the lines being edited, and what lies before and after them; head + middle + tail is the text.
+data class Slice(val head: String, val middle: String, val tail: String)
+
 object Description {
+    const val RUN_LINES = 100
     private val ref = Regex("""!\[([^\[\]\n]*)]\(([^()\n]+)\)""")
 
     private fun isImage(target: String): Boolean {
@@ -74,4 +78,33 @@ object Description {
         if (join(text, images) != description.trimEnd('\n')) return description to emptyList()
         return text to images
     }
+
+    // A text of more lines than two runs is cut to one run around the line holding at; a shorter one stays whole.
+    fun slice(text: String, at: Int): Slice {
+        var total = 1
+        var line = 0
+        for (i in text.indices) {
+            if (text[i] != '\n') continue
+            total++
+            if (i < at) line++
+        }
+        if (total <= 2 * RUN_LINES) return Slice("", text, "")
+        val first = (line - RUN_LINES / 2).coerceIn(0, total - RUN_LINES)
+        val last = first + RUN_LINES
+        var from = 0
+        var to = text.length
+        var seen = 0
+        for (i in text.indices) {
+            if (text[i] != '\n') continue
+            seen++
+            if (seen == first) from = i + 1
+            if (seen == last) {
+                to = i
+                break
+            }
+        }
+        return Slice(text.substring(0, from), text.substring(from, to), text.substring(to))
+    }
+
+    fun cuts(text: String): Boolean = text.count { it == '\n' } >= 2 * RUN_LINES
 }

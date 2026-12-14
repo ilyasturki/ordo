@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
@@ -58,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -112,9 +115,11 @@ import io.github.ilyasturki.ordo.compose.model.Description
 import io.github.ilyasturki.ordo.compose.model.ImageRef
 import io.github.ilyasturki.ordo.compose.model.Ops
 import io.github.ilyasturki.ordo.compose.model.Priority
+import io.github.ilyasturki.ordo.compose.model.Slice
 import io.github.ilyasturki.ordo.compose.model.Status
 import io.github.ilyasturki.ordo.compose.model.Tags
 import io.github.ilyasturki.ordo.compose.model.Task
+import io.github.ilyasturki.ordo.compose.ui.DescriptionRead
 import io.github.ilyasturki.ordo.compose.ui.FormatBar
 import io.github.ilyasturki.ordo.compose.ui.Icons
 import io.github.ilyasturki.ordo.compose.ui.LocalAppScope
@@ -154,6 +159,13 @@ private val space = Regex("\\s+")
 
 // TextField's own padding above its text, without a label.
 private val DETAILS_PAD = 16.dp
+
+// Layout sizes are held to 18 bits of pixels: a field taller than that crashes the page, so a taller one scrolls inside.
+private const val MAX_FIELD = 100_000
+
+private const val SAVED_TEXT = 20_000
+
+private val shortText = Saver<String, String>(save = { it.takeIf { s -> s.length <= SAVED_TEXT } }, restore = { it })
 
 // Where the eye was in the description before a text from elsewhere replaced it: the line at the top of the
 // screen, by its text, and how far below the screen's top it sat.
@@ -253,12 +265,29 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
     var titleBase by rememberSaveable(tid) { mutableStateOf(task.title) }
     var editingTitle by remember { mutableStateOf(false) }
     val fields = Description.fields(task.description)
-    var details by rememberSaveable(tid, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(fields.first)) }
-    var detailsBase by rememberSaveable(tid) { mutableStateOf(fields.first) }
-    var descBase by rememberSaveable(tid) { mutableStateOf(task.description) }
+    // A long description is edited a run of lines at a time: the field holds the run, and the lines before and after it read rendered.
+    var head by remember(tid) { mutableStateOf("") }
+    var tail by remember(tid) { mutableStateOf("") }
+    // A text too long for the saved state, or one cut in runs, is read again from the task instead: the state's limit is a megabyte for the whole page.
+    val detailsSaver = remember(tid) {
+        Saver<TextFieldValue, Any>(
+            save = { if (head.isNotEmpty() || tail.isNotEmpty() || it.text.length > SAVED_TEXT) null else with(TextFieldValue.Saver) { save(it) } },
+            restore = { TextFieldValue.Saver.restore(it) },
+        )
+    }
+    var details by rememberSaveable(tid, stateSaver = detailsSaver) { mutableStateOf(TextFieldValue(fields.first)) }
+    var detailsBase by rememberSaveable(tid, stateSaver = shortText) { mutableStateOf(fields.first) }
+    var descBase by rememberSaveable(tid, stateSaver = shortText) { mutableStateOf(task.description) }
     var editingDetails by remember { mutableStateOf(false) }
     // A description with text reads rendered; a tap on it brings the field back, and leaving the field puts it away.
     var tapped by remember { mutableStateOf(false) }
+    fun fullText() = head + details.text + tail
+    fun show(text: String, at: Int) {
+        val cut = if (tapped || editingDetails) Description.slice(text, at) else Slice("", text, "")
+        head = cut.head
+        tail = cut.tail
+        details = TextFieldValue(cut.middle, TextRange((at - cut.head.length).coerceIn(0, cut.middle.length)))
+    }
     // Off once the user scrolls the page by hand, on again as they type or move the cursor.
     var followCursor by rememberSaveable(tid) { mutableStateOf(true) }
     var editing by rememberSaveable(tid) { mutableStateOf("") }
@@ -274,10 +303,10 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
     }
     // Text not saved yet stays: its save keeps both.
     fun adoptDetails() {
-        if (task.description != descBase && details.text == detailsBase) {
+        if (task.description != descBase && fullText() == detailsBase) {
             val text = Description.fields(task.description).first
-            if (text != details.text) anchor.hold(scroll.value)
-            details = TextFieldValue(text, TextRange(details.selection.end.coerceAtMost(text.length)))
+            if (text != fullText()) anchor.hold(scroll.value)
+            show(text, (head.length + details.selection.end).coerceAtMost(text.length))
             detailsBase = text
             descBase = task.description
         }
@@ -295,28 +324,28 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
     }
 
     suspend fun saveDetails() {
-        if (details.text == detailsBase) return
+        if (fullText() == detailsBase) return
         val current = engine.state.value.project(pid)?.project?.find(tid)?.second ?: return
         val (theirs, lines) = Description.fields(current.description)
         // Already there, as a save that landed after the page saved its state leaves it.
-        if (theirs == details.text) {
+        if (theirs == fullText()) {
             detailsBase = theirs
             descBase = current.description
             return
         }
         // Rewritten on another device while this one was typing: both texts stay, theirs first, for the user to settle.
         if (current.description != descBase && theirs != detailsBase && theirs.isNotBlank()) {
-            val mine = details.text
+            val mine = fullText()
             val both = Description.keepBoth(theirs, mine)
             val shift = if (both.endsWith(mine.trimStart())) both.length - mine.length else 0
-            details = TextFieldValue(both, TextRange((details.selection.end + shift).coerceIn(0, both.length)))
+            show(both, (head.length + details.selection.end + shift).coerceIn(0, both.length))
             engine.say("Changed on another device: both texts kept")
         }
-        val text = Description.join(details.text, lines)
+        val text = Description.join(fullText(), lines)
         val base = current.description
         val savedBase = descBase
         val savedDetails = detailsBase
-        detailsBase = details.text
+        detailsBase = fullText()
         descBase = text
         val a = engine.edit(pid, Ops.description(tid, text, base), quiet = true)
         if (!a.applied && a.status != "unchanged") {
@@ -332,7 +361,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
         }
     }
     LaunchedEffect(details.text) {
-        if (details.text != detailsBase) {
+        if (fullText() != detailsBase) {
             delay(1000)
             saveDetails()
         }
@@ -614,37 +643,31 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             )
             val reading = !task.separator && !tapped && !editingDetails && editing != "details" && details.text.isNotBlank()
+            // The cursor goes to the end of the line tapped when the render kept every line, else to the end of the run tapped.
+            fun startEditing(at: Int) {
+                tapped = true
+                show(details.text, at)
+            }
             if (reading) {
-                val readStyles = rememberPreviewStyles()
-                val text = remember(details.text, readStyles) { rendered(details.text, readStyles) }
-                var readLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
-                // The cursor goes to the end of the line tapped when the render kept every line, else to the end of the text.
-                fun startEditing(y: Float?) {
-                    val raw = details.text
-                    val l = readLayout
-                    var at = raw.length
-                    if (y != null && l != null && l.lineCount == raw.count { it == '\n' } + 1) {
-                        val line = l.getLineForVerticalPosition(y.coerceIn(0f, l.size.height.toFloat()))
-                        at = raw.indices.filter { raw[it] == '\n' }.plus(raw.length)[line]
-                    }
-                    details = details.copy(selection = TextRange(at))
-                    tapped = true
-                }
-                val pad = with(density) { DETAILS_PAD.toPx() }
-                Text(
-                    text ?: AnnotatedString(details.text),
+                DescriptionRead(
+                    details.text,
                     Modifier
                         .fillMaxWidth()
                         .testTag("description-read")
-                        .semantics { onClick("Edit description") { startEditing(null); true } }
-                        .pointerInput(Unit) { detectTapGestures { startEditing(it.y - pad) } }
-                        .padding(DETAILS_PAD),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = bodyStyle,
-                    onTextLayout = { readLayout = it },
+                        .semantics(mergeDescendants = true) { onClick("Edit description") { startEditing(details.text.length); true } },
+                    pad = PaddingValues(DETAILS_PAD),
+                    onTap = ::startEditing,
                 )
             }
             if (!task.separator && !reading) {
+                if (head.isNotEmpty()) {
+                    DescriptionRead(
+                        head.removeSuffix("\n"),
+                        Modifier.fillMaxWidth().testTag("description-head"),
+                        pad = PaddingValues(start = DETAILS_PAD, top = DETAILS_PAD, end = DETAILS_PAD),
+                        onTap = { show(fullText(), it) },
+                    )
+                }
                 TextField(
                     details,
                     {
@@ -654,6 +677,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                     },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(max = with(density) { MAX_FIELD.toDp() })
                         .markdownKeys({ details }, { details = it })
                         .bringIntoViewRequester(cursor)
                         .then(IgnoreOwnScrollElement)
@@ -673,7 +697,14 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                             // Not as the field attaches or the page goes: the page saves its state after, and a recreated one refocuses the field.
                             if (was && lifecycle.currentState != Lifecycle.State.DESTROYED) editing = ""
                             if (was) tapped = false
-                            if (details.text == detailsBase) adoptDetails() else scope.launch { saveDetails() }
+                            if (was && lifecycle.currentState != Lifecycle.State.DESTROYED && (head.isNotEmpty() || tail.isNotEmpty())) {
+                                val at = head.length + details.selection.end
+                                val text = fullText()
+                                head = ""
+                                tail = ""
+                                details = TextFieldValue(text, TextRange(at))
+                            }
+                            if (fullText() == detailsBase) adoptDetails() else scope.launch { saveDetails() }
                         },
                     placeholder = { Text("Add a description") },
                     interactionSource = detailsTaps,
@@ -682,6 +713,14 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                     visualTransformation = markdown,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
+                if (tail.isNotEmpty()) {
+                    DescriptionRead(
+                        tail.removePrefix("\n"),
+                        Modifier.fillMaxWidth(),
+                        pad = PaddingValues(start = DETAILS_PAD, bottom = DETAILS_PAD, end = DETAILS_PAD),
+                        onTap = { show(fullText(), head.length + details.text.length + 1 + it) },
+                    )
+                }
                 val refs = Description.refs(task.description)
                 if (refs.isNotEmpty()) {
                     Thumbnails(refs, onOpen = { open(ViewerKey(pid, tid, it)) }, onRemove = ::removeImage)
