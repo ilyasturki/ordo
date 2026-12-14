@@ -17,6 +17,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - A parent task shows its fold marker (`▼` / `▶`) left of its checkbox, over the end of its branch when nested, so no level gets wider; its count stays at the end of the first line, in the list and on the board
 - The `M` dialog (move to another project) no longer shows blank rows between its title and the first project
 - A category is now a top-level note, and a project file is one list of rows (schema 6). Update every device before one of them saves: the first save turns a file into schema 6 and an older ordo refuses it, and the old file is kept once in `recovery/<id>.schema5.json`. Pinned categories stay pinned, folds and filters keep working, and a top-level task, which has no category, shows as its own block
+- The sync format changed (protocol 3): an old terminal, phone or server build refuses the new files and the new sync, so update every device, the terminal, the phone and the server, to the same version before syncing again
 - `-C` on the command line also names a top-level task, by its title or its id
 - On the web, a project kept in the browser moves to rows when it opens, with its categories as top-level notes; the list shows a top-level task in a block with no title, and the categories page acts on top-level notes
 
