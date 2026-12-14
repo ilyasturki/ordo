@@ -19,6 +19,7 @@ const (
 	Rule     Kind = "rule"
 	Bold     Kind = "bold"
 	Italic   Kind = "italic"
+	Strike   Kind = "strike"
 	Code     Kind = "code"
 	Link     Kind = "link"
 	URL      Kind = "url"
@@ -313,6 +314,11 @@ func scan(line *Line, row []rune, from, to, base int, images []Span) {
 				i = end
 				continue
 			}
+		case c == '~':
+			if end, ok := strike(line, row, i, to, base, images); ok {
+				i = end
+				continue
+			}
 		case c == 'h':
 			if end, ok := bareURL(line, row, i, to, base); ok {
 				i = end
@@ -381,6 +387,28 @@ func emphasis(line *Line, row []rune, i, to, base int, images []Span) (int, bool
 		add(line, Span{Kind: kind, Start: base + i, End: base + j + n, Marks: []Range{{base + i, base + open}, {base + j, base + j + n}}})
 		scan(line, row, open, j, base, images)
 		return j + n, true
+	}
+	return 0, false
+}
+
+func strike(line *Line, row []rune, i, to, base int, images []Span) (int, bool) {
+	open := i + 2
+	if open >= to || row[i+1] != '~' || isSpace(row[open]) {
+		return 0, false
+	}
+	for j := open; j+1 < to; j++ {
+		if row[j] == '`' {
+			if k := find(row, j+1, to, "`"); k > j+1 {
+				j = k
+				continue
+			}
+		}
+		if row[j] != '~' || row[j+1] != '~' || j == open || isSpace(row[j-1]) {
+			continue
+		}
+		add(line, Span{Kind: Strike, Start: base + i, End: base + j + 2, Marks: []Range{{base + i, base + open}, {base + j, base + j + 2}}})
+		scan(line, row, open, j, base, images)
+		return j + 2, true
 	}
 	return 0, false
 }

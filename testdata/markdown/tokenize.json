@@ -290,6 +290,193 @@
     "total": 0
   },
   {
+    "name": "strikethrough",
+    "text": "~~gone~~ and **~~both~~** and ~~a *b* c~~\n~~ spaced~~ ~~open ~~sp~~ `~~code~~` ~single~ ~~x~~~",
+    "doc": {
+      "lines": [
+        {
+          "start": 0,
+          "end": 41,
+          "spans": [
+            {
+              "kind": "strike",
+              "start": 0,
+              "end": 8,
+              "marks": [
+                [
+                  0,
+                  2
+                ],
+                [
+                  6,
+                  8
+                ]
+              ]
+            },
+            {
+              "kind": "bold",
+              "start": 13,
+              "end": 25,
+              "marks": [
+                [
+                  13,
+                  15
+                ],
+                [
+                  23,
+                  25
+                ]
+              ]
+            },
+            {
+              "kind": "strike",
+              "start": 15,
+              "end": 23,
+              "marks": [
+                [
+                  15,
+                  17
+                ],
+                [
+                  21,
+                  23
+                ]
+              ]
+            },
+            {
+              "kind": "strike",
+              "start": 30,
+              "end": 41,
+              "marks": [
+                [
+                  30,
+                  32
+                ],
+                [
+                  39,
+                  41
+                ]
+              ]
+            },
+            {
+              "kind": "italic",
+              "start": 34,
+              "end": 37,
+              "marks": [
+                [
+                  34,
+                  35
+                ],
+                [
+                  36,
+                  37
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "start": 42,
+          "end": 94,
+          "spans": [
+            {
+              "kind": "strike",
+              "start": 54,
+              "end": 67,
+              "marks": [
+                [
+                  54,
+                  56
+                ],
+                [
+                  65,
+                  67
+                ]
+              ]
+            },
+            {
+              "kind": "code",
+              "start": 68,
+              "end": 78,
+              "marks": [
+                [
+                  68,
+                  69
+                ],
+                [
+                  77,
+                  78
+                ]
+              ]
+            },
+            {
+              "kind": "strike",
+              "start": 88,
+              "end": 93,
+              "marks": [
+                [
+                  88,
+                  90
+                ],
+                [
+                  91,
+                  93
+                ]
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "rendered": {
+      "text": "gone and both and a b c\n~~ spaced~~ open ~~sp ~~code~~ ~single~ x~",
+      "spans": [
+        {
+          "kind": "strike",
+          "start": 0,
+          "end": 4
+        },
+        {
+          "kind": "bold",
+          "start": 9,
+          "end": 13
+        },
+        {
+          "kind": "strike",
+          "start": 9,
+          "end": 13
+        },
+        {
+          "kind": "strike",
+          "start": 18,
+          "end": 23
+        },
+        {
+          "kind": "italic",
+          "start": 20,
+          "end": 21
+        },
+        {
+          "kind": "strike",
+          "start": 36,
+          "end": 45
+        },
+        {
+          "kind": "code",
+          "start": 46,
+          "end": 54
+        },
+        {
+          "kind": "strike",
+          "start": 64,
+          "end": 65
+        }
+      ]
+    },
+    "done": 0,
+    "total": 0
+  },
+  {
     "name": "unterminated",
     "text": "**open and `tick and [link](and *star",
     "doc": {

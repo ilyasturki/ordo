@@ -5,7 +5,7 @@ A description stays a plain string in the file; `internal/markdown` reads it for
 ## Supported subset
 
 - Headings `#`, `##`, `###` followed by a space (`####` and deeper stay text).
-- Bold `**x**` or `__x__`, italic `*x*` or `_x_` (an underscore inside a word is not emphasis), inline code `` `x` ``. They nest, except inside code.
+- Bold `**x**` or `__x__`, italic `*x*` or `_x_` (an underscore inside a word is not emphasis), strikethrough `~~x~~` (a single `~` stays text), inline code `` `x` ``. They nest, except inside code.
 - Fenced code blocks between lines starting with three backticks; nothing inside is read, and one never closed runs to the end.
 - Lists `- `, `* `, `+ ` and `1. `, `1) `, nested by indentation (a tab counts as four spaces), and checkboxes `- [ ]`, `- [x]`.
 - Quotes `> `, and rules `---`, `***`, `___`.
