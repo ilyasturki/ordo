@@ -15,7 +15,7 @@ func TestExportMarkdown(t *testing.T) {
 	t.Run("exports project with all status types", func(t *testing.T) {
 		project := domain.Project{
 			Name: "Test Project",
-			Categories: []domain.Category{
+			Tasks: rows([]domain.Category{
 				{
 					Name: "Features",
 					Tasks: []domain.Task{
@@ -25,7 +25,7 @@ func TestExportMarkdown(t *testing.T) {
 						{Title: "In progress task", Status: domain.StatusInProgress},
 					},
 				},
-			},
+			}),
 		}
 
 		var buf bytes.Buffer
@@ -44,7 +44,7 @@ func TestExportMarkdown(t *testing.T) {
 	t.Run("exports priorities", func(t *testing.T) {
 		project := domain.Project{
 			Name: "Priority Test",
-			Categories: []domain.Category{
+			Tasks: rows([]domain.Category{
 				{
 					Name: "Tasks",
 					Tasks: []domain.Task{
@@ -54,7 +54,7 @@ func TestExportMarkdown(t *testing.T) {
 						{Title: "Low priority", Status: domain.StatusTodo, Priority: domain.PriorityLow},
 					},
 				},
-			},
+			}),
 		}
 
 		var buf bytes.Buffer
@@ -72,10 +72,10 @@ func TestExportMarkdown(t *testing.T) {
 	t.Run("exports multiple categories", func(t *testing.T) {
 		project := domain.Project{
 			Name: "Multi Category",
-			Categories: []domain.Category{
+			Tasks: rows([]domain.Category{
 				{Name: "Feature", Tasks: []domain.Task{{Title: "Feature 1", Status: domain.StatusTodo}}},
 				{Name: "Fix", Tasks: []domain.Task{{Title: "Bug fix", Status: domain.StatusCompleted}}},
-			},
+			}),
 		}
 
 		var buf bytes.Buffer
@@ -92,9 +92,9 @@ func TestExportMarkdown(t *testing.T) {
 	t.Run("exports empty categories", func(t *testing.T) {
 		project := domain.Project{
 			Name: "Empty Categories",
-			Categories: []domain.Category{
+			Tasks: rows([]domain.Category{
 				{Name: "Empty", Tasks: []domain.Task{}},
-			},
+			}),
 		}
 
 		var buf bytes.Buffer
@@ -121,21 +121,21 @@ func TestImportMarkdown(t *testing.T) {
 		require.NoError(t, err)
 
 		assert.Equal(t, "My Project", project.Name)
-		require.Len(t, project.Categories, 1)
-		assert.Equal(t, "Features", project.Categories[0].Name)
-		require.Len(t, project.Categories[0].Tasks, 4)
+		require.Len(t, project.Categories(), 1)
+		assert.Equal(t, "Features", project.Categories()[0].Name)
+		require.Len(t, project.Categories()[0].Tasks, 4)
 
-		assert.Equal(t, "Task one", project.Categories[0].Tasks[0].Title)
-		assert.Equal(t, domain.StatusTodo, project.Categories[0].Tasks[0].Status)
+		assert.Equal(t, "Task one", project.Categories()[0].Tasks[0].Title)
+		assert.Equal(t, domain.StatusTodo, project.Categories()[0].Tasks[0].Status)
 
-		assert.Equal(t, "Task two", project.Categories[0].Tasks[1].Title)
-		assert.Equal(t, domain.StatusCompleted, project.Categories[0].Tasks[1].Status)
+		assert.Equal(t, "Task two", project.Categories()[0].Tasks[1].Title)
+		assert.Equal(t, domain.StatusCompleted, project.Categories()[0].Tasks[1].Status)
 
-		assert.Equal(t, "Task three", project.Categories[0].Tasks[2].Title)
-		assert.Equal(t, domain.StatusCancelled, project.Categories[0].Tasks[2].Status)
+		assert.Equal(t, "Task three", project.Categories()[0].Tasks[2].Title)
+		assert.Equal(t, domain.StatusCancelled, project.Categories()[0].Tasks[2].Status)
 
-		assert.Equal(t, "Task four", project.Categories[0].Tasks[3].Title)
-		assert.Equal(t, domain.StatusInProgress, project.Categories[0].Tasks[3].Status)
+		assert.Equal(t, "Task four", project.Categories()[0].Tasks[3].Title)
+		assert.Equal(t, domain.StatusInProgress, project.Categories()[0].Tasks[3].Status)
 	})
 
 	t.Run("imports priorities", func(t *testing.T) {
@@ -151,18 +151,18 @@ func TestImportMarkdown(t *testing.T) {
 		project, err := ImportMarkdown(strings.NewReader(md), "")
 		require.NoError(t, err)
 
-		require.Len(t, project.Categories[0].Tasks, 4)
-		assert.Equal(t, "High task", project.Categories[0].Tasks[0].Title)
-		assert.Equal(t, domain.PriorityHigh, project.Categories[0].Tasks[0].Priority)
+		require.Len(t, project.Categories()[0].Tasks, 4)
+		assert.Equal(t, "High task", project.Categories()[0].Tasks[0].Title)
+		assert.Equal(t, domain.PriorityHigh, project.Categories()[0].Tasks[0].Priority)
 
-		assert.Equal(t, "Medium task", project.Categories[0].Tasks[1].Title)
-		assert.Equal(t, domain.PriorityMedium, project.Categories[0].Tasks[1].Priority)
+		assert.Equal(t, "Medium task", project.Categories()[0].Tasks[1].Title)
+		assert.Equal(t, domain.PriorityMedium, project.Categories()[0].Tasks[1].Priority)
 
-		assert.Equal(t, "Low task", project.Categories[0].Tasks[2].Title)
-		assert.Equal(t, domain.PriorityLow, project.Categories[0].Tasks[2].Priority)
+		assert.Equal(t, "Low task", project.Categories()[0].Tasks[2].Title)
+		assert.Equal(t, domain.PriorityLow, project.Categories()[0].Tasks[2].Priority)
 
-		assert.Equal(t, "No priority task", project.Categories[0].Tasks[3].Title)
-		assert.Empty(t, project.Categories[0].Tasks[3].Priority)
+		assert.Equal(t, "No priority task", project.Categories()[0].Tasks[3].Title)
+		assert.Empty(t, project.Categories()[0].Tasks[3].Priority)
 	})
 
 	t.Run("imports multiple categories", func(t *testing.T) {
@@ -179,9 +179,9 @@ func TestImportMarkdown(t *testing.T) {
 		project, err := ImportMarkdown(strings.NewReader(md), "")
 		require.NoError(t, err)
 
-		require.Len(t, project.Categories, 2)
-		assert.Equal(t, "Feature", project.Categories[0].Name)
-		assert.Equal(t, "Fix", project.Categories[1].Name)
+		require.Len(t, project.Categories(), 2)
+		assert.Equal(t, "Feature", project.Categories()[0].Name)
+		assert.Equal(t, "Fix", project.Categories()[1].Name)
 	})
 
 	t.Run("uses provided name over parsed name", func(t *testing.T) {
@@ -219,8 +219,8 @@ func TestImportMarkdown(t *testing.T) {
 		require.NoError(t, err)
 
 		assert.NotEmpty(t, project.ID)
-		assert.NotEmpty(t, project.Categories[0].ID)
-		assert.NotEmpty(t, project.Categories[0].Tasks[0].ID)
+		assert.NotEmpty(t, project.Categories()[0].ID)
+		assert.NotEmpty(t, project.Categories()[0].Tasks[0].ID)
 	})
 
 	t.Run("sets timestamps", func(t *testing.T) {
@@ -235,8 +235,8 @@ func TestImportMarkdown(t *testing.T) {
 
 		assert.NotEmpty(t, project.CreatedAt)
 		assert.NotEmpty(t, project.UpdatedAt)
-		assert.NotEmpty(t, project.Categories[0].CreatedAt)
-		assert.NotEmpty(t, project.Categories[0].Tasks[0].CreatedAt)
+		assert.NotEmpty(t, project.Categories()[0].CreatedAt)
+		assert.NotEmpty(t, project.Categories()[0].Tasks[0].CreatedAt)
 	})
 
 	t.Run("sets completion date for completed tasks", func(t *testing.T) {
@@ -250,8 +250,8 @@ func TestImportMarkdown(t *testing.T) {
 		project, err := ImportMarkdown(strings.NewReader(md), "")
 		require.NoError(t, err)
 
-		assert.NotEmpty(t, project.Categories[0].Tasks[0].CompletionDate)
-		assert.Empty(t, project.Categories[0].Tasks[1].CompletionDate)
+		assert.NotEmpty(t, project.Categories()[0].Tasks[0].CompletionDate)
+		assert.Empty(t, project.Categories()[0].Tasks[1].CompletionDate)
 	})
 
 	t.Run("ignores content between project header and first category", func(t *testing.T) {
@@ -267,8 +267,8 @@ Some notes here.
 		require.NoError(t, err)
 
 		assert.Equal(t, "Test", project.Name)
-		require.Len(t, project.Categories, 1)
-		assert.Equal(t, "Tasks", project.Categories[0].Name)
+		require.Len(t, project.Categories(), 1)
+		assert.Equal(t, "Tasks", project.Categories()[0].Name)
 	})
 
 	t.Run("ignores tasks outside categories", func(t *testing.T) {
@@ -283,9 +283,9 @@ Some notes here.
 		project, err := ImportMarkdown(strings.NewReader(md), "")
 		require.NoError(t, err)
 
-		require.Len(t, project.Categories, 1)
-		require.Len(t, project.Categories[0].Tasks, 1)
-		assert.Equal(t, "Valid task", project.Categories[0].Tasks[0].Title)
+		require.Len(t, project.Categories(), 1)
+		require.Len(t, project.Categories()[0].Tasks, 1)
+		assert.Equal(t, "Valid task", project.Categories()[0].Tasks[0].Title)
 	})
 }
 
@@ -293,7 +293,7 @@ func TestRoundTrip(t *testing.T) {
 	t.Run("export then import preserves data", func(t *testing.T) {
 		original := domain.Project{
 			Name: "Round Trip",
-			Categories: []domain.Category{
+			Tasks: rows([]domain.Category{
 				{
 					Name: "Feature",
 					Tasks: []domain.Task{
@@ -308,7 +308,7 @@ func TestRoundTrip(t *testing.T) {
 						{Title: "Bug X", Status: domain.StatusCancelled, Priority: domain.PriorityMedium},
 					},
 				},
-			},
+			}),
 		}
 
 		var buf bytes.Buffer
@@ -319,10 +319,10 @@ func TestRoundTrip(t *testing.T) {
 		require.NoError(t, err)
 
 		assert.Equal(t, original.Name, imported.Name)
-		require.Len(t, imported.Categories, len(original.Categories))
+		require.Len(t, imported.Categories(), len(original.Categories()))
 
-		for i, origCat := range original.Categories {
-			impCat := imported.Categories[i]
+		for i, origCat := range original.Categories() {
+			impCat := imported.Categories()[i]
 			assert.Equal(t, origCat.Name, impCat.Name)
 			require.Len(t, impCat.Tasks, len(origCat.Tasks))
 
@@ -340,7 +340,7 @@ func TestDescriptionRoundTrip(t *testing.T) {
 	t.Run("exports description as indented body", func(t *testing.T) {
 		project := domain.Project{
 			Name: "Desc",
-			Categories: []domain.Category{
+			Tasks: rows([]domain.Category{
 				{
 					Name: "Tasks",
 					Tasks: []domain.Task{
@@ -348,7 +348,7 @@ func TestDescriptionRoundTrip(t *testing.T) {
 						{Title: "No body", Status: domain.StatusTodo},
 					},
 				},
-			},
+			}),
 		}
 
 		var buf bytes.Buffer
@@ -373,11 +373,11 @@ func TestDescriptionRoundTrip(t *testing.T) {
 `
 		project, err := ImportMarkdown(strings.NewReader(md), "")
 		require.NoError(t, err)
-		require.Len(t, project.Categories[0].Tasks, 3)
+		require.Len(t, project.Categories()[0].Tasks, 3)
 
-		assert.Equal(t, "Description line one.\nDescription line two.", project.Categories[0].Tasks[0].Description)
-		assert.Empty(t, project.Categories[0].Tasks[1].Description)
-		assert.Equal(t, "Has its own body.", project.Categories[0].Tasks[2].Description)
+		assert.Equal(t, "Description line one.\nDescription line two.", project.Categories()[0].Tasks[0].Description)
+		assert.Empty(t, project.Categories()[0].Tasks[1].Description)
+		assert.Equal(t, "Has its own body.", project.Categories()[0].Tasks[2].Description)
 	})
 
 	t.Run("imports multi-paragraph description", func(t *testing.T) {
@@ -393,13 +393,13 @@ func TestDescriptionRoundTrip(t *testing.T) {
 		project, err := ImportMarkdown(strings.NewReader(md), "")
 		require.NoError(t, err)
 
-		assert.Equal(t, "Paragraph one.\n\nParagraph two.", project.Categories[0].Tasks[0].Description)
+		assert.Equal(t, "Paragraph one.\n\nParagraph two.", project.Categories()[0].Tasks[0].Description)
 	})
 
 	t.Run("round-trips descriptions", func(t *testing.T) {
 		original := domain.Project{
 			Name: "RT",
-			Categories: []domain.Category{
+			Tasks: rows([]domain.Category{
 				{
 					Name: "Cat",
 					Tasks: []domain.Task{
@@ -409,7 +409,7 @@ func TestDescriptionRoundTrip(t *testing.T) {
 						{Title: "No desc", Status: domain.StatusTodo},
 					},
 				},
-			},
+			}),
 		}
 
 		var buf bytes.Buffer
@@ -417,9 +417,9 @@ func TestDescriptionRoundTrip(t *testing.T) {
 
 		imported, err := ImportMarkdown(&buf, "")
 		require.NoError(t, err)
-		require.Len(t, imported.Categories[0].Tasks, 4)
-		for i, want := range original.Categories[0].Tasks {
-			assert.Equal(t, want.Description, imported.Categories[0].Tasks[i].Description,
+		require.Len(t, imported.Categories()[0].Tasks, 4)
+		for i, want := range original.Categories()[0].Tasks {
+			assert.Equal(t, want.Description, imported.Categories()[0].Tasks[i].Description,
 				"task %d (%s)", i, want.Title)
 		}
 	})
@@ -468,25 +468,25 @@ func TestImportMarkdown_MergesRepeatedHeadings(t *testing.T) {
 	imported, err := ImportMarkdown(strings.NewReader(md), "")
 	require.NoError(t, err)
 
-	require.Len(t, imported.Categories, 2)
-	first := imported.Categories[0]
+	require.Len(t, imported.Categories(), 2)
+	first := imported.Categories()[0]
 	assert.Equal(t, "v0.2.0", first.Name)
 	require.Len(t, first.Tasks, 3)
 	assert.Equal(t, "one", first.Tasks[0].Title)
 	assert.True(t, first.Tasks[1].IsSeparator())
 	assert.Equal(t, "three", first.Tasks[2].Title)
-	assert.Equal(t, "next", imported.Categories[1].Name)
+	assert.Equal(t, "next", imported.Categories()[1].Name)
 }
 
 func TestExportMarkdown_TagLeavesTitleAlone(t *testing.T) {
 	project := domain.Project{
 		Name: "Tagged",
-		Categories: []domain.Category{{
+		Tasks: rows([]domain.Category{{
 			Name: "Feature",
 			Tasks: []domain.Task{
 				{Title: "Ship it", Status: domain.StatusTodo, Priority: domain.PriorityHigh, TagColor: domain.TagCyan},
 			},
-		}},
+		}}),
 	}
 	var buf bytes.Buffer
 	require.NoError(t, ExportMarkdown(project, &buf, Options{}))
@@ -496,19 +496,19 @@ func TestExportMarkdown_TagLeavesTitleAlone(t *testing.T) {
 func TestExportMarkdown_RewritesTitlesAndDescriptions(t *testing.T) {
 	project := domain.Project{
 		Name: "P",
-		Categories: []domain.Category{{
+		Tasks: rows([]domain.Category{{
 			Name: "Feature",
 			Tasks: []domain.Task{
 				{ID: "a", Title: "Crash", Status: domain.StatusTodo, Description: "seen\nshot"},
 				{ID: "b", ParentID: "a", Title: "Light theme", Status: domain.StatusTodo, Description: "shot"},
 			},
-		}},
+		}}),
 	}
 	opts := Options{Rewrite: func(s string) string { return strings.ReplaceAll(s, "shot", "/abs/shot.png") }}
 
 	assert.Equal(t, "## Feature\n\n- [ ] Crash\n    seen\n    /abs/shot.png\n  - [ ] Light theme\n      /abs/shot.png\n",
 		CategoryMarkdown(project, 0, opts))
-	assert.Equal(t, "seen\nshot", project.Categories[0].Tasks[0].Description)
+	assert.Equal(t, "seen\nshot", project.Categories()[0].Tasks[0].Description)
 }
 
 // Titles used to lose a trailing " #word" to the removed tag-label suffix.
@@ -517,7 +517,7 @@ func TestImportMarkdown_TrailingHashtagStaysInTitle(t *testing.T) {
 	imported, err := ImportMarkdown(strings.NewReader(md), "")
 	require.NoError(t, err)
 
-	tasks := imported.Categories[0].Tasks
+	tasks := imported.Categories()[0].Tasks
 	assert.Equal(t, "Fix #123 in parser", tasks[0].Title)
 	assert.Equal(t, domain.PriorityHigh, tasks[0].Priority)
 	assert.Equal(t, "Ship it #urgent", tasks[1].Title)

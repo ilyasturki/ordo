@@ -72,8 +72,19 @@ func (o Options) text(s string) string {
 
 func CategoryMarkdown(project domain.Project, i int, opts Options) string {
 	var sb strings.Builder
-	writeCategory(&sb, CategoryHeading(project, i), project.Categories[i], opts)
+	writeCategory(&sb, CategoryHeading(project, i), categoryAt(project, i), opts)
 	return sb.String()
+}
+
+// categoryAt is the i-th top-level row as a category: a loose task or separator keeps its own row
+// under the heading "Untitled".
+func categoryAt(project domain.Project, i int) domain.Category {
+	c := project.Categories()[i]
+	if c.Loose {
+		c.Name = "Untitled"
+		c.Tasks = project.Tasks[c.Index : c.Index+1+len(c.Tasks)]
+	}
+	return c
 }
 
 // headingSep once split a sub-category's heading from its parent's; a "/" inside a name is
@@ -81,7 +92,7 @@ func CategoryMarkdown(project domain.Project, i int, opts Options) string {
 const headingSep = " / "
 
 func CategoryHeading(project domain.Project, i int) string {
-	return domain.EscapeSlashes(project.Categories[i].Name)
+	return domain.EscapeSlashes(categoryAt(project, i).Name)
 }
 
 func LineMarkdown(task domain.Task) string {
@@ -127,8 +138,10 @@ func ExportMarkdown(project domain.Project, w io.Writer, opts Options) error {
 	if _, err := fmt.Fprintf(w, "# %s\n", project.Name); err != nil {
 		return err
 	}
-	for i := range project.Categories {
-		if _, err := fmt.Fprintf(w, "\n%s", CategoryMarkdown(project, i, opts)); err != nil {
+	for _, cat := range domain.LegacyShape(project) {
+		var sb strings.Builder
+		writeCategory(&sb, domain.EscapeSlashes(cat.Name), cat, opts)
+		if _, err := fmt.Fprintf(w, "\n%s", sb.String()); err != nil {
 			return err
 		}
 	}
@@ -265,10 +278,11 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 		return domain.Project{}, err
 	}
 
+	var legacy []domain.Category
 	for _, cd := range categories {
 		// A repeated heading continues the category it names.
-		parentID, name := headingParent(project, cd.name)
-		at := slices.IndexFunc(project.Categories, func(c domain.Category) bool {
+		parentID, name := headingParent(legacy, cd.name)
+		at := slices.IndexFunc(legacy, func(c domain.Category) bool {
 			return c.LegacyParentID == parentID && domain.NormalizeName(c.Name) == domain.NormalizeName(name)
 		})
 		if at < 0 {
@@ -277,10 +291,10 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 				return domain.Project{}, err
 			}
 			fresh.LegacyParentID = parentID
-			project.AddCategory(fresh)
-			at = len(project.Categories) - 1
+			legacy = append(legacy, fresh)
+			at = len(legacy) - 1
 		}
-		cat := &project.Categories[at]
+		cat := &legacy[at]
 		// The row each depth last held, so a row finds its parent one level up.
 		var open []string
 		for _, td := range cd.tasks {
@@ -321,12 +335,13 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 		}
 	}
 	// An export older than the row tree headed a sub-category "parent / name": it folds into a note.
+	project.LegacyCategories = legacy
 	domain.NormalizeNesting(&project)
 
 	return project, nil
 }
 
-func headingParent(project domain.Project, heading string) (parentID, name string) {
+func headingParent(cats []domain.Category, heading string) (parentID, name string) {
 	for i := 0; i < len(heading); i++ {
 		if strings.HasPrefix(heading[i:], `\/`) {
 			i++
@@ -336,11 +351,11 @@ func headingParent(project domain.Project, heading string) (parentID, name strin
 			continue
 		}
 		parent, child := domain.UnescapeSlashes(heading[:i]), domain.UnescapeSlashes(heading[i+len(headingSep):])
-		p := slices.IndexFunc(project.Categories, func(c domain.Category) bool {
+		p := slices.IndexFunc(cats, func(c domain.Category) bool {
 			return c.LegacyParentID == "" && domain.NormalizeName(c.Name) == domain.NormalizeName(parent)
 		})
 		if p >= 0 && child != "" {
-			return project.Categories[p].ID, child
+			return cats[p].ID, child
 		}
 	}
 	return "", domain.UnescapeSlashes(heading)

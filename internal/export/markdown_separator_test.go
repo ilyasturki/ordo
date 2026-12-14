@@ -14,7 +14,7 @@ import (
 func TestExportSeparators(t *testing.T) {
 	project := domain.Project{
 		Name: "Sep",
-		Categories: []domain.Category{
+		Tasks: rows([]domain.Category{
 			{
 				Name: "Work",
 				Tasks: []domain.Task{
@@ -24,7 +24,7 @@ func TestExportSeparators(t *testing.T) {
 					{Kind: domain.KindSeparator},
 				},
 			},
-		},
+		}),
 	}
 
 	var buf bytes.Buffer
@@ -52,9 +52,9 @@ func TestImportSeparators(t *testing.T) {
 
 	project, err := ImportMarkdown(strings.NewReader(md), "")
 	require.NoError(t, err)
-	require.Len(t, project.Categories, 1)
+	require.Len(t, project.Categories(), 1)
 
-	tasks := project.Categories[0].Tasks
+	tasks := project.Categories()[0].Tasks
 	require.Len(t, tasks, 5)
 
 	assert.False(t, tasks[0].IsSeparator())
@@ -76,7 +76,7 @@ func TestImportSeparators(t *testing.T) {
 func TestSeparatorRoundTrip(t *testing.T) {
 	project := domain.Project{
 		Name: "RT",
-		Categories: []domain.Category{
+		Tasks: rows([]domain.Category{
 			{
 				Name: "C",
 				Tasks: []domain.Task{
@@ -87,7 +87,7 @@ func TestSeparatorRoundTrip(t *testing.T) {
 					{Title: "c", Status: domain.StatusCompleted},
 				},
 			},
-		},
+		}),
 	}
 
 	var buf bytes.Buffer
@@ -95,9 +95,9 @@ func TestSeparatorRoundTrip(t *testing.T) {
 
 	reimported, err := ImportMarkdown(&buf, "")
 	require.NoError(t, err)
-	require.Len(t, reimported.Categories, 1)
+	require.Len(t, reimported.Categories(), 1)
 
-	got := reimported.Categories[0].Tasks
+	got := reimported.Categories()[0].Tasks
 	require.Len(t, got, 5)
 
 	kinds := make([]bool, len(got))

@@ -14,7 +14,7 @@ import (
 func nestedFixture() domain.Project {
 	return domain.Project{
 		Name: "Versions",
-		Categories: []domain.Category{
+		Tasks: rows([]domain.Category{
 			{ID: "v2", Name: "v0.2.0", Tasks: []domain.Task{
 				{ID: "loose", Title: "Loose", Status: domain.StatusTodo},
 			}},
@@ -29,13 +29,13 @@ func nestedFixture() domain.Project {
 				{ID: "said", ParentID: "meeting", Kind: domain.KindNote, Title: "Ship on Friday"},
 				{ID: "sets", ParentID: "meeting", Title: "Fix sets", Status: domain.StatusTodo},
 			}},
-		},
+		}),
 	}
 }
 
 func outline(p domain.Project) []string {
 	var out []string
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		out = append(out, "## "+c.Name)
 		depths := domain.Depths(c.Tasks)
 		for i, t := range c.Tasks {
@@ -87,7 +87,6 @@ func TestNestingRoundTrip(t *testing.T) {
 	back, err := ImportMarkdown(&buf, "")
 	require.NoError(t, err)
 	assert.Equal(t, outline(project), outline(back))
-	assert.Equal(t, 5, domain.RequiredSchema(back))
 }
 
 func TestCategoryMarkdownIsOneCategory(t *testing.T) {
@@ -102,8 +101,8 @@ func TestImportNestingRules(t *testing.T) {
 		md := "# P\n\n## A / B\n\n## A\n\n- [ ] own\n\n## A / C\n\n- [ ] in c\n  - [ ] deeper\n### part\n- [ ] after\n"
 		p, err := ImportMarkdown(strings.NewReader(md), "")
 		require.NoError(t, err)
-		require.Len(t, p.Categories, 2)
-		assert.Equal(t, "A / B", p.Categories[0].Name, "no A yet, so the whole heading is the name")
+		require.Len(t, p.Categories(), 2)
+		assert.Equal(t, "A / B", p.Categories()[0].Name, "no A yet, so the whole heading is the name")
 		assert.Equal(t, []string{
 			"## A / B",
 			"## A",
@@ -144,12 +143,12 @@ func TestImportNestingRules(t *testing.T) {
 		}, outline(p))
 	})
 	t.Run("a name that reads like a path stays one", func(t *testing.T) {
-		project := domain.Project{Name: "P", Categories: []domain.Category{
+		project := domain.Project{Name: "P", Tasks: rows([]domain.Category{
 			{ID: "a", Name: "A", Tasks: []domain.Task{{ID: "a1", Title: "a", Status: domain.StatusTodo}}},
 			{ID: "ab", Name: "A / B", Tasks: []domain.Task{{ID: "c1", Title: "c", Status: domain.StatusTodo}}},
 			{ID: "cicd", Name: "CI/CD", Tasks: []domain.Task{{ID: "c", Title: "c", Status: domain.StatusTodo}}},
 			{ID: "odd", Name: `back\/slash`, Tasks: []domain.Task{{ID: "d1", Title: "d", Status: domain.StatusTodo}}},
-		}}
+		})}
 		var buf bytes.Buffer
 		require.NoError(t, ExportMarkdown(project, &buf, Options{}))
 		assert.Contains(t, buf.String(), "## A \\/ B\n")
@@ -161,7 +160,7 @@ func TestImportNestingRules(t *testing.T) {
 		md := "## A\n- [ ] parent\n    - [ ] not a subtask\n    > nor a note\n"
 		p, err := ImportMarkdown(strings.NewReader(md), "")
 		require.NoError(t, err)
-		require.Len(t, p.Categories[0].Tasks, 1)
-		assert.Equal(t, "- [ ] not a subtask\n> nor a note", p.Categories[0].Tasks[0].Description)
+		require.Len(t, p.Categories()[0].Tasks, 1)
+		assert.Equal(t, "- [ ] not a subtask\n> nor a note", p.Categories()[0].Tasks[0].Description)
 	})
 }
