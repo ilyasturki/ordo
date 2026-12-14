@@ -5,6 +5,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextDecoration
 import io.github.ilyasturki.ordo.compose.model.Markdown
 import io.github.ilyasturki.ordo.compose.sync.PipeCore
 import org.junit.After
@@ -108,7 +109,7 @@ class MarkdownEditTest {
     fun theListPreviewDropsTheMarkersAndKeepsTheStyles() {
         val styles = MdStyles(
             mark = SpanStyle(), heading = SpanStyle(fontWeight = FontWeight.SemiBold), bold = SpanStyle(fontWeight = FontWeight.Bold),
-            italic = SpanStyle(), code = SpanStyle(), link = SpanStyle(), quote = SpanStyle(), boxOpen = SpanStyle(),
+            italic = SpanStyle(), strike = SpanStyle(), code = SpanStyle(), link = SpanStyle(), quote = SpanStyle(), boxOpen = SpanStyle(),
             boxDone = SpanStyle(color = Color.Green), done = SpanStyle(),
         )
         val p = preview("# Dashboard v1\n\nTop **status** and `focus` here\nthird line", styles)!!
@@ -123,7 +124,7 @@ class MarkdownEditTest {
     fun theEditorHighlightKeepsTheTextAndDimsTheMarkers() {
         val dim = SpanStyle(color = Color.Gray)
         val styles = MdStyles(
-            mark = dim, heading = SpanStyle(), bold = SpanStyle(fontWeight = FontWeight.Bold), italic = SpanStyle(), code = SpanStyle(),
+            mark = dim, heading = SpanStyle(), bold = SpanStyle(fontWeight = FontWeight.Bold), italic = SpanStyle(), strike = SpanStyle(), code = SpanStyle(),
             link = SpanStyle(), quote = SpanStyle(), boxOpen = SpanStyle(), boxDone = SpanStyle(), done = SpanStyle(),
         )
         val text = "a **b** 😀 `c`"
@@ -131,5 +132,21 @@ class MarkdownEditTest {
         assertEquals(text, h.text)
         val marks = h.spanStyles.filter { it.item == dim }.map { it.start to it.end }
         assertEquals(listOf(2 to 4, 5 to 7, 11 to 12, 13 to 14), marks.sortedBy { it.first })
+    }
+
+    @Test
+    fun strikethroughIsDrawnStruckThroughInTheEditorAndThePreview() {
+        val strike = SpanStyle(textDecoration = TextDecoration.LineThrough)
+        val dim = SpanStyle(color = Color.Gray)
+        val styles = MdStyles(
+            mark = dim, heading = SpanStyle(), bold = SpanStyle(), italic = SpanStyle(), strike = strike, code = SpanStyle(),
+            link = SpanStyle(), quote = SpanStyle(), boxOpen = SpanStyle(), boxDone = SpanStyle(), done = SpanStyle(),
+        )
+        val h = highlight("a ~~b~~ c", styles)
+        assertEquals(listOf(2 to 7), h.spanStyles.filter { it.item == strike }.map { it.start to it.end })
+        assertEquals(listOf(2 to 4, 5 to 7), h.spanStyles.filter { it.item == dim }.map { it.start to it.end }.sortedBy { it.first })
+        val p = preview("a ~~b~~ c", styles)!!
+        assertEquals("a b c", p.text)
+        assertEquals(listOf(2 to 3), p.spanStyles.filter { it.item == strike }.map { it.start to it.end })
     }
 }

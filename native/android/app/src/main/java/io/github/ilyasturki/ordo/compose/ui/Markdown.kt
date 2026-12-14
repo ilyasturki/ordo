@@ -47,6 +47,7 @@ class MdStyles(
     val heading: SpanStyle,
     val bold: SpanStyle,
     val italic: SpanStyle,
+    val strike: SpanStyle,
     val code: SpanStyle,
     val link: SpanStyle,
     val quote: SpanStyle,
@@ -67,6 +68,7 @@ fun rememberEditorStyles(): MdStyles {
             heading = SpanStyle(color = colors.primary, fontWeight = FontWeight.SemiBold),
             bold = SpanStyle(fontWeight = FontWeight.Bold),
             italic = SpanStyle(fontStyle = FontStyle.Italic),
+            strike = SpanStyle(textDecoration = TextDecoration.LineThrough),
             code = SpanStyle(fontFamily = FontFamily.Monospace, color = colors.tertiary, background = colors.surfaceContainerHigh),
             link = SpanStyle(color = marks.blue, textDecoration = TextDecoration.Underline),
             quote = SpanStyle(color = colors.onSurfaceVariant, fontStyle = FontStyle.Italic),
@@ -87,6 +89,7 @@ fun rememberPreviewStyles(): MdStyles {
             heading = SpanStyle(color = colors.onSurface, fontWeight = FontWeight.SemiBold),
             bold = SpanStyle(color = colors.onSurface, fontWeight = FontWeight.Bold),
             italic = SpanStyle(fontStyle = FontStyle.Italic),
+            strike = SpanStyle(textDecoration = TextDecoration.LineThrough),
             code = SpanStyle(fontFamily = FontFamily.Monospace, color = colors.tertiary),
             link = SpanStyle(color = marks.blue, textDecoration = TextDecoration.Underline),
             quote = SpanStyle(fontStyle = FontStyle.Italic),
@@ -104,6 +107,7 @@ private fun AnnotatedString.Builder.style(s: SpanStyle, start: Int, end: Int) {
 private fun styleOf(kind: String, s: MdStyles): SpanStyle? = when (kind) {
     "bold" -> s.bold
     "italic" -> s.italic
+    "strike" -> s.strike
     "code" -> s.code
     "link", "url", "image" -> s.link
     else -> null
