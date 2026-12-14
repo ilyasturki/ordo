@@ -49,7 +49,23 @@ async function browser(s: Served, name = `sync-${stores++}`): Promise<{ local: L
 /** The server's copy as another client gets it. */
 async function onServer(s: Served): Promise<Project[]> {
 	const answer = await new Api({ server: s.url, token: await s.token(), cookie: false }).sync([], {}, {});
-	return answer.projects.map((p) => p.data!);
+	return answer.projects.map((p) => categoriesOf(p.data!));
+}
+
+/** The server sends schema 6, one list of rows; the web app still reads categories until it moves to rows. */
+function categoriesOf(data: Project): Project {
+	const file = data as Project & { tasks?: Project['categories'][number]['tasks'] };
+	if (!file.tasks) return data;
+	const categories: Project['categories'] = [];
+	for (const row of file.tasks) {
+		if (!row.parent_id) {
+			categories.push({ id: row.id, name: row.title, created_at: row.created_at, updated_at: row.updated_at, tasks: [] } as Project['categories'][number]);
+			continue;
+		}
+		const head = categories[categories.length - 1];
+		head.tasks.push(row.parent_id === head.id ? { ...row, parent_id: undefined } : row);
+	}
+	return { ...data, categories };
 }
 
 const titles = (p: Project | undefined) => p?.categories.flatMap((c) => c.tasks.map((t) => t.title)) ?? [];
