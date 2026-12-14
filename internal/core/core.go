@@ -51,15 +51,19 @@ type categoryFile struct {
 }
 
 func (s *Session) shaped(p domain.Project, indent bool) []byte {
-	var v any = p
+	var v any
 	if s.shape == ShapeCategories {
 		v = categoryFile{
 			Schema: ShapeCategories, ID: p.ID, Name: p.Name, Group: p.Group, Pinned: p.Pinned,
 			CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, Categories: append([]domain.Category{}, domain.LegacyShape(p)...),
 		}
-	} else if indent {
-		raw, _ := domain.FileBytes(p)
-		return raw
+	} else {
+		p.Schema = domain.ProjectSchemaVersion
+		p.LegacyCategories = nil
+		if p.Tasks == nil {
+			p.Tasks = []domain.Task{}
+		}
+		v = p
 	}
 	if indent {
 		raw, _ := json.MarshalIndent(v, "", "  ")

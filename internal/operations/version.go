@@ -52,6 +52,9 @@ func newestSide(cats []domain.Category) string {
 			last = i
 		}
 	}
+	if first < 0 {
+		return ""
+	}
 	a, _ := domain.VersionNumbers(cats[first].Name)
 	b, _ := domain.VersionNumbers(cats[last].Name)
 	if a == b || compareVersions(a, b) > 0 {

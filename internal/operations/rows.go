@@ -191,6 +191,9 @@ func MoveRows(p *domain.Project, ids []string, categoryID string, index int, par
 		if moved[i].ParentID != parents[i] {
 			moved[i].UpdatedAt = now
 		}
+		if moved[i].ParentID != "" {
+			moved[i].Pinned = false
+		}
 	}
 	p.Tasks = slices.Insert(p.Tasks, lo+index, moved...)
 	if categoryID == "" {

@@ -332,3 +332,23 @@ func TestTwoRowsNestedUnderEachOtherKeepBothRows(t *testing.T) {
 	assert.ElementsMatch(t, []string{"A", "B", "C"}, all)
 	assert.Equal(t, got.Tasks, domain.NormalizeRows(slices.Clone(got.Tasks)))
 }
+
+func TestARowAddedUnderANoteTheOtherSideNestedIsKept(t *testing.T) {
+	note := func(id, parent string) domain.Task {
+		return domain.Task{ID: id, ParentID: parent, Title: id, Kind: domain.KindNote}
+	}
+	child := func(id, parent string) domain.Task {
+		return domain.Task{ID: id, ParentID: parent, Title: id, Status: domain.StatusTodo}
+	}
+	base := domain.Project{ID: "p", Name: "P", Tasks: []domain.Task{note("X", ""), note("N", ""), child("c1", "N")}}
+	mine := domain.Project{ID: "p", Name: "P", Tasks: []domain.Task{note("X", ""), note("N", "X"), child("c1", "N")}}
+	theirs := domain.Project{ID: "p", Name: "P", Tasks: []domain.Task{note("X", ""), note("N", ""), child("c1", "N"), child("d", "N")}}
+
+	res := Three(base, mine, theirs)
+
+	var ids []string
+	for _, r := range res.Project.Tasks {
+		ids = append(ids, r.ID+"<"+r.ParentID)
+	}
+	assert.ElementsMatch(t, []string{"X<", "N<X", "c1<N", "d<N"}, ids)
+}

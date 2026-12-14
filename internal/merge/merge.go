@@ -175,6 +175,7 @@ func Three(base, mine, theirs domain.Project) Result {
 	res.Collisions = append(res.Collisions, taskClashes...)
 	keepHeld(tasks, base, mine, theirs)
 	foldTwinNotes(tasks, base, mine, theirs)
+	reroot(tasks)
 
 	keepHeads := make(map[string]bool)
 	keepRows := make(map[string]map[string]bool)
@@ -320,6 +321,25 @@ func foldTwinNotes(tasks map[string]placedTask, base, mine, theirs domain.Projec
 			}
 		}
 		delete(tasks, added.ID)
+	}
+}
+
+// reroot moves a row whose top-level row was itself nested by one side to the top-level row it
+// ended up under, so the row is placed with the rest of that block.
+func reroot(tasks map[string]placedTask) {
+	for id, row := range tasks {
+		at := row.cat
+		for steps := 0; at != "" && steps <= len(tasks); steps++ {
+			head, ok := tasks[at]
+			if !ok || head.cat == "" {
+				break
+			}
+			at = head.cat
+		}
+		if at != row.cat {
+			row.cat = at
+			tasks[id] = row
+		}
 	}
 }
 

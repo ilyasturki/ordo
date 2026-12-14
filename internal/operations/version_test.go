@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/operations"
 )
@@ -110,4 +112,14 @@ func TestCategoryAddBeforeLandsAboveThatSibling(t *testing.T) {
 	if got := categoryOrder(p); !slices.Equal(got, []string{"a", "x", "b", "c", "y"}) {
 		t.Fatalf("order = %v", got)
 	}
+}
+
+func TestVersionNextOnATopLevelTaskWithAVersionRefusesInsteadOfPanicking(t *testing.T) {
+	p := &domain.Project{Tasks: []domain.Task{
+		{ID: "x", Title: "v1.2.0", Status: domain.StatusTodo},
+		{ID: "c", Title: "Inbox", Kind: domain.KindNote},
+	}}
+	assert.NotPanics(t, func() {
+		_, _ = operations.Apply(p, operations.Op{Action: "version.next", Cat: "x"})
+	})
 }

@@ -284,6 +284,9 @@ func (p *Project) MergeCategory(src, dst int) error {
 	if src == dst {
 		return errors.New("cannot merge a category into itself")
 	}
+	if !p.Tasks[slo].IsNote() {
+		return errors.New("only a note merges as a category")
+	}
 	srcHead, dstID := p.Tasks[slo], p.Tasks[dlo].ID
 	rows := slices.Clone(p.Tasks[slo+1 : shi])
 	if len(rows) > 0 {

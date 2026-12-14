@@ -139,6 +139,15 @@ func restoreCategories(p *domain.Project, op Op) (Outcome, error) {
 		_, err := RowIndex(p, t.ID)
 		return err == nil
 	})
+	kept := make(map[string]bool, len(c.Tasks))
+	for _, t := range c.Tasks {
+		kept[t.ID] = true
+	}
+	for i := range c.Tasks {
+		if !kept[c.Tasks[i].ParentID] {
+			c.Tasks[i].ParentID = ""
+		}
+	}
 	holder := domain.Project{Tasks: domain.Rows([]domain.Category{c})}
 	domain.NormalizeNesting(&holder)
 	domain.NormalizeTags(&holder)
