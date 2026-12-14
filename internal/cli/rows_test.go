@@ -10,7 +10,7 @@ import (
 
 func rowIn(t *testing.T, p domain.Project, id string) domain.Task {
 	t.Helper()
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		for _, row := range c.Tasks {
 			if row.ID == id {
 				return row
@@ -191,7 +191,7 @@ func TestTaskMovePlacesAndNests(t *testing.T) {
 	ui := func() string {
 		t.Helper()
 		p := loadNested(t, dir)
-		return rowShape(p.Categories[1])
+		return rowShape(p.Categories()[1])
 	}
 
 	if out := move("Loose", "--parent", "Fix sets"); !strings.Contains(out, "under Fix sets") {

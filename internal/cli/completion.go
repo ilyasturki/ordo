@@ -83,7 +83,7 @@ func completeTasks(cmd *cobra.Command, args []string, toComplete string) ([]stri
 		return nil, cobra.ShellCompDirectiveError
 	}
 	var completions []string
-	for _, cat := range project.Categories {
+	for _, cat := range project.Categories() {
 		for _, row := range cat.Tasks {
 			completions = append(completions, row.ID)
 		}
@@ -97,7 +97,7 @@ func completeParents(cmd *cobra.Command, args []string, toComplete string) ([]st
 		return nil, cobra.ShellCompDirectiveError
 	}
 	var completions []string
-	for _, cat := range project.Categories {
+	for _, cat := range project.Categories() {
 		for _, row := range cat.Tasks {
 			if row.Nests() {
 				completions = append(completions, row.ID)
@@ -113,7 +113,7 @@ func completeCategories(cmd *cobra.Command, args []string, toComplete string) ([
 		return nil, cobra.ShellCompDirectiveError
 	}
 	var completions []string
-	for _, cat := range project.Categories {
+	for _, cat := range project.Categories() {
 		completions = append(completions, cat.Name)
 	}
 	return completions, cobra.ShellCompDirectiveNoFileComp

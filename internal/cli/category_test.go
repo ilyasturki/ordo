@@ -23,8 +23,8 @@ func initDefault(t *testing.T) string {
 }
 
 func categoryNames(p domain.Project) []string {
-	names := make([]string, len(p.Categories))
-	for i, c := range p.Categories {
+	names := make([]string, len(p.Categories()))
+	for i, c := range p.Categories() {
 		names[i] = c.Name
 	}
 	return names
@@ -46,7 +46,7 @@ func TestCategoryAdd_TrimsAndValidates(t *testing.T) {
 			t.Errorf("category add %q succeeded, want it refused", bad)
 		}
 	}
-	if got := len(loadDefault(t, dir).Categories); got != len(names) {
+	if got := len(loadDefault(t, dir).Categories()); got != len(names) {
 		t.Fatalf("refused adds left %d categories, want %d", got, len(names))
 	}
 }
@@ -70,7 +70,7 @@ func TestImportJSON_SuffixesDuplicateCategoryNames(t *testing.T) {
 		t.Fatalf("importJSON: %v", err)
 	}
 	got := categoryNames(p)
-	want := []string{"Todo", " todo (2)", "Later"}
+	want := []string{"Todo", "todo (2)", "Later"}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("names = %q, want %q", got, want)
@@ -79,11 +79,11 @@ func TestImportJSON_SuffixesDuplicateCategoryNames(t *testing.T) {
 }
 
 func TestResolveCategory_RefusesAmbiguousName(t *testing.T) {
-	p := domain.Project{Categories: []domain.Category{
+	p := domain.Project{Tasks: domain.Rows([]domain.Category{
 		{ID: "aaaa-1111", Name: "v0.2.0"},
 		{ID: "bbbb-2222", Name: "V0.2.0 "},
 		{ID: "cccc-3333", Name: "next"},
-	}}
+	})}
 
 	_, _, err := resolveCategory(p, "v0.2.0")
 	if err == nil || !strings.Contains(err.Error(), "aaaa-1111") || !strings.Contains(err.Error(), "bbbb-2222") {

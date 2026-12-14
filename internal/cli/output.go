@@ -126,7 +126,7 @@ type CategoriesOutput struct {
 }
 
 func writeCategories(w io.Writer, project domain.Project) error {
-	categories := project.Categories
+	categories := slices.DeleteFunc(project.Categories(), func(c domain.Category) bool { return c.Loose })
 	if getOutputFormat() == FormatJSON {
 		output := CategoriesOutput{
 			Categories: make([]CategoryListItem, 0, len(categories)),
@@ -310,16 +310,16 @@ func taskImages(store *attachments.Store, task domain.Task) []TaskImage {
 }
 
 func writeTaskDetail(w io.Writer, project domain.Project, catIdx, taskIdx int, store *attachments.Store) error {
-	cat := project.Categories[catIdx]
+	cat := project.Categories()[catIdx]
 	task := cat.Tasks[taskIdx]
 	detail := TaskDetail{
 		ID:             task.ID,
-		ParentID:       task.ParentID,
+		ParentID:       rowParent(cat, task),
 		Kind:           task.Kind,
 		Title:          task.Title,
 		Status:         task.Status,
 		Priority:       rowPriority(task),
-		Category:       project.Categories[catIdx].Name,
+		Category:       project.Categories()[catIdx].Name,
 		TagColor:       task.TagColor,
 		CreatedAt:      task.CreatedAt,
 		UpdatedAt:      task.UpdatedAt,
@@ -393,8 +393,8 @@ type ProjectDetail struct {
 
 func writeProjectDetail(w io.Writer, project domain.Project) error {
 	taskCount, notes := 0, 0
-	categories := make([]string, 0, len(project.Categories))
-	for _, c := range project.Categories {
+	categories := make([]string, 0, len(project.Categories()))
+	for _, c := range project.Categories() {
 		taskCount += c.TaskCount()
 		notes += noteCount(c)
 		categories = append(categories, c.Name)
@@ -407,7 +407,7 @@ func writeProjectDetail(w io.Writer, project domain.Project) error {
 		Pinned:        project.Pinned,
 		CreatedAt:     project.CreatedAt,
 		UpdatedAt:     project.UpdatedAt,
-		CategoryCount: len(project.Categories),
+		CategoryCount: len(project.Categories()),
 		TaskCount:     taskCount,
 		NoteCount:     notes,
 		Categories:    categories,
@@ -451,7 +451,7 @@ type CategoryDetail struct {
 }
 
 func writeCategoryDetail(w io.Writer, project domain.Project, i int) error {
-	cat := project.Categories[i]
+	cat := project.Categories()[i]
 	detail := CategoryDetail{
 		ID:        cat.ID,
 		Name:      cat.Name,

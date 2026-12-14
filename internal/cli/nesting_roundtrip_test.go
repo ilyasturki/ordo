@@ -16,7 +16,7 @@ func nestedStoreProject(t *testing.T, dataDir string) domain.Project {
 	p := domain.Project{
 		ID:   "nested-1",
 		Name: "Nested",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{ID: "cat-v2", Name: "v0.2.0", Tasks: []domain.Task{{ID: "loose", Title: "Loose", Status: domain.StatusTodo}}},
 			{ID: "cat-ui", Name: "ui", Tasks: []domain.Task{
 				{ID: "area", Kind: domain.KindNote, Title: "Workout"},
@@ -26,7 +26,7 @@ func nestedStoreProject(t *testing.T, dataDir string) domain.Project {
 				{ID: "sets", Title: "Fix sets", Status: domain.StatusTodo},
 			}},
 			{ID: "cat-v1", Name: "v0.1.0"},
-		},
+		}),
 	}
 	saved, err := data.NewStore(filepath.Join(dataDir, "projects")).ImportProject(p)
 	if err != nil {
@@ -37,7 +37,7 @@ func nestedStoreProject(t *testing.T, dataDir string) domain.Project {
 
 func structure(p domain.Project) []string {
 	var out []string
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		out = append(out, c.Name)
 		depths := domain.Depths(c.Tasks)
 		for ti, task := range c.Tasks {
@@ -67,7 +67,7 @@ func TestExportImportRoundTripsNesting(t *testing.T) {
 			if strings.Join(a, "\n") != strings.Join(b, "\n") {
 				t.Fatalf("structure =\n%s\nwant\n%s", strings.Join(b, "\n"), strings.Join(a, "\n"))
 			}
-			if depths := domain.Depths(got.Categories[1].Tasks); depths[2] != 2 || depths[3] != 2 {
+			if depths := domain.Depths(got.Categories()[1].Tasks); depths[2] != 2 || depths[3] != 2 {
 				t.Fatalf("depths = %v, want the rows under Rest timer two levels down", depths)
 			}
 		})

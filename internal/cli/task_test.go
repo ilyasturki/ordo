@@ -39,7 +39,7 @@ func loadDefault(t *testing.T, dataDir string) domain.Project {
 
 func firstCategoryTasks(t *testing.T, p domain.Project, name string) []domain.Task {
 	t.Helper()
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		if c.Name == name {
 			return c.Tasks
 		}

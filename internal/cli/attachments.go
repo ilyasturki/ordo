@@ -90,7 +90,7 @@ func newTaskAttachCmd() *cobra.Command {
 					description += "\n"
 				}
 				description += attachments.Line(name, target)
-				if _, err := operations.UpdateTask(project, project.Categories[ref.CategoryIndex].ID, ref.Task.ID,
+				if _, err := operations.UpdateTask(project, project.Categories()[ref.CategoryIndex].ID, ref.Task.ID,
 					operations.TaskUpdate{Description: &description}); err != nil {
 					return err
 				}

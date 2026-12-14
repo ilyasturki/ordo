@@ -71,7 +71,7 @@ func TestTaskAddParentAtAnyDepth(t *testing.T) {
 			t.Fatalf("%v: %v\n%s", args, err, out)
 		}
 	}
-	ui := loadNested(t, dir).Categories[1]
+	ui := loadNested(t, dir).Categories()[1]
 	want := "Workout<|Rest timer<Workout|Pick a default<Rest timer|Thirty seconds<Pick a default|Sixty seconds<Thirty seconds|Ask Sam<Rest timer|Vibrate<Rest timer|Fix sets<"
 	if got := rowShape(ui); got != want {
 		t.Fatalf("ui = %q, want %q", got, want)
@@ -105,7 +105,7 @@ func TestTaskAddParentTakesANote(t *testing.T) {
 		}
 	}
 	want := "Workout<|Rest timer<Workout|Pick a default<Rest timer|Ask Sam<Rest timer|Call Sam<Ask Sam|Stretch<Workout|Fix sets<"
-	if got := rowShape(loadNested(t, dir).Categories[1]); got != want {
+	if got := rowShape(loadNested(t, dir).Categories()[1]); got != want {
 		t.Fatalf("ui = %q, want %q", got, want)
 	}
 }
@@ -206,8 +206,8 @@ func TestParentProgressCountsEveryDepth(t *testing.T) {
 	if !strings.Contains(out, "Subtasks: 1 of 2 done") {
 		t.Fatalf("a parent counts the tasks under its subtasks, its note left out:\n%s", out)
 	}
-	if p := loadNested(t, dir); p.Categories[1].Tasks[1].Status != domain.StatusInProgress {
-		t.Fatalf("Rest timer = %q, want its own status kept", p.Categories[1].Tasks[1].Status)
+	if p := loadNested(t, dir); p.Categories()[1].Tasks[1].Status != domain.StatusInProgress {
+		t.Fatalf("Rest timer = %q, want its own status kept", p.Categories()[1].Tasks[1].Status)
 	}
 }
 
@@ -220,7 +220,7 @@ func TestDeletesTakeTheWholeSubtree(t *testing.T) {
 		t.Fatalf("task delete: %v\n%s", err, out)
 	}
 	p := loadNested(t, dir)
-	if got := rowShape(p.Categories[1]); got != "Workout<|Fix sets<" {
+	if got := rowShape(p.Categories()[1]); got != "Workout<|Fix sets<" {
 		t.Fatalf("ui = %q, want Rest timer gone with every row under it", got)
 	}
 
@@ -263,7 +263,7 @@ func TestDeletePromptNamesTheRowsUnderATask(t *testing.T) {
 	if got := declineDelete(t, dir, "category", "delete", "ui", "--project", "Nested"); !strings.Contains(got, "4 tasks and 2 notes") {
 		t.Fatalf("prompt = %q", got)
 	}
-	if got := rowShape(loadNested(t, dir).Categories[1]); !strings.Contains(got, "Thirty seconds<Pick a default") {
+	if got := rowShape(loadNested(t, dir).Categories()[1]); !strings.Contains(got, "Thirty seconds<Pick a default") {
 		t.Fatalf("ui = %q, want nothing deleted", got)
 	}
 }
@@ -279,9 +279,9 @@ func TestDeleteAsksForACategoryOfSeparators(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	project := domain.Project{ID: "seps-1", Name: "Seps", Categories: []domain.Category{
+	project := domain.Project{ID: "seps-1", Name: "Seps", Tasks: domain.Rows([]domain.Category{
 		{ID: "cat-a", Name: "A", Tasks: []domain.Task{sep, note}},
-	}}
+	})}
 	if _, err := data.NewStore(filepath.Join(dir, "projects")).ImportProject(project); err != nil {
 		t.Fatal(err)
 	}
@@ -289,18 +289,18 @@ func TestDeleteAsksForACategoryOfSeparators(t *testing.T) {
 		t.Fatalf("prompt = %q", got)
 	}
 	p, err := data.NewStore(filepath.Join(dir, "projects")).LoadProject("Seps")
-	if err != nil || len(p.Categories) != 1 {
-		t.Fatalf("categories = %v, err = %v; want A kept", p.Categories, err)
+	if err != nil || len(p.Categories()) != 1 {
+		t.Fatalf("categories = %v, err = %v; want A kept", p.Categories(), err)
 	}
 }
 
 func TestResolveCategoryByNameOrID(t *testing.T) {
-	p := domain.Project{Categories: []domain.Category{
+	p := domain.Project{Tasks: domain.Rows([]domain.Category{
 		{ID: "v2-id", Name: "v0.2.0"},
 		{ID: "ux-id", Name: "ui/ux"},
 		{ID: "ui2-id", Name: "ui"},
 		{ID: "v1-id", Name: "v0.1.0"},
-	}}
+	})}
 	for selector, want := range map[string]string{
 		"ui/ux":      "ux-id",
 		"UI":         "ui2-id",
@@ -319,7 +319,7 @@ func TestResolveCategoryByNameOrID(t *testing.T) {
 		}
 	}
 
-	p.Categories = append(p.Categories, domain.Category{ID: "ui3-id", Name: "UI"})
+	p.AddCategory(domain.Category{ID: "ui3-id", Name: "UI"})
 	if _, _, err := resolveCategory(p, "ui"); err == nil || !strings.Contains(err.Error(), "pass an ID instead") ||
 		!strings.Contains(err.Error(), "ui2-id") || !strings.Contains(err.Error(), "ui3-id") {
 		t.Fatalf("a name two categories hold: err = %v, want both IDs", err)
@@ -337,10 +337,10 @@ func TestTaskAddParentLooksInTheNamedCategory(t *testing.T) {
 		}
 	}
 	p := loadNested(t, dir)
-	if got := rowShape(p.Categories[2]); got != "Rest timer<|Old vibrate<Rest timer" {
+	if got := rowShape(p.Categories()[2]); got != "Rest timer<|Old vibrate<Rest timer" {
 		t.Fatalf("v0.1.0 = %q, want Old vibrate under its own Rest timer", got)
 	}
-	if got := len(p.Categories[1].Tasks); got != 5 {
+	if got := len(p.Categories()[1].Tasks); got != 5 {
 		t.Fatalf("ui holds %d rows, want its 5 untouched", got)
 	}
 }
@@ -353,8 +353,8 @@ func TestImportJSONMakesNamesUniqueAfterTheRepair(t *testing.T) {
 	if err != nil {
 		t.Fatalf("importJSON: %v", err)
 	}
-	if got := categoryNames(p); len(got) != 2 || got[1] != "Work (2)" || p.Categories[1].LegacyParentID != "" {
-		t.Fatalf("names = %q, parent = %q; want the orphan kept as the category Work (2)", got, p.Categories[1].LegacyParentID)
+	if got := categoryNames(p); len(got) != 2 || got[1] != "Work (2)" || p.Categories()[1].LegacyParentID != "" {
+		t.Fatalf("names = %q, parent = %q; want the orphan kept as the category Work (2)", got, p.Categories()[1].LegacyParentID)
 	}
 }
 
@@ -373,7 +373,7 @@ func TestImportJSONTurnsASubCategoryIntoANote(t *testing.T) {
 	if got := categoryNames(p); strings.Join(got, "|") != "v0.2.0|v0.1.0" {
 		t.Fatalf("categories = %q, want the sub-category gone from them", got)
 	}
-	v2 := p.Categories[0]
+	v2 := p.Categories()[0]
 	if got := rowShape(v2); got != "Loose<|ui<|Rest timer<ui|Pick a default<Rest timer" {
 		t.Fatalf("v0.2.0 = %q, want ui as a row holding its tasks", got)
 	}
@@ -414,11 +414,11 @@ func TestAFileWithASubCategoryOpensAsANote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := rowShape(p.Categories[0]); got != "Loose<|ui<|Rest timer<ui|Pick a default<Rest timer|Sound<ui" {
+	if got := rowShape(p.Categories()[0]); got != "Loose<|ui<|Rest timer<ui|Pick a default<Rest timer|Sound<ui" {
 		t.Fatalf("v0.2.0 = %q", got)
 	}
-	if p.Schema != 5 {
-		t.Fatalf("schema = %d, want the save to stamp 5", p.Schema)
+	if p.Schema != domain.ProjectSchemaVersion {
+		t.Fatalf("schema = %d, want the save to stamp %d", p.Schema, domain.ProjectSchemaVersion)
 	}
 }
 
@@ -447,7 +447,7 @@ func TestParentCompletionOffersTasksAtEveryDepth(t *testing.T) {
 	if !strings.Contains(got, "timer") || !strings.Contains(got, "pick") {
 		t.Errorf("task add --parent offers %q, want tasks at every depth", got)
 	}
-	for _, row := range loadNested(t, dir).Categories[1].Tasks {
+	for _, row := range loadNested(t, dir).Categories()[1].Tasks {
 		if row.IsNote() && !strings.Contains(got, row.ID) {
 			t.Errorf("task add --parent offers %q, want the note %s too", got, row.ID)
 		}
@@ -469,7 +469,7 @@ func TestExportJSONStampsTheSchemaASaveWrites(t *testing.T) {
 	if err != nil {
 		t.Fatalf("export: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "\n  \"schema\": 5,") {
-		t.Fatalf("export should stamp schema 5, which its nested rows need:\n%s", out)
+	if !strings.Contains(out, "\n  \"schema\": 6,") {
+		t.Fatalf("export should stamp schema 6, the one a save writes:\n%s", out)
 	}
 }

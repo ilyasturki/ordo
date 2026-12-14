@@ -170,8 +170,8 @@ func resolveTask(project domain.Project, selector string) (TaskRef, error) {
 		}
 	}
 	return TaskRef{
-		Task:          &project.Categories[cIdx].Tasks[tIdx],
-		CategoryName:  project.Categories[cIdx].Name,
+		Task:          &project.Categories()[cIdx].Tasks[tIdx],
+		CategoryName:  project.Categories()[cIdx].Name,
 		CategoryIndex: cIdx,
 		TaskIndex:     tIdx,
 	}, nil
@@ -184,7 +184,7 @@ func findLine(project domain.Project, selector string) (catIdx, rowIdx int, ok b
 	}
 	needle := domain.NormalizeName(selector)
 	lower := strings.ToLower(selector)
-	for ci, c := range project.Categories {
+	for ci, c := range project.Categories() {
 		for ti, row := range c.Tasks {
 			if row.IsTask() {
 				continue
@@ -200,6 +200,14 @@ func findLine(project domain.Project, selector string) (catIdx, rowIdx int, ok b
 }
 
 const minIDPrefix = 4
+
+// rowParent is the row t sits under in cat, empty for a row directly under the category's own note.
+func rowParent(cat domain.Category, t domain.Task) string {
+	if t.ParentID == cat.ID && !cat.Loose {
+		return ""
+	}
+	return t.ParentID
+}
 
 func rowNoun(t domain.Task) string {
 	switch {
@@ -275,7 +283,7 @@ func resolveCategoryAs(project domain.Project, selector string) (*domain.Categor
 	if trimmed == "" {
 		return nil, -1, notFound
 	}
-	cats := project.Categories
+	cats := project.Categories()
 	for i := range cats {
 		if cats[i].ID == trimmed {
 			return &cats[i], i, nil
@@ -308,7 +316,7 @@ func resolveCategoryAs(project domain.Project, selector string) (*domain.Categor
 func nameMatches(project domain.Project, name string) []int {
 	needle := domain.NormalizeName(name)
 	var out []int
-	for i, c := range project.Categories {
+	for i, c := range project.Categories() {
 		if domain.NormalizeName(c.Name) == needle {
 			out = append(out, i)
 		}

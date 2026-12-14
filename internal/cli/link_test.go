@@ -47,7 +47,7 @@ func TestProjectDeleteRemovesTheViewFile(t *testing.T) {
 	dir := initDefault(t)
 	p := loadDefault(t, dir)
 	store := data.NewStore(filepath.Join(dir, "projects"))
-	folds := []string{p.Categories[0].ID}
+	folds := []string{p.Categories()[0].ID}
 	if err := store.MergeView(p.ID, data.ViewChange{Folds: &folds}); err != nil {
 		t.Fatal(err)
 	}

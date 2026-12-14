@@ -328,9 +328,9 @@ A pinned category stays among the pinned ones at the top, and an unpinned one am
 				return err
 			}
 			at, _ := result.FindCategoryByID(moved.ID)
-			msg := fmt.Sprintf("Moved category %s to place %d of %d", moved.Name, at+1, len(result.Categories))
+			msg := fmt.Sprintf("Moved category %s to place %d of %d", moved.Name, at+1, len(result.Categories()))
 			if stayed {
-				msg = fmt.Sprintf("Category %s is already there, at place %d of %d", moved.Name, at+1, len(result.Categories))
+				msg = fmt.Sprintf("Category %s is already there, at place %d of %d", moved.Name, at+1, len(result.Categories()))
 			}
 			return writeCategoryResult(cmd.OutOrStdout(), result, moved.ID, msg)
 		},
@@ -352,8 +352,8 @@ A pinned category stays among the pinned ones at the top, and an unpinned one am
 }
 
 func categoryOrder(p domain.Project) []string {
-	ids := make([]string, len(p.Categories))
-	for i, c := range p.Categories {
+	ids := make([]string, len(p.Categories()))
+	for i, c := range p.Categories() {
 		ids[i] = c.ID
 	}
 	return ids
@@ -363,7 +363,7 @@ func categoryOrder(p domain.Project) []string {
 func placeCategory(p *domain.Project, id, before, after string, first, last bool, steps int) error {
 	other := func(selector string) (int, error) {
 		_, i, err := resolveCategory(*p, selector)
-		if err == nil && p.Categories[i].ID == id {
+		if err == nil && p.Categories()[i].ID == id {
 			return i, errors.New("a category can't move relative to itself")
 		}
 		return i, err
@@ -375,23 +375,23 @@ func placeCategory(p *domain.Project, id, before, after string, first, last bool
 		if err != nil {
 			return err
 		}
-		above = p.Categories[i].ID
+		above = p.Categories()[i].ID
 	case after != "":
 		i, err := other(after)
 		if err != nil {
 			return err
 		}
-		for _, c := range p.Categories[i+1:] {
+		for _, c := range p.Categories()[i+1:] {
 			if c.ID != id {
 				above = c.ID
 				break
 			}
 		}
 	case first:
-		if p.Categories[0].ID == id {
+		if p.Categories()[0].ID == id {
 			return nil
 		}
-		above = p.Categories[0].ID
+		above = p.Categories()[0].ID
 	case last:
 	default:
 		for i := range max(steps, -steps) {

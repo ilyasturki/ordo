@@ -40,7 +40,7 @@ reads right; -j leaves those rows out.`,
 			filtered := status != "" || priority != ""
 
 			return viewProject(projectSelector(cmd, nil), func(project domain.Project) error {
-				lo, hi := 0, len(project.Categories)
+				lo, hi := 0, len(project.Categories())
 				if category != "" {
 					_, idx, err := resolveCategory(project, category)
 					if err != nil {
@@ -50,33 +50,37 @@ reads right; -j leaves those rows out.`,
 				}
 				var tasks []TaskListItem
 				for ci := lo; ci < hi; ci++ {
-					cat := project.Categories[ci]
-					depths := domain.Depths(cat.Tasks)
-					shown := make([]bool, len(cat.Tasks))
-					context := make([]bool, len(cat.Tasks))
-					for ti, row := range cat.Tasks {
+					cat := project.Categories()[ci]
+					rows, name := cat.Tasks, cat.Name
+					if cat.Loose {
+						rows, name = project.Tasks[cat.Index:cat.Index+1+len(cat.Tasks)], "Untitled"
+					}
+					depths := domain.Depths(rows)
+					shown := make([]bool, len(rows))
+					context := make([]bool, len(rows))
+					for ti, row := range rows {
 						if filtered && (!row.IsTask() ||
 							(status != "" && row.Status != status) ||
 							(priority != "" && row.Priority != wanted)) {
 							continue
 						}
 						shown[ti] = true
-						for p := domain.ParentIndex(cat.Tasks, ti); p >= 0 && !shown[p]; p = domain.ParentIndex(cat.Tasks, p) {
+						for p := domain.ParentIndex(rows, ti); p >= 0 && !shown[p]; p = domain.ParentIndex(rows, p) {
 							shown[p], context[p] = true, true
 						}
 					}
-					for ti, row := range cat.Tasks {
+					for ti, row := range rows {
 						if !shown[ti] {
 							continue
 						}
 						tasks = append(tasks, TaskListItem{
 							ID:       row.ID,
-							ParentID: row.ParentID,
+							ParentID: rowParent(cat, row),
 							Kind:     row.Kind,
 							Title:    row.Title,
 							Status:   row.Status,
 							Priority: rowPriority(row),
-							Category: cat.Name,
+							Category: name,
 							TagColor: row.TagColor,
 							Depth:    depths[ti],
 							Context:  context[ti],
@@ -259,7 +263,7 @@ func taskDestination(project domain.Project, categoryName, parent string) (catID
 		if err != nil {
 			return "", "", err
 		}
-		scoped := domain.Project{Categories: []domain.Category{*named}}
+		scoped := domain.Project{Tasks: domain.Rows([]domain.Category{*named})}
 		if ref, err = resolveTask(scoped, parent); err != nil {
 			if other, err := resolveTask(project, parent); err == nil {
 				return "", "", fmt.Errorf("task %q is in category %s, not %s", other.Task.Title, asTyped(other.CategoryName), asTyped(categoryName))
@@ -273,7 +277,7 @@ func taskDestination(project domain.Project, categoryName, parent string) (catID
 	if !ref.Task.Nests() {
 		return "", "", errors.New("a separator holds no rows: pass a task or a note to --parent")
 	}
-	return project.Categories[ref.CategoryIndex].ID, ref.Task.ID, nil
+	return project.Categories()[ref.CategoryIndex].ID, ref.Task.ID, nil
 }
 
 func newTaskEditCmd() *cobra.Command {
@@ -342,7 +346,7 @@ label.
 				if err != nil {
 					return err
 				}
-				if _, err := operations.UpdateTask(project, project.Categories[ci].ID, id, u); err != nil && !errors.Is(err, operations.ErrNoChange) {
+				if _, err := operations.UpdateTask(project, project.Categories()[ci].ID, id, u); err != nil && !errors.Is(err, operations.ErrNoChange) {
 					return err
 				}
 				after = operations.Clone(*project)
@@ -355,7 +359,7 @@ label.
 			if err != nil {
 				return err
 			}
-			return writeRowResult(cmd.OutOrStdout(), after, id, rowMessage("Updated", after.Categories[ci].Tasks[ti]))
+			return writeRowResult(cmd.OutOrStdout(), after, id, rowMessage("Updated", after.Categories()[ci].Tasks[ti]))
 		},
 	}
 
@@ -391,7 +395,7 @@ func newTaskDeleteCmd() *cobra.Command {
 				return fmt.Errorf("task %q not found", args[0])
 			}
 
-			subtasks := domain.DescendantCount(project.Categories[ref.CategoryIndex].Tasks, ref.TaskIndex)
+			subtasks := domain.DescendantCount(project.Categories()[ref.CategoryIndex].Tasks, ref.TaskIndex)
 			if !yes {
 				what := rowName(*ref.Task)
 				if subtasks > 0 {
@@ -410,11 +414,11 @@ func newTaskDeleteCmd() *cobra.Command {
 				if err != nil {
 					return fmt.Errorf("task %q not found", args[0])
 				}
-				cat := &p.Categories[r.CategoryIndex]
+				cat := p.Categories()[r.CategoryIndex]
 				if !yes && domain.DescendantCount(cat.Tasks, r.TaskIndex) > subtasks {
 					return fmt.Errorf("%s gained rows under it since the prompt; re-run with --yes to confirm", rowName(*r.Task))
 				}
-				cat.RemoveTaskBlock(r.TaskIndex)
+				p.RemoveTaskBlock(r.CategoryIndex, r.TaskIndex)
 				return nil
 			})
 			if err != nil {
@@ -462,7 +466,7 @@ func newTaskStatusCmd() *cobra.Command {
 				if !ref.Task.IsTask() {
 					return fmt.Errorf("a %s has no status", rowNoun(*ref.Task))
 				}
-				row := &project.Categories[ref.CategoryIndex].Tasks[ref.TaskIndex]
+				row := &project.Categories()[ref.CategoryIndex].Tasks[ref.TaskIndex]
 				if err := row.SetStatus(status); err != nil {
 					return err
 				}
@@ -508,7 +512,7 @@ func newTaskPriorityCmd() *cobra.Command {
 				if !ref.Task.IsTask() {
 					return fmt.Errorf("a %s has no priority", rowNoun(*ref.Task))
 				}
-				row := &project.Categories[ref.CategoryIndex].Tasks[ref.TaskIndex]
+				row := &project.Categories()[ref.CategoryIndex].Tasks[ref.TaskIndex]
 				if err := row.SetPriority(priority); err != nil {
 					return err
 				}
@@ -599,7 +603,7 @@ func newTaskMoveCmd() *cobra.Command {
 					if err := project.MoveTask(ref.CategoryIndex, ref.TaskIndex, dstCatIdx); err != nil {
 						return err
 					}
-					msg = fmt.Sprintf("Moved %s %s to %s", rowNoun(moved), moved.Title, project.Categories[dstCatIdx].Name)
+					msg = fmt.Sprintf("Moved %s %s to %s", rowNoun(moved), moved.Title, project.Categories()[dstCatIdx].Name)
 				} else {
 					op, where, err := placeOp(*project, ref, parent, top, before, after, args[1:])
 					if err != nil {
@@ -638,7 +642,7 @@ func newTaskMoveCmd() *cobra.Command {
 }
 
 func placeOp(project domain.Project, ref TaskRef, parent string, top bool, before, after string, category []string) (operations.Op, string, error) {
-	op := operations.Op{Action: "task.place", IDs: []string{ref.Task.ID}, Cat: project.Categories[ref.CategoryIndex].ID}
+	op := operations.Op{Action: "task.place", IDs: []string{ref.Task.ID}, Cat: project.Categories()[ref.CategoryIndex].ID}
 	anchor := func(selector string) (TaskRef, error) {
 		a, err := resolveTask(project, selector)
 		switch {
@@ -646,10 +650,10 @@ func placeOp(project domain.Project, ref TaskRef, parent string, top bool, befor
 			return a, fmt.Errorf("task %q not found", selector)
 		case a.Task.ID == ref.Task.ID:
 			return a, errors.New("a row can't move relative to itself")
-		case ref.Task.IsSeparator() && a.Task.ParentID != "":
+		case ref.Task.IsSeparator() && rowParent(project.Categories()[a.CategoryIndex], *a.Task) != "":
 			return a, errors.New("a separator stays at the top level of its category")
 		}
-		op.Cat, op.Parent = project.Categories[a.CategoryIndex].ID, a.Task.ParentID
+		op.Cat, op.Parent = project.Categories()[a.CategoryIndex].ID, rowParent(project.Categories()[a.CategoryIndex], *a.Task)
 		return a, nil
 	}
 	switch {
@@ -678,7 +682,7 @@ func placeOp(project domain.Project, ref TaskRef, parent string, top bool, befor
 		if err != nil {
 			return op, "", err
 		}
-		tasks := project.Categories[a.CategoryIndex].Tasks
+		tasks := project.Categories()[a.CategoryIndex].Tasks
 		if end := domain.BlockEnd(tasks, a.TaskIndex); end < len(tasks) && tasks[end].ParentID == a.Task.ParentID {
 			op.Before = tasks[end].ID
 		}
@@ -692,7 +696,7 @@ func placeOp(project domain.Project, ref TaskRef, parent string, top bool, befor
 		op.Cat = cat.ID
 		return op, "at the top level of " + cat.Name, nil
 	}
-	tasks := project.Categories[ref.CategoryIndex].Tasks
+	tasks := project.Categories()[ref.CategoryIndex].Tasks
 	root := domain.RootIndex(tasks, ref.TaskIndex)
 	if root == ref.TaskIndex {
 		return op, "", fmt.Errorf("%s is already at the top level", rowName(*ref.Task))
