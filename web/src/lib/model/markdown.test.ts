@@ -34,3 +34,19 @@ it('wraps a word and unwraps it again from the selection it leaves', () => {
 	expect(edit('bold', bold.text, bold.start, bold.end)?.text).toBe('make this bold');
 	expect(edit('enter', 'plain', 5, 5)).toBeUndefined();
 });
+
+it('styles a 3000-line description in a frame or two of typing', () => {
+	const text = Array.from({ length: 3000 }, (_, i) => `Line ${i} with a [link](https://a.b/${i}), some **bold** words and \`code\` to wrap`).join('\n');
+	editable(text);
+	const start = performance.now();
+	const pieces = editable(text);
+	const took = performance.now() - start;
+	expect(plain(pieces)).toBe(text);
+	expect(took).toBeLessThan(250);
+});
+
+it('lists the covers of a piece in the order the core gave them and dims inside any marker', () => {
+	const pieces = editable('**a *b* c** ~x~');
+	expect(pieces.find((p) => p.text === 'b')?.kinds).toEqual(['bold', 'italic']);
+	expect(pieces.filter((p) => p.dim).map((p) => p.text)).toEqual(['**', '*', '*', '**']);
+});

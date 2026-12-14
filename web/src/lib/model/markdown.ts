@@ -23,17 +23,21 @@ function slice(text: string, covers: Cover[], dims: MarkdownRange[]): Piece[] {
 		cuts.add(b);
 	}
 	const at = [...cuts].filter((n) => n >= 0 && n <= text.length).sort((a, b) => a - b);
+	const byStart = covers.map((_, i) => i).sort((a, b) => covers[a].start - covers[b].start || a - b);
+	const dimsByStart = [...dims].sort((a, b) => a[0] - b[0]);
+	let nextCover = 0;
+	let nextDim = 0;
+	let dimEnd = -1;
+	let active: number[] = [];
 	const out: Piece[] = [];
 	for (let i = 0; i + 1 < at.length; i++) {
 		const [from, to] = [at[i], at[i + 1]];
-		const under = covers.filter((c) => c.start <= from && to <= c.end);
+		while (nextCover < byStart.length && covers[byStart[nextCover]].start <= from) active.push(byStart[nextCover++]);
+		active = active.filter((k) => covers[k].end >= to);
+		while (nextDim < dimsByStart.length && dimsByStart[nextDim][0] <= from) dimEnd = Math.max(dimEnd, dimsByStart[nextDim++][1]);
+		const under = [...active].sort((a, b) => a - b).map((k) => covers[k]);
 		const link = under.find((c) => c.href);
-		out.push({
-			text: text.slice(from, to),
-			kinds: under.map((c) => c.kind),
-			dim: dims.some(([a, b]) => a <= from && to <= b),
-			href: link?.href
-		});
+		out.push({ text: text.slice(from, to), kinds: under.map((c) => c.kind), dim: dimEnd >= to, href: link?.href });
 	}
 	return out;
 }
