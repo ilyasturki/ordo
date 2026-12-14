@@ -50,7 +50,7 @@ Sleep 200ms
 Type "k"
 Sleep 400ms
 Type "p"
-Wait+Screen /one task per line/
+Wait+Screen /One task per line/
 Sleep 1.5s
 Enter
 Sleep 1.4s
