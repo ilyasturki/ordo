@@ -203,6 +203,7 @@ class CategoriesTest : AppFixture() {
         compose.onNodeWithText("Add a separator").assertIsDisplayed()
         compose.onNodeWithText("Add a note").assertIsDisplayed()
         compose.onNodeWithText("Delete category").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Delete category “Research”?"), 20_000)
         compose.onNodeWithText("Delete category “Research”?").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
         research().assertIsDisplayed()
