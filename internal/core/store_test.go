@@ -34,7 +34,6 @@ func TestExportAndImportMatchTheStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := core.New()
-	s.SetShape(core.ShapeRows)
 	pid, err := s.Open(file)
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +43,6 @@ func TestExportAndImportMatchTheStore(t *testing.T) {
 	}
 
 	web := core.New()
-	web.SetShape(core.ShapeRows)
 	id, err := web.Import(file)
 	if err != nil {
 		t.Fatal(err)

@@ -19,7 +19,7 @@ import (
 )
 
 // Protocol is the version of /api/sync; docs/sync.md says when it goes up.
-const Protocol = 2
+const Protocol = 3
 
 const maxSyncBody = 16 << 20
 

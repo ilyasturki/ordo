@@ -53,10 +53,6 @@ class PipeCore : CoreApi, AutoCloseable {
     private val input: BufferedWriter = process.outputStream.bufferedWriter()
     private val output: BufferedReader = process.inputStream.bufferedReader()
 
-    init {
-        check(call(Call("shape", start = 6)) == "true")
-    }
-
     @Synchronized
     private fun call(c: Call): String {
         input.write(Json.encodeToString(Call.serializer(), c))

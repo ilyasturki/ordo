@@ -11,65 +11,26 @@ import (
 	"github.com/ilyasturki/ordo/internal/operations"
 )
 
-// Shapes a session can hand a project out in: the categories a build older than top-level rows reads,
-// and the flat rows of schema 6.
-const (
-	ShapeCategories = 5
-	ShapeRows       = domain.ProjectSchemaVersion
-)
-
 type Session struct {
 	projects map[string]*domain.Project
-	shape    int
 }
 
-// New starts a session handing projects out as categories.
+// New starts an empty session.
 func New() *Session {
-	return &Session{projects: make(map[string]*domain.Project), shape: ShapeCategories}
-}
-
-// SetShape picks the shape Project and Export answer in, ShapeCategories or ShapeRows, and
-// reports false for any other.
-func (s *Session) SetShape(shape int) bool {
-	if shape != ShapeCategories && shape != ShapeRows {
-		return false
-	}
-	s.shape = shape
-	return true
-}
-
-// categoryFile is a project as schema 5 writes it: its rows grouped into categories.
-type categoryFile struct {
-	Schema     int               `json:"schema"`
-	ID         string            `json:"id"`
-	Name       string            `json:"name"`
-	Group      string            `json:"group,omitempty"`
-	Pinned     bool              `json:"pinned,omitempty"`
-	CreatedAt  string            `json:"created_at"`
-	UpdatedAt  string            `json:"updated_at"`
-	Categories []domain.Category `json:"categories"`
+	return &Session{projects: make(map[string]*domain.Project)}
 }
 
 func (s *Session) shaped(p domain.Project, indent bool) []byte {
-	var v any
-	if s.shape == ShapeCategories {
-		v = categoryFile{
-			Schema: ShapeCategories, ID: p.ID, Name: p.Name, Group: p.Group, Pinned: p.Pinned,
-			CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt, Categories: append([]domain.Category{}, domain.LegacyShape(p)...),
-		}
-	} else {
-		p.Schema = domain.ProjectSchemaVersion
-		p.LegacyCategories = nil
-		if p.Tasks == nil {
-			p.Tasks = []domain.Task{}
-		}
-		v = p
+	p.Schema = domain.ProjectSchemaVersion
+	p.LegacyCategories = nil
+	if p.Tasks == nil {
+		p.Tasks = []domain.Task{}
 	}
 	if indent {
-		raw, _ := json.MarshalIndent(v, "", "  ")
+		raw, _ := json.MarshalIndent(p, "", "  ")
 		return raw
 	}
-	raw, _ := json.Marshal(v)
+	raw, _ := json.Marshal(p)
 	return raw
 }
 
@@ -94,7 +55,7 @@ func (s *Session) Open(raw []byte) (string, error) {
 
 func (s *Session) Close(pid string) { delete(s.projects, pid) }
 
-// Project is the held project as JSON in the session's shape, nil when it isn't open.
+// Project is the held project as JSON, nil when it isn't open.
 func (s *Session) Project(pid string) []byte {
 	p, ok := s.projects[pid]
 	if !ok {

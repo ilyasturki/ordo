@@ -46,7 +46,7 @@ func TestACategoryDragQueuesItselfAndItsUndo(t *testing.T) {
 	s, pid := opened(t)
 	order := func() []string {
 		var ids []string
-		for _, c := range held(t, s, pid).LegacyCategories {
+		for _, c := range domain.LegacyShape(held(t, s, pid)) {
 			ids = append(ids, c.ID)
 		}
 		return ids
@@ -81,7 +81,7 @@ func TestPerformQueuesWhatTheServerReplays(t *testing.T) {
 	if a.Queue == nil || a.Queue.Action != "status.set" || a.Queue.Value != domain.StatusInProgress {
 		t.Fatalf("queue = %+v", a.Queue)
 	}
-	if got := held(t, s, pid).LegacyCategories[0].Tasks[0].Status; got != domain.StatusInProgress {
+	if got := domain.LegacyShape(held(t, s, pid))[0].Tasks[0].Status; got != domain.StatusInProgress {
 		t.Fatalf("held status = %s", got)
 	}
 	if again := s.Replay(pid, op(*a.Queue)); again.Status != operations.Unchanged || again.Queue != nil {
@@ -109,7 +109,7 @@ func TestAShiftStepsOverTheRowsTheListHides(t *testing.T) {
 		t.Fatalf("answer = %+v", a)
 	}
 	var ids []string
-	for _, task := range held(t, s, pid).LegacyCategories[0].Tasks {
+	for _, task := range domain.LegacyShape(held(t, s, pid))[0].Tasks {
 		ids = append(ids, task.ID)
 	}
 	if want := []string{"done", "b", "k", "p", "next", "c"}; !slices.Equal(ids, want) {
@@ -155,16 +155,16 @@ func TestOpenReadsLikeTheStore(t *testing.T) {
 	}
 	var p domain.Project
 	json.Unmarshal(s.Project(pid), &p)
-	if p.LegacyCategories[0].Tasks[0].Title != "ab" {
-		t.Fatalf("title = %q", p.LegacyCategories[0].Tasks[0].Title)
+	if domain.LegacyShape(p)[0].Tasks[0].Title != "ab" {
+		t.Fatalf("title = %q", domain.LegacyShape(p)[0].Tasks[0].Title)
 	}
 	pid, err = s.Open([]byte(`{"id": "p2", "name": "y", "categories": [{"id": "c1", "name": "C", "tasks": [{"id": "t1", "title": "a", "status": "todo", "tag_color": "blue-diamond"}]}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	json.Unmarshal(s.Project(pid), &p)
-	if p.LegacyCategories[0].Tasks[0].TagColor != domain.TagBlue {
-		t.Fatalf("tag = %q", p.LegacyCategories[0].Tasks[0].TagColor)
+	if domain.LegacyShape(p)[0].Tasks[0].TagColor != domain.TagBlue {
+		t.Fatalf("tag = %q", domain.LegacyShape(p)[0].Tasks[0].TagColor)
 	}
 	pid, err = s.Open([]byte(`{"id": "p3", "name": "z", "categories": [{"id": "c1", "name": "C", "tasks": [{"id": "t1", "title": "a", "status": "todo", "priority": "medium"}]}]}`))
 	if err != nil {
@@ -185,7 +185,7 @@ func TestPerformAnswersHowToUndoIt(t *testing.T) {
 	if back.Status != operations.Applied || back.Queue == nil || back.Queue.Action != "task.restore" {
 		t.Fatalf("undoing = %+v", back)
 	}
-	if tasks := held(t, s, pid).LegacyCategories[0].Tasks; len(tasks) != 2 || tasks[0].ID != "a" {
+	if tasks := domain.LegacyShape(held(t, s, pid))[0].Tasks; len(tasks) != 2 || tasks[0].ID != "a" {
 		t.Fatalf("tasks = %+v", tasks)
 	}
 	if r := s.Perform(pid, op(a.Undo[0])); r.Status != operations.Unchanged || r.Msg != "" || r.Undo != nil {
@@ -234,7 +234,7 @@ func TestSessionCreatesRenamesAndDeletesProjects(t *testing.T) {
 		t.Fatalf("create = %+v", created)
 	}
 	id := created.Row
-	if p := held(t, s, id); p.ID != id || p.Name != "Laptop" || p.LegacyCategories == nil || len(p.LegacyCategories) != 0 {
+	if p := held(t, s, id); p.ID != id || p.Name != "Laptop" || len(p.Tasks) != 0 {
 		t.Fatalf("created %+v", p)
 	}
 	if len(created.Undo) != 1 || created.Undo[0].Action != "project.delete" {

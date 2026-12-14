@@ -3,7 +3,6 @@ package ordocore_test
 import (
 	"encoding/json"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/ilyasturki/ordo/internal/domain"
@@ -49,11 +48,9 @@ func status(t *testing.T, c *ordocore.Core, pid, id string) string {
 	if err := json.Unmarshal([]byte(c.Project(pid)), &p); err != nil {
 		t.Fatal(err)
 	}
-	for _, cat := range p.LegacyCategories {
-		for _, task := range cat.Tasks {
-			if task.ID == id {
-				return task.Status
-			}
+	for _, task := range p.Tasks {
+		if task.ID == id {
+			return task.Status
 		}
 	}
 	t.Fatalf("no task %s", id)
@@ -113,22 +110,5 @@ func TestProjectCreateMintsTheID(t *testing.T) {
 	a := read(t, c.Perform("", `{"action":"project.create","title":"Phone"}`))
 	if a.Status != "applied" || domain.ValidateID(a.Row) != nil || c.Project(a.Row) == "" {
 		t.Fatalf("answer = %+v", a)
-	}
-}
-
-func TestSetShapeSwitchesWhatProjectAnswers(t *testing.T) {
-	c := ordocore.New()
-	pid, err := c.Open(`{"schema": 6, "id": "p1", "name": "Ferry", "tasks": [{"id": "n1", "title": "Fix", "kind": "note"}]}`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if raw := c.Project(pid); !strings.Contains(raw, `"categories"`) || strings.Contains(raw, `"tasks": [{"id": "n1"`) {
-		t.Fatalf("default shape = %s", raw)
-	}
-	if c.SetShape(4) || !c.SetShape(6) {
-		t.Fatal("SetShape took the wrong numbers")
-	}
-	if raw := c.Project(pid); strings.Contains(raw, `"categories"`) || !strings.Contains(raw, `"id":"n1"`) {
-		t.Fatalf("row shape = %s", raw)
 	}
 }

@@ -2,13 +2,13 @@
 
 `ordo serve` answers the Android app and the web app under `/api`. The app keeps a copy of every project and a queue of the edits made on it, and edits the copy through `internal/operations`, bound with gomobile (`native/core`), so an edit made with no signal shows at once and reaches the files later. The server replays the queue through the same code, under the same lock as every other writer (see [file-format.md](file-format.md#locks)). Any path outside `/api` answers a short plain-text page saying what the server is; a pairing link opened in a browser says to scan or paste it in the app, and stays unspent.
 
-Every answer is JSON, and gzipped for a client that sends `Accept-Encoding: gzip`. An error answers `{"error": "<message for the user>", "protocol": 2}`.
+Every answer is JSON, and gzipped for a client that sends `Accept-Encoding: gzip`. An error answers `{"error": "<message for the user>", "protocol": 3}`.
 
 ## Signing in
 
-`GET /api/hello` needs no token. It answers `{"protocol": 2, "has_passphrase": true}`, so the sign-in screen knows whether to offer the passphrase.
+`GET /api/hello` needs no token. It answers `{"protocol": 3, "has_passphrase": true}`, so the sign-in screen knows whether to offer the passphrase.
 
-`POST /api/pair` takes `{"token": "<code>", "name": "<device name>"}`, where the code is the one `ordo serve pair` prints, or the link around it. It answers `{"token": "<device token>", "protocol": 2}`. The client sends that token on every later request as `Authorization: Bearer <device token>`, and the API answers it from any origin. With `"cookie": true` the server sets the token as an `HttpOnly` cookie and leaves it out of the answer; it answers 403 to such a request from another origin, without spending the code, and a request carrying the cookie must come from the same origin too.
+`POST /api/pair` takes `{"token": "<code>", "name": "<device name>"}`, where the code is the one `ordo serve pair` prints, or the link around it. It answers `{"token": "<device token>", "protocol": 3}`. The client sends that token on every later request as `Authorization: Bearer <device token>`, and the API answers it from any origin. With `"cookie": true` the server sets the token as an `HttpOnly` cookie and leaves it out of the answer; it answers 403 to such a request from another origin, without spending the code, and a request carrying the cookie must come from the same origin too.
 
 `POST /api/login` takes `{"passphrase": "<passphrase>", "name": "<device name>"}` and answers like `/api/pair`, `"cookie": true` included.
 
@@ -29,7 +29,7 @@ One round trip sends the queue and brings back every project that changed.
 
 ```json
 {
-  "protocol": 2,
+  "protocol": 3,
   "ops": [
     { "id": "q1", "project": "<pid>", "action": "status.set", "ids": ["<task>"], "value": "completed" },
     { "id": "q2", "project": "<pid>", "action": "task.add", "new": "<task id the client minted>", "cat": "<category>", "title": "Retry uploads" }
@@ -41,7 +41,7 @@ One round trip sends the queue and brings back every project that changed.
 
 ```json
 {
-  "protocol": 2,
+  "protocol": 3,
   "results": [
     { "id": "q1", "status": "applied", "msg": "Marked completed" },
     { "id": "q2", "status": "applied", "msg": "Added “Retry uploads”" }
@@ -61,7 +61,7 @@ One round trip sends the queue and brings back every project that changed.
 
 A client and a server with different `protocol` numbers refuse to sync: the server answers 409.
 
-The `data` of a project is the schema 6 file. A device keeps an older client's shape by asking its core for it: a core opened without choosing a shape hands the project out as schema 5 categories, and one told to use the rows reads and writes schema 6 as the file has it. The protocol stays 2 for both, since the ops are the same.
+The `data` of a project is the schema 6 file: its flat `tasks` array.
 
 ## Ops
 
@@ -146,4 +146,4 @@ The client names an image the way the store does: `<hash>.<ext>`, the first 32 h
 
 Protocol 2 came with the row tree of [schema 5](file-format.md#schema): `parent` names a task or a note at any depth where it named a top-level task, `rows` holds a whole subtree, `cats` holds one category, and a category has no parent. `category.nest` and a `category.add` with a `parent` are `refused`, with a message saying to nest rows under a note instead.
 
-Schema 6 changed the data and no op, so the protocol stays 2: `data` is the file's flat `tasks` array, and the ops of a queue made before it land as written. A client that reads `data` as schema 5 categories gets it only through a core that still answers in that shape.
+Protocol 3 came with the flat rows of [schema 6](file-format.md#schema): `data` is the file's `tasks` array, where protocol 2 sent schema 5's `categories`, and a client on 2 gets the server's "update" refusal. The ops did not change, and the `category.*` ops stay: a client's queue made before its update lands as written, each translated to the row it names.

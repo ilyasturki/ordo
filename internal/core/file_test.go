@@ -16,12 +16,12 @@ func TestExportStampsTheSchemaAFileNeeds(t *testing.T) {
 	if s.Export("gone") != nil {
 		t.Fatal("exported a project it doesn't hold")
 	}
-	if raw := s.Export(pid); !bytes.Contains(raw, []byte("\n  \"schema\": 5,")) {
+	if raw := s.Export(pid); !bytes.Contains(raw, []byte("\n  \"schema\": 6,")) {
 		t.Fatalf("export = %s", raw)
 	}
 	s.Perform(pid, op(operations.Op{Action: "note.add", Cat: "c1", New: "n1", Title: "n"}))
 	var p domain.Project
-	if err := json.Unmarshal(s.Export(pid), &p); err != nil || p.Schema != 5 {
+	if err := json.Unmarshal(s.Export(pid), &p); err != nil || p.Schema != 6 {
 		t.Fatalf("schema = %d, %v", p.Schema, err)
 	}
 }
@@ -45,7 +45,7 @@ func TestImportAddsAProjectLikeOrdoImport(t *testing.T) {
 	}
 	var p domain.Project
 	json.Unmarshal(s.Project(id), &p)
-	if p.Name != "Other" || p.CreatedAt == "" || p.LegacyCategories[1].Name != "fix (2)" || p.LegacyCategories[0].Tasks[0].TagColor != domain.TagCyan {
+	if p.Name != "Other" || p.CreatedAt == "" || domain.LegacyShape(p)[1].Name != "fix (2)" || domain.LegacyShape(p)[0].Tasks[0].TagColor != domain.TagCyan {
 		t.Fatalf("project = %+v", p)
 	}
 	if id, err := s.Import([]byte(`{"id": "../x", "name": "Third", "categories": []}`)); err != nil || domain.ValidateID(id) != nil {
@@ -67,7 +67,7 @@ func TestAnImportedProjectTakesEdits(t *testing.T) {
 	}
 }
 
-func TestAProjectIsHandedOutAsCategoriesUntilTheShapeIsSwitched(t *testing.T) {
+func TestAProjectIsHandedOutAsFlatRows(t *testing.T) {
 	s := core.New()
 	pid, err := s.Open([]byte(`{"schema": 6, "id": "p1", "name": "Ferry", "tasks": [
 		{"id": "n1", "title": "Fix", "kind": "note"},
@@ -76,27 +76,6 @@ func TestAProjectIsHandedOutAsCategoriesUntilTheShapeIsSwitched(t *testing.T) {
 		{"id": "t3", "parent_id": "t2", "title": "sub", "status": "todo"}]}`))
 	if err != nil {
 		t.Fatal(err)
-	}
-	var legacy domain.Project
-	if err := json.Unmarshal(s.Project(pid), &legacy); err != nil || legacy.Schema != 5 || len(legacy.Tasks) != 0 {
-		t.Fatalf("categories shape = %s, %v", s.Project(pid), err)
-	}
-	cats := legacy.LegacyCategories
-	if len(cats) != 2 || cats[0].ID != "n1" || cats[0].Tasks[0].ID != "t1" || cats[0].Tasks[0].ParentID != "" {
-		t.Fatalf("categories = %+v", cats)
-	}
-	if cats[1].Name != "Untitled" || len(cats[1].Tasks) != 2 || cats[1].Tasks[0].ID != "t2" {
-		t.Fatalf("loose rows = %+v", cats[1])
-	}
-	if raw := s.Export(pid); !bytes.Contains(raw, []byte(`"schema": 5`)) || !bytes.Contains(raw, []byte(`"categories"`)) {
-		t.Fatalf("export = %s", raw)
-	}
-
-	if s.SetShape(7) {
-		t.Fatal("took a shape that doesn't exist")
-	}
-	if !s.SetShape(core.ShapeRows) {
-		t.Fatal("refused the row shape")
 	}
 	var flat domain.Project
 	if err := json.Unmarshal(s.Project(pid), &flat); err != nil || len(flat.Tasks) != 4 || len(flat.LegacyCategories) != 0 {
@@ -107,7 +86,7 @@ func TestAProjectIsHandedOutAsCategoriesUntilTheShapeIsSwitched(t *testing.T) {
 	}
 }
 
-func TestACategoriesShapeExportOpensAgainWithEveryRow(t *testing.T) {
+func TestAnExportOpensAgainWithEveryRow(t *testing.T) {
 	s, pid := opened(t)
 	s.Perform(pid, op(operations.Op{Action: "task.add", Cat: "c1", New: "t9", Title: "nine"}))
 	again := core.New()
