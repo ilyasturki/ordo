@@ -87,6 +87,7 @@ import io.github.ilyasturki.ordo.compose.sync.workspaces
 import io.github.ilyasturki.ordo.compose.ui.CategoriesKey
 import io.github.ilyasturki.ordo.compose.ui.Icons
 import io.github.ilyasturki.ordo.compose.ui.LocalEngine
+import io.github.ilyasturki.ordo.compose.ui.Jump
 import io.github.ilyasturki.ordo.compose.ui.LocalJump
 import io.github.ilyasturki.ordo.compose.ui.NavKey
 import io.github.ilyasturki.ordo.compose.ui.SettingsKey
@@ -167,6 +168,9 @@ fun HomeScreen(open: (NavKey) -> Unit) {
 
     val pager = rememberPagerState(initialPage = projects.indexOfFirst { it.id == state.prefs.current }.coerceAtLeast(0)) { projects.size }
     val current = projects.getOrNull(pager.currentPage.coerceAtMost(projects.lastIndex))
+    BackHandler(!searching && !drawer.isOpen && current != null && current.id in state.prefs.overview) {
+        current?.let { scope.launch { engine.setOverview(it.id, false) } }
+    }
     val latest by rememberUpdatedState(projects)
     fun filterOf(e: Entry): Filter = (state.views[e.id]?.filter ?: Filter.NONE).pruned(e.project)
     fun targetOf(e: Entry) = Board.target(e.project, filterOf(e), focus[e.id])
@@ -304,6 +308,8 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                                     onReverse = { e -> scope.launch { engine.edit(e.id, Ops.categoryReverse(e.project.reversedCategories())) } },
                                     onNewCategory = { sheet = HomeSheet.OfCategory(it, CategorySheet.New) },
                                     onCategories = { open(CategoriesKey(it)) },
+                                    onOverview = { e -> scope.launch { engine.setOverview(e.id, e.id !in state.prefs.overview) } },
+                                    overview = current?.id in state.prefs.overview,
                                     onDelete = { confirm = Confirm.DeleteProject(it) },
                                     onSettings = { open(SettingsKey) },
                                 )
@@ -369,6 +375,20 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                     userScrollEnabled = !searching,
                 ) { page ->
                     val entry = projects.getOrNull(page) ?: return@HorizontalPager
+                    if (entry.id in state.prefs.overview && !searching) {
+                        OverviewPage(
+                            pid = entry.id,
+                            project = entry.project,
+                            filter = filterOf(entry),
+                            onOpen = { open(TaskKey(entry.id, it)) },
+                            onList = { cat ->
+                                scope.launch { engine.setOverview(entry.id, false) }
+                                jumps.value = Jump(entry.id, cat)
+                            },
+                        )
+                        return@HorizontalPager
+                    }
+                    Box(Modifier.pinchIn { scope.launch { engine.setOverview(entry.id, true) } }) {
                     ProjectList(
                         entry = entry,
                         filter = filterOf(entry),
@@ -387,6 +407,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                         onShown = { added.remove(entry.id) },
                         query = query,
                     )
+                    }
                 }
             }
             // A touch anywhere on the list closes the + menu, and only that.
@@ -525,6 +546,8 @@ private fun HomeMenu(
     onReverse: (Entry) -> Unit,
     onNewCategory: (String) -> Unit,
     onCategories: (String) -> Unit,
+    onOverview: (Entry) -> Unit,
+    overview: Boolean,
     onDelete: (String) -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -549,6 +572,7 @@ private fun HomeMenu(
                 Item(if (current.project.pinned) "Unpin project" else "Pin project", Icons.Pin) { onPin(current) }
                 Item("Workspace", Icons.Group) { onGroup(current.id) }
                 Item("New category", Icons.NewFolder) { onNewCategory(current.id) }
+                Item(if (overview) "List" else "Overview", if (overview) Icons.Categories else Icons.Overview) { onOverview(current) }
                 Item("Top-level rows", Icons.Categories) { onCategories(current.id) }
                 if (current.project.reversedCategories().size > 1) Item("Reverse category order", Icons.Reverse) { onReverse(current) }
                 Item("Delete project", Icons.Delete, danger = true) { onDelete(current.id) }

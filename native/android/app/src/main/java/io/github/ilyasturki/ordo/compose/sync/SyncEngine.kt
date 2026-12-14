@@ -757,6 +757,14 @@ class SyncEngine(
         store.savePrefs(prefs)
     }
 
+    suspend fun setOverview(pid: String, on: Boolean) = withContext(lane) {
+        val held = _state.value.prefs.overview
+        if ((pid in held) == on) return@withContext
+        val prefs = _state.value.prefs.copy(overview = if (on) held + pid else held - pid)
+        publish { copy(prefs = prefs) }
+        store.savePrefs(prefs)
+    }
+
     suspend fun setFilter(pid: String, filter: Filter) = withContext(lane) {
         changeView(pid, ViewEdit(filter = filter))
     }

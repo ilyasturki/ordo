@@ -320,7 +320,7 @@ object Board {
         return end
     }
 
-    private fun depths(tasks: List<Task>): IntArray {
+    fun depths(tasks: List<Task>): IntArray {
         val depths = IntArray(tasks.size)
         val at = HashMap<String, Int>()
         for ((i, t) in tasks.withIndex()) {
