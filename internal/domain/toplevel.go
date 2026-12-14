@@ -31,7 +31,7 @@ func Subtree(tasks []Task, i int) []Task {
 func (p Project) Categories() []Category {
 	cats := make([]Category, 0, 8)
 	for i := 0; i < len(p.Tasks); {
-		end := BlockEnd(p.Tasks, i)
+		end := topLevelEnd(p.Tasks, i)
 		head := p.Tasks[i]
 		cats = append(cats, Category{
 			ID:        head.ID,
@@ -48,13 +48,22 @@ func (p Project) Categories() []Category {
 	return cats
 }
 
+// topLevelEnd is the end of the top-level row i's block in rows kept in tree order: the next row with no parent.
+func topLevelEnd(tasks []Task, i int) int {
+	end := i + 1
+	for end < len(tasks) && tasks[end].ParentID != "" {
+		end++
+	}
+	return end
+}
+
 // categoryRange is the rows [lo, hi) of the index-th top-level row, head first.
 func (p *Project) categoryRange(index int) (lo, hi int, ok bool) {
 	if index < 0 {
 		return 0, 0, false
 	}
 	for i := 0; i < len(p.Tasks); i = hi {
-		hi = BlockEnd(p.Tasks, i)
+		hi = topLevelEnd(p.Tasks, i)
 		if index == 0 {
 			return i, hi, true
 		}
@@ -65,7 +74,7 @@ func (p *Project) categoryRange(index int) (lo, hi int, ok bool) {
 
 func (p *Project) FindCategoryByID(id string) (int, error) {
 	n := 0
-	for i := 0; i < len(p.Tasks); i = BlockEnd(p.Tasks, i) {
+	for i := 0; i < len(p.Tasks); i = topLevelEnd(p.Tasks, i) {
 		if p.Tasks[i].ID == id {
 			return n, nil
 		}
