@@ -7,6 +7,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - On the command line, `ordo task show`, `status`, `priority`, `edit`, `delete` and `move` now find a top-level note or task by its title or id, and `--before`, `--after` and `--parent` accept one as the anchor; `ordo task move <row> --top` takes a row directly under a top-level note out of it, to the top level of the project
+- Two ordo sessions on the same data no longer erase each other's saved cursor, and the project picker puts the project you just edited first, so `j` then `Enter` reaches the other one
 
 ## [0.18.0] - 2026-12-14
 

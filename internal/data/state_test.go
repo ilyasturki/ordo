@@ -1,6 +1,7 @@
 package data
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -385,5 +386,36 @@ func TestStateManagerPathIsStateJSON(t *testing.T) {
 	m := NewStateManager(dir, "")
 	if want := filepath.Join(dir, "state.json"); m.path != want {
 		t.Fatalf("path: want %q, got %q", want, m.path)
+	}
+}
+
+// Two processes each rewrite state.json whole: a read-modify-write with no lock between them
+// loses whichever write lands second over the other's key.
+func TestStateManagersInTwoProcessesLoseNoCursor(t *testing.T) {
+	dir := t.TempDir()
+	managers := []*StateManager{newLoadedStateManager(t, dir, ""), newLoadedStateManager(t, dir, "")}
+	const perManager = 60
+
+	var wg sync.WaitGroup
+	for n, m := range managers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range perManager {
+				if err := m.SetCursor(fmt.Sprintf("m%d-p%d", n, i), Cursor{Kind: "task", TaskID: "t"}); err != nil {
+					t.Errorf("set cursor: %v", err)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+
+	check := newLoadedStateManager(t, dir, "")
+	for n := range managers {
+		for i := range perManager {
+			if id := fmt.Sprintf("m%d-p%d", n, i); check.GetCursor(id).IsZero() {
+				t.Errorf("the cursor of %s was lost to the other manager's write", id)
+			}
+		}
 	}
 }

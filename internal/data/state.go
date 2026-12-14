@@ -271,6 +271,9 @@ func (m *StateManager) edit(fn func(*State) bool) error {
 func (m *StateManager) Load() error {
 	m.ioMu.Lock()
 	defer m.ioMu.Unlock()
+	if unlock, err := m.lockFile(); err == nil {
+		defer unlock()
+	}
 	st, err := m.read()
 	if err != nil {
 		return err
@@ -365,10 +368,27 @@ func (m *StateManager) fresh() State {
 func (m *StateManager) Save() error {
 	m.ioMu.Lock()
 	defer m.ioMu.Unlock()
+	unlock, err := m.lockFile()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	m.mu.Lock()
 	st := m.state
 	m.mu.Unlock()
 	return m.write(st)
+}
+
+// lockFile holds an flock on state.json.lock, so a read-modify-write in another process waits for this one.
+func (m *StateManager) lockFile() (unlock func(), err error) {
+	if err := os.MkdirAll(filepath.Dir(m.path), 0o755); err != nil {
+		return nil, err
+	}
+	f, err := fsutil.Lock(m.path+".lock", 0o644)
+	if err != nil {
+		return nil, err
+	}
+	return func() { _ = f.Close() }, nil
 }
 
 func (m *StateManager) write(s State) error {
@@ -395,6 +415,11 @@ func (m *StateManager) write(s State) error {
 func (m *StateManager) update(fn func(*State) bool) error {
 	m.ioMu.Lock()
 	defer m.ioMu.Unlock()
+	unlock, err := m.lockFile()
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	st, err := m.read()
 	if err != nil {
 		return err

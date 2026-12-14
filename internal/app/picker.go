@@ -27,7 +27,7 @@ func (m *model) openProjectPicker() {
 		}
 	}
 
-	projects = orderSummaries(projects)
+	projects = orderSummaries(m.withOpenEdits(projects))
 
 	currentIdx := 0
 	for i, p := range projects {
@@ -45,6 +45,20 @@ func (m *model) openProjectPicker() {
 	}
 	m.ui.Picker.ensureVisible(m.pickerVisibleCount())
 	m.ui.Modes.ToProjectPicker()
+}
+
+// withOpenEdits dates the open project from its edits still waiting to save, which the file doesn't show yet.
+func (m model) withOpenEdits(projects []data.ProjectSummary) []data.ProjectSummary {
+	if m.deps.Store == nil {
+		return projects
+	}
+	i := slices.IndexFunc(projects, func(p data.ProjectSummary) bool { return p.ID == m.project.ID })
+	if n, _ := m.deps.Store.Unsaved(m.project.ID); i < 0 || n == 0 {
+		return projects
+	}
+	projects = slices.Clone(projects)
+	projects[i].UpdatedAt = domain.NowTimestamp()
+	return projects
 }
 
 // orderProjects is RankProjects with each group gathered where its first project stands.
@@ -296,7 +310,7 @@ func (m *model) confirmDeleteProject() {
 		m.ui.Screen.StatusMsg = fmt.Sprintf("Error reloading projects: %v", err)
 	}
 	if err == nil || len(projects) > 0 {
-		projects = orderSummaries(projects)
+		projects = orderSummaries(m.withOpenEdits(projects))
 		m.ui.Picker.projects = projects
 		if m.ui.Picker.selected >= len(projects) {
 			m.ui.Picker.selected = len(projects) - 1
