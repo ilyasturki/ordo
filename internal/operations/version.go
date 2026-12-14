@@ -14,8 +14,9 @@ func nextVersion(p *domain.Project, op Op) (Outcome, error) {
 	if err != nil {
 		return Outcome{}, err
 	}
-	cats := p.Categories
-	name := cats[ci].Name
+	all := p.Categories()
+	name := all[ci].Name
+	cats := slices.DeleteFunc(slices.Clone(all), func(c domain.Category) bool { return c.Loose })
 	for range 1000 {
 		next, err := domain.NextMinorVersion(name)
 		if err != nil {
@@ -42,7 +43,7 @@ func versionTaken(cats []domain.Category, name string) bool {
 
 // newestSide is the category a new version lands above, empty for last.
 func newestSide(cats []domain.Category) string {
-	var first, last = -1, -1
+	first, last := -1, -1
 	for i, c := range cats {
 		if domain.HasVersion(c.Name) {
 			if first < 0 {

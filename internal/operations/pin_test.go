@@ -11,8 +11,8 @@ import (
 
 // pinShape is each category's ID, "*" first when pinned.
 func pinShape(p *domain.Project) []string {
-	out := make([]string, len(p.Categories))
-	for i, c := range p.Categories {
+	out := make([]string, len(p.Categories()))
+	for i, c := range p.Categories() {
 		out[i] = c.ID
 		if c.Pinned {
 			out[i] = "*" + out[i]

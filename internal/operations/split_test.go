@@ -46,7 +46,7 @@ func TestSplitTitleRefusesAnEmptyTitle(t *testing.T) {
 	if _, err := SplitTitle(p, tid, "  ", "everything"); !errors.Is(err, ErrTitleRequired) {
 		t.Fatalf("err = %v, want ErrTitleRequired", err)
 	}
-	if task := p.Categories[0].Tasks[0]; task.Title != "Keep" || task.Description != "" {
+	if task := p.Categories()[0].Tasks[0]; task.Title != "Keep" || task.Description != "" {
 		t.Errorf("a refused split changed the task: %q / %q", task.Title, task.Description)
 	}
 }
@@ -57,7 +57,7 @@ func TestSplitTitleRefusesASeparator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.Categories[0].InsertTask(1, sep)
+	p.InsertTask(0, 1, sep)
 
 	if _, err := SplitTitle(p, sep.ID, "later", "on"); !errors.Is(err, domain.ErrTaskNotFound) {
 		t.Fatalf("err = %v, want ErrTaskNotFound", err)
@@ -71,7 +71,7 @@ func TestSplitTitleMovesANotesRestToItsDescription(t *testing.T) {
 		t.Fatal(err)
 	}
 	note.Description = "before"
-	p.Categories[0].InsertTask(1, note)
+	p.InsertTask(0, 1, note)
 
 	got, err := SplitTitle(p, note.ID, "ask Sam", "about the ferry")
 	if err != nil {

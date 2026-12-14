@@ -117,6 +117,13 @@ var opGens = map[string]func(r *rand.Rand, p *domain.Project) operations.Op{
 	"category.reverse": func(r *rand.Rand, p *domain.Project) operations.Op {
 		return operations.ReverseOp(p)
 	},
+	"row.pin": func(r *rand.Rand, p *domain.Project) operations.Op {
+		op := operations.Op{Action: "row.pin", IDs: []string{pickCat(r, p)}, Value: strconv.FormatBool(r.IntN(2) == 0)}
+		if r.IntN(3) == 0 {
+			op.IDs = append(op.IDs, pickCat(r, p))
+		}
+		return op
+	},
 	"project.pin": func(r *rand.Rand, p *domain.Project) operations.Op {
 		return operations.Op{Action: "project.pin", Value: strconv.FormatBool(r.IntN(2) == 0)}
 	},
@@ -233,7 +240,7 @@ func checkFile(t *testing.T, where string, p domain.Project) {
 		t.Fatalf("%s: invalid text: %v", where, err)
 	}
 	seen := map[string]bool{}
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		for _, id := range append([]string{c.ID}, rowIDs(c)...) {
 			if seen[id] {
 				t.Fatalf("%s: id %s twice", where, id)
@@ -269,13 +276,18 @@ func rowIDs(c domain.Category) []string {
 
 func randomBoard(t *testing.T, r *rand.Rand) *domain.Project {
 	t.Helper()
-	p := &domain.Project{ID: "p", Name: "P", Categories: []domain.Category{}}
+	p := &domain.Project{ID: "p", Name: "P", Tasks: domain.Rows([]domain.Category{})}
 	names := []string{"Feature", "v1.2", "Fix", "Later"}
 	for i := range 1 + r.IntN(3) {
-		p.Categories = append(p.Categories, domain.Category{ID: fmt.Sprintf("c%d", i), Name: names[i], Tasks: []domain.Task{}})
+		p.AddCategory(domain.Category{ID: fmt.Sprintf("c%d", i), Name: names[i]})
+	}
+	for i := range r.IntN(3) {
+		if _, err := operations.CreateTask(p, "", operations.TaskFields{ID: fmt.Sprintf("l%d", i), Title: pickTitle(r)}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for i := range r.IntN(12) {
-		cat := p.Categories[r.IntN(len(p.Categories))].ID
+		cat := p.Categories()[r.IntN(len(p.Categories()))].ID
 		f := operations.TaskFields{ID: fmt.Sprintf("r%d", i), Title: pickTitle(r)}
 		switch r.IntN(6) {
 		case 0:
@@ -283,8 +295,8 @@ func randomBoard(t *testing.T, r *rand.Rand) *domain.Project {
 		case 1:
 			f.Kind = domain.KindNote
 		case 2, 3:
-			if ci, err := p.FindCategoryByID(cat); err == nil && len(p.Categories[ci].Tasks) > 0 {
-				f.ParentID = p.Categories[ci].Tasks[r.IntN(len(p.Categories[ci].Tasks))].ID
+			if ci, err := p.FindCategoryByID(cat); err == nil && len(p.Categories()[ci].Tasks) > 0 {
+				f.ParentID = p.Categories()[ci].Tasks[r.IntN(len(p.Categories()[ci].Tasks))].ID
 			}
 		}
 		if _, err := operations.CreateTask(p, cat, f); err != nil {
@@ -306,7 +318,7 @@ func (v hidingView) CategoryVisible(cat domain.Category) bool { return true }
 
 func randomView(r *rand.Rand, p *domain.Project) hidingView {
 	v := hidingView{}
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		shown := make([]bool, len(c.Tasks))
 		for i := range shown {
 			shown[i] = r.IntN(3) > 0
@@ -323,15 +335,15 @@ func pickTitle(r *rand.Rand) string {
 }
 
 func pickCat(r *rand.Rand, p *domain.Project) string {
-	if len(p.Categories) == 0 || r.IntN(20) == 0 {
+	if len(p.Categories()) == 0 || r.IntN(20) == 0 {
 		return "gone"
 	}
-	return p.Categories[r.IntN(len(p.Categories))].ID
+	return p.Categories()[r.IntN(len(p.Categories()))].ID
 }
 
 func allRows(p *domain.Project) []string {
 	var ids []string
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		ids = append(ids, rowIDs(c)...)
 	}
 	return ids
@@ -347,10 +359,10 @@ func pickRow(r *rand.Rand, p *domain.Project) string {
 
 // pickRun is one row, or a run of rows in one category as a visual selection sends it.
 func pickRun(r *rand.Rand, p *domain.Project) []string {
-	if len(p.Categories) == 0 || r.IntN(2) == 0 {
+	if len(p.Categories()) == 0 || r.IntN(2) == 0 {
 		return []string{pickRow(r, p)}
 	}
-	ids := rowIDs(p.Categories[r.IntN(len(p.Categories))])
+	ids := rowIDs(p.Categories()[r.IntN(len(p.Categories()))])
 	if len(ids) == 0 {
 		return []string{pickRow(r, p)}
 	}
@@ -360,7 +372,7 @@ func pickRun(r *rand.Rand, p *domain.Project) []string {
 
 func rowOf(p *domain.Project, id string) domain.Task {
 	if ci, ti, err := operations.LocateTask(p, id); err == nil {
-		return p.Categories[ci].Tasks[ti]
+		return p.Categories()[ci].Tasks[ti]
 	}
 	return domain.Task{}
 }

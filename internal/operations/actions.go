@@ -53,6 +53,7 @@ var Actions = []Action{
 	{"category.place", "Drag a category to a position", App},
 	{"category.pin", "Pin or unpin a category", Both},
 	{"category.reverse", "Reverse the order of categories", Both},
+	{"row.pin", "Pin or unpin a top-level row", Both},
 	{"project.manage", "Create, rename or delete a project", TUI},
 	{"project.group", "Set a project's group", Both},
 	{"project.pin", "Pin or unpin a project", Both},

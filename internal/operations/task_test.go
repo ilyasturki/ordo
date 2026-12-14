@@ -14,9 +14,9 @@ func projectWithCategory(catID string) *domain.Project {
 	return &domain.Project{
 		ID:   "p1",
 		Name: "Test",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{ID: catID, Name: "Feature", Tasks: []domain.Task{}},
-		},
+		}),
 	}
 }
 
@@ -41,10 +41,10 @@ func TestCreateTask_AppendsWithFields(t *testing.T) {
 	if got.ID == "" {
 		t.Fatal("created task has no ID")
 	}
-	if n := len(p.Categories[0].Tasks); n != 1 {
+	if n := len(p.Categories()[0].Tasks); n != 1 {
 		t.Fatalf("category holds %d tasks, want 1", n)
 	}
-	if stored := p.Categories[0].Tasks[0]; stored.ID != got.ID {
+	if stored := p.Categories()[0].Tasks[0]; stored.ID != got.ID {
 		t.Fatalf("stored task id %q != returned id %q", stored.ID, got.ID)
 	}
 }
@@ -103,7 +103,7 @@ func TestCreateTask_InvalidPriorityRejected(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for invalid priority, got nil")
 	}
-	if n := len(p.Categories[0].Tasks); n != 0 {
+	if n := len(p.Categories()[0].Tasks); n != 0 {
 		t.Fatalf("invalid create left %d tasks behind, want 0", n)
 	}
 }
@@ -130,7 +130,7 @@ func TestCreateTask_InvalidTagColorRejected(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for invalid tag color, got nil")
 	}
-	if n := len(p.Categories[0].Tasks); n != 0 {
+	if n := len(p.Categories()[0].Tasks); n != 0 {
 		t.Fatalf("invalid create left %d tasks behind, want 0", n)
 	}
 }

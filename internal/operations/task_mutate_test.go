@@ -14,7 +14,7 @@ func projectWithTask() *domain.Project {
 	p := projectWithCategory("c1")
 	task, _ := domain.NewTask("existing")
 	task.ID = "t1"
-	p.Categories[0].Tasks = append(p.Categories[0].Tasks, task)
+	p.AddTask(0, task)
 	return p
 }
 
@@ -45,7 +45,7 @@ func TestSetTaskStatus_Invalid(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for invalid status")
 	}
-	if s := p.Categories[0].Tasks[0].Status; s != domain.StatusTodo {
+	if s := p.Categories()[0].Tasks[0].Status; s != domain.StatusTodo {
 		t.Fatalf("status mutated to %q despite invalid input", s)
 	}
 }
@@ -78,7 +78,7 @@ func TestSetTaskPriority(t *testing.T) {
 	if got.Priority != domain.PriorityHigh {
 		t.Fatalf("returned priority = %q, want high", got.Priority)
 	}
-	if stored := p.Categories[0].Tasks[0].Priority; stored != domain.PriorityHigh {
+	if stored := p.Categories()[0].Tasks[0].Priority; stored != domain.PriorityHigh {
 		t.Fatalf("stored priority = %q, want high", stored)
 	}
 }

@@ -75,7 +75,7 @@ func TestUpdateTaskLeavesNilFieldsAlone(t *testing.T) {
 
 func TestUpdateTaskEmptyUpdateReportsNoChange(t *testing.T) {
 	p, cid, tid := projectWithTask(t, "Untouched")
-	before := p.Categories[0].Tasks[0].UpdatedAt
+	before := p.Categories()[0].Tasks[0].UpdatedAt
 
 	got, err := UpdateTask(p, cid, tid, TaskUpdate{})
 	if !errors.Is(err, ErrNoChange) {
@@ -84,7 +84,7 @@ func TestUpdateTaskEmptyUpdateReportsNoChange(t *testing.T) {
 	if got.Title != "Untouched" {
 		t.Fatalf("want the task returned unchanged, got %+v", got)
 	}
-	if p.Categories[0].Tasks[0].UpdatedAt != before {
+	if p.Categories()[0].Tasks[0].UpdatedAt != before {
 		t.Fatal("an empty update must not bump UpdatedAt")
 	}
 }
@@ -132,7 +132,7 @@ func TestUpdateTaskRejectionLeavesTaskUntouched(t *testing.T) {
 	if err == nil {
 		t.Fatal("want an error for an invalid status")
 	}
-	if got := p.Categories[0].Tasks[0]; got.Title != "Original" {
+	if got := p.Categories()[0].Tasks[0]; got.Title != "Original" {
 		t.Fatalf("title was written before validation failed: %q", got.Title)
 	}
 }
@@ -158,8 +158,8 @@ func TestDeleteTask(t *testing.T) {
 	if got.ID != tid || got.Title != "Doomed" {
 		t.Fatalf("want the deleted task returned, got %+v", got)
 	}
-	if len(p.Categories[0].Tasks) != 0 {
-		t.Fatalf("task not removed: %+v", p.Categories[0].Tasks)
+	if len(p.Categories()[0].Tasks) != 0 {
+		t.Fatalf("task not removed: %+v", p.Categories()[0].Tasks)
 	}
 }
 
@@ -170,12 +170,12 @@ func TestDeleteTaskLeavesSiblingsInOrder(t *testing.T) {
 			t.Fatalf("create %s: %v", title, err)
 		}
 	}
-	middle := p.Categories[0].Tasks[1].ID
+	middle := p.Categories()[0].Tasks[1].ID
 
 	if _, err := DeleteTask(p, cid, middle); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
-	tasks := p.Categories[0].Tasks
+	tasks := p.Categories()[0].Tasks
 	if len(tasks) != 2 || tasks[0].Title != "first" || tasks[1].Title != "third" {
 		t.Fatalf("surviving tasks wrong: %+v", tasks)
 	}

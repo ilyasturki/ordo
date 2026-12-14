@@ -10,17 +10,17 @@ import (
 
 func catIDs(p *domain.Project) []string {
 	var ids []string
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		ids = append(ids, c.ID)
 	}
 	return ids
 }
 
 func threeCategories() *domain.Project {
-	return &domain.Project{ID: "p", Name: "P", Categories: []domain.Category{
+	return &domain.Project{ID: "p", Name: "P", Tasks: domain.Rows([]domain.Category{
 		{ID: "a", Name: "A", Pinned: true}, {ID: "b", Name: "B", Pinned: true},
 		{ID: "c", Name: "C"}, {ID: "d", Name: "D"}, {ID: "e", Name: "E"},
-	}}
+	})}
 }
 
 func TestReverseFlipsThePinnedAndTheUnpinnedRunAndUndoesInOneOp(t *testing.T) {
@@ -48,8 +48,8 @@ func TestReverseFlipsThePinnedAndTheUnpinnedRunAndUndoesInOneOp(t *testing.T) {
 func TestReverseReplaysOnAProjectThatDrifted(t *testing.T) {
 	p := threeCategories()
 	op := operations.ReverseOp(p)
-	p.Categories = append(p.Categories, domain.Category{ID: "f", Name: "F"})
-	p.Categories = append(p.Categories[:3], p.Categories[4:]...)
+	p.AddCategory(domain.Category{ID: "f", Name: "F"})
+	_ = p.RemoveCategory(3)
 	if _, err := operations.Apply(p, op); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestReverseReplaysOnAProjectThatDrifted(t *testing.T) {
 }
 
 func TestReverseOfOneCategoryChangesNothing(t *testing.T) {
-	p := &domain.Project{ID: "p", Name: "P", Categories: []domain.Category{{ID: "a", Name: "A"}}}
+	p := &domain.Project{ID: "p", Name: "P", Tasks: domain.Rows([]domain.Category{{ID: "a", Name: "A"}})}
 	if _, err := operations.Apply(p, operations.ReverseOp(p)); err != operations.ErrNoChange {
 		t.Fatalf("err = %v", err)
 	}

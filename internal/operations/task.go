@@ -104,44 +104,48 @@ func createTask(p *domain.Project, categoryID string, f TaskFields, afterTaskID 
 		if err := domain.ValidateID(f.ID); err != nil {
 			return domain.Task{}, err
 		}
-		if _, _, err := LocateTask(p, f.ID); err == nil {
+		if _, err := RowIndex(p, f.ID); err == nil {
 			return domain.Task{}, ErrNoChange
 		}
 	}
-	idx, err := p.FindCategoryByID(categoryID)
+	head, lo, hi, err := scopeRange(p, categoryID)
 	if err != nil {
 		return domain.Task{}, err
 	}
-	cat := &p.Categories[idx]
+	if head >= 0 && !p.Tasks[head].Nests() {
+		return domain.Task{}, domain.ErrSeparatorNest
+	}
+	rows := p.Tasks[lo:hi]
 
 	// Resolve the anchor before building the row so a bad id fails without
 	// mutating anything.
-	insertAt := len(cat.Tasks)
+	insertAt := len(rows)
 	if top {
 		insertAt = 0
 	}
-	parentID := ""
+	parentID := categoryID
 	switch {
 	case f.ParentID != "":
-		parent, err := cat.FindTaskByID(f.ParentID)
-		if err != nil {
-			return domain.Task{}, err
+		parent := slices.IndexFunc(rows, func(t domain.Task) bool { return t.ID == f.ParentID })
+		if parent < 0 {
+			return domain.Task{}, domain.ErrTaskNotFound
 		}
-		if !cat.Tasks[parent].Nests() {
+		if !rows[parent].Nests() {
 			return domain.Task{}, domain.ErrSeparatorNest
 		}
-		insertAt, parentID = domain.BlockEnd(cat.Tasks, parent), f.ParentID
+		insertAt, parentID = domain.BlockEnd(rows, parent), f.ParentID
 	case afterTaskID != "":
-		anchor, err := cat.FindTaskByID(afterTaskID)
-		if err != nil {
-			return domain.Task{}, err
+		anchor := slices.IndexFunc(rows, func(t domain.Task) bool { return t.ID == afterTaskID })
+		if anchor < 0 {
+			return domain.Task{}, domain.ErrTaskNotFound
 		}
-		insertAt, parentID = domain.BlockEnd(cat.Tasks, anchor), cat.Tasks[anchor].ParentID
-		if f.Kind == domain.KindSeparator && parentID != "" {
-			insertAt, parentID = domain.BlockEnd(cat.Tasks, domain.RootIndex(cat.Tasks, anchor)), ""
+		insertAt, parentID = domain.BlockEnd(rows, anchor), rows[anchor].ParentID
+		if f.Kind == domain.KindSeparator && parentID != categoryID {
+			insertAt, parentID = domain.BlockEnd(rows, domain.RootIndex(rows, anchor)), categoryID
 		}
 	}
 
+	var row domain.Task
 	if f.isLineKind() {
 		line, err := domain.NewLine(f.Kind, strings.TrimSpace(f.Title))
 		if err != nil {
@@ -151,53 +155,63 @@ func createTask(p *domain.Project, categoryID string, f TaskFields, afterTaskID 
 			line.ID = f.ID
 		}
 		line.Description = strings.TrimRight(f.Description, "\n")
-		line.ParentID = parentID
-		cat.InsertTask(insertAt, line)
-		return line, nil
-	}
-
-	task, err := domain.NewTask(f.Title)
-	if err != nil {
-		return domain.Task{}, err
-	}
-	if f.ID != "" {
-		task.ID = f.ID
-	}
-	if f.Status != "" {
-		if err := task.SetStatus(f.Status); err != nil {
+		row = line
+	} else {
+		task, err := domain.NewTask(f.Title)
+		if err != nil {
 			return domain.Task{}, err
 		}
-	}
-	if f.Priority != "" {
-		if err := task.SetPriority(f.Priority); err != nil {
-			return domain.Task{}, err
+		if f.ID != "" {
+			task.ID = f.ID
 		}
-	}
-	task.Description = f.Description
-	task.ParentID = parentID
-	if f.TagColor != "" {
-		if err := task.SetTagColor(f.TagColor); err != nil {
-			return domain.Task{}, err
+		if f.Status != "" {
+			if err := task.SetStatus(f.Status); err != nil {
+				return domain.Task{}, err
+			}
 		}
+		if f.Priority != "" {
+			if err := task.SetPriority(f.Priority); err != nil {
+				return domain.Task{}, err
+			}
+		}
+		task.Description = f.Description
+		if f.TagColor != "" {
+			if err := task.SetTagColor(f.TagColor); err != nil {
+				return domain.Task{}, err
+			}
+		}
+		row = task
 	}
-
-	cat.InsertTask(insertAt, task)
-	return task, nil
+	row.ParentID = parentID
+	p.Tasks = slices.Insert(p.Tasks, lo+insertAt, row)
+	if head < 0 {
+		p.SettlePinned()
+	}
+	stamp(p, categoryID, domain.NowTimestamp())
+	return row, nil
 }
 
 // findTask resolves categoryID→category and taskID→task within p, returning a
 // pointer to the stored task so callers mutate it in place. Returns
 // domain.ErrCategoryNotFound or domain.ErrTaskNotFound.
 func findTask(p *domain.Project, categoryID, taskID string) (*domain.Task, error) {
+	if categoryID == "" || categoryID == taskID {
+		i, err := RowIndex(p, taskID)
+		if err != nil {
+			return nil, err
+		}
+		return &p.Tasks[i], nil
+	}
 	cidx, err := p.FindCategoryByID(categoryID)
 	if err != nil {
 		return nil, err
 	}
-	tidx, err := p.Categories[cidx].FindTaskByID(taskID)
+	cat := p.Categories()[cidx]
+	tidx, err := cat.FindTaskByID(taskID)
 	if err != nil {
 		return nil, err
 	}
-	return &p.Categories[cidx].Tasks[tidx], nil
+	return &cat.Tasks[tidx], nil
 }
 
 // findRealTask is findTask restricted to ordinary tasks. The field setters go
@@ -351,13 +365,13 @@ func DeleteTask(p *domain.Project, categoryID, taskID string) (domain.Task, erro
 	if err != nil {
 		return domain.Task{}, err
 	}
-	cat := &p.Categories[cidx]
+	cat := p.Categories()[cidx]
 	tidx, err := cat.FindTaskByID(taskID)
 	if err != nil {
 		return domain.Task{}, err
 	}
 	task := cat.Tasks[tidx]
-	cat.RemoveTaskBlock(tidx)
+	p.RemoveTaskBlock(cidx, tidx)
 	return task, nil
 }
 
@@ -380,20 +394,21 @@ func MoveTaskWithinCategory(p *domain.Project, categoryID, taskID string, delta 
 	if err != nil {
 		return domain.Task{}, err
 	}
-	cat := &p.Categories[cidx]
+	cat := p.Categories()[cidx]
 	tidx, err := cat.FindTaskByID(taskID)
 	if err != nil {
 		return domain.Task{}, err
 	}
-	before, stamp := slices.Clone(cat.Tasks), cat.UpdatedAt
+	before := slices.Clone(cat.Tasks)
 	at := tidx
 	for range max(delta, -delta) {
 		var ok bool
 		if at, ok = cat.MoveTaskBlock(at, sign(delta)); !ok {
-			cat.Tasks, cat.UpdatedAt = before, stamp
+			copy(cat.Tasks, before)
 			return cat.Tasks[tidx], ErrNoChange
 		}
 	}
+	stamp(p, cat.ID, domain.NowTimestamp())
 	return cat.Tasks[at], nil
 }
 
@@ -412,7 +427,7 @@ func MoveTaskToCategory(p *domain.Project, srcCatID, taskID, dstCatID string) (d
 	if err != nil {
 		return domain.Task{}, err
 	}
-	tidx, err := p.Categories[srcIdx].FindTaskByID(taskID)
+	tidx, err := p.Categories()[srcIdx].FindTaskByID(taskID)
 	if err != nil {
 		return domain.Task{}, err
 	}
@@ -420,7 +435,7 @@ func MoveTaskToCategory(p *domain.Project, srcCatID, taskID, dstCatID string) (d
 	if err != nil {
 		return domain.Task{}, err
 	}
-	task := p.Categories[srcIdx].Tasks[tidx]
+	task := p.Categories()[srcIdx].Tasks[tidx]
 	if err := p.MoveTask(srcIdx, tidx, dstIdx); err != nil {
 		return domain.Task{}, err
 	}

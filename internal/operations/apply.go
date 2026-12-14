@@ -88,6 +88,7 @@ var appliers = map[string]applier{
 	"category.delete":  deleteCategory,
 	"category.restore": restoreCategories,
 	"category.nest":    refuseSubCategories,
+	"row.pin":          pinRows,
 	"project.group":    setGroup,
 	"project.pin":      pinProject,
 }
@@ -160,8 +161,8 @@ func PerformIn(p *domain.Project, op Op, v View) (Outcome, Op, error) {
 		if err != nil {
 			return out, Op{}, err
 		}
-		cat := p.Categories[ci]
-		return out, Op{Action: "category.add", New: cat.ID, Title: cat.Name, Before: nextCategory(p.Categories, ci)}, nil
+		cats := p.Categories()
+		return out, Op{Action: "category.add", New: cats[ci].ID, Title: cats[ci].Name, Before: nextCategory(cats, ci)}, nil
 	case "status.cycle":
 		return out, Op{Action: "status.set", IDs: op.IDs, Value: realTasks(p, op.IDs)[0].Status}, nil
 	case "task.swap":
@@ -175,8 +176,8 @@ func PerformIn(p *domain.Project, op Op, v View) (Outcome, Op, error) {
 		if err != nil {
 			return out, Op{}, err
 		}
-		cat := p.Categories[ci]
-		place := Op{Action: "task.place", IDs: op.IDs, Cat: cat.ID, Parent: cat.Tasks[lo].ParentID}
+		cat := p.Categories()[ci]
+		place := Op{Action: "task.place", IDs: op.IDs, Parent: cat.Tasks[lo].ParentID}
 		if hi < len(cat.Tasks) && cat.Tasks[hi].ParentID == place.Parent {
 			place.Before = cat.Tasks[hi].ID
 		}
@@ -187,10 +188,7 @@ func PerformIn(p *domain.Project, op Op, v View) (Outcome, Op, error) {
 
 // Clone copies p deep enough that editing the copy leaves p untouched.
 func Clone(p domain.Project) domain.Project {
-	p.Categories = slices.Clone(p.Categories)
-	for i := range p.Categories {
-		p.Categories[i].Tasks = slices.Clone(p.Categories[i].Tasks)
-	}
+	p.Tasks = slices.Clone(p.Tasks)
 	return p
 }
 
@@ -201,12 +199,8 @@ func sameContent(a, b domain.Project) bool {
 func unstamped(p domain.Project) domain.Project {
 	p = Clone(p)
 	p.UpdatedAt, p.Schema = "", 0
-	for i := range p.Categories {
-		c := &p.Categories[i]
-		c.UpdatedAt = ""
-		for j := range c.Tasks {
-			c.Tasks[j].UpdatedAt = ""
-		}
+	for i := range p.Tasks {
+		p.Tasks[i].UpdatedAt = ""
 	}
 	return p
 }
@@ -217,22 +211,27 @@ func present(p *domain.Project, ids []string) error {
 		return ErrNoChange
 	}
 	for _, id := range ids {
-		if _, _, err := LocateTask(p, id); err == nil {
+		if _, err := RowIndex(p, id); err == nil {
 			return nil
 		}
 	}
 	return domain.ErrTaskNotFound
 }
 
+// oneTask is the row ids[0] names and the top-level row it lies under, empty for a top-level row.
 func oneTask(p *domain.Project, ids []string) (*domain.Task, string, error) {
 	if len(ids) == 0 {
 		return nil, "", ErrNoChange
 	}
-	ci, ti, err := LocateTask(p, ids[0])
+	i, err := RowIndex(p, ids[0])
 	if err != nil {
 		return nil, "", err
 	}
-	return &p.Categories[ci].Tasks[ti], p.Categories[ci].ID, nil
+	scope := ""
+	if p.Tasks[i].ParentID != "" {
+		scope = p.Tasks[domain.RootIndex(p.Tasks, i)].ID
+	}
+	return &p.Tasks[i], scope, nil
 }
 
 func addTask(p *domain.Project, op Op) (Outcome, error) {
@@ -243,21 +242,13 @@ func addTask(p *domain.Project, op Op) (Outcome, error) {
 	return Outcome{Msg: "Added " + quote(t.Title), Row: t.ID}, nil
 }
 
-// addUnder falls back to a top-level row when the parent is gone, so an add queued offline survives it.
+// addUnder falls back to a top-level row of op.Cat when the parent is gone, so an add queued offline survives it.
 func addUnder(p *domain.Project, op Op, kind string) (domain.Task, error) {
-	cat := op.Cat
-	f := TaskFields{Kind: kind, Title: op.Title, ParentID: op.Parent, ID: op.New}
-	if f.ParentID != "" {
-		if ci, _, err := LocateTask(p, f.ParentID); err == nil {
-			cat = p.Categories[ci].ID
-		} else {
-			f.ParentID = ""
-		}
-	}
-	return CreateTask(p, cat, f)
+	scope, under, _ := resolveParent(p, op.Cat, op.Parent)
+	return CreateTask(p, scope, TaskFields{Kind: kind, Title: op.Title, ParentID: under, ID: op.New})
 }
 
-// insertRow puts the row below the block of op.IDs[0], or first in op.Cat without one or once it is gone; a note with op.Parent lands last under it.
+// insertRow puts the row below the block of op.IDs[0], or first under op.Parent without one or once it is gone; a note with op.Parent lands last under it.
 func insertRow(kind string) applier {
 	return func(p *domain.Project, op Op) (Outcome, error) {
 		f := TaskFields{Kind: kind, Title: op.Title, ID: op.New}
@@ -267,10 +258,11 @@ func insertRow(kind string) applier {
 		)
 		if kind == domain.KindNote && op.Parent != "" {
 			t, err = addUnder(p, op, kind)
-		} else if _, cat, lookup := oneTask(p, op.IDs); lookup == nil {
-			t, err = CreateTaskAfter(p, cat, f, op.IDs[0])
+		} else if _, scope, lookup := oneTask(p, op.IDs); lookup == nil {
+			t, err = CreateTaskAfter(p, scope, f, op.IDs[0])
 		} else {
-			t, err = CreateTaskAtTop(p, op.Cat, f)
+			scope, _, _ := resolveParent(p, op.Cat, op.Parent)
+			t, err = CreateTaskAtTop(p, scope, f)
 		}
 		if err != nil {
 			return Outcome{Row: op.New}, err
@@ -570,14 +562,20 @@ func moveRows(p *domain.Project, op Op) (Outcome, error) {
 	if err := present(p, op.IDs); err != nil {
 		return Outcome{}, err
 	}
-	dst, err := p.FindCategoryByID(op.Cat)
-	if err != nil {
+	scope, under, ok := resolveParent(p, op.Cat, op.Parent)
+	if !ok {
 		return Outcome{}, refuse("That category is gone")
 	}
-	if ci, _, err := LocateTask(p, op.IDs[0]); err == nil && ci == dst && len(op.IDs) == 1 {
-		return Outcome{}, ErrNoChange
+	if _, _, _, err := scopeRange(p, scope); err != nil {
+		return Outcome{}, refuse("That category is gone")
 	}
-	rows, err := MoveRows(p, op.IDs, p.Categories[dst].ID, len(p.Categories[dst].Tasks), "")
+	if i, err := RowIndex(p, op.IDs[0]); err == nil && len(op.IDs) == 1 && under == "" && p.Tasks[i].ParentID != "" {
+		if p.Tasks[domain.RootIndex(p.Tasks, i)].ID == scope {
+			return Outcome{}, ErrNoChange
+		}
+	}
+	_, lo, hi, _ := scopeRange(p, scope)
+	rows, err := MoveRows(p, op.IDs, scope, hi-lo, under)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -585,7 +583,14 @@ func moveRows(p *domain.Project, op Op) (Outcome, error) {
 	if len(rows) > 1 {
 		what = fmt.Sprintf("Moved %d rows", len(rows))
 	}
-	return Outcome{Msg: what + " to " + p.Categories[dst].Name, Row: rows[0].ID}, nil
+	return Outcome{Msg: what + " to " + rowName(p, scope), Row: rows[0].ID}, nil
+}
+
+func rowName(p *domain.Project, id string) string {
+	if i, err := RowIndex(p, id); err == nil {
+		return p.Tasks[i].Title
+	}
+	return ""
 }
 
 // placeRows drops the rows above op.Before, or last in their list without it. A parent that is
@@ -594,47 +599,86 @@ func placeRows(p *domain.Project, op Op) (Outcome, error) {
 	if err := present(p, op.IDs); err != nil {
 		return Outcome{}, err
 	}
-	ci, err := p.FindCategoryByID(op.Cat)
-	if err != nil {
+	scope, under, ok := resolveParent(p, op.Cat, op.Parent)
+	if !ok && op.Cat != "" {
+		if _, _, _, err := scopeRange(p, op.Cat); err != nil {
+			return Outcome{}, refuse("That category is gone")
+		}
+	}
+	if _, _, _, err := scopeRange(p, scope); err != nil {
 		return Outcome{}, refuse("That category is gone")
 	}
 	if op.Parent != "" && holds(p, op.IDs, op.Parent) {
 		return Outcome{}, errNestUnderItself
 	}
-	tasks := p.Categories[ci].Tasks
-	parent, index := op.Parent, len(tasks)
-	if pi := slices.IndexFunc(tasks, func(t domain.Task) bool { return t.ID == parent }); parent != "" && pi >= 0 {
+	_, lo, hi, _ := scopeRange(p, scope)
+	tasks := p.Tasks[lo:hi]
+	index := len(tasks)
+	if pi := slices.IndexFunc(tasks, func(t domain.Task) bool { return t.ID == under }); under != "" && pi >= 0 {
 		index = domain.BlockEnd(tasks, pi)
-	} else {
-		parent = ""
 	}
 	if op.Before != "" {
 		if bi := slices.IndexFunc(tasks, func(t domain.Task) bool { return t.ID == op.Before }); bi >= 0 {
 			index = bi
 		}
 	}
-	rows, err := MoveRows(p, op.IDs, p.Categories[ci].ID, index, parent)
+	rows, err := MoveRows(p, op.IDs, scope, index, under)
 	if err != nil {
 		return Outcome{}, err
 	}
-	if t, _, err := oneTask(p, []string{rows[0].ParentID}); err == nil && rows[0].ParentID != "" {
-		return Outcome{Msg: "Nested under " + quote(t.Title), Row: rows[0].ID}, nil
+	if rows[0].ParentID != scope {
+		if t, _, err := oneTask(p, []string{rows[0].ParentID}); err == nil {
+			return Outcome{Msg: "Nested under " + quote(t.Title), Row: rows[0].ID}, nil
+		}
 	}
 	return Outcome{Msg: "Moved", Row: rows[0].ID}, nil
 }
 
 func holds(p *domain.Project, ids []string, row string) bool {
 	for _, id := range ids {
-		ci, ti, err := LocateTask(p, id)
+		i, err := RowIndex(p, id)
 		if err != nil {
 			continue
 		}
-		tasks := p.Categories[ci].Tasks
-		if slices.ContainsFunc(tasks[ti:domain.BlockEnd(tasks, ti)], func(t domain.Task) bool { return t.ID == row }) {
+		if slices.ContainsFunc(p.Tasks[i:domain.BlockEnd(p.Tasks, i)], func(t domain.Task) bool { return t.ID == row }) {
 			return true
 		}
 	}
 	return false
+}
+
+// pinRows pins or unpins top-level rows, which settle among the top level.
+func pinRows(p *domain.Project, op Op) (Outcome, error) {
+	pinned, err := strconv.ParseBool(op.Value)
+	if err != nil {
+		return Outcome{}, refuse("Can't pin to %q: true or false", op.Value)
+	}
+	if len(op.IDs) == 0 {
+		return Outcome{}, ErrNoChange
+	}
+	now := domain.NowTimestamp()
+	first := ""
+	for _, id := range op.IDs {
+		i, err := RowIndex(p, id)
+		if err != nil {
+			return Outcome{}, err
+		}
+		if p.Tasks[i].ParentID != "" {
+			return Outcome{}, refuse("Only a top-level row pins")
+		}
+		if p.Tasks[i].Pinned != pinned {
+			p.Tasks[i].Pinned, p.Tasks[i].UpdatedAt = pinned, now
+		}
+		if first == "" {
+			first = id
+		}
+	}
+	p.UpdatedAt = now
+	p.SettlePinned()
+	if pinned {
+		return Outcome{Msg: plural(len(op.IDs), "Pinned", "Pinned %d rows"), Row: first}, nil
+	}
+	return Outcome{Msg: plural(len(op.IDs), "Unpinned", "Unpinned %d rows"), Row: first}, nil
 }
 
 func addCategory(p *domain.Project, op Op) (Outcome, error) {
@@ -666,7 +710,7 @@ func renameCategory(p *domain.Project, op Op) (Outcome, error) {
 	if err != nil {
 		return Outcome{}, err
 	}
-	if p.Categories[ci].Name == strings.TrimSpace(op.Title) {
+	if p.Categories()[ci].Name == strings.TrimSpace(op.Title) {
 		return Outcome{}, ErrNoChange
 	}
 	cat, err := RenameCategory(p, op.Cat, op.Title)
@@ -686,7 +730,7 @@ func renameCategories(p *domain.Project, op Op) (Outcome, error) {
 		if err != nil {
 			return Outcome{}, err
 		}
-		if p.Categories[ci].Name != strings.TrimSpace(op.Lines[i]) {
+		if p.Categories()[ci].Name != strings.TrimSpace(op.Lines[i]) {
 			steps = append(steps, Rename{Cat: id, To: op.Lines[i]})
 		}
 	}
@@ -734,7 +778,7 @@ func deleteCategory(p *domain.Project, op Op) (Outcome, error) {
 	if err != nil {
 		return Outcome{}, ErrNoChange
 	}
-	name := p.Categories[ci].Name
+	name := p.Categories()[ci].Name
 	if err := DeleteCategory(p, op.Cat); err != nil {
 		return Outcome{}, err
 	}

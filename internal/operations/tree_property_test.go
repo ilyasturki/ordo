@@ -41,14 +41,19 @@ func randomTree(r *rand.Rand) *domain.Project {
 			open = append(open[:depth], row.ID)
 			cat.Tasks = append(cat.Tasks, row)
 		}
-		p.Categories = append(p.Categories, cat)
+		p.AddCategory(cat)
+	}
+	if r.Intn(2) == 0 {
+		loose := domain.Task{ID: "loose", Title: "loose", Status: domain.StatusTodo}
+		p.Tasks = slices.Insert(p.Tasks, r.Intn(len(p.Categories())+1), loose)
+		p.Tasks = domain.NormalizeRows(p.Tasks)
 	}
 	return p
 }
 
 func allRowIDs(p *domain.Project) []string {
 	var ids []string
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		for _, t := range c.Tasks {
 			ids = append(ids, t.ID)
 		}
@@ -82,37 +87,34 @@ func randomTreeOp(r *rand.Rand, p *domain.Project) operations.Op {
 	case 2:
 		return operations.Op{Action: "task.delete", IDs: some(), Keep: r.Intn(2) == 0}
 	}
-	return operations.Op{
-		Action: "task.place", IDs: some(), Cat: p.Categories[r.Intn(len(p.Categories))].ID,
-		Parent: maybe(), Before: maybe(),
+	cat := p.Categories()[r.Intn(len(p.Categories()))].ID
+	if r.Intn(4) == 0 {
+		cat = ""
 	}
+	return operations.Op{Action: "task.place", IDs: some(), Cat: cat, Parent: maybe(), Before: maybe()}
 }
 
 // treeFault names the first way p breaks the row tree's rules, or is empty.
 func treeFault(p *domain.Project) string {
-	seen := make(map[string]bool)
-	for _, c := range p.Categories {
-		kinds := make(map[string]domain.Task, len(c.Tasks))
-		for _, t := range c.Tasks {
-			if seen[t.ID] {
-				return "row " + t.ID + " is there twice"
-			}
-			seen[t.ID] = true
-			if parent, ok := kinds[t.ParentID]; t.ParentID != "" && (!ok || !parent.Nests() || !t.Nests()) {
-				return "row " + t.ID + " sits under " + t.ParentID
-			}
-			kinds[t.ID] = t
+	seen := make(map[string]domain.Task, len(p.Tasks))
+	for _, t := range p.Tasks {
+		if _, dup := seen[t.ID]; dup {
+			return "row " + t.ID + " is there twice"
 		}
-		if !reflect.DeepEqual(domain.NormalizeRows(slices.Clone(c.Tasks)), c.Tasks) {
-			return "category " + c.ID + " is out of order"
+		if parent, ok := seen[t.ParentID]; t.ParentID != "" && (!ok || !parent.Nests() || (!t.Nests() && parent.ParentID != "")) {
+			return "row " + t.ID + " sits under " + t.ParentID
 		}
+		seen[t.ID] = t
+	}
+	if !reflect.DeepEqual(domain.NormalizeRows(slices.Clone(p.Tasks)), p.Tasks) {
+		return "the rows are out of order"
 	}
 	return ""
 }
 
 func treeShape(p *domain.Project) string {
 	var b strings.Builder
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		b.WriteString(c.ID + ":")
 		for i, t := range c.Tasks {
 			b.WriteString(" " + strings.Repeat(">", domain.Depth(c.Tasks, i)) + t.ID)
@@ -167,7 +169,7 @@ func TestRandomTreesSurviveNestPlaceDeleteUndoAndReplay(t *testing.T) {
 			if !operations.Replayable(wire.Action) {
 				fail("queued %+v", wire)
 			}
-			if op.Action != "task.delete" && len(allRowIDs(p)) != len(allRowIDs(&before)) {
+			if op.Action != "task.delete" && len(p.Tasks) != len(before.Tasks) {
 				fail("lost or gained rows:\n%s", treeShape(p))
 			}
 

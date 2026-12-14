@@ -10,7 +10,7 @@ import (
 
 // shape renders the first category as titles, each prefixed with one ">" per level.
 func shape(p *domain.Project) []string {
-	tasks := p.Categories[0].Tasks
+	tasks := p.Categories()[0].Tasks
 	out := make([]string, 0, len(tasks))
 	for i, task := range tasks {
 		title := strings.Repeat(">", domain.Depth(tasks, i)) + task.Title
@@ -24,7 +24,7 @@ func shape(p *domain.Project) []string {
 
 func TestCreateSubtaskLandsLastUnderItsParent(t *testing.T) {
 	p, cid := projectWithTasks(t, "parent", "next")
-	parent := p.Categories[0].Tasks[0].ID
+	parent := p.Categories()[0].Tasks[0].ID
 
 	for _, title := range []string{"one", "two"} {
 		if _, err := CreateTask(p, cid, TaskFields{Title: title, ParentID: parent}); err != nil {
@@ -35,7 +35,7 @@ func TestCreateSubtaskLandsLastUnderItsParent(t *testing.T) {
 		t.Fatalf("shape = %v", got)
 	}
 
-	child := p.Categories[0].Tasks[1].ID
+	child := p.Categories()[0].Tasks[1].ID
 	if _, err := CreateTask(p, cid, TaskFields{Title: "deep", ParentID: child}); err != nil {
 		t.Fatalf("nesting under a subtask: %v", err)
 	}
@@ -67,11 +67,11 @@ func TestCreateSubtaskLandsLastUnderItsParent(t *testing.T) {
 
 func TestCreateTaskAfterKeepsBlocksWhole(t *testing.T) {
 	p, cid := projectWithTasks(t, "parent", "next")
-	parent := p.Categories[0].Tasks[0].ID
+	parent := p.Categories()[0].Tasks[0].ID
 	if _, err := CreateTask(p, cid, TaskFields{Title: "child", ParentID: parent}); err != nil {
 		t.Fatal(err)
 	}
-	child := p.Categories[0].Tasks[1].ID
+	child := p.Categories()[0].Tasks[1].ID
 
 	if _, err := CreateTaskAfter(p, cid, TaskFields{Title: "sibling"}, parent); err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestCreateTaskAfterKeepsBlocksWhole(t *testing.T) {
 
 func TestDeleteTaskTakesSubtasks(t *testing.T) {
 	p, cid := projectWithTasks(t, "parent", "next")
-	parent := p.Categories[0].Tasks[0].ID
+	parent := p.Categories()[0].Tasks[0].ID
 	if _, err := CreateTask(p, cid, TaskFields{Title: "child", ParentID: parent}); err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestDeleteTaskTakesSubtasks(t *testing.T) {
 
 func TestMoveTaskWithinCategoryMovesBlocks(t *testing.T) {
 	p, cid := projectWithTasks(t, "a", "b")
-	a := p.Categories[0].Tasks[0].ID
+	a := p.Categories()[0].Tasks[0].ID
 	if _, err := CreateTask(p, cid, TaskFields{Title: "a1", ParentID: a}); err != nil {
 		t.Fatal(err)
 	}
@@ -114,28 +114,28 @@ func TestMoveTaskWithinCategoryMovesBlocks(t *testing.T) {
 	if got := shape(p); !equal(got, []string{"b", "a", ">a1"}) {
 		t.Fatalf("shape = %v", got)
 	}
-	if _, err := MoveTaskWithinCategory(p, cid, p.Categories[0].Tasks[2].ID, -1); !errors.Is(err, ErrNoChange) {
+	if _, err := MoveTaskWithinCategory(p, cid, p.Categories()[0].Tasks[2].ID, -1); !errors.Is(err, ErrNoChange) {
 		t.Fatalf("a lone subtask can't leave its parent: err = %v", err)
 	}
 
 	const stamp = "2000-01-01T00:00:00Z"
-	p.Categories[0].UpdatedAt = stamp
-	if _, err := MoveTaskWithinCategory(p, cid, p.Categories[0].Tasks[0].ID, 2); !errors.Is(err, ErrNoChange) {
+	p.Tasks[0].UpdatedAt = stamp
+	if _, err := MoveTaskWithinCategory(p, cid, p.Categories()[0].Tasks[0].ID, 2); !errors.Is(err, ErrNoChange) {
 		t.Fatalf("a move past the end: err = %v", err)
 	}
-	if got := shape(p); !equal(got, []string{"b", "a", ">a1"}) || p.Categories[0].UpdatedAt != stamp {
-		t.Fatalf("a refused move left shape %v and updated_at %q", got, p.Categories[0].UpdatedAt)
+	if got := shape(p); !equal(got, []string{"b", "a", ">a1"}) || p.Categories()[0].UpdatedAt != stamp {
+		t.Fatalf("a refused move left shape %v and updated_at %q", got, p.Categories()[0].UpdatedAt)
 	}
 }
 
 func TestPlacingARowUnderOneItHoldsIsRefusedInAnyCategory(t *testing.T) {
 	p, cid := projectWithTasks(t, "parent")
-	parent := p.Categories[0].Tasks[0].ID
+	parent := p.Categories()[0].Tasks[0].ID
 	child, err := CreateTask(p, cid, TaskFields{Title: "child", ParentID: parent})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.Categories = append(p.Categories, domain.Category{ID: "other", Name: "Other"})
+	p.AddCategory(domain.Category{ID: "other", Name: "Other"})
 
 	for _, cat := range []string{cid, "other"} {
 		_, err := Apply(p, Op{Action: "task.place", IDs: []string{parent}, Cat: cat, Parent: child.ID})
@@ -150,20 +150,20 @@ func TestPlacingARowUnderOneItHoldsIsRefusedInAnyCategory(t *testing.T) {
 
 func TestSubCategoriesAreRefused(t *testing.T) {
 	p, _ := projectWithTasks(t)
-	parent := p.Categories[0].ID
+	parent := p.Categories()[0].ID
 	if _, err := Apply(p, Op{Action: "category.add", New: "new", Title: "sub", Parent: parent}); !errors.Is(err, ErrSubCategories) {
 		t.Fatalf("category.add with a parent: err = %v, want ErrSubCategories", err)
 	}
 	if _, err := Apply(p, Op{Action: "category.nest", Cat: parent, Parent: parent}); !errors.Is(err, ErrSubCategories) {
 		t.Fatalf("category.nest: err = %v, want ErrSubCategories", err)
 	}
-	if len(p.Categories) != 1 {
-		t.Fatalf("categories = %+v", p.Categories)
+	if len(p.Categories()) != 1 {
+		t.Fatalf("categories = %+v", p.Categories())
 	}
 }
 
 func TestAnAddQueuedInASubCategoryIsGoneOnceItIsANote(t *testing.T) {
-	p := &domain.Project{Categories: []domain.Category{
+	p := &domain.Project{LegacyCategories: []domain.Category{
 		{ID: "work", Name: "work"},
 		{ID: "meeting", Name: "meeting", LegacyParentID: "work", Tasks: []domain.Task{{ID: "said", Title: "said", Kind: domain.KindNote}}},
 	}}

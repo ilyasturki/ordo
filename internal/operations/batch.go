@@ -8,12 +8,10 @@ import (
 
 func realTasks(p *domain.Project, ids []string) []*domain.Task {
 	var out []*domain.Task
-	for _, id := range ids {
-		ci, ti, err := LocateTask(p, id)
-		if err != nil || !p.Categories[ci].Tasks[ti].IsTask() {
-			continue
+	for _, t := range taggedRows(p, ids) {
+		if t.IsTask() {
+			out = append(out, t)
 		}
-		out = append(out, &p.Categories[ci].Tasks[ti])
 	}
 	return out
 }
@@ -33,8 +31,8 @@ func describedRows(p *domain.Project, ids []string) []*domain.Task {
 func taggedRows(p *domain.Project, ids []string) []*domain.Task {
 	var out []*domain.Task
 	for _, id := range ids {
-		if ci, ti, err := LocateTask(p, id); err == nil {
-			out = append(out, &p.Categories[ci].Tasks[ti])
+		if i, err := RowIndex(p, id); err == nil {
+			out = append(out, &p.Tasks[i])
 		}
 	}
 	return out
@@ -120,19 +118,26 @@ func CycleTags(p *domain.Project, ids []string) (string, error) {
 	return next, nil
 }
 
-// tasksAround lists the tasks of every category ids touch, minus ids.
+// tasksAround lists the rows of every top-level row ids lie under or are, minus ids.
 func tasksAround(p *domain.Project, ids []string) []domain.Task {
 	picked := make(map[string]bool, len(ids))
-	cats := make(map[int]bool)
+	roots := make(map[int]bool)
 	for _, id := range ids {
 		picked[id] = true
-		if ci, _, err := LocateTask(p, id); err == nil {
-			cats[ci] = true
+		if i, err := RowIndex(p, id); err == nil {
+			roots[domain.RootIndex(p.Tasks, i)] = true
 		}
 	}
 	var out []domain.Task
-	for ci := range cats {
-		for _, t := range p.Categories[ci].Tasks {
+	for i := 0; i < len(p.Tasks); i = domain.BlockEnd(p.Tasks, i) {
+		if !roots[i] {
+			continue
+		}
+		from := i + 1
+		if !p.Tasks[i].IsNote() {
+			from = i
+		}
+		for _, t := range p.Tasks[from:domain.BlockEnd(p.Tasks, i)] {
 			if !picked[t.ID] {
 				out = append(out, t)
 			}

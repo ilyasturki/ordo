@@ -13,7 +13,7 @@ import (
 func board(t *testing.T) *domain.Project {
 	t.Helper()
 	p := projectWithCategory("c1")
-	p.Categories = append(p.Categories, domain.Category{ID: "c2", Name: "Fix", Tasks: []domain.Task{}})
+	p.AddCategory(domain.Category{ID: "c2", Name: "Fix"})
 	for _, row := range []struct{ cat, id, parent string }{
 		{"c1", "a", ""}, {"c1", "b", ""}, {"c1", "b1", "b"}, {"c1", "c", ""}, {"c2", "d", ""},
 	} {
@@ -26,10 +26,10 @@ func board(t *testing.T) *domain.Project {
 
 func outline(p *domain.Project) map[string][]string {
 	out := make(map[string][]string)
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		for _, t := range c.Tasks {
 			row := t.ID
-			if t.ParentID != "" {
+			if t.ParentID != c.ID {
 				row = t.ParentID + ">" + t.ID
 			}
 			out[c.ID] = append(out[c.ID], row)
@@ -110,7 +110,7 @@ func TestPerformSendsWhereAGestureLanded(t *testing.T) {
 			if !reflect.DeepEqual(outline(gestured), outline(replayed)) {
 				t.Fatalf("gesture gave %v, its replay %v", outline(gestured), outline(replayed))
 			}
-			if gestured.Categories[0].Tasks[0].Status != replayed.Categories[0].Tasks[0].Status {
+			if gestured.Categories()[0].Tasks[0].Status != replayed.Categories()[0].Tasks[0].Status {
 				t.Fatal("the replay landed on another status")
 			}
 		})
@@ -195,7 +195,7 @@ func TestQueuedCategoriesAndRestoresOutliveWhatTheyWereMadeBeside(t *testing.T) 
 			t.Fatalf("%s: %v", op.Action, err)
 		}
 	}
-	if k := p.Categories[len(p.Categories)-1]; k.ID != "k1" {
+	if k := p.Categories()[len(p.Categories())-1]; k.ID != "k1" {
 		t.Fatalf("category = %+v", k)
 	}
 	want := []string{"a", "a>r4", "b", "b>b1", "b>r3", "r1", "c", "r2"}
@@ -294,7 +294,7 @@ func TestOpsCarryingADiamondStoreItsDot(t *testing.T) {
 		}
 	}
 	tags := map[string]string{}
-	for _, task := range p.Categories[0].Tasks {
+	for _, task := range p.Categories()[0].Tasks {
 		tags[task.ID] = task.TagColor
 	}
 	if tags["a"] != domain.TagGreen || tags["r1"] != domain.TagCyan {
@@ -326,7 +326,7 @@ func TestOpsCarryingLegacyMediumStoreTheMissingField(t *testing.T) {
 			t.Fatalf("%s: %v", op.Action, err)
 		}
 	}
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		for _, task := range c.Tasks {
 			if task.Priority != domain.PriorityMedium {
 				t.Fatalf("%s priority = %q", task.ID, task.Priority)

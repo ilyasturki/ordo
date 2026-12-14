@@ -38,12 +38,8 @@ func plain(t *testing.T, p domain.Project) string {
 	t.Helper()
 	p = operations.Clone(p)
 	p.UpdatedAt, p.Schema = "", 0
-	for i := range p.Categories {
-		c := &p.Categories[i]
-		c.UpdatedAt = ""
-		for j := range c.Tasks {
-			c.Tasks[j].UpdatedAt, c.Tasks[j].CompletionDate = "", ""
-		}
+	for i := range p.Tasks {
+		p.Tasks[i].UpdatedAt, p.Tasks[i].CompletionDate = "", ""
 	}
 	raw, err := json.MarshalIndent(p, "", " ")
 	if err != nil {
@@ -140,8 +136,8 @@ func TestUndoKeepsTheRowsTimestamps(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for i, task := range p.Categories[0].Tasks {
-		if want := original.Categories[0].Tasks[i]; task != want {
+	for i, task := range p.Categories()[0].Tasks {
+		if want := original.Categories()[0].Tasks[i]; task != want {
 			t.Fatalf("row %d = %+v, want %+v", i, task, want)
 		}
 	}
@@ -221,14 +217,14 @@ func TestACategoryRestoreOutlivesWhatItWasMadeBeside(t *testing.T) {
 	if _, err := operations.Apply(p, operations.Op{Action: "category.restore", Before: "gone", Cats: []domain.Category{nine}}); err != nil {
 		t.Fatal(err)
 	}
-	if last := p.Categories[len(p.Categories)-1]; last.ID != "s9" {
+	if last := p.Categories()[len(p.Categories())-1]; last.ID != "s9" {
 		t.Fatalf("a category whose before is gone lands last: %+v", last)
 	}
 	held := domain.Category{ID: "c9", Name: "Held", Tasks: []domain.Task{{ID: "a", Title: "a", Status: domain.StatusTodo}, {ID: "r1", Title: "r1", Status: domain.StatusTodo}}}
 	if _, err := operations.Apply(p, operations.Op{Action: "category.restore", Cats: []domain.Category{held}}); err != nil {
 		t.Fatal(err)
 	}
-	if tasks := p.Categories[len(p.Categories)-1].Tasks; len(tasks) != 1 || tasks[0].ID != "r1" {
+	if tasks := p.Categories()[len(p.Categories())-1].Tasks; len(tasks) != 1 || tasks[0].ID != "r1" {
 		t.Fatalf("a row the project holds again stays where it is: %+v", tasks)
 	}
 }

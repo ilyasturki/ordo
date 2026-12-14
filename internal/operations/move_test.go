@@ -13,7 +13,7 @@ func projectWithTasks(ids ...string) *domain.Project {
 	for _, id := range ids {
 		task, _ := domain.NewTask(id)
 		task.ID = id
-		p.Categories[0].Tasks = append(p.Categories[0].Tasks, task)
+		p.AddTask(0, task)
 	}
 	return p
 }
@@ -48,7 +48,7 @@ func TestMoveTaskWithinCategory_Down(t *testing.T) {
 	if got.ID != "t1" {
 		t.Fatalf("returned task id = %q, want t1", got.ID)
 	}
-	if order := taskOrder(p.Categories[0]); !equalOrder(order, []string{"t2", "t1", "t3"}) {
+	if order := taskOrder(p.Categories()[0]); !equalOrder(order, []string{"t2", "t1", "t3"}) {
 		t.Fatalf("order = %v, want [t2 t1 t3]", order)
 	}
 }
@@ -60,7 +60,7 @@ func TestMoveTaskWithinCategory_UpAtTopIsNoChange(t *testing.T) {
 	if !errors.Is(err, operations.ErrNoChange) {
 		t.Fatalf("err = %v, want ErrNoChange", err)
 	}
-	if order := taskOrder(p.Categories[0]); !equalOrder(order, []string{"t1", "t2", "t3"}) {
+	if order := taskOrder(p.Categories()[0]); !equalOrder(order, []string{"t1", "t2", "t3"}) {
 		t.Fatalf("order changed on boundary no-op: %v", order)
 	}
 }
@@ -86,10 +86,10 @@ func TestMoveTaskWithinCategory_UnknownTask(t *testing.T) {
 func TestMoveTaskToCategory(t *testing.T) {
 	p := &domain.Project{
 		ID: "p1",
-		Categories: []domain.Category{
+		Tasks: domain.Rows([]domain.Category{
 			{ID: "c1", Name: "A", Tasks: []domain.Task{mustTask("t1")}},
 			{ID: "c2", Name: "B", Tasks: []domain.Task{}},
-		},
+		}),
 	}
 
 	got, err := operations.MoveTaskToCategory(p, "c1", "t1", "c2")
@@ -99,10 +99,10 @@ func TestMoveTaskToCategory(t *testing.T) {
 	if got.ID != "t1" {
 		t.Fatalf("returned task id = %q, want t1", got.ID)
 	}
-	if len(p.Categories[0].Tasks) != 0 {
-		t.Fatalf("source still holds %d tasks, want 0", len(p.Categories[0].Tasks))
+	if len(p.Categories()[0].Tasks) != 0 {
+		t.Fatalf("source still holds %d tasks, want 0", len(p.Categories()[0].Tasks))
 	}
-	if order := taskOrder(p.Categories[1]); !equalOrder(order, []string{"t1"}) {
+	if order := taskOrder(p.Categories()[1]); !equalOrder(order, []string{"t1"}) {
 		t.Fatalf("destination order = %v, want [t1]", order)
 	}
 }

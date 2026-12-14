@@ -15,14 +15,14 @@ func projectWithCategories(names ...string) *domain.Project {
 	p := &domain.Project{ID: "p1", Name: "Test"}
 	for _, n := range names {
 		cat, _ := domain.NewCategory(n)
-		p.Categories = append(p.Categories, cat)
+		p.AddCategory(cat)
 	}
 	return p
 }
 
 func categoryOrder(p *domain.Project) []string {
-	names := make([]string, len(p.Categories))
-	for i, c := range p.Categories {
+	names := make([]string, len(p.Categories()))
+	for i, c := range p.Categories() {
 		names[i] = c.Name
 	}
 	return names
@@ -38,8 +38,8 @@ func TestCreateCategory(t *testing.T) {
 	if got.Name != "Feature" || got.ID == "" {
 		t.Fatalf("returned category = %+v", got)
 	}
-	if len(p.Categories) != 1 {
-		t.Fatalf("project holds %d categories, want 1", len(p.Categories))
+	if len(p.Categories()) != 1 {
+		t.Fatalf("project holds %d categories, want 1", len(p.Categories()))
 	}
 }
 
@@ -63,7 +63,7 @@ func TestCreateCategory_EmptyRejected(t *testing.T) {
 
 func TestRenameCategory(t *testing.T) {
 	p := projectWithCategories("Feature")
-	id := p.Categories[0].ID
+	id := p.Categories()[0].ID
 
 	got, err := operations.RenameCategory(p, id, "Fix")
 	if err != nil {
@@ -72,14 +72,14 @@ func TestRenameCategory(t *testing.T) {
 	if got.Name != "Fix" {
 		t.Fatalf("returned name = %q, want Fix", got.Name)
 	}
-	if p.Categories[0].Name != "Fix" {
-		t.Fatalf("stored name = %q, want Fix", p.Categories[0].Name)
+	if p.Categories()[0].Name != "Fix" {
+		t.Fatalf("stored name = %q, want Fix", p.Categories()[0].Name)
 	}
 }
 
 func TestRenameCategory_DuplicateRejected(t *testing.T) {
 	p := projectWithCategories("Feature", "Fix")
-	id := p.Categories[1].ID
+	id := p.Categories()[1].ID
 
 	_, err := operations.RenameCategory(p, id, "feature")
 	if !errors.Is(err, domain.ErrDuplicateCategoryName) {
@@ -98,7 +98,7 @@ func TestRenameCategory_UnknownCategory(t *testing.T) {
 
 func TestMoveCategory_Down(t *testing.T) {
 	p := projectWithCategories("A", "B", "C")
-	id := p.Categories[0].ID
+	id := p.Categories()[0].ID
 
 	_, err := operations.MoveCategory(p, id, 1)
 	if err != nil {
@@ -111,7 +111,7 @@ func TestMoveCategory_Down(t *testing.T) {
 
 func TestMoveCategory_UpAtTopIsNoChange(t *testing.T) {
 	p := projectWithCategories("A", "B")
-	id := p.Categories[0].ID
+	id := p.Categories()[0].ID
 
 	_, err := operations.MoveCategory(p, id, -1)
 	if !errors.Is(err, operations.ErrNoChange) {
@@ -120,8 +120,8 @@ func TestMoveCategory_UpAtTopIsNoChange(t *testing.T) {
 }
 
 func categoryIDs(p *domain.Project) []string {
-	ids := make([]string, len(p.Categories))
-	for i, c := range p.Categories {
+	ids := make([]string, len(p.Categories()))
+	for i, c := range p.Categories() {
 		ids[i] = c.ID
 	}
 	return ids
@@ -216,13 +216,13 @@ func TestDeleteCategory_CascadesTasks(t *testing.T) {
 	p := projectWithCategories("A", "B")
 	// give A a task so we prove the cascade removes it with the category
 	task, _ := domain.NewTask("t")
-	p.Categories[0].Tasks = append(p.Categories[0].Tasks, task)
-	id := p.Categories[0].ID
+	p.AddTask(0, task)
+	id := p.Categories()[0].ID
 
 	if err := operations.DeleteCategory(p, id); err != nil {
 		t.Fatalf("DeleteCategory: %v", err)
 	}
-	if len(p.Categories) != 1 || p.Categories[0].Name != "B" {
+	if len(p.Categories()) != 1 || p.Categories()[0].Name != "B" {
 		t.Fatalf("after delete categories = %v, want [B]", categoryOrder(p))
 	}
 }
@@ -237,8 +237,8 @@ func TestDeleteCategory_Unknown(t *testing.T) {
 
 func TestCategoryClashStepsANumber(t *testing.T) {
 	p := projectWithCategories("Sprint 1", "Sprint 3", "Sprint 4")
-	got := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories[0].ID, Title: "Sprint 3"})
-	if got == nil || got.Taken != p.Categories[1].ID || got.This != "Sprint 3 (2)" || got.Other != "Sprint 3 (2)" || got.Up != "Sprint 5" || got.Down != "Sprint 2" {
+	got := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories()[0].ID, Title: "Sprint 3"})
+	if got == nil || got.Taken != p.Categories()[1].ID || got.This != "Sprint 3 (2)" || got.Other != "Sprint 3 (2)" || got.Up != "Sprint 5" || got.Down != "Sprint 2" {
 		t.Fatalf("clash = %+v", got)
 	}
 
@@ -286,7 +286,7 @@ func TestCategoryClashProposals(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			p := projectWithCategories(c.cats...)
-			got := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories[c.edit].ID, Title: c.typed})
+			got := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories()[c.edit].ID, Title: c.typed})
 			if c.noClash {
 				if got != nil {
 					t.Fatalf("clash = %+v", got)
@@ -325,7 +325,7 @@ func TestEveryProposalAppliesAndFreesTheName(t *testing.T) {
 	}
 	for _, c := range cases {
 		p := projectWithCategories(c.cats...)
-		clash := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories[c.edit].ID, Title: c.typed})
+		clash := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories()[c.edit].ID, Title: c.typed})
 		for _, steps := range [][]operations.Rename{clash.ShiftUp, clash.ShiftDown} {
 			q := operations.Clone(*p)
 			if len(steps) == 0 {
@@ -334,8 +334,8 @@ func TestEveryProposalAppliesAndFreesTheName(t *testing.T) {
 			if err := operations.ApplyRenames(&q, steps); err != nil {
 				t.Fatalf("%v %q: %v", c.cats, c.typed, err)
 			}
-			if q.Categories[c.edit].Name != c.typed {
-				t.Errorf("%v: edited is %q, want %q", c.cats, q.Categories[c.edit].Name, c.typed)
+			if q.Categories()[c.edit].Name != c.typed {
+				t.Errorf("%v: edited is %q, want %q", c.cats, q.Categories()[c.edit].Name, c.typed)
 			}
 		}
 	}
@@ -343,12 +343,12 @@ func TestEveryProposalAppliesAndFreesTheName(t *testing.T) {
 
 func TestClashLabelsUseFullNames(t *testing.T) {
 	p := projectWithCategories("0.16.1", "0.16.2")
-	got := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories[1].ID, Title: "0.16.1"})
+	got := operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories()[1].ID, Title: "0.16.1"})
 	if got.ShiftUpLabel != "0.16.1 → 0.16.2, then 0.16.2 → 0.16.1" {
 		t.Fatalf("label = %q", got.ShiftUpLabel)
 	}
 	p = projectWithCategories("v1", "v2")
-	got = operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories[0].ID, Title: "v2"})
+	got = operations.CategoryClash(p, operations.Op{Action: "category.rename", Cat: p.Categories()[0].ID, Title: "v2"})
 	if got.ShiftUpLabel != "v2 → v3, then v1 → v2" {
 		t.Fatalf("label = %q", got.ShiftUpLabel)
 	}
@@ -356,21 +356,21 @@ func TestClashLabelsUseFullNames(t *testing.T) {
 
 func TestApplyRenamesRefusesADuplicateAndChangesNothing(t *testing.T) {
 	p := projectWithCategories("1", "2")
-	err := operations.ApplyRenames(p, []operations.Rename{{Cat: p.Categories[0].ID, To: "2"}})
-	if err == nil || p.Categories[0].Name != "1" {
-		t.Fatalf("err %v, names %q", err, p.Categories[0].Name)
+	err := operations.ApplyRenames(p, []operations.Rename{{Cat: p.Categories()[0].ID, To: "2"}})
+	if err == nil || p.Categories()[0].Name != "1" {
+		t.Fatalf("err %v, names %q", err, p.Categories()[0].Name)
 	}
 }
 
 func TestRenamesApplyAsASwapAndUndoAsOne(t *testing.T) {
 	p := projectWithCategories("1", "2", "3")
-	ids := []string{p.Categories[0].ID, p.Categories[1].ID, p.Categories[2].ID}
+	ids := []string{p.Categories()[0].ID, p.Categories()[1].ID, p.Categories()[2].ID}
 	op := operations.Op{Action: "category.renames", IDs: ids, Lines: []string{"2", "3", "1"}}
 	before := operations.Clone(*p)
 	if _, err := operations.Apply(p, op); err != nil {
 		t.Fatal(err)
 	}
-	if got := []string{p.Categories[0].Name, p.Categories[1].Name, p.Categories[2].Name}; got[0] != "2" || got[1] != "3" || got[2] != "1" {
+	if got := []string{p.Categories()[0].Name, p.Categories()[1].Name, p.Categories()[2].Name}; got[0] != "2" || got[1] != "3" || got[2] != "1" {
 		t.Fatalf("names = %v", got)
 	}
 	back := operations.Undo(before, operations.Clone(*p), op)
@@ -379,7 +379,7 @@ func TestRenamesApplyAsASwapAndUndoAsOne(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if p.Categories[0].Name != "1" || p.Categories[1].Name != "2" || p.Categories[2].Name != "3" {
-		t.Fatalf("after undo: %v", p.Categories)
+	if p.Categories()[0].Name != "1" || p.Categories()[1].Name != "2" || p.Categories()[2].Name != "3" {
+		t.Fatalf("after undo: %v", p.Categories())
 	}
 }

@@ -9,7 +9,7 @@ import (
 
 func TestNoteAddLandsBelowTheBlock(t *testing.T) {
 	p, cid := projectWithTasks(t, "first", "second")
-	parent := p.Categories[0].Tasks[0].ID
+	parent := p.Categories()[0].Tasks[0].ID
 	sub, err := CreateTask(p, cid, TaskFields{Title: "sub", ParentID: parent})
 	if err != nil {
 		t.Fatal(err)
@@ -22,7 +22,7 @@ func TestNoteAddLandsBelowTheBlock(t *testing.T) {
 	if out.Msg != "Added a note" || out.Row != "n1" {
 		t.Fatalf("outcome %+v", out)
 	}
-	note := p.Categories[0].Tasks[2]
+	note := p.Categories()[0].Tasks[2]
 	if !note.IsNote() || note.Title != "ask Sam" || note.ParentID != parent || note.Status != "" {
 		t.Fatalf("a note below a subtask is its sibling, statusless: %+v", note)
 	}
@@ -30,7 +30,7 @@ func TestNoteAddLandsBelowTheBlock(t *testing.T) {
 
 func TestNoteAddLandsLastUnderItsParent(t *testing.T) {
 	p, cid := projectWithTasks(t, "first", "second")
-	parent := p.Categories[0].Tasks[0].ID
+	parent := p.Categories()[0].Tasks[0].ID
 	sub, err := CreateTask(p, cid, TaskFields{Title: "sub", ParentID: parent})
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +46,7 @@ func TestNoteAddLandsLastUnderItsParent(t *testing.T) {
 	if out.Msg != "Added a note" || out.Row != "n1" {
 		t.Fatalf("outcome %+v", out)
 	}
-	tasks := p.Categories[0].Tasks
+	tasks := p.Categories()[0].Tasks
 	if note := tasks[3]; note.ID != "n1" || !note.IsNote() || note.ParentID != parent || tasks[4].Title != "second" {
 		t.Fatalf("the note lands last under its parent, past the rows under its last child: %+v", tasks)
 	}
@@ -54,7 +54,7 @@ func TestNoteAddLandsLastUnderItsParent(t *testing.T) {
 	if _, err := Apply(p, Op{Action: "note.add", New: "n2", Cat: cid, Parent: "gone", Title: "orphan"}); err != nil {
 		t.Fatal(err)
 	}
-	if last := p.Categories[0].Tasks[len(p.Categories[0].Tasks)-1]; last.ID != "n2" || last.ParentID != "" {
+	if last := p.Categories()[0].Tasks[len(p.Categories()[0].Tasks)-1]; last.ID != "n2" || last.ParentID != cid {
 		t.Fatalf("a note under a parent since gone lands last at the top level: %+v", last)
 	}
 }
@@ -72,7 +72,7 @@ func TestNoteNeedsText(t *testing.T) {
 	if _, err := UpdateTask(p, cid, note.ID, TaskUpdate{Title: &empty}); !errors.Is(err, ErrTitleRequired) {
 		t.Fatalf("emptying a note = %v, want ErrTitleRequired", err)
 	}
-	if got := p.Categories[0].Tasks[0].Title; got != "text" {
+	if got := p.Categories()[0].Tasks[0].Title; got != "text" {
 		t.Fatalf("a refused edit changed the note to %q", got)
 	}
 }
@@ -100,7 +100,7 @@ func TestNoteNests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if parent, err := NestTasks(p, []string{note.ID}, true, AllShown); err != nil || parent != p.Categories[0].Tasks[0].ID {
+	if parent, err := NestTasks(p, []string{note.ID}, true, AllShown); err != nil || parent != p.Categories()[0].Tasks[0].ID {
 		t.Fatalf("nesting a note = %q, %v", parent, err)
 	}
 	task, err := CreateTask(p, cid, TaskFields{Title: "below"})
@@ -110,8 +110,8 @@ func TestNoteNests(t *testing.T) {
 	if _, err := MoveRows(p, []string{task.ID}, cid, 2, note.ID); err != nil {
 		t.Fatalf("placing under a note = %v", err)
 	}
-	if got := p.Categories[0].Tasks[2]; got.ID != task.ID || got.ParentID != note.ID {
-		t.Fatalf("a task under a note under a task: %+v", p.Categories[0].Tasks)
+	if got := p.Categories()[0].Tasks[2]; got.ID != task.ID || got.ParentID != note.ID {
+		t.Fatalf("a task under a note under a task: %+v", p.Categories()[0].Tasks)
 	}
 }
 
@@ -159,7 +159,7 @@ func TestRestoreChecksANote(t *testing.T) {
 
 func TestTaskKindTurnsTasksIntoNotesAndBack(t *testing.T) {
 	p := outline(t, "cat:a", "x", "y", "--s")
-	x := &p.Categories[0].Tasks[0]
+	x := &p.Categories()[0].Tasks[0]
 	x.Status, x.Priority, x.CompletionDate, x.TagColor = domain.StatusCompleted, domain.PriorityHigh, "2026-11-18T00:00:00Z", domain.TagBlue
 
 	op := Op{Action: "task.kind", IDs: []string{"x", "y", "s"}, Value: domain.KindNote}
@@ -167,11 +167,11 @@ func TestTaskKindTurnsTasksIntoNotesAndBack(t *testing.T) {
 	if err != nil || out.Msg != "Turned into 2 notes" {
 		t.Fatalf("out = %+v, err = %v", out, err)
 	}
-	got := p.Categories[0].Tasks[0]
+	got := p.Categories()[0].Tasks[0]
 	if !got.IsNote() || got.Status != "" || got.Priority != "" || got.CompletionDate != "" || got.TagColor != domain.TagBlue {
 		t.Fatalf("a note keeps its title and tag alone: %+v", got)
 	}
-	if !p.Categories[0].Tasks[2].IsSeparator() {
+	if !p.Categories()[0].Tasks[2].IsSeparator() {
 		t.Fatal("a separator stays one")
 	}
 	if _, err := Apply(p, op); !errors.Is(err, ErrNoChange) {
@@ -184,7 +184,7 @@ func TestTaskKindTurnsTasksIntoNotesAndBack(t *testing.T) {
 	if _, err := Apply(p, Op{Action: "task.kind", IDs: []string{"y"}}); err != nil {
 		t.Fatal(err)
 	}
-	if got := p.Categories[0].Tasks[1]; !got.IsTask() || got.Status != domain.StatusTodo {
+	if got := p.Categories()[0].Tasks[1]; !got.IsTask() || got.Status != domain.StatusTodo {
 		t.Fatalf("a note turns into a todo task: %+v", got)
 	}
 }
@@ -192,12 +192,12 @@ func TestTaskKindTurnsTasksIntoNotesAndBack(t *testing.T) {
 func TestTaskKindKeepsTheDescription(t *testing.T) {
 	p := outline(t, "cat:a", "described")
 	desc := "more\n![shot](attachments/0123456789abcdef0123456789abcdef.png)"
-	p.Categories[0].Tasks[0].Description = desc
+	p.Categories()[0].Tasks[0].Description = desc
 	for _, kind := range []string{domain.KindNote, ""} {
 		if _, err := Apply(p, Op{Action: "task.kind", IDs: []string{"described"}, Value: kind}); err != nil {
 			t.Fatal(err)
 		}
-		if got := p.Categories[0].Tasks[0]; got.Kind != kind || got.Description != desc {
+		if got := p.Categories()[0].Tasks[0]; got.Kind != kind || got.Description != desc {
 			t.Fatalf("turned to %q: %+v", kind, got)
 		}
 	}
@@ -224,7 +224,7 @@ func TestNoteTakesADescription(t *testing.T) {
 	if _, err := Apply(p, Op{Action: "task.attach", IDs: []string{note.ID}, Lines: []string{shot}}); err != nil {
 		t.Fatal(err)
 	}
-	got := p.Categories[0].Tasks[1]
+	got := p.Categories()[0].Tasks[1]
 	if !got.IsNote() || got.Status != "" || got.Description != "said Sam, twice\n"+shot {
 		t.Fatalf("note after its edits: %+v", got)
 	}
@@ -246,7 +246,7 @@ func TestNoteTakesADescription(t *testing.T) {
 
 func TestTaskKindUndoBringsTheTaskBack(t *testing.T) {
 	p := outline(t, "cat:a", "x", "y")
-	x := &p.Categories[0].Tasks[0]
+	x := &p.Categories()[0].Tasks[0]
 	x.Status, x.Priority = domain.StatusInProgress, domain.PriorityHigh
 	if _, err := Apply(p, Op{Action: "task.kind", IDs: []string{"y"}, Value: domain.KindNote}); err != nil {
 		t.Fatal(err)
@@ -262,11 +262,11 @@ func TestTaskKindUndoBringsTheTaskBack(t *testing.T) {
 			t.Fatalf("undo %+v: %v", u, err)
 		}
 	}
-	got := p.Categories[0].Tasks[0]
+	got := p.Categories()[0].Tasks[0]
 	if !got.IsTask() || got.Status != domain.StatusInProgress || got.Priority != domain.PriorityHigh {
 		t.Fatalf("undo left %+v", got)
 	}
-	if !p.Categories[0].Tasks[1].IsNote() {
+	if !p.Categories()[0].Tasks[1].IsNote() {
 		t.Fatal("undo touched the row that was a note already")
 	}
 

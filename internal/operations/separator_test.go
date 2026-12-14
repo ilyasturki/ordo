@@ -30,8 +30,8 @@ func projectWithTasks(t *testing.T, titles ...string) (*domain.Project, string) 
 // titles renders a category as a slice of titles, with separators shown as
 // "--" (or "--label") so ordering assertions read clearly.
 func titles(p *domain.Project) []string {
-	out := make([]string, 0, len(p.Categories[0].Tasks))
-	for _, task := range p.Categories[0].Tasks {
+	out := make([]string, 0, len(p.Categories()[0].Tasks))
+	for _, task := range p.Categories()[0].Tasks {
 		if task.IsSeparator() {
 			out = append(out, "--"+task.Title)
 			continue
@@ -55,7 +55,7 @@ func equal(a, b []string) bool {
 
 func TestCreateTaskAfterInsertsBelowAnchor(t *testing.T) {
 	p, cid := projectWithTasks(t, "first", "second", "third")
-	anchor := p.Categories[0].Tasks[0].ID
+	anchor := p.Categories()[0].Tasks[0].ID
 
 	if _, err := CreateTaskAfter(p, cid, TaskFields{Title: "inserted"}, anchor); err != nil {
 		t.Fatalf("insert: %v", err)
@@ -89,7 +89,7 @@ func TestCreateTaskAtTopGoesFirst(t *testing.T) {
 	if err != nil {
 		t.Fatalf("top: %v", err)
 	}
-	if first.ParentID != "" {
+	if first.ParentID != cid {
 		t.Fatalf("a top row nests under %q", first.ParentID)
 	}
 	if _, err := CreateTaskAtTop(p, cid, TaskFields{Kind: domain.KindSeparator}); err != nil {
@@ -109,7 +109,7 @@ func TestCreateTaskAtTopGoesFirst(t *testing.T) {
 
 func TestCreateTaskAfterSkipsTheAnchorsSubtasks(t *testing.T) {
 	p, cid := projectWithTasks(t, "parent", "next")
-	parent := p.Categories[0].Tasks[0].ID
+	parent := p.Categories()[0].Tasks[0].ID
 	if _, err := CreateTask(p, cid, TaskFields{Title: "child", ParentID: parent}); err != nil {
 		t.Fatalf("subtask: %v", err)
 	}
@@ -117,7 +117,7 @@ func TestCreateTaskAfterSkipsTheAnchorsSubtasks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("insert: %v", err)
 	}
-	if added.ParentID != "" {
+	if added.ParentID != cid {
 		t.Fatalf("a row added below a parent nests under %q", added.ParentID)
 	}
 	want := []string{"parent", "child", "added", "next"}
@@ -141,7 +141,7 @@ func TestCreateTaskAfterUnknownAnchorFails(t *testing.T) {
 
 func TestCreateSeparatorBelowAnchor(t *testing.T) {
 	p, cid := projectWithTasks(t, "first", "second")
-	anchor := p.Categories[0].Tasks[0].ID
+	anchor := p.Categories()[0].Tasks[0].ID
 
 	sep, err := CreateTaskAfter(p, cid,
 		TaskFields{Kind: domain.KindSeparator, Title: "later"}, anchor)
@@ -221,7 +221,7 @@ func TestUpdateTaskRejectsTaskFieldsOnSeparator(t *testing.T) {
 			if _, err := UpdateTask(p, cid, sep.ID, tc.update); !errors.Is(err, ErrSeparatorFieldNotAllowed) {
 				t.Fatalf("want ErrSeparatorFieldNotAllowed, got %v", err)
 			}
-			stored := p.Categories[0].Tasks[0]
+			stored := p.Categories()[0].Tasks[0]
 			if stored.Status != "" || stored.Priority != "" || stored.Description != "" {
 				t.Fatalf("separator was mutated: %+v", stored)
 			}
@@ -288,7 +288,7 @@ func TestUpdateSeparatorReportsNoChange(t *testing.T) {
 
 func TestDeleteSeparator(t *testing.T) {
 	p, cid := projectWithTasks(t, "first", "second")
-	anchor := p.Categories[0].Tasks[0].ID
+	anchor := p.Categories()[0].Tasks[0].ID
 	sep, err := CreateTaskAfter(p, cid, TaskFields{Kind: domain.KindSeparator}, anchor)
 	if err != nil {
 		t.Fatalf("seed separator: %v", err)
@@ -310,7 +310,7 @@ func TestSeparatorsAreExcludedFromCounts(t *testing.T) {
 		t.Fatalf("seed separator: %v", err)
 	}
 
-	cat := &p.Categories[0]
+	cat := &p.Categories()[0]
 	if got := cat.TaskCount(); got != 2 {
 		t.Fatalf("TaskCount: want 2, got %d", got)
 	}

@@ -7,16 +7,70 @@ import (
 	"github.com/ilyasturki/ordo/internal/domain"
 )
 
-// LocateTask finds a task or separator by ID anywhere in the project.
-func LocateTask(p *domain.Project, id string) (catIdx, taskIdx int, err error) {
-	for ci := range p.Categories {
-		for ti, t := range p.Categories[ci].Tasks {
-			if t.ID == id {
-				return ci, ti, nil
+// RowIndex finds a row, a top-level one included, by ID anywhere in the project.
+func RowIndex(p *domain.Project, id string) (int, error) {
+	if id != "" {
+		for i := range p.Tasks {
+			if p.Tasks[i].ID == id {
+				return i, nil
 			}
 		}
 	}
+	return -1, domain.ErrTaskNotFound
+}
+
+// LocateTask finds a row under a top-level row by ID: its place in the categories the project
+// shows, and in that category's rows. A top-level row is no match.
+func LocateTask(p *domain.Project, id string) (catIdx, taskIdx int, err error) {
+	i, err := RowIndex(p, id)
+	if err != nil {
+		return -1, -1, err
+	}
+	for ci, cat := range p.Categories() {
+		if i > cat.Index && i <= cat.Index+len(cat.Tasks) {
+			return ci, i - cat.Index - 1, nil
+		}
+	}
 	return -1, -1, domain.ErrTaskNotFound
+}
+
+// scopeRange is the rows [lo, hi) of the top-level row scope's subtree, or all rows for an empty
+// scope; head is the scope's own place, -1 for none.
+func scopeRange(p *domain.Project, scope string) (head, lo, hi int, err error) {
+	if scope == "" {
+		return -1, 0, len(p.Tasks), nil
+	}
+	head, err = RowIndex(p, scope)
+	if err != nil || p.Tasks[head].ParentID != "" {
+		return -1, 0, 0, domain.ErrCategoryNotFound
+	}
+	return head, head + 1, domain.BlockEnd(p.Tasks, head), nil
+}
+
+// resolveParent reads the parent an op names, an empty one the top level, as the top-level row it
+// lies under and the row within that one ("" for the scope's own children). ok is false for a
+// parent that is gone.
+func resolveParent(p *domain.Project, cat, parent string) (scope, under string, ok bool) {
+	if parent == "" || parent == cat {
+		return cat, "", true
+	}
+	i, err := RowIndex(p, parent)
+	if err != nil {
+		return cat, "", false
+	}
+	root := p.Tasks[domain.RootIndex(p.Tasks, i)].ID
+	if root == parent {
+		return root, "", true
+	}
+	return root, parent, true
+}
+
+// stamp marks the top-level row head of scope and the project as edited.
+func stamp(p *domain.Project, scope, now string) {
+	if i, err := RowIndex(p, scope); err == nil && scope != "" {
+		p.Tasks[i].UpdatedAt = now
+	}
+	p.UpdatedAt = now
 }
 
 // TaskRun resolves ids to the run of whole sibling blocks [lo, hi) they cover in one category.
@@ -37,7 +91,7 @@ func TaskRun(p *domain.Project, ids []string) (catIdx, lo, hi int, err error) {
 	if catIdx < 0 {
 		return 0, 0, 0, ErrNoChange
 	}
-	lo, hi, err = domain.CoverBlocks(p.Categories[catIdx].Tasks, idxs)
+	lo, hi, err = domain.CoverBlocks(p.Categories()[catIdx].Tasks, idxs)
 	switch {
 	case errors.Is(err, domain.ErrNotContiguous):
 		return 0, 0, 0, refuse("Can't: selection isn't contiguous (rows hidden by filter)")
@@ -48,8 +102,8 @@ func TaskRun(p *domain.Project, ids []string) (catIdx, lo, hi int, err error) {
 }
 
 // SettleTasks nests rows for an insert at index of tasks, among parentID's children or at the top
-// level, and returns the index to insert at.
-func SettleTasks(tasks, rows []domain.Task, index int, parentID string) int {
+// level of tasks, whose rows have scope for a parent, and returns the index to insert at.
+func SettleTasks(scope string, tasks, rows []domain.Task, index int, parentID string) int {
 	pi := -1
 	if parentID != "" {
 		pi = slices.IndexFunc(tasks, func(t domain.Task) bool { return t.ID == parentID })
@@ -58,29 +112,30 @@ func SettleTasks(tasks, rows []domain.Task, index int, parentID string) int {
 		parentID = ""
 	}
 	switch {
-	case domain.SettleParents(rows, parentID) || pi < 0:
+	case domain.SettleParents(rows, parentID, scope) || pi < 0:
 		return domain.SiblingSlot(tasks, pi, index)
 	default:
 		return domain.BlockEnd(tasks, domain.RootIndex(tasks, pi))
 	}
 }
 
-// MoveRows lifts the ids' blocks and inserts them at index of the category (counted before the
-// lift), among parentID's children or at the top level.
+// MoveRows lifts the ids' blocks and inserts them at index of the rows under categoryID (counted
+// before the lift), among parentID's children or at the top level of that category; an empty
+// categoryID is the project's top level.
 func MoveRows(p *domain.Project, ids []string, categoryID string, index int, parentID string) ([]domain.Task, error) {
-	dstIdx, err := p.FindCategoryByID(categoryID)
+	head, _, _, err := scopeRange(p, categoryID)
 	if err != nil {
 		return nil, err
+	}
+	if head >= 0 && !p.Tasks[head].Nests() {
+		return nil, refuse("A separator holds no rows")
 	}
 	picked := make(map[string]bool, len(ids))
 	for _, id := range ids {
 		picked[id] = true
 	}
 	// Project order, not the caller's: a row nested since it was picked follows its parent.
-	var moved []domain.Task
-	for _, cat := range p.Categories {
-		moved = append(moved, domain.PickBlocks(cat.Tasks, picked)...)
-	}
+	moved := domain.PickBlocks(p.Tasks, picked)
 	if len(moved) == 0 {
 		return nil, ErrNoChange
 	}
@@ -90,70 +145,88 @@ func MoveRows(p *domain.Project, ids []string, categoryID string, index int, par
 		parents[i] = t.ParentID
 		lifted[t.ID] = true
 	}
-	dst := &p.Categories[dstIdx]
+	if lifted[categoryID] {
+		return nil, errNestUnderItself
+	}
 	if parentID != "" {
-		pi := slices.IndexFunc(dst.Tasks, func(t domain.Task) bool { return t.ID == parentID })
+		pi, err := RowIndex(p, parentID)
 		switch {
 		case lifted[parentID]:
 			return nil, errNestUnderItself
-		case pi < 0:
+		case err != nil:
 			return nil, domain.ErrTaskNotFound
-		case !dst.Tasks[pi].Nests():
+		case !p.Tasks[pi].Nests():
 			return nil, refuse("A separator holds no rows")
 		}
 	}
-	index = max(0, min(index, len(dst.Tasks)))
+	if categoryID != "" || parentID != "" {
+		for _, t := range moved {
+			if t.IsSeparator() && lifted[t.ParentID] {
+				return nil, refuse("Can't nest a row that holds a separator")
+			}
+		}
+	}
+	_, lo, hi, _ := scopeRange(p, categoryID)
+	at := lo + max(0, min(index, hi-lo))
 	before := 0
-	for _, t := range dst.Tasks[:index] {
+	for _, t := range p.Tasks[lo:at] {
 		if lifted[t.ID] {
 			before++
 		}
 	}
-	index -= before
+	index = at - lo - before
 	now := domain.NowTimestamp()
-	for i := range p.Categories {
-		cat := &p.Categories[i]
-		kept := cat.Tasks[:0]
-		for _, t := range cat.Tasks {
-			if !lifted[t.ID] {
-				kept = append(kept, t)
+	sources := make(map[string]bool)
+	for i, t := range p.Tasks {
+		if lifted[t.ID] && !lifted[t.ParentID] {
+			if root := p.Tasks[domain.RootIndex(p.Tasks, i)]; root.ID != t.ID {
+				sources[root.ID] = true
 			}
 		}
-		if len(kept) != len(cat.Tasks) {
-			cat.Tasks = kept
-			cat.UpdatedAt = now
-		}
 	}
-	index = SettleTasks(dst.Tasks, moved, index, parentID)
+	p.Tasks = slices.DeleteFunc(p.Tasks, func(t domain.Task) bool { return lifted[t.ID] })
+	_, lo, hi, _ = scopeRange(p, categoryID)
+	index = SettleTasks(categoryID, p.Tasks[lo:hi], moved, index, parentID)
 	for i := range moved {
 		if moved[i].ParentID != parents[i] {
 			moved[i].UpdatedAt = now
 		}
 	}
-	dst.Tasks = slices.Insert(dst.Tasks, index, moved...)
-	dst.UpdatedAt, p.UpdatedAt = now, now
+	p.Tasks = slices.Insert(p.Tasks, lo+index, moved...)
+	if categoryID == "" {
+		p.SettlePinned()
+	}
+	for id := range sources {
+		stamp(p, id, now)
+	}
+	stamp(p, categoryID, now)
 	return moved, nil
 }
 
 // DeleteTasks removes each id with the rows under it, or hands those to its parent when keepChildren.
 func DeleteTasks(p *domain.Project, ids []string, keepChildren bool) ([]domain.Task, error) {
 	var removed []domain.Task
+	now := domain.NowTimestamp()
 	for _, id := range ids {
-		ci, ti, err := LocateTask(p, id)
+		i, err := RowIndex(p, id)
 		if err != nil {
 			continue
 		}
-		cat := &p.Categories[ci]
-		if keepChildren {
-			cat.ReleaseChildren(ti)
+		if root := p.Tasks[domain.RootIndex(p.Tasks, i)]; root.ID != id {
+			stamp(p, root.ID, now)
 		}
-		removed = append(removed, slices.Clone(cat.Tasks[ti:domain.BlockEnd(cat.Tasks, ti)])...)
-		cat.RemoveTaskBlock(ti)
+		if keepChildren {
+			all := domain.Category{Tasks: p.Tasks}
+			all.ReleaseChildren(i)
+		}
+		end := domain.BlockEnd(p.Tasks, i)
+		removed = append(removed, slices.Clone(p.Tasks[i:end])...)
+		p.Tasks = slices.Delete(p.Tasks, i, end)
 	}
 	if len(removed) == 0 {
 		return nil, ErrNoChange
 	}
-	p.UpdatedAt = domain.NowTimestamp()
+	p.UpdatedAt = now
 	return removed, nil
 }
 
@@ -163,9 +236,9 @@ func NestTasks(p *domain.Project, ids []string, in bool, v View) (string, error)
 	if err != nil {
 		return "", err
 	}
-	cat := &p.Categories[catIdx]
+	cat := p.Categories()[catIdx]
 	head := cat.Tasks[lo].ID
-	if target, terr := domain.NestTarget(cat.Tasks, lo, hi); in && terr == nil && v.Filtering() && !v.Shown(*cat)[target] {
+	if target, terr := domain.NestTarget(cat.Tasks, lo, hi); in && terr == nil && v.Filtering() && !v.Shown(cat)[target] {
 		return "", refuse("Can't nest: the filter hides the row above")
 	}
 	if in {
@@ -176,9 +249,17 @@ func NestTasks(p *domain.Project, ids []string, in bool, v View) (string, error)
 	if err != nil {
 		return "", NestRefusal(err)
 	}
-	p.UpdatedAt = domain.NowTimestamp()
+	stamp(p, cat.ID, domain.NowTimestamp())
 	at, _ := cat.FindTaskByID(head)
-	return cat.Tasks[at].ParentID, nil
+	return nestParent(cat, cat.Tasks[at]), nil
+}
+
+// nestParent is the row t hangs under within cat, empty for a row of the category itself.
+func nestParent(cat domain.Category, t domain.Task) string {
+	if t.ParentID == cat.ID {
+		return ""
+	}
+	return t.ParentID
 }
 
 // ShiftTasks moves the ids' run one shown sibling block in dir, into the next category at an edge.
@@ -187,9 +268,9 @@ func ShiftTasks(p *domain.Project, ids []string, dir int, v View) error {
 	if err != nil {
 		return err
 	}
-	cat := &p.Categories[catIdx]
-	nested := cat.Tasks[lo].ParentID != ""
-	a, b, ok := nextShownBlocks(*cat, v.Shown(*cat), lo, hi, dir)
+	cat := p.Categories()[catIdx]
+	nested := cat.Tasks[lo].ParentID != cat.ID
+	a, b, ok := nextShownBlocks(cat, v.Shown(cat), lo, hi, dir)
 	if !ok {
 		if nested {
 			return EdgeRefusal(dir, true)
@@ -201,8 +282,7 @@ func ShiftTasks(p *domain.Project, ids []string, dir int, v View) error {
 	} else {
 		domain.SwapRanges(cat.Tasks, a, lo, hi)
 	}
-	now := domain.NowTimestamp()
-	cat.UpdatedAt, p.UpdatedAt = now, now
+	stamp(p, cat.ID, domain.NowTimestamp())
 	return nil
 }
 
@@ -240,26 +320,38 @@ func nextShownBlocks(cat domain.Category, shown []bool, lo, hi, dir int) (int, i
 
 // shiftTasksAcross expects tasks [lo, hi) of category catIdx to be top-level blocks.
 func shiftTasksAcross(p *domain.Project, v View, catIdx, lo, hi, dir int) error {
+	cats := p.Categories()
 	dstIdx := catIdx + dir
-	if dstIdx < 0 || dstIdx >= len(p.Categories) {
+	if dstIdx < 0 || dstIdx >= len(cats) {
 		return EdgeRefusal(dir, false)
 	}
-	src := &p.Categories[catIdx]
-	dst := &p.Categories[dstIdx]
+	src, dst := cats[catIdx], cats[dstIdx]
 	if v.Folded(dst.ID) {
 		return refuse("Can't move into a folded category")
 	}
-	if !v.CategoryVisible(*dst) {
+	if !v.CategoryVisible(dst) {
 		return refuse("Can't move: the filter would hide it there")
 	}
-	insertAt := 0
-	if dir < 0 {
-		insertAt = len(dst.Tasks)
+	if !p.Tasks[dst.Index].Nests() {
+		return refuse("A separator holds no rows")
 	}
 	block := slices.Clone(src.Tasks[lo:hi])
-	src.Tasks = slices.Delete(src.Tasks, lo, hi)
-	dst.Tasks = slices.Insert(dst.Tasks, insertAt, block...)
 	now := domain.NowTimestamp()
-	src.UpdatedAt, dst.UpdatedAt, p.UpdatedAt = now, now, now
+	for i := 0; i < len(block); i = domain.BlockEnd(block, i) {
+		block[i].ParentID = dst.ID
+		block[i].UpdatedAt = now
+	}
+	from := src.Index + 1 + lo
+	p.Tasks = slices.Delete(p.Tasks, from, from+len(block))
+	at := dst.Index + 1
+	if dir < 0 {
+		at = dst.Index + 1 + len(dst.Tasks)
+	}
+	if dir > 0 {
+		at -= len(block)
+	}
+	p.Tasks = slices.Insert(p.Tasks, at, block...)
+	stamp(p, src.ID, now)
+	stamp(p, dst.ID, now)
 	return nil
 }

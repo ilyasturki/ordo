@@ -10,7 +10,7 @@ import (
 )
 
 func focusOn(p *domain.Project, name string) string {
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		if c.Name == name {
 			return c.ID
 		}
@@ -68,7 +68,7 @@ func TestPerformNextVersionQueuesAReplayableAddAndUndoDeletesIt(t *testing.T) {
 		p := projectWithCategories(cats...)
 		file := operations.Clone(*p)
 		before := operations.Clone(*p)
-		out, wire, err := operations.Perform(p, operations.Op{Action: "version.next", Cat: p.Categories[0].ID})
+		out, wire, err := operations.Perform(p, operations.Op{Action: "version.next", Cat: p.Categories()[0].ID})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -98,7 +98,7 @@ func TestPerformNextVersionQueuesAReplayableAddAndUndoDeletesIt(t *testing.T) {
 
 func TestCategoryAddBeforeLandsAboveThatSibling(t *testing.T) {
 	p := projectWithCategories("a", "b", "c")
-	if _, err := operations.Apply(p, operations.Op{Action: "category.add", Title: "x", Before: p.Categories[1].ID}); err != nil {
+	if _, err := operations.Apply(p, operations.Op{Action: "category.add", Title: "x", Before: p.Categories()[1].ID}); err != nil {
 		t.Fatal(err)
 	}
 	if got := categoryOrder(p); !slices.Equal(got, []string{"a", "x", "b", "c"}) {

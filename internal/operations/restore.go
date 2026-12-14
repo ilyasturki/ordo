@@ -20,7 +20,7 @@ func restoreRows(p *domain.Project, op Op) (Outcome, error) {
 	}
 	missing := make(map[string]bool, len(op.Rows))
 	for _, t := range op.Rows {
-		if _, _, err := LocateTask(p, t.ID); err != nil {
+		if _, err := RowIndex(p, t.ID); err != nil {
 			missing[t.ID] = true
 		}
 	}
@@ -47,30 +47,40 @@ func restoreRows(p *domain.Project, op Op) (Outcome, error) {
 	for _, rows := range blocks {
 		cat, parent, before := op.Cat, op.Parent, op.Before
 		if rows[0].ID != op.Rows[0].ID {
-			ci, _, err := LocateTask(p, rows[0].ParentID)
-			if err != nil {
-				return Outcome{}, errBadRows
-			}
-			cat, parent, before = p.Categories[ci].ID, rows[0].ParentID, ""
+			cat, parent, before = "", rows[0].ParentID, ""
 		}
-		ci, err := p.FindCategoryByID(cat)
+		scope, under, ok := resolveParent(p, cat, parent)
+		if !ok && rows[0].ID != op.Rows[0].ID {
+			return Outcome{}, errBadRows
+		}
+		head, lo, hi, err := scopeRange(p, scope)
 		if err != nil {
 			return Outcome{}, err
 		}
-		c := &p.Categories[ci]
-		index := len(c.Tasks)
-		pi := slices.IndexFunc(c.Tasks, func(t domain.Task) bool { return t.ID == parent })
-		if parent == "" || pi < 0 || !c.Tasks[pi].Nests() || !rows[0].Nests() {
-			parent, pi = "", -1
-		} else {
-			index = domain.BlockEnd(c.Tasks, pi)
+		if head >= 0 && !p.Tasks[head].Nests() {
+			return Outcome{}, errBadRows
 		}
-		if bi := slices.IndexFunc(c.Tasks, func(t domain.Task) bool { return t.ID == before }); before != "" && bi >= 0 {
+		c := p.Tasks[lo:hi]
+		index := len(c)
+		pi := slices.IndexFunc(c, func(t domain.Task) bool { return t.ID == under })
+		if under == "" || pi < 0 || !c[pi].Nests() || !rows[0].Nests() {
+			under, pi = scope, -1
+		} else {
+			index = domain.BlockEnd(c, pi)
+		}
+		if bi := slices.IndexFunc(c, func(t domain.Task) bool { return t.ID == before }); before != "" && bi >= 0 {
 			index = bi
 		}
-		rows[0].ParentID = parent
-		c.Tasks = slices.Insert(c.Tasks, domain.SiblingSlot(c.Tasks, pi, index), rows...)
-		c.UpdatedAt = domain.NowTimestamp()
+		if under != scope && slices.ContainsFunc(rows, func(t domain.Task) bool { return t.IsSeparator() && t.ParentID == rows[0].ID }) {
+			return Outcome{}, errBadRows
+		}
+		rows[0].ParentID = under
+		slot := domain.SiblingSlot(c, pi, index)
+		p.Tasks = slices.Insert(p.Tasks, lo+slot, rows...)
+		if scope == "" {
+			p.SettlePinned()
+		}
+		stamp(p, scope, domain.NowTimestamp())
 		if first == "" {
 			first = rows[0].ID
 		}
@@ -85,7 +95,7 @@ func checkRows(rows []domain.Task) error {
 	if len(rows) == 0 {
 		return ErrNoChange
 	}
-	if err := domain.ValidateProjectText(domain.Project{Categories: []domain.Category{{Tasks: rows}}}); err != nil {
+	if err := domain.ValidateProjectText(domain.Project{Tasks: rows}); err != nil {
 		return err
 	}
 	seen := make(map[string]bool, len(rows))
@@ -93,7 +103,7 @@ func checkRows(rows []domain.Task) error {
 		if domain.ValidateID(t.ID) != nil || seen[t.ID] {
 			return errBadRows
 		}
-		if i > 0 && (!seen[t.ParentID] || !t.Nests()) {
+		if i > 0 && (!seen[t.ParentID] || (!t.Nests() && t.ParentID != rows[0].ID)) {
 			return errBadRows
 		}
 		seen[t.ID] = true
@@ -122,26 +132,26 @@ func restoreCategories(p *domain.Project, op Op) (Outcome, error) {
 		return Outcome{}, err
 	}
 	c := op.Cats[0]
-	if _, err := p.FindCategoryByID(c.ID); err == nil {
+	if _, err := RowIndex(p, c.ID); err == nil {
 		return Outcome{}, ErrNoChange
 	}
 	c.Tasks = slices.DeleteFunc(slices.Clone(c.Tasks), func(t domain.Task) bool {
-		_, _, err := LocateTask(p, t.ID)
+		_, err := RowIndex(p, t.ID)
 		return err == nil
 	})
-	holder := domain.Project{Categories: []domain.Category{{Tasks: c.Tasks}}}
+	holder := domain.Project{Tasks: domain.Rows([]domain.Category{c})}
 	domain.NormalizeNesting(&holder)
 	domain.NormalizeTags(&holder)
-	c.Tasks = holder.Categories[0].Tasks
-	if domain.CategoryNameConflict(p.Categories, c.Name, -1) >= 0 {
+	if domain.CategoryNameConflict(p.Categories(), c.Name, -1) >= 0 {
 		return Outcome{}, domain.ErrDuplicateCategoryName
 	}
-	index := len(p.Categories)
+	at := len(p.Tasks)
 	if bi, err := p.FindCategoryByID(op.Before); err == nil {
-		index = bi
+		at = p.Categories()[bi].Index
 	}
-	p.InsertCategory(index, c)
-	domain.SettlePinned(p.Categories)
+	p.Tasks = slices.Insert(p.Tasks, at, holder.Tasks...)
+	p.SettlePinned()
+	p.UpdatedAt = domain.NowTimestamp()
 	return Outcome{Msg: "Restored " + quote(c.Name), Row: c.ID}, nil
 }
 
@@ -153,7 +163,7 @@ func checkCategories(cats []domain.Category) error {
 	if len(cats) > 1 || cats[0].LegacyParentID != "" {
 		return ErrSubCategories
 	}
-	if err := domain.ValidateProjectText(domain.Project{Categories: cats}); err != nil {
+	if err := domain.ValidateProjectText(domain.Project{LegacyCategories: cats}); err != nil {
 		return err
 	}
 	c := cats[0]

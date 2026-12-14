@@ -13,10 +13,8 @@ import (
 func placeBoardRows(t *testing.T) *domain.Project {
 	t.Helper()
 	p := projectWithCategory("c1")
-	p.Categories = append(p.Categories,
-		domain.Category{ID: "c2", Name: "Fix", Tasks: []domain.Task{}},
-		domain.Category{ID: "c3", Name: "Later", Tasks: []domain.Task{}},
-	)
+	p.AddCategory(domain.Category{ID: "c2", Name: "Fix"})
+	p.AddCategory(domain.Category{ID: "c3", Name: "Later"})
 	for _, row := range []struct{ cat, id, parent, kind string }{
 		{"c1", "a", "", ""}, {"c1", "b", "", ""}, {"c1", "b1", "b", ""}, {"c1", "b2", "b", ""},
 		{"c1", "s", "", domain.KindSeparator}, {"c1", "c", "", ""}, {"c2", "d", "", ""}, {"c2", "e", "", ""},

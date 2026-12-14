@@ -34,33 +34,44 @@ func Undo(before, after domain.Project, op Op) []Op {
 		}
 	case "category.rename":
 		if ci, err := before.FindCategoryByID(op.Cat); err == nil {
-			return []Op{{Action: "category.rename", Cat: op.Cat, Title: before.Categories[ci].Name}}
+			return []Op{{Action: "category.rename", Cat: op.Cat, Title: before.Categories()[ci].Name}}
 		}
 	case "category.renames":
 		back := Op{Action: "category.renames"}
+		cats := before.Categories()
 		for _, id := range op.IDs {
 			if ci, err := before.FindCategoryByID(id); err == nil {
 				back.IDs = append(back.IDs, id)
-				back.Lines = append(back.Lines, before.Categories[ci].Name)
+				back.Lines = append(back.Lines, cats[ci].Name)
 			}
 		}
 		return []Op{back}
 	case "category.place":
 		if ci, err := before.FindCategoryByID(op.Cat); err == nil {
-			return []Op{{Action: "category.place", Cat: op.Cat, Before: nextCategory(before.Categories, ci)}}
+			return []Op{{Action: "category.place", Cat: op.Cat, Before: nextCategory(before.Categories(), ci)}}
 		}
 	case "category.reverse":
-		return []Op{{Action: "category.reverse", IDs: categoryIDs(before.Categories)}}
+		return []Op{{Action: "category.reverse", IDs: categoryIDs(before.Categories())}}
 	case "category.pin":
 		if ci, err := before.FindCategoryByID(op.Cat); err == nil {
+			cats := before.Categories()
 			return landing(after, []Op{
-				{Action: "category.pin", Cat: op.Cat, Value: strconv.FormatBool(before.Categories[ci].Pinned)},
-				{Action: "category.place", Cat: op.Cat, Before: nextCategory(before.Categories, ci)},
+				{Action: "category.pin", Cat: op.Cat, Value: strconv.FormatBool(cats[ci].Pinned)},
+				{Action: "category.place", Cat: op.Cat, Before: nextCategory(cats, ci)},
 			})
 		}
+	case "row.pin":
+		return landing(after, undoPin(before, op.IDs))
 	case "category.delete":
 		if ci, err := before.FindCategoryByID(op.Cat); err == nil {
-			return []Op{{Action: "category.restore", Cats: []domain.Category{before.Categories[ci]}, Before: nextCategory(before.Categories, ci)}}
+			cats := before.Categories()
+			c := cats[ci]
+			c.Tasks = slices.Clone(c.Tasks)
+			if c.Loose {
+				rows := slices.Clone(before.Tasks[c.Index : c.Index+1+len(c.Tasks)])
+				return []Op{{Action: "task.restore", Rows: rows, Before: nextCategory(cats, ci)}}
+			}
+			return []Op{{Action: "category.restore", Cats: []domain.Category{c}, Before: nextCategory(cats, ci)}}
 		}
 	case "project.create":
 		return []Op{{Action: "project.delete"}}
@@ -83,11 +94,33 @@ func nextCategory(cats []domain.Category, ci int) string {
 }
 
 func rowOf(p *domain.Project, id string) (domain.Task, bool) {
-	ci, ti, err := LocateTask(p, id)
+	i, err := RowIndex(p, id)
 	if err != nil {
 		return domain.Task{}, false
 	}
-	return p.Categories[ci].Tasks[ti], true
+	return p.Tasks[i], true
+}
+
+// undoPin sets each top-level row back to its old pin, then puts the top level back in its old order.
+func undoPin(before domain.Project, ids []string) []Op {
+	var ops []Op
+	at := make(map[bool]int)
+	for _, id := range ids {
+		old, ok := rowOf(&before, id)
+		if !ok || old.ParentID != "" {
+			continue
+		}
+		i, seen := at[old.Pinned]
+		if !seen {
+			i, at[old.Pinned] = len(ops), len(ops)
+			ops = append(ops, Op{Action: "row.pin", Value: strconv.FormatBool(old.Pinned)})
+		}
+		ops[i].IDs = append(ops[i].IDs, id)
+	}
+	if len(ops) == 0 {
+		return nil
+	}
+	return append(ops, Op{Action: "category.reverse", IDs: categoryIDs(before.Categories())})
 }
 
 func undoText(before, after domain.Project, op Op) []Op {
@@ -175,62 +208,58 @@ func valueOf(action string, t domain.Task) string {
 // undoDelete restores each deleted block above the row that now follows its place. A row deleted
 // with keep comes back alone, then takes back the rows it freed and any deleted with it, in order.
 func undoDelete(before, after domain.Project) []Op {
-	parentIn := make(map[string]string)
-	for _, c := range after.Categories {
-		for _, t := range c.Tasks {
-			parentIn[t.ID] = t.ParentID
-		}
+	parentIn := make(map[string]string, len(after.Tasks))
+	for _, t := range after.Tasks {
+		parentIn[t.ID] = t.ParentID
 	}
 	left := func(t domain.Task) bool {
 		_, ok := parentIn[t.ID]
 		return ok
 	}
-	var ops []Op
-	for _, c := range before.Categories {
-		tasks := c.Tasks
-		deleted := make(map[string]bool)
-		for _, t := range tasks {
-			if !left(t) {
-				deleted[t.ID] = true
-			}
+	tasks := before.Tasks
+	deleted := make(map[string]bool)
+	for _, t := range tasks {
+		if !left(t) {
+			deleted[t.ID] = true
 		}
-		// Above the next row the parent still holds; a parent that comes back takes its rows last, in order.
-		anchor := func(i, from int) string {
-			parent := tasks[i].ParentID
-			if deleted[parent] {
-				return ""
-			}
-			end := len(tasks)
-			if pi := domain.ParentIndex(tasks, i); pi >= 0 {
-				end = domain.BlockEnd(tasks, pi)
-			}
-			for _, t := range tasks[from:end] {
-				if p, ok := parentIn[t.ID]; ok && p == parent {
-					return t.ID
-				}
-			}
+	}
+	// Above the next row the parent still holds; a parent that comes back takes its rows last, in order.
+	anchor := func(i, from int) string {
+		parent := tasks[i].ParentID
+		if deleted[parent] {
 			return ""
 		}
-		for i := 0; i < len(tasks); i++ {
-			t := tasks[i]
-			if left(t) {
-				if deleted[t.ParentID] {
-					place := Op{Action: "task.place", IDs: []string{t.ID}, Cat: c.ID, Parent: t.ParentID}
-					if next, _, ok := domain.SiblingBlock(tasks, i, 1); ok {
-						place.Before = tasks[next].ID
-					}
-					ops = append(ops, place)
-				}
-				continue
-			}
-			end := domain.BlockEnd(tasks, i)
-			if slices.ContainsFunc(tasks[i+1:end], left) {
-				ops = append(ops, Op{Action: "task.restore", Cat: c.ID, Parent: t.ParentID, Before: anchor(i, i+1), Rows: []domain.Task{t}})
-				continue
-			}
-			ops = append(ops, Op{Action: "task.restore", Cat: c.ID, Parent: t.ParentID, Before: anchor(i, end), Rows: slices.Clone(tasks[i:end])})
-			i = end - 1
+		end := len(tasks)
+		if pi := domain.ParentIndex(tasks, i); pi >= 0 {
+			end = domain.BlockEnd(tasks, pi)
 		}
+		for _, t := range tasks[from:end] {
+			if p, ok := parentIn[t.ID]; ok && p == parent {
+				return t.ID
+			}
+		}
+		return ""
+	}
+	var ops []Op
+	for i := 0; i < len(tasks); i++ {
+		t := tasks[i]
+		if left(t) {
+			if deleted[t.ParentID] {
+				place := Op{Action: "task.place", IDs: []string{t.ID}, Parent: t.ParentID}
+				if next, _, ok := domain.SiblingBlock(tasks, i, 1); ok {
+					place.Before = tasks[next].ID
+				}
+				ops = append(ops, place)
+			}
+			continue
+		}
+		end := domain.BlockEnd(tasks, i)
+		if slices.ContainsFunc(tasks[i+1:end], left) {
+			ops = append(ops, Op{Action: "task.restore", Parent: t.ParentID, Before: anchor(i, i+1), Rows: []domain.Task{t}})
+			continue
+		}
+		ops = append(ops, Op{Action: "task.restore", Parent: t.ParentID, Before: anchor(i, end), Rows: slices.Clone(tasks[i:end])})
+		i = end - 1
 	}
 	return ops
 }
@@ -243,28 +272,25 @@ func undoMove(before domain.Project, ids []string) []Op {
 		picked[id] = true
 	}
 	moved := make(map[string]bool)
-	for _, c := range before.Categories {
-		for _, t := range domain.PickBlocks(c.Tasks, picked) {
-			moved[t.ID] = true
-		}
+	for _, t := range domain.PickBlocks(before.Tasks, picked) {
+		moved[t.ID] = true
 	}
 	var ops []Op
-	for _, c := range before.Categories {
-		for i := 0; i < len(c.Tasks); {
-			t, end := c.Tasks[i], i+1
-			if picked[t.ID] {
-				end = domain.BlockEnd(c.Tasks, i)
-				place := Op{Action: "task.place", IDs: []string{t.ID}, Cat: c.ID, Parent: t.ParentID}
-				for next, _, ok := domain.SiblingBlock(c.Tasks, i, 1); ok; next, _, ok = domain.SiblingBlock(c.Tasks, next, 1) {
-					if !moved[c.Tasks[next].ID] {
-						place.Before = c.Tasks[next].ID
-						break
-					}
+	tasks := before.Tasks
+	for i := 0; i < len(tasks); {
+		t, end := tasks[i], i+1
+		if picked[t.ID] {
+			end = domain.BlockEnd(tasks, i)
+			place := Op{Action: "task.place", IDs: []string{t.ID}, Parent: t.ParentID}
+			for next, _, ok := domain.SiblingBlock(tasks, i, 1); ok; next, _, ok = domain.SiblingBlock(tasks, next, 1) {
+				if !moved[tasks[next].ID] {
+					place.Before = tasks[next].ID
+					break
 				}
-				ops = append(ops, place)
 			}
-			i = end
+			ops = append(ops, place)
 		}
+		i = end
 	}
 	return ops
 }

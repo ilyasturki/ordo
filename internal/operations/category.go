@@ -24,7 +24,7 @@ func createCategory(p *domain.Project, id, name string) (domain.Category, error)
 	if err != nil {
 		return domain.Category{}, err
 	}
-	return *cat, nil
+	return cat, nil
 }
 
 // RenameCategory renames the category identified by categoryID to name
@@ -45,7 +45,7 @@ func RenameCategory(p *domain.Project, categoryID, name string) (domain.Category
 	if err := p.RenameCategory(idx, name); err != nil {
 		return domain.Category{}, err
 	}
-	return p.Categories[idx], nil
+	return p.Categories()[idx], nil
 }
 
 // Rename is one step of a proposal: the category Cat from From to To. An empty Cat is the edited
@@ -89,22 +89,23 @@ func CategoryClash(p *domain.Project, op Op) *Clash {
 	default:
 		return nil
 	}
-	ti := domain.CategoryNameConflict(p.Categories, name, except)
+	cats := p.Categories()
+	ti := domain.CategoryNameConflict(cats, name, except)
 	if ti < 0 {
 		return nil
 	}
-	others := p.Categories
+	others := cats
 	edited := Rename{To: name}
 	if except >= 0 {
 		others = slices.Delete(slices.Clone(others), except, except+1)
-		edited.Cat, edited.From = p.Categories[except].ID, p.Categories[except].Name
+		edited.Cat, edited.From = cats[except].ID, cats[except].Name
 	}
 	up, down := domain.SteppedCategoryNames(others, name, edited.From)
 	shiftUp, shiftDown := cascade(others, edited, 1), cascade(others, edited, -1)
 	return &Clash{
-		Taken:          p.Categories[ti].ID,
+		Taken:          cats[ti].ID,
 		This:           domain.UniqueCategoryName(others, name),
-		Other:          domain.UniqueCategoryName(p.Categories, p.Categories[ti].Name),
+		Other:          domain.UniqueCategoryName(cats, cats[ti].Name),
 		Up:             up,
 		Down:           down,
 		ShiftUp:        shiftUp,
@@ -132,29 +133,29 @@ func DescribeRenames(rs []Rename) string {
 
 // ApplyRenames sets every step's name at once, so a swap lands; the project is untouched on an error.
 func ApplyRenames(p *domain.Project, steps []Rename) error {
-	before, stamp := Clone(*p).Categories, p.UpdatedAt
+	before := Clone(*p)
 	for _, r := range steps {
-		idx, err := p.FindCategoryByID(r.Cat)
-		if err != nil {
-			p.Categories, p.UpdatedAt = before, stamp
-			return err
+		i, err := RowIndex(p, r.Cat)
+		if err != nil || p.Tasks[i].ParentID != "" {
+			*p = before
+			return domain.ErrCategoryNotFound
 		}
-		p.Categories[idx].Name = strings.TrimSpace(r.To)
+		p.Tasks[i].Title = strings.TrimSpace(r.To)
 	}
-	for i := range p.Categories {
-		if err := domain.ValidateLine(p.Categories[i].Name); err != nil {
-			p.Categories, p.UpdatedAt = before, stamp
+	cats := p.Categories()
+	for i, c := range cats {
+		if err := domain.ValidateLine(c.Name); err != nil {
+			*p = before
 			return err
 		}
-		if domain.CategoryNameConflict(p.Categories, p.Categories[i].Name, i) >= 0 {
-			p.Categories, p.UpdatedAt = before, stamp
+		if domain.CategoryNameConflict(cats, c.Name, i) >= 0 {
+			*p = before
 			return domain.ErrDuplicateCategoryName
 		}
 	}
 	now := domain.NowTimestamp()
 	for _, r := range steps {
-		idx, _ := p.FindCategoryByID(r.Cat)
-		p.Categories[idx].UpdatedAt = now
+		stamp(p, r.Cat, now)
 	}
 	p.UpdatedAt = now
 	return nil
@@ -195,21 +196,21 @@ func MoveCategory(p *domain.Project, categoryID string, delta int) (domain.Categ
 	if err != nil {
 		return domain.Category{}, err
 	}
-	before, stamp := Clone(*p).Categories, p.UpdatedAt
+	before := Clone(*p)
 	for range max(delta, -delta) {
 		if err := ShiftCategories(p, []string{categoryID}, sign(delta)); err != nil {
-			p.Categories, p.UpdatedAt = before, stamp
-			return p.Categories[idx], ErrNoChange
+			*p = before
+			return p.Categories()[idx], ErrNoChange
 		}
 	}
 	at, _ := p.FindCategoryByID(categoryID)
-	return p.Categories[at], nil
+	return p.Categories()[at], nil
 }
 
 // ShiftCategories moves the run of categories ids cover one category in dir. It never takes an
 // unpinned category into the pinned run.
 func ShiftCategories(p *domain.Project, ids []string, dir int) error {
-	cats := p.Categories
+	cats := p.Categories()
 	lo, hi := len(cats), 0
 	for _, id := range ids {
 		i, err := p.FindCategoryByID(id)
@@ -233,9 +234,9 @@ func ShiftCategories(p *domain.Project, ids []string, dir int) error {
 	case dir < 0 && unpinned && cats[lo-1].Pinned:
 		return refuse("Already at the top of the unpinned ones")
 	case dir > 0:
-		domain.SwapRanges(cats, lo, hi, hi+1)
+		domain.SwapRanges(p.Tasks, cats[lo].Index, cats[hi].Index, domain.BlockEnd(p.Tasks, cats[hi].Index))
 	default:
-		domain.SwapRanges(cats, lo-1, lo, hi)
+		domain.SwapRanges(p.Tasks, cats[lo-1].Index, cats[lo].Index, domain.BlockEnd(p.Tasks, cats[hi-1].Index))
 	}
 	p.UpdatedAt = domain.NowTimestamp()
 	return nil
@@ -247,16 +248,17 @@ func PinCategory(p *domain.Project, categoryID string, pinned bool) (domain.Cate
 	if err != nil {
 		return domain.Category{}, err
 	}
-	if p.Categories[ci].Pinned == pinned {
-		return p.Categories[ci], ErrNoChange
+	cat := p.Categories()[ci]
+	if cat.Pinned == pinned {
+		return cat, ErrNoChange
 	}
 	now := domain.NowTimestamp()
-	p.Categories[ci].Pinned = pinned
-	p.Categories[ci].UpdatedAt = now
+	p.Tasks[cat.Index].Pinned = pinned
+	p.Tasks[cat.Index].UpdatedAt = now
 	p.UpdatedAt = now
-	domain.SettlePinned(p.Categories)
+	p.SettlePinned()
 	ci, _ = p.FindCategoryByID(categoryID)
-	return p.Categories[ci], nil
+	return p.Categories()[ci], nil
 }
 
 // PlaceCategory moves the category above before; a before that is empty or gone lands it last.
@@ -266,17 +268,18 @@ func PlaceCategory(p *domain.Project, categoryID, before string) (domain.Categor
 	if err != nil {
 		return domain.Category{}, err
 	}
+	cats := p.Categories()
+	cat := cats[ci]
 	if before == categoryID {
-		return p.Categories[ci], ErrNoChange
+		return cat, ErrNoChange
 	}
-	cat := p.Categories[ci]
-	cats := slices.Delete(slices.Clone(p.Categories), ci, ci+1)
-	at := len(cats)
-	if bi := slices.IndexFunc(cats, func(c domain.Category) bool { return c.ID == before }); before != "" && bi >= 0 {
+	block := slices.Clone(p.Tasks[cat.Index : cat.Index+1+len(cat.Tasks)])
+	rest := slices.Delete(slices.Clone(p.Tasks), cat.Index, cat.Index+len(block))
+	at := len(rest)
+	if bi := slices.IndexFunc(rest, func(t domain.Task) bool { return t.ID == before && t.ParentID == "" }); before != "" && bi >= 0 {
 		at = bi
 	}
-	p.Categories = slices.Insert(cats, at, cat)
-	domain.SettlePinned(p.Categories)
+	p.Tasks = domain.SettlePinned(slices.Insert(rest, at, block...))
 	p.UpdatedAt = domain.NowTimestamp()
 	return cat, nil
 }
@@ -286,7 +289,7 @@ func PlaceCategory(p *domain.Project, categoryID, before string) (domain.Categor
 func ReverseOp(p *domain.Project) Op {
 	flipped := Clone(*p)
 	flipped.ReverseCategories()
-	return Op{Action: "category.reverse", IDs: categoryIDs(flipped.Categories)}
+	return Op{Action: "category.reverse", IDs: categoryIDs(flipped.Categories())}
 }
 
 func categoryIDs(cats []domain.Category) []string {
@@ -306,10 +309,14 @@ func OrderCategories(p *domain.Project, ids []string) error {
 			rank[id] = len(rank)
 		}
 	}
-	cats := slices.Clone(p.Categories)
-	slices.SortStableFunc(cats, func(a, b domain.Category) int {
-		ra, okA := rank[a.ID]
-		rb, okB := rank[b.ID]
+	cats := p.Categories()
+	order := make([]int, len(cats))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int {
+		ra, okA := rank[cats[a].ID]
+		rb, okB := rank[cats[b].ID]
 		switch {
 		case okA && okB:
 			return ra - rb
@@ -320,11 +327,15 @@ func OrderCategories(p *domain.Project, ids []string) error {
 		}
 		return 0
 	})
-	domain.SettlePinned(cats)
-	if slices.EqualFunc(cats, p.Categories, func(a, b domain.Category) bool { return a.ID == b.ID }) {
+	rows := make([]domain.Task, 0, len(p.Tasks))
+	for _, i := range order {
+		rows = append(rows, p.Tasks[cats[i].Index:cats[i].Index+1+len(cats[i].Tasks)]...)
+	}
+	rows = domain.SettlePinned(rows)
+	if slices.EqualFunc(rows, p.Tasks, func(a, b domain.Task) bool { return a.ID == b.ID }) {
 		return ErrNoChange
 	}
-	p.Categories = cats
+	p.Tasks = rows
 	p.UpdatedAt = domain.NowTimestamp()
 	return nil
 }

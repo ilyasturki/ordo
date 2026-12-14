@@ -143,9 +143,10 @@ func SiblingSlot(tasks []Task, parent, index int) int {
 	return hi
 }
 
-// SettleParents puts the rows that came without their parent under parentID (true), or at the top
-// level when parentID is empty or one of them is a separator; the others keep the parent they came with.
-func SettleParents(rows []Task, parentID string) bool {
+// SettleParents puts the rows that came without their parent under parentID (true), or under scope,
+// the parent of the top level of the list they land in, when parentID is empty or one of them is a
+// separator; the others keep the parent they came with.
+func SettleParents(rows []Task, parentID, scope string) bool {
 	came := make(map[string]bool, len(rows))
 	for _, row := range rows {
 		if row.ID != "" {
@@ -164,7 +165,7 @@ func SettleParents(rows []Task, parentID string) bool {
 		case nest:
 			rows[i].ParentID = parentID
 		default:
-			rows[i].ParentID = ""
+			rows[i].ParentID = scope
 		}
 	}
 	return nest

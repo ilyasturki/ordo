@@ -15,7 +15,7 @@ func outline(t *testing.T, specs ...string) *domain.Project {
 	if err != nil {
 		t.Fatal(err)
 	}
-	parent := ""
+	parent, scope := "", ""
 	for _, s := range specs {
 		switch {
 		case len(s) > 4 && s[:4] == "cat:":
@@ -24,16 +24,17 @@ func outline(t *testing.T, specs ...string) *domain.Project {
 				t.Fatal(err)
 			}
 			cat.ID = s[4:]
-			p.Categories = append(p.Categories, cat)
+			p.AddCategory(cat)
+			scope = cat.ID
 			continue
 		}
-		cat := &p.Categories[len(p.Categories)-1]
 		var task domain.Task
 		switch {
 		case len(s) > 2 && s[:2] == "--":
 			task, _ = domain.NewSeparator()
 			s = s[2:]
 			task.Title = s
+			task.ParentID = scope
 			parent = ""
 		case s[0] == '>':
 			s = s[1:]
@@ -41,10 +42,11 @@ func outline(t *testing.T, specs ...string) *domain.Project {
 			task.ParentID = parent
 		default:
 			task, _ = domain.NewTask(s)
+			task.ParentID = scope
 			parent = s
 		}
 		task.ID = s
-		cat.Tasks = append(cat.Tasks, task)
+		p.Tasks = append(p.Tasks, task)
 	}
 	return &p
 }
@@ -52,13 +54,13 @@ func outline(t *testing.T, specs ...string) *domain.Project {
 // layout renders every category as "cat:" then its rows, in the outline spec form.
 func layout(p *domain.Project) []string {
 	var out []string
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		out = append(out, "cat:"+c.ID)
 		for _, task := range c.Tasks {
 			switch {
 			case task.IsSeparator():
 				out = append(out, "--"+task.ID)
-			case task.ParentID != "":
+			case task.ParentID != c.ID:
 				out = append(out, ">"+task.ID)
 			default:
 				out = append(out, task.ID)
@@ -296,7 +298,7 @@ func TestShiftTasksKeepsASubtaskInsideItsParent(t *testing.T) {
 
 func TestCycleStatusStepsTheBatchFromItsFirstTask(t *testing.T) {
 	p := outline(t, "cat:a", "x", "y", "--s")
-	p.Categories[0].Tasks[1].Status = domain.StatusCompleted
+	p.Categories()[0].Tasks[1].Status = domain.StatusCompleted
 	next, n, err := CycleStatus(p, []string{"x", "y", "s"}, false)
 	if err != nil || next != domain.StatusInProgress || n != 2 {
 		t.Fatalf("next = %q, n = %d, err = %v", next, n, err)
@@ -308,12 +310,12 @@ func TestCycleStatusStepsTheBatchFromItsFirstTask(t *testing.T) {
 
 func TestCycleTagsPicksAFreeMarkForAnUntaggedBatch(t *testing.T) {
 	p := outline(t, "cat:a", "x", "y", "z")
-	p.Categories[0].Tasks[2].TagColor = domain.TagGreen
+	p.Categories()[0].Tasks[2].TagColor = domain.TagGreen
 	color, err := CycleTags(p, []string{"x", "y"})
 	if err != nil || color == "" || color == domain.TagGreen {
 		t.Fatalf("color = %q, err = %v", color, err)
 	}
-	if p.Categories[0].Tasks[0].TagColor != color || p.Categories[0].Tasks[1].TagColor != color {
+	if p.Categories()[0].Tasks[0].TagColor != color || p.Categories()[0].Tasks[1].TagColor != color {
 		t.Fatal("batch not tagged together")
 	}
 	if color, _ = CycleTags(p, []string{"x"}); color != "" {
@@ -323,7 +325,7 @@ func TestCycleTagsPicksAFreeMarkForAnUntaggedBatch(t *testing.T) {
 
 func TestCycleTagsReachesAMarkAnotherTaskUses(t *testing.T) {
 	p := outline(t, "cat:a", "x", "y")
-	p.Categories[0].Tasks[0].TagColor = domain.TagGreen
+	p.Categories()[0].Tasks[0].TagColor = domain.TagGreen
 	var got []string
 	for range len(domain.TagColorCycle) + 1 {
 		color, err := CycleTags(p, []string{"y"})
@@ -340,7 +342,7 @@ func TestCycleTagsReachesAMarkAnotherTaskUses(t *testing.T) {
 
 func TestSetTagsCountsOnlyChanges(t *testing.T) {
 	p := outline(t, "cat:a", "x", "y")
-	p.Categories[0].Tasks[0].TagColor = domain.TagBlue
+	p.Categories()[0].Tasks[0].TagColor = domain.TagBlue
 	if n, err := SetTags(p, []string{"x", "y"}, domain.TagBlue); err != nil || n != 1 {
 		t.Fatalf("n = %d, err = %v", n, err)
 	}
@@ -356,17 +358,17 @@ func TestTagsMarkSeparatorsAndNotes(t *testing.T) {
 	p := outline(t, "cat:a", "--s", "x")
 	note, _ := domain.NewLine(domain.KindNote, "n")
 	note.ID = "n"
-	p.Categories[0].Tasks = append(p.Categories[0].Tasks, note)
+	p.AddTask(0, note)
 	if n, err := SetTags(p, []string{"s", "n"}, domain.TagCyan); err != nil || n != 2 {
 		t.Fatalf("n = %d, err = %v", n, err)
 	}
-	if got := p.Categories[0].Tasks[1].TagColor; got != "" {
+	if got := p.Categories()[0].Tasks[1].TagColor; got != "" {
 		t.Fatalf("the task below took %q", got)
 	}
 	if color, err := CycleTags(p, []string{"s"}); err != nil || color != domain.NextTagColor(domain.TagCyan) {
 		t.Fatalf("color = %q, err = %v", color, err)
 	}
-	if _, err := Apply(p, Op{Action: "tag.set", IDs: []string{"n"}, Value: ""}); err != nil || p.Categories[0].Tasks[2].TagColor != "" {
+	if _, err := Apply(p, Op{Action: "tag.set", IDs: []string{"n"}, Value: ""}); err != nil || p.Categories()[0].Tasks[2].TagColor != "" {
 		t.Fatalf("tag.set on a note: err = %v", err)
 	}
 
@@ -380,7 +382,7 @@ func TestTagsMarkSeparatorsAndNotes(t *testing.T) {
 			t.Fatalf("undo %+v: %v", u, err)
 		}
 	}
-	if got := p.Categories[0].Tasks[0].TagColor; got != before.Categories[0].Tasks[0].TagColor {
+	if got := p.Categories()[0].Tasks[0].TagColor; got != before.Categories()[0].Tasks[0].TagColor {
 		t.Fatalf("undo left the separator %q", got)
 	}
 }

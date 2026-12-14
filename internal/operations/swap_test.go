@@ -27,7 +27,7 @@ func TestSwapExchangesTheTitleAndTheDescription(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := p.Categories[0].Tasks[0]
+			got := p.Categories()[0].Tasks[0]
 			if got.Title != tc.wantTitle || got.Description != tc.wantDesc {
 				t.Fatalf("got %q / %q, want %q / %q", got.Title, got.Description, tc.wantTitle, tc.wantDesc)
 			}
@@ -40,13 +40,13 @@ func TestSwapTwiceGivesBackTheRow(t *testing.T) {
 	if _, err := operations.Apply(p, operations.Op{Action: "task.description", IDs: []string{"a"}, Text: "first\n\nmore"}); err != nil {
 		t.Fatal(err)
 	}
-	before := p.Categories[0].Tasks[0]
+	before := p.Categories()[0].Tasks[0]
 	for range 2 {
 		if _, err := operations.Apply(p, operations.Op{Action: "task.swap", IDs: []string{"a"}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := p.Categories[0].Tasks[0]; got.Title != before.Title || got.Description != before.Description {
+	if got := p.Categories()[0].Tasks[0]; got.Title != before.Title || got.Description != before.Description {
 		t.Fatalf("got %q / %q, want %q / %q", got.Title, got.Description, before.Title, before.Description)
 	}
 }
