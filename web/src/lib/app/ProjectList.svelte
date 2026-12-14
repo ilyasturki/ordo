@@ -124,7 +124,7 @@
 					></span>
 				{/if}
 				{#if line.kind === 'header' && line.category.loose}
-					<!-- A run of loose top-level rows has no header: this line only marks where it starts. -->
+					<div data-loose-gap class="h-4"></div>
 				{:else if line.kind === 'header'}
 					<CategoryHeader
 						header={line}

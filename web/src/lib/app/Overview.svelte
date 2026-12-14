@@ -28,7 +28,7 @@
 		return () => watch.disconnect();
 	});
 
-	const title = (card: Card) => (card.cat.loose ? 'Tasks' : card.cat.name);
+	const title = (card: Card) => (card.cat.loose ? 'Top-level tasks' : card.cat.name);
 
 	function back(card: Card) {
 		ui.jump = card.cat.id;

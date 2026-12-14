@@ -25,7 +25,7 @@ export type Guide = 'through' | 'end' | '';
 /** Pixels a level steps right, as the phone's 24dp. */
 export const indent = 24;
 
-/** A folded header also tells what the TUI's does of the rows it hides. A loose group's is a mark of where it starts and draws nothing. */
+/** A folded header also tells what the TUI's does of the rows it hides. A loose group's is the gap before its run. */
 export type Header = {
 	kind: 'header';
 	key: string;

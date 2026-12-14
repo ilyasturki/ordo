@@ -1,0 +1,46 @@
+{
+ "schema": 6,
+ "id": "0rd0-web-loose",
+ "name": "TEST loose",
+ "created_at": "2026-10-01T09:00:00Z",
+ "updated_at": "2026-10-01T09:00:00Z",
+ "tasks": [
+  {
+   "id": "a1",
+   "title": "TEST loose one",
+   "status": "todo",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z"
+  },
+  {
+   "id": "a2",
+   "title": "TEST loose two",
+   "status": "todo",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z"
+  },
+  {
+   "id": "c1",
+   "title": "TEST Group",
+   "status": "",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "kind": "note"
+  },
+  {
+   "id": "a3",
+   "title": "TEST inside group",
+   "status": "todo",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "parent_id": "c1"
+  },
+  {
+   "id": "a4",
+   "title": "TEST loose after group",
+   "status": "todo",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z"
+  }
+ ]
+}

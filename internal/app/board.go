@@ -107,10 +107,12 @@ func (m model) boardColumns() []boardColumn {
 	return cols
 }
 
+const looseTitle = "Top-level tasks"
+
 // columnName is the title of a column; the loose rows have none.
 func (m model) columnName(c boardColumn) string {
 	if c.head < 0 {
-		return "Untitled"
+		return looseTitle
 	}
 	return m.project.Tasks[c.head].Title
 }
@@ -273,7 +275,7 @@ func (m *model) ensureBoardVisible() {
 
 func (m model) renderBoardHeader(col boardColumn, cell boardCell, selected, inRange, isCursor bool) string {
 	if col.head < 0 {
-		return strings.Repeat(" ", prefixWidth+categoryFoldWidth) + ui.MutedStyle.Render("Untitled")
+		return strings.Repeat(" ", prefixWidth+categoryFoldWidth) + ui.MutedStyle.Render(looseTitle)
 	}
 	head := m.project.Tasks[col.head]
 	if m.editorOpen() && isCursor {
