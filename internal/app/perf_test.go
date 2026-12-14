@@ -414,19 +414,20 @@ func startLongDescriptionEdit(t *testing.T, description string) *perfRun {
 	return r
 }
 
-// The Update of a key is bubbles' textarea redrawing and re-measuring its whole text, which ordo cannot shorten: its ceiling catches a return of the 400-line cache cliff, not a slower widget.
+// The Update of a key is bubbles' textarea redrawing and re-measuring its whole text, which ordo cannot shorten.
+// By default the bounds sit between today's cost and the cost before the wrap cache, so a loaded machine passes and a return of the cliff fails; ORDO_PERF=1 asserts the tight bounds.
 func TestPerfLongDescriptionKeys(t *testing.T) {
 	skipTimingUnderRace(t)
+	strict := os.Getenv("ORDO_PERF") != ""
 	paragraph := strings.TrimSpace(strings.Repeat("a word of the paragraph ", 750))
 	for _, c := range []struct {
-		name      string
-		text      string
-		maxUpdate time.Duration
-		maxView   time.Duration
+		name                       string
+		text                       string
+		maxUpdate, maxUpdateStrict time.Duration
 	}{
-		{"1000 lines", longDescription(1000), 100 * time.Millisecond, frameBudget},
-		{"3000 lines", longDescription(3000), 300 * time.Millisecond, frameBudget},
-		{"one paragraph of 3000 words", paragraph, 100 * time.Millisecond, frameBudget},
+		{"1000 lines", longDescription(1000), 300 * time.Millisecond, 100 * time.Millisecond},
+		{"3000 lines", longDescription(3000), 1000 * time.Millisecond, 300 * time.Millisecond},
+		{"one paragraph of 3000 words", paragraph, 150 * time.Millisecond, 100 * time.Millisecond},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := startLongDescriptionEdit(t, c.text)
@@ -441,8 +442,12 @@ func TestPerfLongDescriptionKeys(t *testing.T) {
 				view += r.view()
 			}
 			t.Logf("%s: Update %s, View %s per key", c.name, update/keys, view/keys)
-			assert.Less(t, update/keys, c.maxUpdate, "Update per key")
-			assert.Less(t, view/keys, c.maxView, "View per frame")
+			maxUpdate, maxView := c.maxUpdate, 5*frameBudget
+			if strict {
+				maxUpdate, maxView = c.maxUpdateStrict, frameBudget
+			}
+			assert.Less(t, update/keys, maxUpdate, "Update per key")
+			assert.Less(t, view/keys, maxView, "View per frame")
 		})
 	}
 }
