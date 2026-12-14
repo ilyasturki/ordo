@@ -62,7 +62,7 @@ var (
 )
 
 // ProjectSchemaVersion is the newest on-disk project format this binary
-// reads; a save stamps RequiredSchema instead. Files written before versioning
+// reads, and the one a save stamps. Files written before versioning
 // existed carry no schema field and are read as version 1. Bump it when an
 // older binary would misread a file, or would lose data by saving it without
 // a field it does not know; never reuse a number. 3 was 0.10.0's released_at,

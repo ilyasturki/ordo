@@ -56,8 +56,8 @@ func TestCreateEmptyProjectKeepsTheClientsID(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "Beta", loaded.Name)
 	assert.Equal(t, created.CreatedAt, loaded.CreatedAt)
-	assert.NotNil(t, loaded.Categories)
-	assert.Empty(t, loaded.Categories, "no sample categories")
+	assert.NotNil(t, loaded.Tasks)
+	assert.Empty(t, loaded.Tasks, "no sample rows")
 
 	_, err = store.CreateEmptyProject("phone-made", "Beta")
 	assert.ErrorIs(t, err, ErrProjectExists, "the ID is checked before the name")
@@ -203,53 +203,7 @@ func TestSchemaStampedOnSave(t *testing.T) {
 
 	loaded, err := store.LoadProjectByID(project.ID)
 	require.NoError(t, err)
-	assert.Equal(t, 1, loaded.Schema, "a project without nesting stays readable by older builds")
-}
-
-func TestSchemaFollowsNesting(t *testing.T) {
-	store := NewStore(t.TempDir())
-	project, err := withSamples(t, store, "Nested")
-	require.NoError(t, err)
-	schemaOnDisk := func() int {
-		t.Helper()
-		loaded, err := store.LoadProjectByID(project.ID)
-		require.NoError(t, err)
-		return loaded.Schema
-	}
-	require.Equal(t, 1, schemaOnDisk())
-
-	cat := &project.Categories[0]
-	require.GreaterOrEqual(t, len(cat.Tasks), 2)
-	require.NoError(t, cat.IndentTasks(1, 2))
-	require.NoError(t, store.SaveProjectLocked(project))
-	assert.Equal(t, 2, schemaOnDisk(), "a subtask needs schema 2")
-
-	_, err = cat.OutdentTasks(1, 2)
-	require.NoError(t, err)
-	require.NoError(t, store.SaveProjectLocked(project))
-	assert.Equal(t, 1, schemaOnDisk(), "without nesting the file drops back to 1")
-
-	third, err := domain.NewTask("Feature three")
-	require.NoError(t, err)
-	cat.AddTask(third)
-	require.NoError(t, cat.IndentTasks(1, 2))
-	require.NoError(t, cat.IndentTasks(2, 3))
-	require.NoError(t, cat.IndentTasks(2, 3))
-	require.Equal(t, cat.Tasks[1].ID, cat.Tasks[2].ParentID)
-	require.NoError(t, store.SaveProjectLocked(project))
-	assert.Equal(t, 5, schemaOnDisk(), "a row two levels down needs schema 5")
-
-	_, err = cat.OutdentTasks(2, 3)
-	require.NoError(t, err)
-	require.NoError(t, store.SaveProjectLocked(project))
-	assert.Equal(t, 2, schemaOnDisk(), "one level of subtasks drops back to 2")
-
-	note, err := domain.NewLine(domain.KindNote, "ask first")
-	require.NoError(t, err)
-	note.ParentID = cat.Tasks[0].ID
-	cat.InsertTask(1, note)
-	require.NoError(t, store.SaveProjectLocked(project))
-	assert.Equal(t, 5, schemaOnDisk(), "a note under a task needs schema 5")
+	assert.Equal(t, domain.ProjectSchemaVersion, loaded.Schema)
 }
 
 func TestAFileWithASubCategoryLoadsItAsANote(t *testing.T) {
@@ -264,8 +218,8 @@ func TestAFileWithASubCategoryLoadsItAsANote(t *testing.T) {
 
 	p, err := store.LoadProjectByID("old-1")
 	require.NoError(t, err)
-	require.Len(t, p.Categories, 1)
-	rows := p.Categories[0].Tasks
+	require.Len(t, p.Categories(), 1)
+	rows := p.Categories()[0].Tasks
 	require.Len(t, rows, 4)
 	assert.True(t, rows[1].IsNote())
 	assert.Equal(t, "ui", rows[1].ID, "the note keeps the sub-category's ID")
@@ -276,36 +230,13 @@ func TestAFileWithASubCategoryLoadsItAsANote(t *testing.T) {
 	require.NoError(t, store.SaveProjectLocked(p))
 	raw, err := os.ReadFile(filepath.Join(store.Dir, "old-1.json"))
 	require.NoError(t, err)
-	assert.Equal(t, 2, strings.Count(string(raw), `"parent_id"`), "the two rows under a row keep theirs, the category's is gone")
+	assert.Equal(t, 4, strings.Count(string(raw), `"parent_id"`), "every row under the top-level note names its parent")
 	reloaded, err := store.LoadProjectByID("old-1")
 	require.NoError(t, err)
-	assert.Equal(t, 5, reloaded.Schema, "the save stamps schema 5")
-}
-
-func TestSchemaFollowsNotes(t *testing.T) {
-	store := NewStore(t.TempDir())
-	project, err := withSamples(t, store, "Noted")
+	assert.Equal(t, domain.ProjectSchemaVersion, reloaded.Schema)
+	kept, err := os.ReadFile(filepath.Join(filepath.Dir(store.Dir), "recovery", "old-1.schema5.json"))
 	require.NoError(t, err)
-	schemaOnDisk := func() int {
-		t.Helper()
-		loaded, err := store.LoadProjectByID(project.ID)
-		require.NoError(t, err)
-		return loaded.Schema
-	}
-
-	note, err := domain.NewLine(domain.KindNote, "ask before merging")
-	require.NoError(t, err)
-	cat := &project.Categories[0]
-	cat.InsertTask(0, note)
-	require.NoError(t, store.SaveProjectLocked(project))
-	assert.Equal(t, 4, schemaOnDisk(), "a note needs schema 4")
-	loaded, err := store.LoadProjectByID(project.ID)
-	require.NoError(t, err)
-	assert.True(t, loaded.Categories[0].Tasks[0].IsNote(), "a note reads back as a note")
-
-	cat.Tasks = cat.Tasks[1:]
-	require.NoError(t, store.SaveProjectLocked(project))
-	assert.Equal(t, 1, schemaOnDisk(), "without a note the file drops back")
+	assert.Equal(t, old, string(kept), "the first save keeps the old bytes")
 }
 
 func TestLoadRepairsNesting(t *testing.T) {
@@ -324,12 +255,12 @@ func TestLoadRepairsNesting(t *testing.T) {
 
 	project, err := store.LoadProjectByID("nest-1")
 	require.NoError(t, err)
-	tasks := project.Categories[0].Tasks
+	tasks := project.Categories()[0].Tasks
 	var got []string
 	for _, task := range tasks {
 		got = append(got, task.ID+":"+task.ParentID)
 	}
-	assert.Equal(t, []string{"a:", "a1:a", "b:", "o:"}, got)
+	assert.Equal(t, []string{"a:c1", "a1:a", "b:c1", "o:c1"}, got)
 }
 
 // A file written before versioning existed has no schema field; it must load
@@ -349,7 +280,7 @@ func TestSchemaLegacyFileLoadsAndMigrates(t *testing.T) {
 	require.NoError(t, store.SaveProjectLocked(project))
 	migrated, err := store.LoadProjectByID("legacy-1")
 	require.NoError(t, err)
-	assert.Equal(t, 1, migrated.Schema)
+	assert.Equal(t, domain.ProjectSchemaVersion, migrated.Schema)
 }
 
 func TestSchemaThreeFileLoadsAndDropsReleasedAt(t *testing.T) {
@@ -371,7 +302,7 @@ func TestSchemaThreeFileLoadsAndDropsReleasedAt(t *testing.T) {
 	assert.NotContains(t, string(raw), "released_at")
 	saved, err := store.LoadProjectByID("ship-1")
 	require.NoError(t, err)
-	assert.Equal(t, 1, saved.Schema)
+	assert.Equal(t, domain.ProjectSchemaVersion, saved.Schema)
 }
 
 func TestLoadDropsEstimatesOnSave(t *testing.T) {
@@ -387,7 +318,7 @@ func TestLoadDropsEstimatesOnSave(t *testing.T) {
 
 	project, err := store.LoadProjectByID("est-1")
 	require.NoError(t, err)
-	require.Equal(t, "A", project.Categories[0].Tasks[0].Title)
+	require.Equal(t, "A", project.Categories()[0].Tasks[0].Title)
 	require.NoError(t, store.SaveProjectLocked(project))
 
 	raw, err := os.ReadFile(path)
@@ -456,7 +387,7 @@ func TestLoadReadsADiamondTagAsItsDot(t *testing.T) {
 
 	project, err := store.LoadProjectByID("tags-1")
 	require.NoError(t, err)
-	assert.Equal(t, domain.TagMagenta, project.Categories[0].Tasks[0].TagColor)
+	assert.Equal(t, domain.TagMagenta, project.Categories()[0].Tasks[0].TagColor)
 }
 
 func TestLoadReadsLegacyMediumAsMissingAndSavesNone(t *testing.T) {
@@ -475,7 +406,7 @@ func TestLoadReadsLegacyMediumAsMissingAndSavesNone(t *testing.T) {
 
 	project, err := store.LoadProjectByID("prio-1")
 	require.NoError(t, err)
-	tasks := project.Categories[0].Tasks
+	tasks := project.Categories()[0].Tasks
 	assert.Equal(t, []string{domain.PriorityMedium, domain.PriorityMedium, domain.PriorityHigh}, []string{tasks[0].Priority, tasks[1].Priority, tasks[2].Priority})
 
 	require.NoError(t, store.SaveProjectLocked(project))
@@ -491,13 +422,13 @@ func TestNewProjectsStartEmpty(t *testing.T) {
 	first, err := store.InitDefault()
 	require.NoError(t, err)
 	assert.Equal(t, "Default", first.Name)
-	assert.Empty(t, first.Categories)
+	assert.Empty(t, first.Tasks)
 	next, err := store.CreateProject("Next")
 	require.NoError(t, err)
-	assert.Empty(t, next.Categories)
+	assert.Empty(t, next.Tasks)
 	loaded, err := store.LoadProjectByID(next.ID)
 	require.NoError(t, err)
-	assert.Empty(t, loaded.Categories)
+	assert.Empty(t, loaded.Tasks)
 }
 
 // withSamples creates a project holding two categories of two tasks each, as tests expect rows to exist.
@@ -507,7 +438,7 @@ func withSamples(t *testing.T, s *Store, name string) (domain.Project, error) {
 	if err != nil {
 		return p, err
 	}
-	p.Categories = sampleCategories(t)
+	p.Tasks = domain.Rows(sampleCategories(t))
 	require.NoError(t, s.SaveProjectLocked(p))
 	return s.LoadProjectByID(p.ID)
 }
@@ -521,9 +452,43 @@ func sampleCategories(t *testing.T) []domain.Category {
 		for _, title := range []string{name + " one", name + " two"} {
 			task, err := domain.NewTask(title)
 			require.NoError(t, err)
-			c.AddTask(task)
+			c.Tasks = append(c.Tasks, task)
 		}
 		cats = append(cats, c)
 	}
 	return cats
+}
+
+func TestTheOldBytesOfASchema5FileAreKeptOnceBeforeTheFirstSave(t *testing.T) {
+	root := t.TempDir()
+	store := NewStore(filepath.Join(root, "projects"))
+	require.NoError(t, store.Ensure())
+	old := `{"schema":5,"id":"keep-1","name":"Keep","categories":[{"id":"c","name":"C","tasks":[{"id":"a","title":"A","status":"todo"}]}]}`
+	require.NoError(t, os.WriteFile(store.projectPath("keep-1"), []byte(old), 0o644))
+	backup := filepath.Join(root, "recovery", "keep-1.schema5.json")
+
+	p, err := store.LoadProjectByID("keep-1")
+	require.NoError(t, err)
+	require.NoFileExists(t, backup, "loading alone writes nothing")
+
+	require.NoError(t, store.SaveProjectLocked(p))
+	kept, err := os.ReadFile(backup)
+	require.NoError(t, err)
+	assert.Equal(t, old, string(kept))
+
+	p.Tasks[1].Title = "A again"
+	require.NoError(t, store.SaveProjectLocked(p))
+	kept, err = os.ReadFile(backup)
+	require.NoError(t, err)
+	assert.Equal(t, old, string(kept), "a later save leaves the backup alone")
+}
+
+func TestASchema6FileNeedsNoBackup(t *testing.T) {
+	root := t.TempDir()
+	store := NewStore(filepath.Join(root, "projects"))
+	require.NoError(t, store.Ensure())
+	p, err := withSamples(t, store, "Fresh")
+	require.NoError(t, err)
+	require.NoError(t, store.SaveProjectLocked(p))
+	require.NoDirExists(t, filepath.Join(root, "recovery"))
 }

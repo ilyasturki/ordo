@@ -178,6 +178,9 @@ func (s *Store) writeProjectBytes(id string, data []byte, fresh func() error) (o
 		return nil, err
 	}
 	replaced, _ := os.ReadFile(s.projectPath(id))
+	if err := s.keepOldSchema(id, replaced); err != nil {
+		return nil, err
+	}
 	info, err := fsutil.WriteAtomicIf(s.projectPath(id), data, 0o644, func() error {
 		beforeRename(id)
 		if fresh == nil {
@@ -190,6 +193,22 @@ func (s *Store) writeProjectBytes(id string, data []byte, fresh func() error) (o
 	}
 	s.logWrite(id, replaced, data)
 	return info, nil
+}
+
+// keepOldSchema writes the bytes of a file older than the current schema to recovery/<id>.schema5.json,
+// once, before a save replaces them: an older build can't read what the save writes.
+func (s *Store) keepOldSchema(id string, old []byte) error {
+	var head struct {
+		Schema int `json:"schema"`
+	}
+	if len(old) == 0 || json.Unmarshal(old, &head) != nil || head.Schema >= domain.ProjectSchemaVersion {
+		return nil
+	}
+	dir := filepath.Join(filepath.Dir(s.Dir), "recovery")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return fsutil.WriteOnce(filepath.Join(dir, id+".schema5.json"), old, 0o644)
 }
 
 // beforeRename lets a test replace the file between a writer's checks and its rename.
@@ -256,7 +275,7 @@ func (s *Store) CreateProject(name string) (domain.Project, error) {
 	})
 }
 
-// CreateEmptyProject writes a project with no categories under the ID a client minted, so the
+// CreateEmptyProject writes a project with no rows under the ID a client minted, so the
 // edits it queued after the create can name it. An ID already on disk is ErrProjectExists, checked
 // before the name: a create sent twice finds its own name taken.
 func (s *Store) CreateEmptyProject(id, name string) (domain.Project, error) {
@@ -278,7 +297,7 @@ func (s *Store) CreateEmptyProject(id, name string) (domain.Project, error) {
 		return domain.Project{}, err
 	}
 	now := domain.NowTimestamp()
-	project := domain.Project{ID: id, Name: name, CreatedAt: now, UpdatedAt: now, Categories: []domain.Category{}}
+	project := domain.Project{ID: id, Name: name, CreatedAt: now, UpdatedAt: now, Tasks: []domain.Task{}}
 	return project, s.saveNewProjectLocked(project)
 }
 

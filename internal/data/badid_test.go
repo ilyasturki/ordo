@@ -91,7 +91,7 @@ func truth(b bool) error {
 }
 
 func decoy(id string) domain.Project {
-	return domain.Project{ID: id, Name: "Decoy", Categories: []domain.Category{{ID: "c1", Name: "Inbox", Tasks: []domain.Task{}}}}
+	return domain.Project{ID: id, Name: "Decoy", Tasks: domain.Rows([]domain.Category{{ID: "c1", Name: "Inbox", Tasks: []domain.Task{}}})}
 }
 
 // TestEveryStoreMethodRefusesABadID plants a project file where each bad ID's path leads, in the

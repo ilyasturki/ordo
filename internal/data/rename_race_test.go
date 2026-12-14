@@ -19,10 +19,11 @@ func twoRows(t *testing.T) (*Store, domain.Project) {
 	p, err := withSamples(t, s, "Shared")
 	require.NoError(t, err)
 	p, err = s.WithProjectLocked(p.ID, func(p *domain.Project) error {
-		p.Categories[0].Tasks = []domain.Task{
+		head := p.Categories()[0]
+		p.Tasks = domain.Rows([]domain.Category{{ID: head.ID, Name: head.Name, Tasks: []domain.Task{
 			{ID: "a", Title: "A", Status: domain.StatusTodo},
 			{ID: "b", Title: "B", Status: domain.StatusTodo},
-		}
+		}}})
 		return nil
 	})
 	require.NoError(t, err)
@@ -53,7 +54,7 @@ func syncthingSwaps(t *testing.T, s *Store, id string, edit func(p *domain.Proje
 
 func taskTitled(t *testing.T, p domain.Project, id string) domain.Task {
 	t.Helper()
-	for _, c := range p.Categories {
+	for _, c := range p.Categories() {
 		for _, task := range c.Tasks {
 			if task.ID == id {
 				return task
@@ -68,8 +69,8 @@ func TestSnapshotRefusedWhenTheFileIsReplacedBeforeItsRename(t *testing.T) {
 	s, p := twoRows(t)
 	mine, err := s.LoadProjectByID(p.ID)
 	require.NoError(t, err)
-	mine.Categories[0].Tasks[0].Title = "A mine"
-	syncthingSwaps(t, s, p.ID, func(p *domain.Project) { p.Categories[0].Tasks[1].Title = "B theirs" })
+	mine.Categories()[0].Tasks[0].Title = "A mine"
+	syncthingSwaps(t, s, p.ID, func(p *domain.Project) { p.Categories()[0].Tasks[1].Title = "B theirs" })
 
 	require.ErrorIs(t, s.SaveProjectLocked(mine), ErrStaleProject)
 
@@ -93,12 +94,12 @@ func TestSnapshotRefusedWhenTheFileIsReplacedBeforeItsRename(t *testing.T) {
 
 func TestLockedWriteRunsAgainOnAFileReplacedBeforeItsRename(t *testing.T) {
 	s, p := twoRows(t)
-	syncthingSwaps(t, s, p.ID, func(p *domain.Project) { p.Categories[0].Tasks[1].Title = "B theirs" })
+	syncthingSwaps(t, s, p.ID, func(p *domain.Project) { p.Categories()[0].Tasks[1].Title = "B theirs" })
 
 	runs := 0
 	got, err := s.WithProjectLocked(p.ID, func(p *domain.Project) error {
 		runs++
-		p.Categories[0].Tasks[0].Title = "A server"
+		p.Categories()[0].Tasks[0].Title = "A server"
 		return nil
 	})
 	require.NoError(t, err)
@@ -137,7 +138,7 @@ func TestLockedWriteGivesUpOnAFileThatKeepsChanging(t *testing.T) {
 
 func TestRenameRunsAgainOnAFileReplacedBeforeItsRename(t *testing.T) {
 	s, p := twoRows(t)
-	syncthingSwaps(t, s, p.ID, func(p *domain.Project) { p.Categories[0].Tasks[1].Title = "B theirs" })
+	syncthingSwaps(t, s, p.ID, func(p *domain.Project) { p.Categories()[0].Tasks[1].Title = "B theirs" })
 
 	_, err := s.RenameProject(p.ID, "Renamed")
 	require.NoError(t, err)

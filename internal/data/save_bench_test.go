@@ -18,7 +18,7 @@ func benchSaveProject(cats, tasksPer int) domain.Project {
 				Status: domain.StatusTodo,
 			})
 		}
-		p.Categories = append(p.Categories, cat)
+		p.AddCategory(cat)
 	}
 	return p
 }
