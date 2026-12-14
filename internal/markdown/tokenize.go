@@ -423,9 +423,20 @@ func link(line *Line, row []rune, i, to, base int) (int, bool) {
 	return end + 1, true
 }
 
+func hasRunePrefix(rs []rune, prefix string) bool {
+	if len(rs) < len(prefix) {
+		return false
+	}
+	for k, c := range []byte(prefix) {
+		if rs[k] != rune(c) {
+			return false
+		}
+	}
+	return true
+}
+
 func bareURL(line *Line, row []rune, i, to, base int) (int, bool) {
-	rest := string(row[i:to])
-	if !strings.HasPrefix(rest, "http://") && !strings.HasPrefix(rest, "https://") {
+	if !hasRunePrefix(row[i:to], "http://") && !hasRunePrefix(row[i:to], "https://") {
 		return 0, false
 	}
 	if i > 0 && isWord(row[i-1]) {

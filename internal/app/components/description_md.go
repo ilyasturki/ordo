@@ -91,7 +91,12 @@ type mdImage struct {
 	ref        attachments.Ref
 }
 
+// renderedLines is shared between frames: callers read it and never write.
 func renderedLines(description string) []mdRenderedLine {
+	return renderedLinesMemo.get(description, buildRenderedLines)
+}
+
+func buildRenderedLines(description string) []mdRenderedLine {
 	r := markdown.Render(description)
 	rs := []rune(r.Text)
 	flags := make([]mdFlag, len(rs))
@@ -302,7 +307,7 @@ func (r *TaskLineRenderer) descriptionChipText(title, description string) string
 		return ""
 	}
 	var parts []string
-	if done, total := markdown.Counts(description); total > 0 {
+	if done, total := descriptionCounts(description); total > 0 {
 		glyph := "☐"
 		if done > 0 {
 			glyph = "☑"

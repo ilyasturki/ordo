@@ -2,6 +2,7 @@ package app
 
 import (
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/rivo/uniseg"
@@ -26,9 +27,9 @@ func newDescLayout(value string, width int) descLayout {
 		l.starts = append(l.starts, offset)
 		offset += len(rs) + 1
 		from := 0
-		for _, row := range descWrap(rs, width) {
-			l.rows = append(l.rows, descRow{line: i, from: from, to: from + len(row)})
-			from += len(row)
+		for _, n := range descWrapLensCached(text, rs, width) {
+			l.rows = append(l.rows, descRow{line: i, from: from, to: from + n})
+			from += n
 		}
 	}
 	return l
@@ -72,54 +73,108 @@ func (l descLayout) lineCol(offset int) (line, col int) {
 	return 0, 0
 }
 
-// descWrap is the textarea's soft wrap (bubbles v2.2.2), kept in step by TestDescLayoutMatchesTheTextarea.
-func descWrap(runes []rune, width int) [][]rune {
+// descWrapLens is the textarea's soft wrap (bubbles v2.2.2) as the rune length of each row, kept in step by TestDescLayoutMatchesTheTextarea.
+func descWrapLens(runes []rune, width int) []int { return descWrapLensAs(runes, width, descPlain(runes)) }
+
+func descWrapLensAs(runes []rune, width int, plain bool) []int {
 	var (
-		lines  = [][]rune{{}}
-		word   = []rune{}
-		row    int
-		spaces int
+		lens    []int
+		rowLen  int
+		rowW    int
+		wordLen int
+		wordW   int
+		spaces  int
 	)
-	for g := uniseg.NewGraphemes(string(runes)); g.Next(); {
-		if r := g.Runes(); len(r) == 1 && unicode.IsSpace(r[0]) {
+	flush := func() {
+		lens = append(lens, rowLen)
+		rowLen, rowW = 0, 0
+	}
+	step := func(r []rune, w int) {
+		if len(r) == 1 && unicode.IsSpace(r[0]) {
 			spaces++
 		} else {
-			word = append(word, r...)
+			wordLen += len(r)
+			wordW += w
 		}
 		if spaces > 0 {
-			if uniseg.StringWidth(string(lines[row]))+uniseg.StringWidth(string(word))+spaces > width {
-				row++
-				lines = append(lines, []rune{})
+			if rowW+wordW+spaces > width {
+				flush()
 			}
-			lines[row] = append(lines[row], word...)
-			lines[row] = append(lines[row], spacesOf(spaces)...)
-			spaces = 0
-			word = nil
-		} else if uniseg.StringWidth(string(word))+g.Width() > width {
-			if len(lines[row]) > 0 {
-				row++
-				lines = append(lines, []rune{})
+			rowLen += wordLen + spaces
+			rowW += wordW + spaces
+			spaces, wordLen, wordW = 0, 0, 0
+		} else if wordW+w > width {
+			if rowLen > 0 {
+				flush()
 			}
-			lines[row] = append(lines[row], word...)
-			word = nil
+			rowLen += wordLen
+			rowW += wordW
+			wordLen, wordW = 0, 0
 		}
 	}
-	lineWidth := uniseg.StringWidth(string(lines[row])) + uniseg.StringWidth(string(word)) + spaces
-	if lineWidth > width {
-		lines = append(lines, []rune{})
-		lines[row+1] = append(lines[row+1], word...)
-		spaces++
-		lines[row+1] = append(lines[row+1], spacesOf(spaces)...)
+	if plain {
+		for i := range runes {
+			step(runes[i:i+1], 1)
+		}
 	} else {
-		lines[row] = append(lines[row], word...)
-		if lineWidth == width {
-			row++
-			lines = append(lines, []rune{})
+		for g := uniseg.NewGraphemes(string(runes)); g.Next(); {
+			step(g.Runes(), g.Width())
 		}
-		spaces++
-		lines[row] = append(lines[row], spacesOf(spaces)...)
 	}
-	return lines
+	if rowW+wordW+spaces > width {
+		flush()
+		rowLen = wordLen + spaces + 1
+	} else {
+		rowLen += wordLen
+		rowW += wordW
+		if rowW == width {
+			flush()
+		}
+		rowLen += spaces + 1
+	}
+	return append(lens, rowLen)
 }
 
-func spacesOf(n int) []rune { return []rune(strings.Repeat(" ", n)) }
+// descPlain is true for text of printable ASCII, one cell and one grapheme a rune.
+func descPlain(runes []rune) bool {
+	for _, r := range runes {
+		if r < 0x20 || r > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
+type descWrapKey struct {
+	text  string
+	width int
+}
+
+// descWraps remembers the wrap of each line of text, so a frame wraps only the lines that changed.
+var descWraps = struct {
+	sync.Mutex
+	lens  map[descWrapKey][]int
+	bytes int
+}{lens: map[descWrapKey][]int{}}
+
+const descWrapsMaxBytes = 32 << 20
+
+func descWrapLensCached(text string, runes []rune, width int) []int {
+	key := descWrapKey{text, width}
+	descWraps.Lock()
+	lens, ok := descWraps.lens[key]
+	descWraps.Unlock()
+	if ok {
+		return lens
+	}
+	lens = descWrapLens(runes, width)
+	descWraps.Lock()
+	if descWraps.bytes > descWrapsMaxBytes {
+		clear(descWraps.lens)
+		descWraps.bytes = 0
+	}
+	descWraps.lens[key] = lens
+	descWraps.bytes += len(text) + 8*len(lens) + 48
+	descWraps.Unlock()
+	return lens
+}

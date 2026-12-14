@@ -101,6 +101,63 @@ func TestDescLayoutMatchesTheTextarea(t *testing.T) {
 	}
 }
 
+func TestDescWrapPlainTextTakesTheSameRowsAsTheGraphemePath(t *testing.T) {
+	text := "a fairly long line with several words, some  double spaces and a-very-long-hyphenated-token-that-overflows trailing   "
+	for width := 1; width < 40; width++ {
+		for end := 0; end <= len(text); end++ {
+			rs := []rune(text[:end])
+			require.Equal(t, descWrapLensAs(rs, width, false), descWrapLensAs(rs, width, true), "width %d, %q", width, text[:end])
+		}
+	}
+}
+
+func TestDescLayoutOverTheOldCacheSizeStillMatchesTheTextarea(t *testing.T) {
+	var lines []string
+	for i := range 600 {
+		lines = append(lines, strings.Repeat("word ", 3+i%11)+"end")
+	}
+	text := strings.Join(lines, "\n")
+	ta := textarea.New()
+	ta.ShowLineNumbers = false
+	ta.SetPromptFunc(0, func(textarea.PromptInfo) string { return "" })
+	ta.MaxContentHeight = 1 << 30
+	ta.MaxHeight = descriptionWrapCache(600)
+	ta.SetWidth(24)
+	ta.SetHeight(10)
+	ta.SetValue(text)
+	layout := newDescLayout(text, ta.Width())
+	for row := 0; row < 600; row += 37 {
+		ta.SetCursorColumn(0)
+		for ta.Line() > row {
+			ta.CursorUp()
+		}
+		for ta.Line() < row {
+			ta.CursorDown()
+		}
+		for ta.LineInfo().RowOffset > 0 {
+			ta.CursorUp()
+		}
+		got, _ := layout.locate(ta.Line(), 0)
+		wantFirst := 0
+		for i, r := range layout.rows {
+			if r.line == ta.Line() {
+				wantFirst = i
+				break
+			}
+		}
+		require.Equal(t, wantFirst, got)
+	}
+}
+
+func TestDescriptionEditGrowsTheWrapCacheWithThePaste(t *testing.T) {
+	m := openDescription(t, "one")
+	before := m.ui.DescriptionEdit.textarea.MaxHeight
+	m.ui.DescriptionEdit.textarea.SetValue(strings.Repeat("line\n", 2000))
+	descKeys(t, m, "x")
+	assert.Greater(t, m.ui.DescriptionEdit.textarea.MaxHeight, before)
+	assert.GreaterOrEqual(t, m.ui.DescriptionEdit.textarea.MaxHeight, 2*2001)
+}
+
 func TestDescriptionEdit_ListContinuesOnShiftEnter(t *testing.T) {
 	m := openDescription(t, "- one")
 	descKeys(t, m, "shift+enter")

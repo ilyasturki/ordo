@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -389,5 +390,59 @@ func skipTimingUnderRace(t *testing.T) {
 	t.Helper()
 	if raceEnabled {
 		t.Skip("the race detector slows every Update past the frame budgets")
+	}
+}
+
+func longDescription(lines int) string {
+	var b strings.Builder
+	for i := range lines {
+		fmt.Fprintf(&b, "Line %d of a long description with a [link](https://example.com/%d), some **bold** words and enough plain text to wrap on a narrow screen.\n", i, i)
+	}
+	return strings.TrimSuffix(b.String(), "\n")
+}
+
+func startLongDescriptionEdit(t *testing.T, description string) *perfRun {
+	t.Helper()
+	dataDir := perfDataDir(t)
+	p := sonarSized("perfdesc")
+	p.Categories[0].Tasks[0].Description = description
+	p = importPerfProject(t, dataDir, p)
+	r := startPerf(t, dataDir, p.ID, t.TempDir())
+	r.m.startDescriptionInlineEdit(0, 0)
+	require.True(t, r.m.ui.Modes.IsDescriptionEdit())
+	r.view()
+	return r
+}
+
+// The Update of a key is bubbles' textarea redrawing and re-measuring its whole text, which ordo cannot shorten: its ceiling catches a return of the 400-line cache cliff, not a slower widget.
+func TestPerfLongDescriptionKeys(t *testing.T) {
+	skipTimingUnderRace(t)
+	paragraph := strings.TrimSpace(strings.Repeat("a word of the paragraph ", 750))
+	for _, c := range []struct {
+		name      string
+		text      string
+		maxUpdate time.Duration
+		maxView   time.Duration
+	}{
+		{"1000 lines", longDescription(1000), 100 * time.Millisecond, frameBudget},
+		{"3000 lines", longDescription(3000), 300 * time.Millisecond, frameBudget},
+		{"one paragraph of 3000 words", paragraph, 100 * time.Millisecond, frameBudget},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := startLongDescriptionEdit(t, c.text)
+			for range 3 {
+				r.update(scriptKey("x"))
+				r.view()
+			}
+			var update, view time.Duration
+			const keys = 10
+			for range keys {
+				update += r.update(scriptKey("x"))
+				view += r.view()
+			}
+			t.Logf("%s: Update %s, View %s per key", c.name, update/keys, view/keys)
+			assert.Less(t, update/keys, c.maxUpdate, "Update per key")
+			assert.Less(t, view/keys, c.maxView, "View per frame")
+		})
 	}
 }

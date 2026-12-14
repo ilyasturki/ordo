@@ -50,7 +50,7 @@ func (m *model) startDescriptionInlineEdit(catIdx, taskIdx int) tea.Cmd {
 	ta.SetPromptFunc(0, func(textarea.PromptInfo) string { return "" })
 	ta.CharLimit = 0
 	ta.MaxContentHeight = math.MaxInt32
-	ta.MaxHeight = descriptionEditorCache
+	ta.MaxHeight = descriptionWrapCache(strings.Count(task.Description, "\n") + 1)
 	m.fitDescriptionEditor(&ta)
 	ta.SetValue(task.Description)
 	cmd := ta.Focus()
@@ -70,8 +70,8 @@ func (m *model) startDescriptionInlineEdit(catIdx, taskIdx int) tea.Cmd {
 	return cmd
 }
 
-// descriptionEditorCache is the textarea's wrap cache size, which MaxHeight sets.
-const descriptionEditorCache = 400
+// descriptionWrapCache is the MaxHeight to give a text of `lines` lines: the textarea sizes its wrap cache by it, and a cache smaller than the text re-wraps every line on every key.
+func descriptionWrapCache(lines int) int { return max(400, 4*lines) }
 
 // The modal's own rows: top and bottom borders.
 const descriptionModalOwnRows = 2
@@ -139,7 +139,11 @@ func (m *model) handleDescriptionEditKey(msg tea.KeyPressMsg) (tea.Model, tea.Cm
 		msg = tea.KeyPressMsg{Code: tea.KeyEnter}
 	}
 	var cmd tea.Cmd
-	m.ui.DescriptionEdit.textarea, cmd = m.ui.DescriptionEdit.textarea.Update(msg)
+	ta := &m.ui.DescriptionEdit.textarea
+	if want := descriptionWrapCache(ta.LineCount()); ta.MaxHeight < want {
+		ta.MaxHeight = want
+	}
+	*ta, cmd = ta.Update(msg)
 	return m, cmd
 }
 
@@ -222,14 +226,15 @@ func (m model) descriptionEditView() string {
 	state := m.ui.DescriptionEdit
 	ta := state.textarea.Model
 	width, height := m.descriptionTextSize()
-	layout := newDescLayout(ta.Value(), ta.Width())
+	value := ta.Value()
+	layout := newDescLayout(value, ta.Width())
 	cursorRow, cursorX := layout.locate(ta.Line(), ta.Column())
 	top := descTop(ta.ScrollYOffset(), cursorRow, height, len(layout.rows))
 	selFrom, selTo := -1, -1
 	if from, to, ok := ta.Selection(); ok {
 		selFrom, selTo = layout.offset(from.Row, from.Col), layout.offset(to.Row, to.Col)
 	}
-	body := descBody(layout, descMarks(ta.Value()), top, height, ta.Width(), layout.offset(ta.Line(), ta.Column()), selFrom, selTo, true)
+	body := descBody(layout, descMarks(value), top, height, ta.Width(), layout.offset(ta.Line(), ta.Column()), selFrom, selTo, true)
 
 	title := "Edit Description"
 	if state.creating {
@@ -241,7 +246,7 @@ func (m model) descriptionEditView() string {
 
 	var content string
 	if full {
-		content = m.descriptionPage(title, body, descPosition(ta.Line(), ta.Column()), wordCount(ta.Value()))
+		content = m.descriptionPage(title, body, descPosition(ta.Line(), ta.Column()), wordCount(value))
 		pathRow, pathX = pathRow+2, pathX+2
 	} else {
 		taskTitle := ansi.Truncate(m.descriptionEditTaskTitle(), max(width-ansi.StringWidth("Add Description · "), 1), "…")
