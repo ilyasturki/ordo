@@ -4,6 +4,8 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-14
+
 ### Changed
 
 - On the phone, the project menu and the sheets say top-level note and top-level order where they said category: New top-level note, Reverse top-level order, Delete top-level note
@@ -839,7 +841,8 @@ phasionary is now ordo. The binary, the Go module, the `ORDO_*` variables and th
 
 First tagged release: a TUI and CLI over one JSON file per project, with categories, priorities, statuses, time estimates, a project picker, markdown import and export, and a Nix flake.
 
-[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/ilyasturki/ordo/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/ilyasturki/ordo/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/ilyasturki/ordo/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/ilyasturki/ordo/compare/v0.16.2...v0.17.0
