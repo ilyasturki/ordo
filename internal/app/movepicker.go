@@ -12,9 +12,9 @@ import (
 	"github.com/ilyasturki/ordo/internal/ui"
 )
 
-const noMoveTarget = "No other category to move to"
+const noMoveTarget = "No other place to move to"
 
-// moveTarget is a category, or a note of it that holds rows when noteID is set.
+// moveTarget is the top level (no ids), a top-level row, or a note under it that holds rows when noteID is set.
 type moveTarget struct {
 	categoryID string
 	noteID     string
@@ -46,14 +46,10 @@ func (m *model) startMove() {
 		m.ui.Screen.StatusMsg = "Put the cursor on a task to move it"
 		return
 	}
-	m.openMovePicker([]string{m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID})
+	m.openMovePicker([]string{pos.ID})
 }
 
 func (m *model) visualMove() {
-	if m.ui.Visual.Kind == selection.FocusCategory {
-		m.ui.Screen.StatusMsg = "Select tasks to move them"
-		return
-	}
 	rows := m.visualTaskRows(m.visualSelectedPositions())
 	ids := make([]string, len(rows))
 	for i, t := range rows {
@@ -92,8 +88,8 @@ func (m *model) openMovePicker(ids []string) {
 	m.ui.Modes.ToMovePicker()
 }
 
-// moveTargets lists, in project order, each category and each note holding rows
-// under it, but the one the rows already sit at the top of and the moved rows.
+// moveTargets lists the top level, then, in project order, each top-level row and each note
+// holding rows under it, but the place the rows already sit at the end of and the moved rows.
 func (m *model) moveTargets(ids []string) []moveTarget {
 	rows := m.movedRows(ids)
 	moving := make(map[string]bool, len(rows))
@@ -103,60 +99,74 @@ func (m *model) moveTargets(ids []string) []moveTarget {
 	parents := make(map[string]bool)
 	for _, t := range rows {
 		if !moving[t.ParentID] {
-			cat, parent := m.categoryOf(t.ID), t.ParentID
-			if parent == cat {
-				parent = ""
-			}
-			parents[cat+"/"+parent] = true
+			parents[m.placeKey(t)] = true
 		}
 	}
 	samePlace := func(t moveTarget) bool { return len(parents) == 1 && parents[t.key()] }
 	return projectMoveTargets(m.project, moving, samePlace)
 }
 
+// placeKey is the key of the target a row sits directly under.
+func (m *model) placeKey(t domain.Task) string {
+	if t.ParentID == "" {
+		return "/"
+	}
+	i := m.rowIndex(t.ParentID)
+	if i < 0 {
+		return "/"
+	}
+	root := m.project.Tasks[domain.RootIndex(m.project.Tasks, i)].ID
+	if root == t.ParentID {
+		return root + "/"
+	}
+	return root + "/" + t.ParentID
+}
+
 func projectMoveTargets(p domain.Project, moving map[string]bool, samePlace func(moveTarget) bool) []moveTarget {
 	var out []moveTarget
-	for _, c := range p.Categories() {
-		if t := (moveTarget{categoryID: c.ID, label: c.Name, path: c.Name}); samePlace == nil || !samePlace(t) {
+	add := func(t moveTarget) {
+		if samePlace == nil || !samePlace(t) {
 			out = append(out, t)
 		}
-		depths := domain.Depths(c.Tasks)
-		for i, row := range c.Tasks {
-			if !row.IsNote() || moving[row.ID] || !domain.HasChildren(c.Tasks, i) {
-				continue
-			}
-			t := moveTarget{
-				categoryID: c.ID,
-				noteID:     row.ID,
-				label:      strings.Repeat("  ", depths[i]+1) + row.Title,
-				path:       c.Name + " / " + row.Title,
-			}
-			if samePlace == nil || !samePlace(t) {
-				out = append(out, t)
-			}
+	}
+	add(moveTarget{label: "Top level", path: "Top level"})
+	depths := domain.Depths(p.Tasks)
+	paths := make(map[string]string, len(p.Tasks))
+	root := ""
+	for i, row := range p.Tasks {
+		path := row.Title
+		if depths[i] > 0 {
+			path = paths[row.ParentID] + " / " + row.Title
+		} else {
+			root = row.ID
+		}
+		paths[row.ID] = path
+		if row.IsSeparator() || moving[row.ID] {
+			continue
+		}
+		switch {
+		case depths[i] == 0:
+			add(moveTarget{categoryID: row.ID, label: row.Title, path: path})
+		case row.IsNote() && domain.HasChildren(p.Tasks, i):
+			add(moveTarget{categoryID: root, noteID: row.ID, label: strings.Repeat("  ", depths[i]) + row.Title, path: path})
 		}
 	}
 	return out
 }
 
-func (m *model) categoryOf(id string) string {
-	ci, _ := m.findTaskByID(id)
-	if ci < 0 {
-		return ""
-	}
-	return m.project.CategoryAt(ci).ID
-}
-
-// defaultMoveTarget is the last target picked, else the category right after the rows' own, else the one before it.
+// defaultMoveTarget is the last target picked, else the top-level row right after the rows' own, else the last.
 func (m *model) defaultMoveTarget(targets []moveTarget, ids []string) int {
 	for i, t := range targets {
 		if t.key() == m.ui.MovePicker.last {
 			return i
 		}
 	}
-	from, _ := m.findTaskByID(ids[0])
+	from := m.rowIndex(ids[0])
+	if from >= 0 {
+		from = domain.RootIndex(m.project.Tasks, from)
+	}
 	for i, t := range targets {
-		if ci, err := m.project.FindCategoryByID(t.categoryID); err == nil && ci > from && t.noteID == "" {
+		if t.categoryID != "" && t.noteID == "" && m.rowIndex(t.categoryID) > from {
 			return i
 		}
 	}
@@ -168,11 +178,7 @@ func (m *model) movedRows(ids []string) []domain.Task {
 	for _, id := range ids {
 		picked[id] = true
 	}
-	var rows []domain.Task
-	for _, cat := range m.project.Categories() {
-		rows = append(rows, domain.PickBlocks(cat.Tasks, picked)...)
-	}
-	return rows
+	return domain.PickBlocks(m.project.Tasks, picked)
 }
 
 func (m *model) anyRowShown(ids []string) bool {
@@ -318,21 +324,24 @@ func (p *MovePickerState) applyFilter() {
 // moveTo puts the rows last in the target, and leaves the cursor where they
 // were, so a run of moves can triage a list.
 func (m *model) moveTo(target moveTarget) {
-	categoryID := target.categoryID
-	dst, err := m.project.FindCategoryByID(categoryID)
-	if err != nil {
-		m.ui.Screen.StatusMsg = "That category is gone"
-		return
+	tasks := m.project.Tasks
+	lo, hi, name := 0, len(tasks), "the top level"
+	if target.categoryID != "" {
+		ri := m.rowIndex(target.categoryID)
+		if ri < 0 || tasks[ri].ParentID != "" {
+			m.ui.Screen.StatusMsg = "That row is gone"
+			return
+		}
+		lo, hi, name = ri+1, domain.BlockEnd(tasks, ri), tasks[ri].Title
 	}
-	tasks := m.project.CategoryAt(dst).Tasks
-	index, name := len(tasks), m.project.CategoryAt(dst).Name
+	index := hi - lo
 	if target.noteID != "" {
-		ni := slices.IndexFunc(tasks, func(t domain.Task) bool { return t.ID == target.noteID })
+		ni := m.rowIndex(target.noteID)
 		if ni < 0 {
 			m.ui.Screen.StatusMsg = "That note is gone"
 			return
 		}
-		index, name = domain.BlockEnd(tasks, ni), tasks[ni].Title
+		index, name = domain.BlockEnd(tasks, ni)-lo, tasks[ni].Title
 	}
 	ids := m.ui.MovePicker.taskIDs
 	moving := make(map[string]bool)
@@ -341,7 +350,7 @@ func (m *model) moveTo(target moveTarget) {
 	}
 	stay := m.stayAnchor(moving)
 	m.recordHistory()
-	rows := m.moveRows(ids, dst, index, target.noteID)
+	rows := m.moveRows(ids, target.categoryID, index, target.noteID)
 	if len(rows) == 0 {
 		m.discardLastHistory()
 		m.ui.Screen.StatusMsg = "Nothing to move: the rows are gone"
@@ -353,7 +362,7 @@ func (m *model) moveTo(target moveTarget) {
 	m.ensureVisible()
 	m.storeTaskUpdate()
 	status := strings.TrimSuffix(pastedRowsStatus(rows, true), "!") + " to " + name
-	if m.ui.Fold.IsFolded(categoryID) || (target.noteID != "" && m.ui.Fold.IsFolded(target.noteID)) {
+	if (target.categoryID != "" && m.ui.Fold.IsFolded(target.categoryID)) || (target.noteID != "" && m.ui.Fold.IsFolded(target.noteID)) {
 		status += " (folded)"
 	} else if m.ui.Filter.HasActiveFilter() && !m.anyRowShown(rowIDsOf(rows)) {
 		status += " (hidden by the filter)"
@@ -361,7 +370,7 @@ func (m *model) moveTo(target moveTarget) {
 	m.ui.Screen.StatusMsg = status
 }
 
-// stayAnchor is the next row of the cursor's category the move leaves behind, else the row above.
+// stayAnchor is the next row of the cursor's card, or of its run of loose rows, the move leaves behind, else the row above.
 func (m *model) stayAnchor(moving map[string]bool) selection.Position {
 	positions := m.ui.Selection.Positions()
 	cur := m.selected()
@@ -373,7 +382,7 @@ func (m *model) stayAnchor(moving map[string]bool) selection.Position {
 	}
 	for i := cur + 1; i < len(positions); i++ {
 		p := positions[i]
-		if !visualTaskLevel(p.Kind) || p.CategoryIndex != positions[cur].CategoryIndex {
+		if !visualTaskLevel(p.Kind) || !m.sameCard(p, positions[cur]) {
 			break
 		}
 		if !gone(p) {
@@ -426,4 +435,13 @@ func (m model) movePickerView() string {
 		lines = append(lines, ui.MutedStyle.Render(fmt.Sprintf("  ↓ %d more", len(p.targets)-end)))
 	}
 	return m.dialogStyle().Render(strings.Join(lines, "\n"))
+}
+
+// sameCard is true when a and b sit in one card, or both among loose rows.
+func (m model) sameCard(a, b selection.Position) bool {
+	if a.Row < 0 || b.Row < 0 {
+		return false
+	}
+	ra, rb := domain.RootIndex(m.project.Tasks, a.Row), domain.RootIndex(m.project.Tasks, b.Row)
+	return ra == rb || (!headed(m.project.Tasks, ra) && !headed(m.project.Tasks, rb))
 }

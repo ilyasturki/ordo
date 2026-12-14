@@ -16,7 +16,14 @@ func (m *model) bumpSelected(part domain.VersionPart, delta int) {
 		m.ui.Screen.StatusMsg = "Put the cursor on a category to bump its version"
 		return
 	}
-	m.bumpCategories([]int{pos.CategoryIndex}, part, delta)
+	row := m.project.Tasks[pos.Row]
+	if pos.Row < 0 || !row.IsNote() || row.ParentID != "" {
+		m.ui.Screen.StatusMsg = "Put the cursor on a top-level note to bump its version"
+		return
+	}
+	if ci, err := m.project.FindCategoryByID(row.ID); err == nil {
+		m.bumpCategories([]int{ci}, part, delta)
+	}
 }
 
 // bumpCategories checks every new name against the others' final names before renaming any, so a range never clashes with itself halfway.

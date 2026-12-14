@@ -48,7 +48,7 @@ func TestFilterBySectionFromTheDialog(t *testing.T) {
 	m, _ = pressKeys(m, "space")
 	assert.Equal(t, data.Filter{Sections: []string{"sep"}}, stub.filters["p1"])
 	m, _ = pressKeys(m, "q")
-	assert.Equal(t, []string{"project:", "category:c1", "separator:sep", "task:c", "task:d", "hidden:c1", "category:c2", "separator:bare", "hidden:c2"}, rowIDs(m))
+	assert.Equal(t, []string{"project:", "separator:c1", "separator:sep", "task:c", "task:d", "hidden:c1", "separator:c2", "separator:bare", "hidden:c2"}, rowIDs(m))
 }
 
 func TestACategorysOwnFilterLeavesTheOthersWhole(t *testing.T) {
@@ -71,7 +71,7 @@ func TestACategorysOwnFilterLeavesTheOthersWhole(t *testing.T) {
 	m, _ = pressKeys(m, "esc")
 	assert.True(t, m.ui.Modes.IsNormal())
 
-	assert.Equal(t, []string{"project:", "category:c1", "task:a", "separator:sep", "task:c", "hidden:c1", "category:c2", "task:w1", "task:w2", "separator:bare"}, rowIDs(m))
+	assert.Equal(t, []string{"project:", "separator:c1", "task:a", "separator:sep", "task:c", "hidden:c1", "separator:c2", "task:w1", "task:w2", "separator:bare"}, rowIDs(m))
 	lines := screen(m)
 	assert.Contains(t, lineWith(t, lines, "Inbox"), "[filtered]")
 	assert.NotContains(t, lineWith(t, lines, "Work"), "[filtered]")
@@ -83,7 +83,7 @@ func TestACategorysOwnFilterAndsWithTheProjects(t *testing.T) {
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.ui.Filter.own = map[string]filterLists{"c2": {statuses: map[string]bool{domain.StatusCompleted: true}}}
 	m.rebuildPositions()
-	assert.Equal(t, []string{"project:", "category:c1", "task:a", "separator:sep", "task:c", "hidden:c1", "category:c2", "separator:bare", "hidden:c2"}, rowIDs(m))
+	assert.Equal(t, []string{"project:", "separator:c1", "task:a", "separator:sep", "task:c", "hidden:c1", "separator:c2", "separator:bare", "hidden:c2"}, rowIDs(m))
 }
 
 func TestClearingACategorysOwnFilterKeepsTheProjects(t *testing.T) {
@@ -92,7 +92,7 @@ func TestClearingACategorysOwnFilterKeepsTheProjects(t *testing.T) {
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.ui.Filter.own = map[string]filterLists{"c1": {tags: map[string]bool{domain.TagBlue: true}}}
 	m.rebuildPositions()
-	selectRow(t, m, selection.FocusCategory, "c1")
+	selectRow(t, m, selection.FocusSeparator, "c1")
 
 	m, _ = pressKeys(m, "g", "f", "j", "j", "j", "enter")
 	assert.Equal(t, data.Filter{Statuses: []string{"todo"}}, stub.filters["p1"])
@@ -107,7 +107,7 @@ func TestACategorysOwnFilterSurvivesARestart(t *testing.T) {
 	saved := m.ui.Filter.saved()
 
 	restored := filterStateFrom(saved)
-	restored.pruneCategories(scopedProject().Categories())
+	restored.prune(scopedProject().Tasks)
 	assert.True(t, restored.HasOwn("c1"))
 	assert.Equal(t, 1, restored.OwnCount("c1"))
 	assert.True(t, restored.IsSectionEnabled("sep"))
@@ -115,6 +115,6 @@ func TestACategorysOwnFilterSurvivesARestart(t *testing.T) {
 	p := scopedProject()
 	p.Tasks = domain.Rows(p.Categories()[1:])
 	pruned := filterStateFrom(saved)
-	pruned.pruneCategories(p.Categories())
+	pruned.prune(p.Tasks)
 	assert.False(t, pruned.HasOwn("c1"), "a deleted category's own filter goes")
 }

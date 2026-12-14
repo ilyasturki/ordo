@@ -29,14 +29,14 @@ func longDescriptionProject() domain.Project {
 	}
 }
 
-func findDescriptionItem(t *testing.T, layout *Layout, catIdx, taskIdx int) LayoutItem {
+func findDescriptionItem(t *testing.T, layout *Layout, row int) LayoutItem {
 	t.Helper()
 	for _, item := range layout.Items {
-		if item.Kind == LayoutDescription && item.CategoryIndex == catIdx && item.TaskIndex == taskIdx {
+		if item.Kind == LayoutDescription && item.Row == row {
 			return item
 		}
 	}
-	t.Fatalf("no description layout item for (%d, %d)", catIdx, taskIdx)
+	t.Fatalf("no description layout item for row %d", row)
 	return LayoutItem{}
 }
 
@@ -47,7 +47,7 @@ func TestDescriptionPreview_TruncatesUnfocusedRow(t *testing.T) {
 	require.True(t, m.selectTaskIdx(0, 0)) // cursor on the task row, not the description
 
 	layout := m.buildLayout()
-	item := findDescriptionItem(t, layout, 0, 0)
+	item := findDescriptionItem(t, layout, rowAt(m.project, 0, 0))
 	// 6 lines cap to 3 shown + 1 tail row.
 	assert.Equal(t, components.DescriptionPreviewLines+1, item.Height)
 
@@ -56,14 +56,14 @@ func TestDescriptionPreview_TruncatesUnfocusedRow(t *testing.T) {
 	assert.NotContains(t, rendered, "six")
 }
 
-func findTaskItemIndex(t *testing.T, layout *Layout, catIdx, taskIdx int) int {
+func findTaskItemIndex(t *testing.T, layout *Layout, row int) int {
 	t.Helper()
 	for i, item := range layout.Items {
-		if item.Kind == LayoutTask && item.CategoryIndex == catIdx && item.TaskIndex == taskIdx {
+		if item.Kind == LayoutTask && item.Row == row {
 			return i
 		}
 	}
-	t.Fatalf("no task layout item for (%d, %d)", catIdx, taskIdx)
+	t.Fatalf("no task layout item for row %d", row)
 	return -1
 }
 
@@ -80,7 +80,7 @@ func focusDescription(t *testing.T, m *model) {
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
 	require.True(t, m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusDescription && p.TaskIndex == 0
+		return p.Kind == selection.FocusDescription && p.Row == rowAt(m.project, 0, 0)
 	}))
 }
 
@@ -93,21 +93,21 @@ func TestDescriptionPreview_FocusKeepsTheRowHeight(t *testing.T) {
 	m.rebuildPositions()
 	require.True(t, m.selectTaskIdx(0, 0))
 	away := m.buildLayout()
-	titleAway, descAway := away.Items[findTaskItemIndex(t, away, 0, 0)].Height, findDescriptionItem(t, away, 0, 0).Height
+	titleAway, descAway := away.Items[findTaskItemIndex(t, away, rowAt(m.project, 0, 0))].Height, findDescriptionItem(t, away, rowAt(m.project, 0, 0)).Height
 
 	for _, kind := range []selection.FocusKind{selection.FocusTask, selection.FocusDescription} {
 		require.True(t, m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-			return p.Kind == kind && p.TaskIndex == 0
+			return p.Kind == kind && p.Row == rowAt(m.project, 0, 0)
 		}))
 		layout := m.buildLayout()
-		assert.Equal(t, titleAway, layout.Items[findTaskItemIndex(t, layout, 0, 0)].Height, "title rows with the cursor on %v", kind)
-		item := findDescriptionItem(t, layout, 0, 0)
+		assert.Equal(t, titleAway, layout.Items[findTaskItemIndex(t, layout, rowAt(m.project, 0, 0))].Height, "title rows with the cursor on %v", kind)
+		item := findDescriptionItem(t, layout, rowAt(m.project, 0, 0))
 		assert.Equal(t, descAway, item.Height, "description rows with the cursor on %v", kind)
 		assert.Equal(t, components.DescriptionPreviewLines+1, item.Height)
 		rendered := ansi.Strip(m.renderLayoutItem(item))
 		assert.Equal(t, item.Height, strings.Count(rendered, "\n")+1)
 	}
-	rendered := ansi.Strip(m.renderLayoutItem(findDescriptionItem(t, m.buildLayout(), 0, 0)))
+	rendered := ansi.Strip(m.renderLayoutItem(findDescriptionItem(t, m.buildLayout(), rowAt(m.project, 0, 0))))
 	assert.Contains(t, rendered, "line03")
 	assert.NotContains(t, rendered, "line04")
 	assert.Contains(t, rendered, "+27 more lines · gi full view")
@@ -118,11 +118,11 @@ func TestDescriptionPreview_WindowFollowsSearchMatch(t *testing.T) {
 	p.Categories()[0].Tasks[0].Description = numberedLines(30)
 	m := newTestModel(t, p)
 	focusDescription(t, m)
-	item := findDescriptionItem(t, m.buildLayout(), 0, 0)
+	item := findDescriptionItem(t, m.buildLayout(), rowAt(m.project, 0, 0))
 
 	m.ui.Search.query = "line15"
 	m.invalidateLayout()
-	searched := findDescriptionItem(t, m.buildLayout(), 0, 0)
+	searched := findDescriptionItem(t, m.buildLayout(), rowAt(m.project, 0, 0))
 	rendered := ansi.Strip(m.renderLayoutItem(searched))
 
 	assert.Equal(t, item.Height, searched.Height, "the match moves the window, never resizes it")
@@ -141,7 +141,7 @@ func TestDescriptionPreview_WindowAtTheEndCountsLinesAbove(t *testing.T) {
 	m.ui.Search.query = "line29"
 	m.invalidateLayout()
 
-	rendered := ansi.Strip(m.renderLayoutItem(findDescriptionItem(t, m.buildLayout(), 0, 0)))
+	rendered := ansi.Strip(m.renderLayoutItem(findDescriptionItem(t, m.buildLayout(), rowAt(m.project, 0, 0))))
 
 	assert.Contains(t, rendered, "line30")
 	assert.Contains(t, rendered, "… 27 lines above · gi full view")
@@ -156,7 +156,7 @@ func TestDescriptionPreview_NoTruncationWhenTailSavesNothing(t *testing.T) {
 	require.True(t, m.selectTaskIdx(0, 0))
 
 	layout := m.buildLayout()
-	item := findDescriptionItem(t, layout, 0, 0)
+	item := findDescriptionItem(t, layout, rowAt(m.project, 0, 0))
 	assert.Equal(t, 4, item.Height)
 	assert.NotContains(t, m.renderLayoutItem(item), "more line")
 }
@@ -193,7 +193,7 @@ func TestDescriptionHeight_MatchesRenderedLines(t *testing.T) {
 			}))
 
 			layout := m.buildLayout()
-			item := findDescriptionItem(t, layout, 0, 0)
+			item := findDescriptionItem(t, layout, rowAt(m.project, 0, 0))
 			rendered := m.renderLayoutItem(item)
 			assert.Equal(t, item.Height, strings.Count(rendered, "\n")+1,
 				"layout height must equal rendered line count")

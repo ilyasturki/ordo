@@ -92,13 +92,39 @@ func TaskRun(p *domain.Project, ids []string) (catIdx, lo, hi int, err error) {
 		return 0, 0, 0, ErrNoChange
 	}
 	lo, hi, err = domain.CoverBlocks(p.Categories()[catIdx].Tasks, idxs)
-	switch {
-	case errors.Is(err, domain.ErrNotContiguous):
-		return 0, 0, 0, refuse("Can't: selection isn't contiguous (rows hidden by filter)")
-	case err != nil:
-		return 0, 0, 0, refuse("Can't: the selection mixes levels")
+	if err = coverRefusal(err); err != nil {
+		return 0, 0, 0, err
 	}
 	return catIdx, lo, hi, nil
+}
+
+func coverRefusal(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, domain.ErrNotContiguous):
+		return refuse("Can't: selection isn't contiguous (rows hidden by filter)")
+	}
+	return refuse("Can't: the selection mixes levels")
+}
+
+// TopRun resolves ids to the run of whole top-level blocks [lo, hi) of the project they cover; top
+// is false when none of the ids is a top-level row.
+func TopRun(p *domain.Project, ids []string) (lo, hi int, top bool, err error) {
+	idxs := make([]int, 0, len(ids))
+	for _, id := range ids {
+		i, err := RowIndex(p, id)
+		if err != nil {
+			return 0, 0, false, err
+		}
+		top = top || p.Tasks[i].ParentID == ""
+		idxs = append(idxs, i)
+	}
+	if !top {
+		return 0, 0, false, nil
+	}
+	lo, hi, err = domain.CoverBlocks(p.Tasks, idxs)
+	return lo, hi, true, coverRefusal(err)
 }
 
 // SettleTasks nests rows for an insert at index of tasks, among parentID's children or at the top
@@ -235,6 +261,12 @@ func DeleteTasks(p *domain.Project, ids []string, keepChildren bool) ([]domain.T
 
 // NestTasks nests the ids' run under the sibling above it, or takes it one level out; returns its new parent's ID.
 func NestTasks(p *domain.Project, ids []string, in bool, v View) (string, error) {
+	if lo, hi, top, err := TopRun(p, ids); err != nil || top {
+		if err != nil {
+			return "", err
+		}
+		return nestTop(p, lo, hi, in)
+	}
 	catIdx, lo, hi, err := TaskRun(p, ids)
 	if err != nil {
 		return "", err
@@ -257,6 +289,21 @@ func NestTasks(p *domain.Project, ids []string, in bool, v View) (string, error)
 	return nestParent(cat, cat.Tasks[at]), nil
 }
 
+func nestTop(p *domain.Project, lo, hi int, in bool) (string, error) {
+	if !in {
+		return "", NestRefusal(domain.ErrNotNested)
+	}
+	flat := domain.Category{Tasks: p.Tasks}
+	if err := flat.IndentTasks(lo, hi); err != nil {
+		return "", NestRefusal(err)
+	}
+	for i := lo; i < hi; i = domain.BlockEnd(p.Tasks, i) {
+		p.Tasks[i].Pinned = false
+	}
+	p.UpdatedAt = domain.NowTimestamp()
+	return p.Tasks[lo].ParentID, nil
+}
+
 // nestParent is the row t hangs under within cat, empty for a row of the category itself.
 func nestParent(cat domain.Category, t domain.Task) string {
 	if t.ParentID == cat.ID {
@@ -267,6 +314,12 @@ func nestParent(cat domain.Category, t domain.Task) string {
 
 // ShiftTasks moves the ids' run one shown sibling block in dir, into the next category at an edge.
 func ShiftTasks(p *domain.Project, ids []string, dir int, v View) error {
+	if lo, hi, top, err := TopRun(p, ids); top || err != nil {
+		if err != nil {
+			return err
+		}
+		return shiftTopLevel(p, lo, hi, dir)
+	}
 	catIdx, lo, hi, err := TaskRun(p, ids)
 	if err != nil {
 		return err
@@ -356,5 +409,34 @@ func shiftTasksAcross(p *domain.Project, v View, catIdx, lo, hi, dir int) error 
 	p.Tasks = slices.Insert(p.Tasks, at, block...)
 	stamp(p, src.ID, now)
 	stamp(p, dst.ID, now)
+	return nil
+}
+
+// shiftTopLevel moves the top-level blocks [from, to) one top-level block in dir, never taking
+// an unpinned row into the pinned run.
+func shiftTopLevel(p *domain.Project, from, to, dir int) error {
+	heads := domain.TopLevel(p.Tasks)
+	lo := slices.Index(heads, from)
+	hi := lo + 1
+	for hi < len(heads) && heads[hi] < to {
+		hi++
+	}
+	var pinned, unpinned bool
+	for _, h := range heads[lo:hi] {
+		pinned, unpinned = pinned || p.Tasks[h].Pinned, unpinned || !p.Tasks[h].Pinned
+	}
+	switch {
+	case dir > 0 && hi >= len(heads), dir < 0 && lo == 0:
+		return EdgeRefusal(dir, false)
+	case dir > 0 && pinned && !p.Tasks[heads[hi]].Pinned:
+		return refuse("Already at the bottom of the pinned ones")
+	case dir < 0 && unpinned && p.Tasks[heads[lo-1]].Pinned:
+		return refuse("Already at the top of the unpinned ones")
+	case dir > 0:
+		domain.SwapRanges(p.Tasks, heads[lo], heads[hi], domain.BlockEnd(p.Tasks, heads[hi]))
+	default:
+		domain.SwapRanges(p.Tasks, heads[lo-1], heads[lo], domain.BlockEnd(p.Tasks, heads[hi-1]))
+	}
+	p.UpdatedAt = domain.NowTimestamp()
 	return nil
 }

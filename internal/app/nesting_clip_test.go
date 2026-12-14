@@ -214,15 +214,15 @@ func TestVisualDeleteTakesSubtasks(t *testing.T) {
 func TestCategoryClipboardCarriesNestedRows(t *testing.T) {
 	t.Run("a copied category pastes its rows relinked under fresh IDs", func(t *testing.T) {
 		m := newNestedModel(t)
-		selectRow(t, m, selection.FocusCategory, "ui")
+		selectRow(t, m, selection.FocusSeparator, "ui")
 		m.enterVisualMode()
 		m.visualCopyBullets()
-		assert.Equal(t, []string{"ui"}, m.ui.Clipboard.CategoryIDs)
+		assert.Equal(t, "ui", m.ui.Clipboard.TaskIDs[0])
 
-		selectRow(t, m, selection.FocusCategory, "v1")
+		m.ui.Selection.MoveTo(0)
 		m.pasteInternal()
 		require.Len(t, m.project.Categories(), 5)
-		copied := m.project.Categories()[3]
+		copied := m.project.Categories()[0]
 		assert.Equal(t, "ui (2)", copied.Name, "a name is unique in the project")
 		require.Len(t, copied.Tasks, 4)
 		assert.NotEqual(t, "timer", copied.Tasks[0].ID)
@@ -231,14 +231,14 @@ func TestCategoryClipboardCarriesNestedRows(t *testing.T) {
 		assert.Equal(t, copied.ID, copied.Tasks[3].ParentID)
 		assertNestingValid(t, m.project)
 	})
-	t.Run("a cut category lands at the cursor with its rows", func(t *testing.T) {
+	t.Run("a cut top-level note lands at the top with its rows", func(t *testing.T) {
 		m := newNestedModel(t)
-		selectRow(t, m, selection.FocusCategory, "ui")
+		selectRow(t, m, selection.FocusSeparator, "ui")
 		m.enterVisualMode()
 		m.visualCut()
-		selectRow(t, m, selection.FocusCategory, "v1")
+		m.ui.Selection.MoveTo(0)
 		m.pasteInternal()
-		assert.Equal(t, []string{"v2", "api", "ui", "v1"}, categoryOrder(m.project))
+		assert.Equal(t, []string{"ui", "v2", "api", "v1"}, categoryOrder(m.project))
 		assert.Equal(t, []string{"timer", "pick<timer", "sound<timer", "sets"}, shapeOf(catByID(t, m, "ui")))
 	})
 }

@@ -10,7 +10,6 @@ import (
 
 	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/domain"
-	"github.com/ilyasturki/ordo/internal/operations"
 )
 
 // shapeOf renders a category's tasks as IDs, a subtask as "id<parent".
@@ -143,7 +142,7 @@ func TestNestKeys(t *testing.T) {
 		}
 		ui := catByID(t, m, "ui")
 		assert.Equal(t, 3, domain.Depth(ui.Tasks, 3))
-		assert.Equal(t, rowLead+3*levelWidth("icons"), taskIndent(ui, 3, "icons"))
+		assert.Equal(t, rowLead+3*levelWidth("icons"), taskIndent(m.project.Tasks, ui.Index+1+3, "icons"))
 		assert.Equal(t, "task:sets", cursorItem(t, m))
 
 		for _, want := range []string{"sets<pick", "sets<timer", "sets"} {
@@ -164,7 +163,7 @@ func TestNestKeys(t *testing.T) {
 		selectRow(t, m, selection.FocusTask, "chore")
 		m.nestSelected(true)
 		assert.Equal(t, "memo", m.project.Categories()[0].Tasks[6].ParentID)
-		assert.Equal(t, rowLead+2*levelWidth("icons"), taskIndent(m.project.Categories()[0], 6, "icons"))
+		assert.Equal(t, rowLead+2*levelWidth("icons"), taskIndent(m.project.Tasks, rowAt(m.project, 0, 6), "icons"))
 	})
 	t.Run("> and < move a note like a task", func(t *testing.T) {
 		m := newDeepModel(t)
@@ -200,24 +199,29 @@ func TestNestKeys(t *testing.T) {
 		assert.Contains(t, m.ui.Screen.StatusMsg, "top level")
 		assert.Equal(t, 0, m.ui.History.UndoDepth(), "a refused nest leaves no undo step")
 	})
-	t.Run("> and < on a category say sub-categories are gone", func(t *testing.T) {
-		for _, key := range []string{">", "<"} {
-			m := newNestedModel(t)
-			selectRow(t, m, selection.FocusCategory, "v1")
-			m, _ = pressKeys(m, key)
-			assert.Equal(t, operations.ErrSubCategories.Error(), m.ui.Screen.StatusMsg, key)
-			assert.Equal(t, []string{"v2", "ui", "api", "v1"}, categoryOrder(m.project), key)
-			assert.Equal(t, 0, m.ui.History.UndoDepth(), key)
-		}
-	})
-	t.Run("visual > on categories says so too", func(t *testing.T) {
+	t.Run("> nests a top-level note under the one above, < says it is at the top", func(t *testing.T) {
 		m := newNestedModel(t)
-		selectRow(t, m, selection.FocusCategory, "ui")
+		selectRow(t, m, selection.FocusSeparator, "v1")
+		m, _ = pressKeys(m, ">")
+		assert.Equal(t, []string{"v2", "ui", "api"}, categoryOrder(m.project))
+		assert.Equal(t, "api", m.project.Tasks[m.rowIndex("v1")].ParentID)
+		assert.Equal(t, 1, m.ui.History.UndoDepth())
+
+		m, _ = pressKeys(m, "<")
+		assert.Equal(t, "Already at the top level", m.ui.Screen.StatusMsg)
+		assert.Equal(t, 1, m.ui.History.UndoDepth())
+
+		m.undo()
+		assert.Equal(t, []string{"v2", "ui", "api", "v1"}, categoryOrder(m.project))
+	})
+	t.Run("visual > nests the selected top-level notes under the one above", func(t *testing.T) {
+		m := newNestedModel(t)
+		selectRow(t, m, selection.FocusSeparator, "ui")
 		m.enterVisualMode()
 		m.visualMoveCursor(1)
 		m.visualNest(true)
-		assert.Equal(t, operations.ErrSubCategories.Error(), m.ui.Screen.StatusMsg)
-		assert.Equal(t, []string{"v2", "ui", "api", "v1"}, categoryOrder(m.project))
+		assert.Equal(t, []string{"v2", "api", "v1"}, categoryOrder(m.project))
+		assert.Equal(t, "v2", m.project.Tasks[m.rowIndex("ui")].ParentID)
 	})
 	t.Run("visual > nests every selected task", func(t *testing.T) {
 		p := sampleProject()
@@ -276,7 +280,7 @@ func TestBlockMoves(t *testing.T) {
 	})
 	t.Run("J on a category moves it one place with its rows", func(t *testing.T) {
 		m := newNestedModel(t)
-		selectRow(t, m, selection.FocusCategory, "ui")
+		selectRow(t, m, selection.FocusSeparator, "ui")
 		m.moveSelectedRow(1)
 		assert.Equal(t, []string{"v2", "api", "ui", "v1"}, categoryOrder(m.project))
 		assert.Equal(t, []string{"timer", "pick<timer", "sound<timer", "sets"}, shapeOf(catByID(t, m, "ui")))
@@ -351,16 +355,19 @@ func TestDeleteHandlesChildren(t *testing.T) {
 		assert.False(t, m.ui.Modes.IsConfirmDelete())
 		assert.NotContains(t, shapeOf(m.project.Categories()[0]), "memo<area")
 	})
-	t.Run("a category offers no keep choice", func(t *testing.T) {
+	t.Run("a top-level note offers to keep its rows", func(t *testing.T) {
 		m := newNestedModel(t)
-		selectRow(t, m, selection.FocusCategory, "ui")
+		selectRow(t, m, selection.FocusSeparator, "ui")
 		m.deleteSelected()
-		assert.Contains(t, m.confirmDeleteView(), `Delete category "ui" and 4 rows?`)
-		assert.NotContains(t, m.confirmDeleteView(), "Keep")
+		assert.Contains(t, m.confirmDeleteView(), `Delete note "ui" and the 4 rows under it?`)
+		assert.Contains(t, m.confirmDeleteView(), "Keep")
 		m = press(m, "s")
-		assert.True(t, m.ui.Modes.IsConfirmDelete())
+		assert.Equal(t, []string{"v2", "timer", "sets", "api", "v1"}, categoryOrder(m.project))
+		m.undo()
 		assert.Equal(t, []string{"v2", "ui", "api", "v1"}, categoryOrder(m.project))
 
+		selectRow(t, m, selection.FocusSeparator, "ui")
+		m.deleteSelected()
 		m = press(m, "y")
 		assert.Equal(t, []string{"v2", "api", "v1"}, categoryOrder(m.project))
 		m.undo()
@@ -397,7 +404,7 @@ func TestAddNeverEditsAnotherRow(t *testing.T) {
 		m := newNestedModel(t)
 		m.ui.Fold.Toggle("api")
 		m.rebuildPositions()
-		selectRow(t, m, selection.FocusCategory, "api")
+		selectRow(t, m, selection.FocusSeparator, "api")
 		m.startAddingTask()
 		assert.False(t, m.ui.Fold.IsFolded("api"))
 		typeTitle(m, "Login")
@@ -409,7 +416,7 @@ func TestAddNeverEditsAnotherRow(t *testing.T) {
 		m := newNestedModel(t)
 		m.ui.Fold.Toggle("api")
 		m.rebuildPositions()
-		selectRow(t, m, selection.FocusCategory, "api")
+		selectRow(t, m, selection.FocusSeparator, "api")
 		m.startAddingSeparator()
 		assert.False(t, m.ui.Fold.IsFolded("api"))
 		assert.Equal(t, "separator:"+catByID(t, m, "api").Tasks[0].ID, cursorItem(t, m))
@@ -510,9 +517,9 @@ func TestAOnAVersionAddsAnEmptyCategoryAfterIt(t *testing.T) {
 		id      string
 		want    []string
 	}{
-		{"oldest-first, on a version", oldestFirst, selection.FocusCategory, "v1", []string{"v1", "new", "v2", "mk", "v3"}},
+		{"oldest-first, on a version", oldestFirst, selection.FocusSeparator, "v1", []string{"v1", "new", "v2", "mk", "v3"}},
 		{"oldest-first, on a task", oldestFirst, selection.FocusTask, "t2", []string{"v1", "v2", "new", "mk", "v3"}},
-		{"newest-first, on a version", newestFirst, selection.FocusCategory, "v2", []string{"nx", "v3", "v2", "new", "v1"}},
+		{"newest-first, on a version", newestFirst, selection.FocusSeparator, "v2", []string{"nx", "v3", "v2", "new", "v1"}},
 		{"newest-first, on a task", newestFirst, selection.FocusTask, "t1", []string{"nx", "v3", "v2", "v1", "new"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

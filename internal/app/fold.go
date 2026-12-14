@@ -14,19 +14,19 @@ func (m *model) toggleFold() {
 
 	var id string
 	switch pos.Kind {
-	case selection.FocusCategory, selection.FocusHidden:
+	case selection.FocusHidden:
 		id = pos.ID
 	case selection.FocusTask, selection.FocusDescription, selection.FocusSeparator:
-		cat := m.project.CategoryAt(pos.CategoryIndex)
-		if cat.Tasks[pos.TaskIndex].IsSeparator() {
+		tasks := m.project.Tasks
+		switch {
+		case tasks[pos.Row].IsSeparator():
 			return
-		}
-		id = cat.ID
-		// A row folds itself when it holds rows, else the nearest row that holds it.
-		if domain.HasChildren(cat.Tasks, pos.TaskIndex) {
-			id = cat.Tasks[pos.TaskIndex].ID
-		} else if parent := domain.ParentIndex(cat.Tasks, pos.TaskIndex); parent >= 0 {
-			id = cat.Tasks[parent].ID
+		case headed(tasks, pos.Row) || domain.HasChildren(tasks, pos.Row):
+			id = tasks[pos.Row].ID
+		case tasks[pos.Row].ParentID != "":
+			id = tasks[pos.Row].ParentID
+		default:
+			return
 		}
 	default:
 		return
@@ -39,11 +39,13 @@ func (m *model) toggleFold() {
 }
 
 func (m *model) foldAll() {
-	categoryIDs := make([]string, len(m.project.Categories()))
-	for i, cat := range m.project.Categories() {
-		categoryIDs[i] = cat.ID
+	var headIDs []string
+	for _, b := range blocks(m.project.Tasks) {
+		if b.titled() {
+			headIDs = append(headIDs, b.head.ID)
+		}
 	}
-	m.ui.Fold.FoldAll(categoryIDs)
+	m.ui.Fold.FoldAll(headIDs)
 	m.saveFoldState()
 	m.rebuildPositions()
 	m.ensureVisible()

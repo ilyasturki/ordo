@@ -23,7 +23,7 @@ func (s *stubConfigReader) Update(fn func(*config.Config)) error { fn(&s.cfg); r
 func newTestModel(t *testing.T, project domain.Project) *model {
 	t.Helper()
 	project.Tasks = slices.Clone(project.Tasks)
-	positions := rebuildPositions(project.Categories(), nil, nil, false, "")
+	positions := rebuildPositions(project.Tasks, nil, nil, false, "")
 	sel := selection.NewManager(positions, 0)
 	mode := modes.NewMachine(modes.ModeNormal)
 	ui := NewUIState(sel, mode)
@@ -71,31 +71,22 @@ func sampleProject() domain.Project {
 	}
 }
 
-func TestNextVisualPosition_SkipsCategoryRows(t *testing.T) {
-	positions := []selection.Position{
-		{Kind: selection.FocusProject},
-		{Kind: selection.FocusCategory, CategoryIndex: 0},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 1},
-		{Kind: selection.FocusCategory, CategoryIndex: 1},
-		{Kind: selection.FocusTask, CategoryIndex: 1, TaskIndex: 0},
-	}
+func TestNextVisualPosition_StaysInsideTheDomain(t *testing.T) {
+	project := sampleProject()
+	positions := rebuildPositions(project.Tasks, nil, nil, false, "")
+	inDomain := func(p selection.Position) bool { return visualTaskLevel(p.Kind) }
 
-	inDomain := func(kind selection.FocusKind) func(selection.Position) bool {
-		return func(p selection.Position) bool { return matchesVisualDomain(p.Kind, kind) }
-	}
+	// a top-level note is a row like any other
+	got := nextVisualPosition(positions, 4, 1, inDomain)
+	assert.Equal(t, 5, got, "the next note header is a row of the range")
 
-	// from a task, +1 with kind=Task should jump over the category row
-	got := nextVisualPosition(positions, 3, 1, inDomain(selection.FocusTask))
-	assert.Equal(t, 5, got, "should skip category row at index 4")
-
-	// from a category, +1 with kind=Category should jump over tasks
-	got = nextVisualPosition(positions, 1, 1, inDomain(selection.FocusCategory))
-	assert.Equal(t, 4, got, "should skip task rows to next category")
+	// the project row is outside the domain
+	got = nextVisualPosition(positions, 1, -1, inDomain)
+	assert.Equal(t, 1, got, "should stay on the first row")
 
 	// At end, stays put
-	got = nextVisualPosition(positions, 5, 1, inDomain(selection.FocusTask))
-	assert.Equal(t, 5, got)
+	got = nextVisualPosition(positions, len(positions)-1, 1, inDomain)
+	assert.Equal(t, len(positions)-1, got)
 }
 
 func TestEnterVisualMode_FromTaskRow(t *testing.T) {
@@ -104,9 +95,7 @@ func TestEnterVisualMode_FromTaskRow(t *testing.T) {
 	m.ui.Selection.MoveTo(2)
 	m.enterVisualMode()
 	assert.True(t, m.ui.Modes.IsVisual())
-	assert.Equal(t, "c1", m.ui.Visual.AnchorCategoryID)
 	assert.Equal(t, "t1", m.ui.Visual.AnchorTaskID)
-	assert.Equal(t, selection.FocusTask, m.ui.Visual.Kind)
 }
 
 func TestEnterVisualMode_RejectedOnProjectRow(t *testing.T) {
@@ -121,16 +110,16 @@ func TestVisualMoveCursor_ExtendsRangeAcrossCategories(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(2) // t1
 	m.enterVisualMode()
-	m.visualMoveCursor(3) // should land on t4 (skipping the Cat B header)
+	m.visualMoveCursor(4) // should land on t4 (the Cat B note counts as a row on the way)
 
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusTask, pos.Kind)
-	assert.Equal(t, 1, pos.CategoryIndex)
-	assert.Equal(t, 0, pos.TaskIndex)
+	assert.Equal(t, 1, coordCat(m.project, pos))
+	assert.Equal(t, 0, coordTask(m.project, pos))
 
 	selPositions := m.visualSelectedPositions()
-	assert.Len(t, selPositions, 4, "anchor + 3 more tasks")
+	assert.Len(t, selPositions, 5, "anchor + 4 more rows")
 }
 
 func TestVisualCut_StoresMultipleTasksOnClipboard(t *testing.T) {
@@ -156,7 +145,7 @@ func TestPasteMultiTasks_FlattensIntoCursorCategory(t *testing.T) {
 	// Move cursor into Cat B (position 5 = Cat B header, 6 = t4)
 	// After visual cut, positions still valid. Land on t4.
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusTask && p.CategoryIndex == 1 && p.TaskIndex == 0
+		return p.Kind == selection.FocusTask && coordCat(m.project, p) == 1 && coordTask(m.project, p) == 0
 	})
 
 	m.pasteInternal()
@@ -189,7 +178,7 @@ func TestVisualYank_PopulatesInternalClipboardForPaste(t *testing.T) {
 
 	// Move cursor into Cat B and paste — sources should remain in Cat A.
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusTask && p.CategoryIndex == 1 && p.TaskIndex == 0
+		return p.Kind == selection.FocusTask && coordCat(m.project, p) == 1 && coordTask(m.project, p) == 0
 	})
 	m.pasteInternal()
 
@@ -303,7 +292,7 @@ func TestVisualDelete_CursorAfterDeletingCategories(t *testing.T) {
 	m := newTestModel(t, p)
 	m.ui.Selection.MoveTo(1) // Cat A
 	m.enterVisualMode()
-	m.visualMoveCursor(1) // Cat A + Cat B
+	m.visualMoveCursor(5) // Cat A, its rows and Cat B
 	m.visualDelete()
 	m.confirmDeleteVisualRange()
 
@@ -323,28 +312,25 @@ func TestVisualDelete_CursorWhenTheRangeStartsOnADescription(t *testing.T) {
 	assert.Equal(t, "t3", pos.ID)
 }
 
-func TestVisualDelete_CategoryRangeRemovesCategoriesAndTasks(t *testing.T) {
+func TestVisualDelete_NoteRangeRemovesNotesAndTasks(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(1) // Cat A
 	m.enterVisualMode()
-	m.visualMoveCursor(1) // Cat A + Cat B
+	m.visualMoveCursor(4) // Cat A .. Cat B
 	m.visualDelete()
 
-	assert.Equal(t, []string{"c1", "c2"}, m.ui.ConfirmDelete.CategoryIDs)
 	m.confirmDeleteVisualRange()
 
-	assert.Empty(t, m.project.Categories())
-	assert.Contains(t, m.ui.Screen.StatusMsg, "Deleted 2 categories")
+	assert.Empty(t, m.project.Tasks)
+	assert.Contains(t, m.ui.Screen.StatusMsg, "Deleted")
 }
 
-func TestVisualMode_TaskAnchorDoesNotEscapeToCategories(t *testing.T) {
+func TestVisualMode_AnchorStopsAtTheProjectRow(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	m.ui.Selection.MoveTo(2) // t1
+	m.ui.Selection.MoveTo(1) // Cat A
 	m.enterVisualMode()
-	// Try to go backwards into a category row — anchor on task, kind=Task
 	m.visualMoveCursor(-1)
-	// Should still be on t1 since the previous row is a category header (no earlier task)
-	assert.Equal(t, 2, m.ui.Selection.Selected())
+	assert.Equal(t, 1, m.ui.Selection.Selected())
 }
 
 func TestVisualSwap_ExchangesAnchorAndCursor(t *testing.T) {
@@ -365,8 +351,8 @@ func TestVisualSwap_ExchangesAnchorAndCursor(t *testing.T) {
 	// Range still covers the same two tasks.
 	selPositions := m.visualSelectedPositions()
 	require.Len(t, selPositions, 2)
-	assert.Equal(t, 0, selPositions[0].TaskIndex)
-	assert.Equal(t, 1, selPositions[1].TaskIndex)
+	assert.Equal(t, 0, coordTask(m.project, selPositions[0]))
+	assert.Equal(t, 1, coordTask(m.project, selPositions[1]))
 
 	// Swapping again restores the original orientation.
 	m.visualSwap()
@@ -392,14 +378,14 @@ func TestVisualSwap_ExtendsFromSwappedEnd(t *testing.T) {
 
 	m.visualSwap() // anchor now t3, cursor on t1
 	m.visualMoveCursor(-1)
-	// Cursor should have stayed at t1 since there's no earlier task in Cat A.
-	assert.Equal(t, 2, m.ui.Selection.Selected())
+	// The note header above t1 is a row of the range.
+	assert.Equal(t, 1, m.ui.Selection.Selected())
 
 	// Now extend from the anchor end downward by swapping back and growing.
-	m.visualSwap()        // anchor t1, cursor t3
-	m.visualMoveCursor(1) // cursor t4 (skips Cat B header)
+	m.visualSwap()        // anchor Cat A, cursor t3
+	m.visualMoveCursor(1) // cursor Cat B
 	selPositions := m.visualSelectedPositions()
-	assert.Len(t, selPositions, 4)
+	assert.Len(t, selPositions, 5)
 }
 
 func TestVisualMoveDown_ShiftsTaskBlockWithinCategory(t *testing.T) {
@@ -423,15 +409,15 @@ func TestVisualMoveDown_ShiftsTaskBlockWithinCategory(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusTask, pos.Kind)
-	assert.Equal(t, 0, pos.CategoryIndex)
-	assert.Equal(t, 2, pos.TaskIndex)
+	assert.Equal(t, 0, coordCat(m.project, pos))
+	assert.Equal(t, 2, coordTask(m.project, pos))
 
 	// Anchor (t1) is still part of the range.
 	assert.Equal(t, "t1", m.ui.Visual.AnchorTaskID)
 	selPositions := m.visualSelectedPositions()
 	require.Len(t, selPositions, 2)
-	assert.Equal(t, 1, selPositions[0].TaskIndex)
-	assert.Equal(t, 2, selPositions[1].TaskIndex)
+	assert.Equal(t, 1, coordTask(m.project, selPositions[0]))
+	assert.Equal(t, 2, coordTask(m.project, selPositions[1]))
 }
 
 func TestVisualMoveUp_ShiftsTaskBlockWithinCategory(t *testing.T) {
@@ -455,7 +441,7 @@ func TestVisualMoveDown_NoOpAtBottomOfLastCategory(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	// Select t4, t5 — the whole of Cat B, the final category.
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusTask && p.CategoryIndex == 1 && p.TaskIndex == 0
+		return p.Kind == selection.FocusTask && coordCat(m.project, p) == 1 && coordTask(m.project, p) == 0
 	})
 	m.enterVisualMode()
 	m.visualMoveCursor(1) // include t5 → block reaches end of last category
@@ -486,19 +472,19 @@ func TestVisualMoveDown_CrossesBlockIntoNextCategory(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusTask, pos.Kind)
-	assert.Equal(t, "t3", m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID)
+	assert.Equal(t, "t3", m.project.Tasks[pos.Row].ID)
 	assert.Equal(t, "t2", m.ui.Visual.AnchorTaskID)
 	selPositions := m.visualSelectedPositions()
 	require.Len(t, selPositions, 2)
-	assert.Equal(t, "t2", m.project.Categories()[selPositions[0].CategoryIndex].Tasks[selPositions[0].TaskIndex].ID)
-	assert.Equal(t, "t3", m.project.Categories()[selPositions[1].CategoryIndex].Tasks[selPositions[1].TaskIndex].ID)
+	assert.Equal(t, "t2", m.project.Tasks[selPositions[0].Row].ID)
+	assert.Equal(t, "t3", m.project.Tasks[selPositions[1].Row].ID)
 }
 
 func TestVisualMoveUp_CrossesBlockIntoPrevCategory(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	// Select t4, t5 — the whole of Cat B, anchored at its top.
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusTask && p.CategoryIndex == 1 && p.TaskIndex == 0
+		return p.Kind == selection.FocusTask && coordCat(m.project, p) == 1 && coordTask(m.project, p) == 0
 	})
 	m.enterVisualMode()
 	m.visualMoveCursor(1) // include t5
@@ -538,7 +524,7 @@ func TestVisualMoveDown_ShiftsCategoryBlock(t *testing.T) {
 	m := newTestModel(t, project)
 	m.ui.Selection.MoveTo(1) // Cat A header
 	m.enterVisualMode()
-	m.visualMoveCursor(1) // extend to Cat B → block [Cat A, Cat B]
+	m.visualMoveCursor(4) // extend to Cat B → block [Cat A, t1..t3, Cat B]
 
 	m.visualMoveDown()
 
@@ -550,12 +536,12 @@ func TestVisualMoveDown_ShiftsCategoryBlock(t *testing.T) {
 			m.project.Categories()[2].ID,
 		})
 	// Anchor stable on Cat A.
-	assert.Equal(t, "c1", m.ui.Visual.AnchorCategoryID)
-	// Range still covers Cat A + Cat B.
+	assert.Equal(t, "c1", m.ui.Visual.AnchorTaskID)
+	// Range still covers Cat A .. Cat B.
 	selPositions := m.visualSelectedPositions()
-	require.Len(t, selPositions, 2)
-	assert.Equal(t, "c1", m.project.Categories()[selPositions[0].CategoryIndex].ID)
-	assert.Equal(t, "c2", m.project.Categories()[selPositions[1].CategoryIndex].ID)
+	require.Len(t, selPositions, 5)
+	assert.Equal(t, "c1", m.project.Tasks[selPositions[0].Row].ID)
+	assert.Equal(t, "c2", m.project.Tasks[selPositions[4].Row].ID)
 }
 
 func TestVisualMoveUp_ShiftsCategoryBlock(t *testing.T) {
@@ -564,10 +550,10 @@ func TestVisualMoveUp_ShiftsCategoryBlock(t *testing.T) {
 	m := newTestModel(t, project)
 	// Start on Cat B (position 5 = Cat B header in [Project, CatA, t1, t2, t3, CatB, t4, t5, CatC])
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusCategory && p.CategoryIndex == 1
+		return p.Kind == selection.FocusSeparator && coordCat(m.project, p) == 1 && coordTask(m.project, p) == -1
 	})
 	m.enterVisualMode()
-	m.visualMoveCursor(1) // extend to Cat C
+	m.visualMoveCursor(3) // extend to Cat C
 
 	m.visualMoveUp()
 
@@ -594,23 +580,21 @@ func TestVisualMoveUp_NoOpAtTop(t *testing.T) {
 		})
 }
 
-func TestVisualMode_CategoryAnchorSelectsOnlyCategories(t *testing.T) {
+func TestVisualMode_NoteAnchorSelectsItsRows(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(1) // Cat A header
 	m.enterVisualMode()
-	assert.Equal(t, selection.FocusCategory, m.ui.Visual.Kind)
 
-	m.visualMoveCursor(1) // should jump to Cat B header
+	m.visualMoveCursor(1) // should step onto t1
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, selection.FocusCategory, pos.Kind)
-	assert.Equal(t, 1, pos.CategoryIndex)
+	assert.Equal(t, selection.FocusTask, pos.Kind)
+	assert.Equal(t, "t1", pos.ID)
 
 	selPositions := m.visualSelectedPositions()
-	assert.Len(t, selPositions, 2)
-	for _, p := range selPositions {
-		assert.Equal(t, selection.FocusCategory, p.Kind)
-	}
+	require.Len(t, selPositions, 2)
+	assert.Equal(t, selection.FocusSeparator, selPositions[0].Kind)
+	assert.Equal(t, "c1", selPositions[0].ID)
 }
 
 // newTestModelWithDescription builds a model on sampleProject with t1 carrying
@@ -632,7 +616,6 @@ func TestEnterVisualMode_FromDescriptionRow(t *testing.T) {
 	m.enterVisualMode()
 
 	assert.True(t, m.ui.Modes.IsVisual())
-	assert.Equal(t, selection.FocusTask, m.ui.Visual.Kind)
 	assert.Equal(t, "t1", m.ui.Visual.AnchorTaskID)
 	assert.True(t, m.ui.Visual.AnchorOnDescription)
 	// The anchor resolves to the description row, not the task row above it.
@@ -732,7 +715,7 @@ func TestVisualMoveDown_CursorFollowsDescriptionRow(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusDescription, pos.Kind)
-	assert.Equal(t, 1, pos.TaskIndex)
+	assert.Equal(t, 1, coordTask(m.project, pos))
 	// The range still covers t1 and its description.
 	assert.Len(t, m.visualSelectedPositions(), 2)
 }
@@ -810,11 +793,10 @@ func TestVisualCycleStatus_SkipsSeparatorsInRange(t *testing.T) {
 	assert.Equal(t, domain.StatusInProgress, cat.Tasks[2].Status)
 }
 
-func TestVisualCycleStatus_NoOpOnCategorySelection(t *testing.T) {
+func TestVisualCycleStatus_NoOpOnNoteSelection(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(1) // Cat A header
 	m.enterVisualMode()
-	require.Equal(t, selection.FocusCategory, m.ui.Visual.Kind)
 
 	m.visualCycleStatus(false)
 

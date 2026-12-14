@@ -49,7 +49,7 @@ func imagesOutModel(t *testing.T) (m *model, crash, theme string) {
 
 func TestCopy_PointsImagesAtTheirFile(t *testing.T) {
 	m, crash, _ := imagesOutModel(t)
-	task := selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0}
+	task := posAt(m.project, selection.FocusTask, 0, 0)
 	want := "Crash when saving a folded category\n\nHappens after `zc` then `w`.\n![Screenshot 2026-10-11 10.12.03](" + crash + ")"
 	assert.Equal(t, want, m.copyTextForPosition(task))
 
@@ -125,7 +125,7 @@ func TestCopyCategory_PointsImagesAtTheirFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "clipboard")
 	t.Setenv(clipboard.EnvFile, path)
 	m, crash, _ := imagesOutModel(t)
-	selectRow(t, m, selection.FocusCategory, "c1")
+	selectRow(t, m, selection.FocusSeparator, "c1")
 
 	send(t, m, m.copyCategoryContent()())
 	got, err := os.ReadFile(path)

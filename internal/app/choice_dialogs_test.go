@@ -151,8 +151,7 @@ func TestMovePicker_DigitsPickWhileDigitsFilterOnceTyping(t *testing.T) {
 	want := m.ui.MovePicker.targets[1].categoryID
 	m = movePickerKeys(m, "2")
 	assert.False(t, m.ui.Modes.IsMovePicker())
-	ci, _ := m.findTaskByID("n2")
-	assert.Equal(t, want, m.project.Categories()[ci].ID)
+	assert.Equal(t, want, m.project.Tasks[domain.RootIndex(m.project.Tasks, m.rowIndex("n2"))].ID)
 
 	require.True(t, m.selectItem(selection.FocusTask, "n2"))
 	m.startMove()

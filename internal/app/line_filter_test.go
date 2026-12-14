@@ -36,7 +36,7 @@ func sectionsProject() domain.Project {
 func shownIDs(p domain.Project, f FilterState) []string {
 	var out []string
 	for _, cat := range p.Categories() {
-		for i, shown := range shownRows(cat, &f, nil) {
+		for i, shown := range shownRows(blockAt(p.Tasks, cat.Index), &f, nil) {
 			if shown {
 				out = append(out, cat.Tasks[i].ID)
 			}
@@ -117,8 +117,8 @@ func TestASeparatorCountsWhatItsSectionHides(t *testing.T) {
 	m := newTestModel(t, sectionsProject())
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.rebuildPositions()
-	assert.Equal(t, []string{"project:", "category:c1", "task:t1", "separator:s1", "separator:n1", "separator:s2", "task:t3", "separator:n2", "separator:s4", "hidden:c1", "category:c2", "separator:s3", "task:t4"}, rowIDs(m))
-	cat := m.project.Categories()[0]
+	assert.Equal(t, []string{"project:", "separator:c1", "task:t1", "separator:s1", "separator:n1", "separator:s2", "task:t3", "separator:n2", "separator:s4", "hidden:c1", "separator:c2", "separator:s3", "task:t4"}, rowIDs(m))
+	cat := blockAt(m.project.Tasks, m.project.Categories()[0].Index)
 	assert.Equal(t, 1, sectionHidden(cat, &m.ui.Filter, 1), "the task its note stays beside")
 	assert.Equal(t, 0, sectionHidden(cat, &m.ui.Filter, 7), "an empty section")
 	assert.Equal(t, 1, hiddenByFilter(cat, &m.ui.Filter))
@@ -131,7 +131,7 @@ func TestASectionFilterHidesRowsAboveTheFirstSeparator(t *testing.T) {
 	m := newTestModel(t, sectionsProject())
 	m.ui.Filter.sections["s1"] = true
 	m.rebuildPositions()
-	assert.Equal(t, []string{"project:", "category:c1", "separator:s1", "separator:n1", "task:t2", "separator:s2", "separator:s4", "hidden:c1", "category:c2", "separator:s3", "hidden:c2"}, rowIDs(m))
+	assert.Equal(t, []string{"project:", "separator:c1", "separator:s1", "separator:n1", "task:t2", "separator:s2", "separator:s4", "hidden:c1", "separator:c2", "separator:s3", "hidden:c2"}, rowIDs(m))
 	assert.Contains(t, ansi.Strip(lineWith(t, screen(m), "open ones")), "open ones · 1 hidden")
 }
 

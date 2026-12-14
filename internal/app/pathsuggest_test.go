@@ -237,7 +237,7 @@ func TestPathSuggest_NotInNames(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(1)
 	m.startEditing()
-	require.Equal(t, selection.FocusCategory, m.ui.Edit.itemType)
+	require.Equal(t, selection.FocusSeparator, m.ui.Edit.itemType)
 	m = sendField(t, m, dir+"/")
 	assert.False(t, m.ui.Edit.paths.open())
 }
@@ -246,7 +246,7 @@ func TestPathSuggest_InTheDescription(t *testing.T) {
 	dir := pathTree(t)
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(2)
-	m.startDescriptionInlineEdit(0, 0)
+	m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	require.True(t, m.ui.Modes.IsDescriptionEdit())
 
 	m = sendField(t, m, "see "+dir+"/b")
@@ -311,7 +311,7 @@ func TestPathSuggest_ArrowsThroughADescription(t *testing.T) {
 	p.Categories()[0].Tasks[0].Description = "top\n" + dir + "/alpha/inner.md\nend"
 	m := newTestModel(t, p)
 	m.ui.Selection.MoveTo(2)
-	m.startDescriptionInlineEdit(0, 0)
+	m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 
 	m = sendField(t, m, "up")
 	require.Equal(t, 1, m.ui.DescriptionEdit.textarea.Line())

@@ -246,18 +246,18 @@ func categoryNameWidth(width int, h categoryHeader) int {
 	return safeWidth(width, prefixWidth+categoryFoldWidth+badges)
 }
 
-func (m model) renderTaskLine(catIdx, taskIdx int, guide rowGuide, selected bool, width int, focused bool, visualMode bool, isCursor bool, cut bool) string {
+func (m model) renderTaskLine(row int, guide rowGuide, selected bool, width int, focused bool, visualMode bool, isCursor bool, cut bool) string {
 	cfg := m.deps.CfgManager.Get()
-	cat := m.project.CategoryAt(catIdx)
-	task := cat.Tasks[taskIdx]
+	tasks := m.project.Tasks
+	task := tasks[row]
 	limits := m.rowLimits()
 	renderer := components.NewTaskLineRenderer(width, cfg.StatusDisplay, cfg.PriorityColor, focused).
-		WithNesting(taskIndent(cat, taskIdx, cfg.StatusDisplay), childCount(cat, taskIdx)).
+		WithNesting(taskIndent(tasks, row, cfg.StatusDisplay), childCount(tasks, row)).
 		WithGuides(guide.lead, guide.rest).
 		WithVisualMode(visualMode).
 		WithCursor(isCursor).
 		WithCut(cut).
-		WithFilteredOut(m.ui.Filter.FilteredOut(cat, taskIdx)).
+		WithFilteredOut(m.ui.Filter.RowFilteredOut(blockOf(tasks, row), row)).
 		WithDescriptionExpanded(m.ui.Screen.ExpandDescriptions || limits.expands(task.ID)).
 		WithRowLimits(limits.titleRows(task.ID), components.DescriptionPreviewLines)
 	if q := m.searchQuery(); q != "" {
@@ -266,9 +266,9 @@ func (m model) renderTaskLine(catIdx, taskIdx int, guide rowGuide, selected bool
 	return renderer.Render(task, selected)
 }
 
-func (m model) renderTaskDescription(catIdx, taskIdx int, guide rowGuide, descriptionRows int, selected bool, width int, focused bool, visualMode bool, isCursor bool, cut bool) string {
+func (m model) renderTaskDescription(row int, guide rowGuide, descriptionRows int, selected bool, width int, focused bool, visualMode bool, isCursor bool, cut bool) string {
 	cfg := m.deps.CfgManager.Get()
-	task := m.project.CategoryAt(catIdx).Tasks[taskIdx]
+	task := m.project.Tasks[row]
 	renderer := components.NewTaskLineRenderer(width, cfg.StatusDisplay, cfg.PriorityColor, focused).
 		WithGuides(guide.lead, guide.rest).
 		WithVisualMode(visualMode).
@@ -279,7 +279,10 @@ func (m model) renderTaskDescription(catIdx, taskIdx int, guide rowGuide, descri
 	if q := m.searchQuery(); q != "" {
 		renderer = renderer.WithSearch(q, m.searchMatchStyle(selected))
 	}
-	indent := taskTitleColumn(task, cfg.StatusDisplay, m.rowIndent(catIdx, taskIdx))
+	indent := taskTitleColumn(task, cfg.StatusDisplay, m.rowIndent(row))
+	if headed(m.project.Tasks, row) {
+		indent = categoryFoldWidth
+	}
 	return renderer.RenderDescription(task, indent, selected)
 }
 
@@ -526,8 +529,8 @@ func noteLead(cursor, guide string, indent int, statusDisplay, mark string) stri
 }
 
 // noteMark is the dash of a note, or the fold glyph of one that holds rows.
-func noteMark(cat domain.Category, ti int, fold *FoldState) string {
-	if mark := foldMark(cat, ti, fold); mark != "" {
+func noteMark(tasks []domain.Task, row int, fold *FoldState) string {
+	if mark := foldMark(tasks, row, fold); mark != "" {
 		return mark
 	}
 	return "-"
@@ -560,24 +563,24 @@ func noteRows(limits rowLimits, note domain.Task) int {
 // renderNoteLine draws a note: a dash under the status glyph and its text where
 // titles start, in the terminal's own colour and weight, wrapped and clamped like a title.
 // A note that holds rows reads bold, as the heading of the rows under it.
-func (m model) renderNoteLine(catIdx, taskIdx int, guide rowGuide, selected, focused, visualMode, isCursor, cut bool) string {
-	cat := m.project.CategoryAt(catIdx)
-	note := cat.Tasks[taskIdx]
-	indent := m.rowIndent(catIdx, taskIdx)
+func (m model) renderNoteLine(row int, guide rowGuide, selected, focused, visualMode, isCursor, cut bool) string {
+	tasks := m.project.Tasks
+	note := tasks[row]
+	indent := m.rowIndent(row)
 	width := m.contentWidth()
 	statusDisplay := m.deps.CfgManager.Get().StatusDisplay
 	lead := guideText(guide.lead, indent)
-	mark := noteMark(cat, taskIdx, &m.ui.Fold)
+	mark := noteMark(tasks, row, &m.ui.Fold)
 	faintMark := mark
 	if mark != "-" {
 		faintMark = fainted(mark)
 	}
 	prefix := noteLead("  ", fainted(lead), indent, statusDisplay, faintMark)
 	style := lipgloss.NewStyle()
-	if domain.HasChildren(cat.Tasks, taskIdx) {
+	if domain.HasChildren(tasks, row) {
 		style = style.Bold(true)
 	}
-	foldText := noteFoldText(childCount(cat, taskIdx))
+	foldText := noteFoldText(childCount(tasks, row))
 	foldMark := fainted(foldText)
 	if selected {
 		prefix = noteLead("> ", lead, indent, statusDisplay, mark)
@@ -659,33 +662,22 @@ func (m model) statusText() string {
 		return m.ui.Screen.StatusMsg
 	}
 	if m.ui.Modes.IsVisual() {
-		positions := m.visualSelectedPositions()
-		count := len(positions)
-		noun := plural(count, "category", "categories")
-		if m.ui.Visual.Kind != selection.FocusCategory {
-			return "-- VISUAL -- " + m.visualRowsLabel(positions) + " selected"
-		}
-		return fmt.Sprintf("-- VISUAL -- %d %s selected", count, noun)
+		return "-- VISUAL -- " + m.visualRowsLabel(m.visualSelectedPositions()) + " selected"
 	}
 	return ""
 }
 
 // visualRowsLabel counts a task-level selection by kind, a description standing for its task.
 func (m model) visualRowsLabel(positions []selection.Position) string {
-	tasks, seps, notes, folded, hidden := 0, 0, 0, 0, 0
-	for _, p := range visualRoundUpPositions(m.project.Categories(), positions) {
-		switch p.Kind {
-		case selection.FocusTask:
+	tasks, seps, notes := 0, 0, 0
+	for _, p := range visualRoundUpPositions(m.project.Tasks, positions) {
+		switch row := m.project.Tasks[p.Row]; {
+		case row.IsTask():
 			tasks++
-		case selection.FocusSeparator:
-			if m.project.CategoryAt(p.CategoryIndex).Tasks[p.TaskIndex].IsNote() {
-				notes++
-			} else {
-				seps++
-			}
-		case selection.FocusCategory:
-			folded++
-			hidden += countTasks(m.foldedCategoryRows(p.CategoryIndex))
+		case row.IsNote():
+			notes++
+		default:
+			seps++
 		}
 	}
 	var kinds []string
@@ -697,12 +689,7 @@ func (m model) visualRowsLabel(positions []selection.Position) string {
 			kinds = append(kinds, fmt.Sprintf("%d %s", k.n, plural(k.n, k.one, k.many)))
 		}
 	}
-	label := strings.Join(kinds, ", ")
-	if folded > 0 {
-		fold := fmt.Sprintf("%d folded categor%s (%d %s)", folded, plural(folded, "y", "ies"), hidden, plural(hidden, "task", "tasks"))
-		label = strings.TrimPrefix(label+" + "+fold, " + ")
-	}
-	return label
+	return strings.Join(kinds, ", ")
 }
 
 func truncateText(s string, max int) string {

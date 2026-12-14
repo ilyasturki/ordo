@@ -231,7 +231,7 @@ func TestRefusedPasteLandsOnReload(t *testing.T) {
 	m.cutSelectedTask()
 	onWeb(t, web, p.ID, func(p *domain.Project) { retitle(p, theirs.ID, "Web title") })
 
-	m.selectItem(selection.FocusCategory, target)
+	m.selectItem(selection.FocusSeparator, target)
 	m.pasteTasks()
 	require.NotEmpty(t, m.ui.Save.mark(), "the move was refused")
 	m.reloadProject()
@@ -255,7 +255,7 @@ func TestReloadKeepsTheCopyOfACutThatLanded(t *testing.T) {
 	cut := tasksIn(p, 1)[0]
 	m.selectItem(selection.FocusTask, cut.ID)
 	m.cutSelectedTask()
-	m.selectItem(selection.FocusCategory, p.Categories()[len(p.Categories())-1].ID)
+	m.selectItem(selection.FocusSeparator, p.Categories()[len(p.Categories())-1].ID)
 	m.pasteTasks()
 
 	m.reloadProject()

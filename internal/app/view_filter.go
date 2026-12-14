@@ -38,15 +38,17 @@ func (m model) filterView() string {
 
 // filterOwnCategory is the category whose own filter the hub offers: the cursor's, else the first.
 func (m model) filterOwnCategory() (domain.Category, bool) {
-	if id := m.cursorCategoryID(); id != "" {
-		if ci, err := m.project.FindCategoryByID(id); err == nil {
+	cards := filterCards(m.project.Tasks)
+	if len(cards) == 0 {
+		return domain.Category{}, false
+	}
+	if id := m.cursorBlockID(); id != "" {
+		if ci, err := m.project.FindCategoryByID(id); err == nil && slices.Contains(cards, m.project.CategoryAt(ci).Index) {
 			return m.project.CategoryAt(ci), true
 		}
 	}
-	if len(m.project.Categories()) == 0 {
-		return domain.Category{}, false
-	}
-	return m.project.CategoryAt(0), true
+	ci, _ := m.project.FindCategoryByID(m.project.Tasks[cards[0]].ID)
+	return m.project.CategoryAt(ci), true
 }
 
 // filterTitle names the dialog, and the category whose own filter it edits.
@@ -122,7 +124,7 @@ func (m model) filterHubView() string {
 func (m model) filterOwnLine(selected bool) string {
 	cat, ok := m.filterOwnCategory()
 	if !ok {
-		return "  " + ui.MutedStyle.Render("Only in a category (no categories)")
+		return "  " + ui.MutedStyle.Render("Only in a card (none)")
 	}
 	summary := ui.MutedStyle.Render("[—]")
 	if n := m.ui.Filter.OwnCount(cat.ID); n > 0 {
@@ -180,14 +182,16 @@ func (m model) filterPriorityView() string {
 
 func (m model) filterCategoryView() string {
 	lines := []string{ui.DialogTitleStyle.Render("Filter · Category"), ""}
-	if len(m.project.Categories()) == 0 {
-		lines = append(lines, ui.MutedStyle.Render("  (no categories)"))
+	cards := filterCards(m.project.Tasks)
+	if len(cards) == 0 {
+		lines = append(lines, ui.MutedStyle.Render("  (no titled rows)"))
 	} else {
-		for i, cat := range m.project.Categories() {
-			label := cat.Name
+		for i, row := range cards {
+			head := m.project.Tasks[row]
+			label := head.Title
 			lines = append(lines, renderCheckboxLine(
 				label,
-				m.ui.Filter.IsCategoryEnabled(cat.ID),
+				m.ui.Filter.IsCategoryEnabled(head.ID),
 				i == m.ui.Filter.Selected(),
 			))
 		}
@@ -198,19 +202,19 @@ func (m model) filterCategoryView() string {
 
 func (m model) filterSectionView() string {
 	lines := []string{m.filterTitle("Section"), ""}
-	refs := filterSections(m.project.Categories())
+	refs := filterSections(m.project.Tasks)
 	if len(refs) == 0 {
 		lines = append(lines, ui.MutedStyle.Render("  (no separators)"))
 	}
 	for i, ref := range refs {
-		cat := m.project.CategoryAt(ref.CategoryIndex)
-		sep := cat.Tasks[ref.TaskIndex]
+		sep := m.project.Tasks[ref]
+		root := m.project.Tasks[domain.RootIndex(m.project.Tasks, ref)]
 		selected := i == m.ui.Filter.Selected()
 		label := strings.TrimSpace(sep.Title)
 		if label == "" {
 			label = ui.MutedStyle.Render("unnamed")
 		}
-		place := " · " + cat.Name
+		place := " · " + root.Title
 		if !selected {
 			place = ui.MutedStyle.Render(place)
 		}

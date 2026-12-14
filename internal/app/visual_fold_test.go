@@ -69,14 +69,14 @@ func TestVisualFold_JStepsOntoAFoldedHeader(t *testing.T) {
 	send(t, m, key("v"))
 	send(t, m, key("j"))
 
-	assert.Equal(t, selection.Position{Kind: selection.FocusCategory, CategoryIndex: 1, TaskIndex: -1, ID: "cb"}, m.selectedRow())
+	assert.Equal(t, posAt(m.project, selection.FocusSeparator, 1, -1), m.selectedRow())
 	assert.True(t, m.isInVisualRange(m.selected()), "the header draws inside the band")
-	assert.Equal(t, "-- VISUAL -- 1 task + 1 folded category (2 tasks) selected", m.statusText())
+	assert.Equal(t, "-- VISUAL -- 1 task, 1 note selected", m.statusText())
 	assert.True(t, m.ui.Fold.IsFolded("cb"), "moving never unfolds")
 
 	send(t, m, key("j"))
 	assert.Equal(t, "cc", m.selectedRow().ID)
-	assert.Equal(t, "-- VISUAL -- 1 task + 2 folded categories (4 tasks) selected", m.statusText(),
+	assert.Equal(t, "-- VISUAL -- 1 task, 2 notes selected", m.statusText(),
 		"a folded category stands for its nested rows too")
 
 	before := m.selected()
@@ -101,8 +101,8 @@ func TestVisualFold_RangeOverAFoldedRunKeepsItsTasks(t *testing.T) {
 	send(t, m, key("G"))
 
 	require.Equal(t, "d1", m.selectedRow().ID)
-	assert.Equal(t, []string{"t2", "b1", "bs", "b2", "c1", "c11", "d1"}, m.visualRowIDs())
-	assert.Equal(t, "-- VISUAL -- 2 tasks + 2 folded categories (4 tasks) selected", m.statusText())
+	assert.Equal(t, []string{"t2", "cb", "b1", "bs", "b2", "cc", "c1", "c11", "cd", "d1"}, m.visualRowIDs())
+	assert.Equal(t, "-- VISUAL -- 2 tasks, 3 notes selected", m.statusText())
 }
 
 func TestVisualFold_CopyCarriesTheFoldedRows(t *testing.T) {
@@ -111,23 +111,25 @@ func TestVisualFold_CopyCarriesTheFoldedRows(t *testing.T) {
 	send(t, m, key("j"))
 	send(t, m, key("Y"))
 
-	assert.Equal(t, "- [ ] Beta\n- [ ] B1\n### later\n- [ ] B2", m.ui.Clipboard.Text)
-	assert.Equal(t, []string{"t2", "b1", "bs", "b2"}, m.ui.Clipboard.TaskIDs)
+	assert.Equal(t, "- [ ] Beta\n> B\n- [ ] B1\n### later\n- [ ] B2", m.ui.Clipboard.Text)
+	assert.Equal(t, []string{"t2", "cb", "b1", "bs", "b2"}, m.ui.Clipboard.TaskIDs)
 }
 
 func TestVisualFold_CutMovesTheFoldedRows(t *testing.T) {
 	m := newFoldedRunModel(t, true)
+	require.True(t, m.selectItem(selection.FocusSeparator, "cb"))
 	send(t, m, key("v"))
 	send(t, m, key("j"))
 	send(t, m, key("x"))
 	landWrite(m)
+	assert.Equal(t, []string{"cb", "b1", "bs", "b2", "cc", "c1", "c11"}, m.ui.Clipboard.TaskIDs)
 
 	require.True(t, m.selectTaskIdx(3, 0)) // Delta
 	m.resolvePaste(clipboardLinesMsg{text: m.ui.Clipboard.Text})
 
-	assert.Equal(t, []string{"d1", "t2", "b1", "bs", "b2"}, taskIDs(m.project.Categories()[3]))
-	assert.Empty(t, m.project.Categories()[1].Tasks, "folded B is left empty")
+	assert.Equal(t, []string{"ca", "t1", "t2", "cd", "d1", "cb", "b1", "bs", "b2", "cc", "c1", "c11"}, rowIDsOf(m.project.Tasks))
 	assert.True(t, m.ui.Fold.IsFolded("cb"))
+	assert.True(t, m.ui.Fold.IsFolded("cc"))
 }
 
 func TestVisualFold_DeleteTakesTheFoldedRows(t *testing.T) {
@@ -136,13 +138,13 @@ func TestVisualFold_DeleteTakesTheFoldedRows(t *testing.T) {
 	send(t, m, key("j"))
 	send(t, m, key("d"))
 
-	assert.Equal(t, []string{"t2", "b1", "bs", "b2"}, m.ui.ConfirmDelete.TaskIDs)
-	assert.Contains(t, m.confirmDeleteView(), "Delete 4 rows?", "the folded rows count")
+	assert.Equal(t, []string{"t2", "cb", "b1", "bs", "b2"}, m.ui.ConfirmDelete.TaskIDs)
+	assert.Contains(t, m.confirmDeleteView(), "Delete 5 rows?", "the folded rows count")
 
 	send(t, m, key("y"))
-	assert.Equal(t, "Deleted 4 rows", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Deleted 5 rows", m.ui.Screen.StatusMsg)
 	assert.Equal(t, []string{"t1"}, taskIDs(m.project.Categories()[0]))
-	assert.Empty(t, m.project.Categories()[1].Tasks)
+	assert.Equal(t, []string{"ca", "cc"}, categoryOrder(m.project))
 }
 
 func TestVisualDelete_PromptCountsASeparatorAsARow(t *testing.T) {
@@ -160,7 +162,7 @@ func TestVisualFold_MoveTakesTheFoldedRows(t *testing.T) {
 	send(t, m, key("m"))
 
 	require.True(t, m.ui.Modes.IsMovePicker())
-	assert.Equal(t, []string{"t2", "b1", "bs", "b2"}, m.ui.MovePicker.taskIDs)
+	assert.Equal(t, []string{"t2", "cb", "b1", "bs", "b2"}, m.ui.MovePicker.taskIDs)
 }
 
 func TestVisualFold_PerRowEditsSkipTheFoldedRows(t *testing.T) {
@@ -182,7 +184,7 @@ func TestVisualFold_ShiftAndNestRefuse(t *testing.T) {
 			send(t, m, key("j"))
 			send(t, m, key(k))
 
-			assert.Equal(t, "Can't: the selection holds a folded category", m.ui.Screen.StatusMsg)
+			assert.Equal(t, "Can't: the selection mixes levels", m.ui.Screen.StatusMsg)
 			assert.Equal(t, []string{"t1", "t2"}, taskIDs(m.project.Categories()[0]))
 			assert.Equal(t, []string{"b1", "bs", "b2"}, taskIDs(m.project.Categories()[1]))
 		})
@@ -220,21 +222,20 @@ func TestVisualFold_FilterHiddenRowsStayOut(t *testing.T) {
 	send(t, m, key("v"))
 	send(t, m, key("j"))
 
-	assert.Equal(t, []string{"t2", "b1", "bs"}, m.visualRowIDs(),
+	assert.Equal(t, []string{"t2", "cb", "b1", "bs"}, m.visualRowIDs(),
 		"the done task stays out, the separator always shows and travels")
 }
 
-func TestVisualFold_OpenHeadersStaySkippedAndHeaderAnchorsStayCategoryLevel(t *testing.T) {
+func TestVisualFold_OpenHeadersAreRowsOfTheRange(t *testing.T) {
 	m := newFoldedRunModel(t, true)
 	require.True(t, m.selectTaskIdx(0, 0))
 	send(t, m, key("v"))
 	send(t, m, key("k"))
-	assert.Equal(t, "t1", m.selectedRow().ID, "the open header above is no stop")
+	assert.Equal(t, "ca", m.selectedRow().ID, "the open header above is a row of the range")
 	send(t, m, key("esc"))
 
-	require.True(t, m.selectItem(selection.FocusCategory, "cb"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "cb"))
 	send(t, m, key("v"))
-	assert.Equal(t, selection.FocusCategory, m.ui.Visual.Kind)
 	send(t, m, key("j"))
 	assert.Equal(t, "cc", m.selectedRow().ID)
 	send(t, m, key("j"))

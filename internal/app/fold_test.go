@@ -109,8 +109,8 @@ func TestToggleFold_OnTask_JumpsSelectionToCategoryHeader(t *testing.T) {
 
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, selection.FocusCategory, pos.Kind)
-	assert.Equal(t, 0, pos.CategoryIndex)
+	assert.Equal(t, selection.FocusSeparator, pos.Kind)
+	assert.Equal(t, rowAt(m.project, 0, -1), pos.Row)
 	assert.True(t, m.ui.Fold.IsFolded("c1"))
 }
 
@@ -147,7 +147,7 @@ func TestFoldAll_FoldsEveryCategory(t *testing.T) {
 	// Selection moved off the task onto Cat A header.
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, selection.FocusCategory, pos.Kind)
+	assert.Equal(t, selection.FocusSeparator, pos.Kind)
 	// Only project + 2 category rows visible.
 	assert.Equal(t, 3, m.ui.Selection.Count())
 	assert.ElementsMatch(t, []string{"c1", "c2"}, stub.folded["p1"])

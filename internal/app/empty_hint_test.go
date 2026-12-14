@@ -37,7 +37,7 @@ func TestEmptyProjectHintWrapsOnANarrowScreen(t *testing.T) {
 	m.ui.Screen.Width = 24
 	m.rebuildPositions()
 	view := ansi.Strip(m.renderView())
-	assert.Contains(t, view, "No categories yet: A")
+	assert.Contains(t, view, "Nothing here yet: a")
 	for _, row := range strings.Split(view, "\n") {
 		assert.LessOrEqual(t, ansi.StringWidth(row), 24)
 	}

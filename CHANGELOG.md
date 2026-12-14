@@ -6,6 +6,9 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ### Changed
 
+- In the terminal, the cursor walks one list of rows: a top-level note, or a top-level task with rows under it, is a card titled by it with its fold, count and pin mark, and the top-level tasks with no note above them share one card with no header
+- Every category key works on top-level rows in the terminal: `za`/`zc`/`zo`, `S`, `gp`, `gf`, `gn`, `g+`/`g-`/`gm`/`gM`, `m` (which also moves to the top level), `M`, `J`/`K`, cut and paste; `A` adds a top-level note, and `a` on the project row adds a top-level task
+- On the board (`B`), each top-level row holding rows is a column and each run of loose top-level rows an untitled column; `H`/`L` carry the row under the next column's row, or to the top level in the untitled one
 - `Ctrl+P` and `M` open faster with many projects: a project file is read again only when it changed on disk, and a project that can't be read no longer stops the picker from opening
 - On the board (`B`), `h`/`l` move to the previous or next column, like `←`/`→`, and `H`/`L` carry the row with its children, like `⇧←`/`⇧→`, in normal and visual mode; in the list `h`/`l` do nothing and `H`/`L` still nest like `>`/`<`
 - On the board (`B`), `h`/`l` move to the previous or next column, like `←`/`→`, and `H`/`L` carry the row with its children, like `⇧←`/`⇧→` (`H`/`L` also in visual mode); in the list `h`/`l` do nothing and `H`/`L` still nest like `>`/`<`

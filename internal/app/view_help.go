@@ -110,7 +110,7 @@ var helpModeSections = []helpSection{
 			{keys: "j / k", desc: "extend the selection"},
 			{keys: "J / K", desc: "move the selection down / up"},
 			{keys: "> / <", desc: "nest / un-nest the selection one level"},
-			{keys: "L / H", desc: "list: nest / un-nest like > / <; board: carry the selection to the next / previous column"},
+			{keys: "L / H", desc: "list: nest / un-nest like > / <; board: carry the selection under the next / previous column's row (the untitled column is the top level)"},
 			{keys: "ctrl+a / ctrl+x", desc: "priority up / down on every selected task"},
 			{keys: "g / G", desc: "jump to the top / bottom (the version bump g+ / g- is not here)"},
 			{keys: "o", desc: "swap which end moves"},
@@ -119,7 +119,7 @@ var helpModeSections = []helpSection{
 			{keys: "y / Y", desc: "copy / copy as markdown"},
 			{keys: "x", desc: "cut (p moves it, esc cancels)"},
 			{keys: "d", desc: "delete (asks first)"},
-			{keys: "m / M", desc: "move the selection to a category / to another project"},
+			{keys: "m / M", desc: "move the selection under a row or to the top level / to another project"},
 			{keys: "esc", desc: "leave visual mode"},
 		},
 	},
@@ -129,7 +129,7 @@ var helpModeSections = []helpSection{
 			{keys: "F", desc: "turn it off, every task showing, and back on"},
 			{keys: "enter / space", desc: "on \"N hidden by the filter\" or \"── Done · N hidden\": show them, then hide them again"},
 			{keys: "esc", desc: "hide what that row shows"},
-			{keys: "j / k", desc: "leave an edited row or a shown category to hide it"},
+			{keys: "j / k", desc: "leave an edited row or a shown top-level row to hide it"},
 		},
 	},
 	{
@@ -162,8 +162,8 @@ var helpMarksSection = helpSection{
 		{keys: "━━", desc: "separator"},
 		{keys: "── · 2 hidden", desc: "separator whose rows the filter hides, J/K step over it"},
 		{keys: " -  text", desc: "note"},
-		{keys: "▼ / ▶", desc: "category or parent task open / folded; a task shows it left of its checkbox"},
-		{keys: "↑", desc: "pinned category, first among its siblings"},
+		{keys: "▼ / ▶", desc: "top-level row or parent task open / folded; a task shows it left of its checkbox"},
+		{keys: "↑", desc: "pinned top-level row, first among the top level"},
 		{keys: "(filtered out)", desc: "hidden by the filter, shown until the cursor leaves"},
 	},
 }
@@ -280,7 +280,7 @@ var helpCardColumns = [2][]cardGroup{
 	{
 		{title: "Create & edit", shortcuts: []cardShortcut{
 			{key: "a", label: "a", desc: "add task"},
-			{key: "A", label: "A", desc: "add category"},
+			{key: "A", label: "A", desc: "add a top-level note"},
 			{key: "enter", label: "enter", desc: "edit"},
 			{key: "d", label: "d", desc: "delete"},
 		}},

@@ -571,6 +571,20 @@ func (c *Category) OutdentTasks(lo, hi int) (int, error) {
 	return at, nil
 }
 
+// Progress counts the tasks under tasks[i], at every depth, and the finished ones among them.
+func Progress(tasks []Task, i int) (done, total int) {
+	for _, t := range tasks[i+1 : BlockEnd(tasks, i)] {
+		if !t.IsTask() {
+			continue
+		}
+		total++
+		if t.Status == StatusCompleted || t.Status == StatusCancelled {
+			done++
+		}
+	}
+	return done, total
+}
+
 // ChildProgress counts the tasks under c.Tasks[i], at every depth, and the finished ones among them.
 func (c *Category) ChildProgress(i int) (done, total int) {
 	for _, t := range c.Tasks[i+1 : BlockEnd(c.Tasks, i)] {

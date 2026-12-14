@@ -57,13 +57,13 @@ saved-other undone range
     [/] ▲ Beta
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     [x] Gamma
-     -  A note
   ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
   │  Move to Harbor                                                          │
   │                                                                          │
-  │    1  Trip                                                               │
-  │    2  Misc                                                               │
+  │    1  Top level                                                          │
+  │    2  Trip                                                               │
+  │    3  Misc                                                               │
   │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
     [x] Golf
@@ -140,7 +140,7 @@ saved-other undone range
 
 
 
-? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
 -- saved moved range --
 # Inbox
   [~] Beta !high

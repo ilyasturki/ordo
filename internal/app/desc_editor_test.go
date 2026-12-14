@@ -17,7 +17,7 @@ func openDescription(t *testing.T, text string) *model {
 	p.Categories()[0].Tasks[0].Description = text
 	m := newTestModel(t, p)
 	m.ui.Screen.Width, m.ui.Screen.Height = 80, 30
-	m.startDescriptionInlineEdit(0, 0)
+	m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	require.True(t, m.ui.Modes.IsDescriptionEdit())
 	return m
 }
@@ -325,7 +325,7 @@ func TestDescriptionEdit_CtrlLSwitchesBetweenDialogAndPageAndKeepsTheChoice(t *t
 	assert.Equal(t, height, m.ui.DescriptionEdit.textarea.Height())
 
 	descKeys(t, m, "esc")
-	m.startDescriptionInlineEdit(0, 0)
+	m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	assert.True(t, m.ui.Screen.DescriptionFullPage, "the next edit opens as the page")
 	descKeys(t, m, "ctrl+l")
 	assert.False(t, m.ui.Screen.DescriptionFullPage)

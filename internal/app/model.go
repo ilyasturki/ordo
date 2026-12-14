@@ -11,12 +11,11 @@ import (
 )
 
 type DescriptionEditState struct {
-	textarea      areaField
-	categoryIndex int
-	taskIndex     int
-	original      string
-	creating      bool // true when the task had no description before this edit
-	paths         pathSuggest
+	textarea areaField
+	row      int
+	original string
+	creating bool // true when the task had no description before this edit
+	paths    pathSuggest
 	// menu is set after ctrl+o, which waits for the format key.
 	menu bool
 }
@@ -25,10 +24,8 @@ type DescriptionEditState struct {
 type ClipboardState struct {
 	IsCut bool
 
-	Tasks       []domain.Task
-	TaskIDs     []string
-	Categories  []domain.Category
-	CategoryIDs []string
+	Tasks   []domain.Task
+	TaskIDs []string
 
 	// While the system clipboard still holds Text, p pastes the copy itself.
 	Text string
@@ -41,14 +38,12 @@ type ClipboardState struct {
 }
 
 func (c ClipboardState) empty() bool {
-	return len(c.Tasks) == 0 && len(c.Categories) == 0
+	return len(c.Tasks) == 0
 }
 
 type VisualState struct {
-	Active           bool
-	Kind             selection.FocusKind
-	AnchorCategoryID string
-	AnchorTaskID     string
+	Active       bool
+	AnchorTaskID string
 	// AnchorOnDescription pins the anchor to the task's description row rather
 	// than the task row itself — both carry the same task ID, so the ID pair
 	// alone cannot tell them apart when re-resolving the anchor.

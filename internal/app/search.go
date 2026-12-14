@@ -178,7 +178,7 @@ func (m *model) restoreFolds(fold FoldState) {
 // disabled, dropping the leading project row (never a search target) so the
 // search row model stays in lockstep with the main list.
 func (m model) searchRows() []selection.Position {
-	positions := rebuildPositions(m.project.Categories(), &m.ui.Filter, nil, m.ui.Screen.ExpandDescriptions, "")
+	positions := rebuildPositions(m.project.Tasks, &m.ui.Filter, nil, m.ui.Screen.ExpandDescriptions, "")
 	return positions[1:] // positions[0] is always the FocusProject row
 }
 
@@ -191,27 +191,18 @@ func (m model) rowMatcher(query string) func(selection.Position) bool {
 // description hits still surface, on the parent task). An expanded description
 // row owns its own description match.
 func (m model) rowMatches(r selection.Position, query string) bool {
-	if r.CategoryIndex < 0 || r.CategoryIndex >= len(m.project.Categories()) {
+	if r.Row < 0 || r.Row >= len(m.project.Tasks) {
 		return false
 	}
-	cat := m.project.CategoryAt(r.CategoryIndex)
+	task := m.project.Tasks[r.Row]
 	switch r.Kind {
-	case selection.FocusCategory:
-		return ui.Contains(cat.Name, query)
 	case selection.FocusTask, selection.FocusSeparator:
-		if r.TaskIndex < 0 || r.TaskIndex >= len(cat.Tasks) {
-			return false
-		}
-		task := cat.Tasks[r.TaskIndex]
 		if ui.Contains(task.Title, query) {
 			return true
 		}
 		return !m.ui.Screen.ExpandDescriptions && ui.Contains(attachments.Display(task.Description), query)
 	case selection.FocusDescription:
-		if r.TaskIndex < 0 || r.TaskIndex >= len(cat.Tasks) {
-			return false
-		}
-		return ui.Contains(attachments.Display(cat.Tasks[r.TaskIndex].Description), query)
+		return ui.Contains(attachments.Display(task.Description), query)
 	}
 	return false
 }
@@ -228,7 +219,7 @@ func (m model) currentLogicalIndex(rows []selection.Position) int {
 	}
 	// An expanded task's description row exists only in the main list.
 	if pos.Kind == selection.FocusDescription {
-		pos.Kind = rowFocus(m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex])
+		pos.Kind = rowFocus(m.project.Tasks[pos.Row])
 		return slices.Index(rows, pos)
 	}
 	return -1
@@ -269,7 +260,7 @@ func nextMatchingRow(rows []selection.Position, from, dir int, includeFrom bool,
 // landOnRow moves the cursor onto the given logical row, unfolding whatever
 // hides it. A collapsed description row resolves to its parent task row.
 func (m *model) landOnRow(r selection.Position) {
-	if r.CategoryIndex < 0 || r.CategoryIndex >= len(m.project.Categories()) {
+	if r.Row < 0 || r.Row >= len(m.project.Tasks) {
 		return
 	}
 	unfolded := false
@@ -287,13 +278,9 @@ func (m *model) landOnRow(r selection.Position) {
 }
 
 func (m *model) hidingFolds(r selection.Position) []string {
-	cat := m.project.CategoryAt(r.CategoryIndex)
 	var ids []string
-	if r.Kind != selection.FocusCategory && r.TaskIndex >= 0 && r.TaskIndex < len(cat.Tasks) {
-		ids = append(ids, cat.ID)
-		for parent := domain.ParentIndex(cat.Tasks, r.TaskIndex); parent >= 0; parent = domain.ParentIndex(cat.Tasks, parent) {
-			ids = append(ids, cat.Tasks[parent].ID)
-		}
+	for parent := domain.ParentIndex(m.project.Tasks, r.Row); parent >= 0; parent = domain.ParentIndex(m.project.Tasks, parent) {
+		ids = append(ids, m.project.Tasks[parent].ID)
 	}
 	return ids
 }

@@ -73,7 +73,7 @@ func (m *model) appendTarget(fromEdit bool) (string, bool) {
 	if !ok || !m.holdsDescription(pos) {
 		return "", false
 	}
-	return m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].Title, true
+	return m.project.Tasks[pos.Row].Title, true
 }
 
 func (m model) handlePasteChooserKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
@@ -157,7 +157,7 @@ func (m *model) appendToFocusedDescription(text string, retiresCopy bool) {
 	if retiresCopy {
 		m.ui.Clipboard = ClipboardState{}
 	}
-	task := &m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex]
+	task := &m.project.Tasks[pos.Row]
 	task.Description = operations.JoinDescription(task.Description, pasteBlock(text))
 	task.UpdatedAt = domain.NowTimestamp()
 	m.rebuildPositions()
@@ -175,7 +175,7 @@ func (m *model) appendToEditedDescription(text string) {
 	if !adding {
 		m.recordHistory()
 	}
-	task := &m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex]
+	task := &m.project.Tasks[pos.Row]
 	task.Description = operations.JoinDescription(task.Description, pasteBlock(text))
 	if !adding {
 		task.UpdatedAt = domain.NowTimestamp()
@@ -200,7 +200,7 @@ func (m *model) pasteTitleAndDescriptionInEdit(text string) {
 	if !adding {
 		m.recordHistory()
 	}
-	task := &m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex]
+	task := &m.project.Tasks[pos.Row]
 	task.Title = title
 	if adding {
 		_ = task.SetStatus(row.status)

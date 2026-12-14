@@ -60,6 +60,7 @@ J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
 
   ▼ Inbox [/]
     [ ] Alpha
+    [/] ▲ Beta
   ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
   │  Delete 3 rows?                                                          │
@@ -68,8 +69,7 @@ J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
   │    Cancel                                                                │
   │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
->   [ ] Echo
 >   [x] Foxtrot
 
-  ▼ Done [x]
+> ▼ Done [x]
 >   [x] Golf

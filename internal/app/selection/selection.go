@@ -4,22 +4,20 @@ type FocusKind int
 
 const (
 	FocusProject FocusKind = iota
-	FocusCategory
 	FocusTask
 	FocusDescription
-	// FocusSeparator is a separator or a note row living in a category's Tasks
-	// slice (any domain kind). It shares the (CategoryIndex, TaskIndex) addressing
-	// of a task but gates out task-only actions (status, priority, tag…).
+	// FocusSeparator is a separator or a note row, top-level or not. It shares the
+	// addressing of a task but gates out task-only actions (status, priority, tag…).
 	FocusSeparator
-	// FocusHidden is a category's "N hidden by the filter" row: CategoryIndex and ID are the category's, TaskIndex is -1.
+	// FocusHidden is a top-level row's "N hidden by the filter" row: Row and ID are the top-level row's.
 	FocusHidden
 )
 
 type Position struct {
-	Kind          FocusKind
-	CategoryIndex int
-	TaskIndex     int
-	// ID is the row's category or task ID, stable across rebuilds; "" on the project row.
+	Kind FocusKind
+	// Row is the place of the row in the project's rows, -1 on the project row.
+	Row int
+	// ID is the row's ID, stable across rebuilds; "" on the project row.
 	ID string
 }
 

@@ -22,18 +22,16 @@ type editorFinishedMsg struct {
 type ExternalEditState struct {
 	TempFilePath string
 	// IntoField sends the editor's text back to the open title or description field.
-	IntoField     bool
-	ItemType      selection.FocusKind
-	CategoryIndex int
-	TaskIndex     int
+	IntoField bool
+	ItemType  selection.FocusKind
+	Row       int
 }
 
 func (e *ExternalEditState) reset() {
 	e.TempFilePath = ""
 	e.IntoField = false
 	e.ItemType = selection.FocusProject
-	e.CategoryIndex = -1
-	e.TaskIndex = -1
+	e.Row = -1
 }
 
 func getEditorCmd() string {
@@ -79,10 +77,6 @@ func parseTaskEdit(content string) (string, string) {
 	return title, body
 }
 
-func formatCategoryForEdit(category domain.Category) string {
-	return category.Name
-}
-
 func formatProjectForEdit(project domain.Project) string {
 	return project.Name
 }
@@ -102,14 +96,10 @@ func (m *model) startExternalEdit() tea.Cmd {
 	switch pos.Kind {
 	case selection.FocusProject:
 		content = formatProjectForEdit(m.project)
-	case selection.FocusCategory:
-		content = formatCategoryForEdit(m.project.CategoryAt(pos.CategoryIndex))
-	case selection.FocusTask:
-		content = formatTaskForEdit(m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex])
-	case selection.FocusDescription, selection.FocusSeparator:
+	case selection.FocusTask, selection.FocusDescription, selection.FocusSeparator:
 		// `e` from a description row edits the whole task externally
 		// (title + description), matching the user-facing intent.
-		content = formatTaskForEdit(m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex])
+		content = formatTaskForEdit(m.project.Tasks[pos.Row])
 		itemType = selection.FocusTask
 	}
 
@@ -128,10 +118,9 @@ func (m *model) startExternalEdit() tea.Cmd {
 	tempFile.Close()
 
 	m.ui.ExternalEdit = ExternalEditState{
-		TempFilePath:  tempFile.Name(),
-		ItemType:      itemType,
-		CategoryIndex: pos.CategoryIndex,
-		TaskIndex:     pos.TaskIndex,
+		TempFilePath: tempFile.Name(),
+		ItemType:     itemType,
+		Row:          pos.Row,
 	}
 
 	m.ui.Modes.ToExternalEdit()
@@ -233,8 +222,6 @@ func (m *model) handleEditorFinished(msg editorFinishedMsg) {
 	switch m.ui.ExternalEdit.ItemType {
 	case selection.FocusProject:
 		m.applyProjectEdit(string(content))
-	case selection.FocusCategory:
-		m.applyCategoryEdit(string(content))
 	case selection.FocusTask:
 		m.applyTaskEdit(string(content))
 	}
@@ -262,53 +249,14 @@ func (m *model) applyProjectEdit(content string) {
 	m.ui.Screen.StatusMsg = "Project updated"
 }
 
-func (m *model) applyCategoryEdit(content string) {
-	idx := m.ui.ExternalEdit.CategoryIndex
-	if idx < 0 || idx >= len(m.project.Categories()) {
-		m.ui.Screen.StatusMsg = "Category no longer exists"
-		return
-	}
-
-	name := strings.TrimSpace(content)
-	if name == "" {
-		m.ui.Screen.StatusMsg = "Category name cannot be empty"
-		return
-	}
-
-	if name == m.project.CategoryAt(idx).Name {
-		return
-	}
-
-	m.recordHistory()
-	if err := m.project.RenameCategory(idx, name); err != nil {
-		m.discardLastHistory()
-		if errors.Is(err, domain.ErrDuplicateCategoryName) {
-			m.ui.Screen.StatusMsg = "A category with that name already exists"
-			return
-		}
-		m.ui.Screen.StatusMsg = fmt.Sprintf("Rename failed: %v", err)
-		return
-	}
-	m.storeTaskUpdate()
-	if m.ui.Screen.StatusMsg == "" {
-		m.ui.Screen.StatusMsg = "Category updated"
-	}
-}
-
 func (m *model) applyTaskEdit(content string) {
-	catIdx := m.ui.ExternalEdit.CategoryIndex
-	taskIdx := m.ui.ExternalEdit.TaskIndex
-
-	if catIdx < 0 || catIdx >= len(m.project.Categories()) {
-		m.ui.Screen.StatusMsg = "Category no longer exists"
-		return
-	}
-	if taskIdx < 0 || taskIdx >= len(m.project.CategoryAt(catIdx).Tasks) {
+	row := m.ui.ExternalEdit.Row
+	if row < 0 || row >= len(m.project.Tasks) {
 		m.ui.Screen.StatusMsg = "Task no longer exists"
 		return
 	}
 
-	task := &m.project.Categories()[catIdx].Tasks[taskIdx]
+	task := &m.project.Tasks[row]
 	noun := "Task"
 	if task.IsNote() {
 		noun = "Note"
@@ -320,6 +268,10 @@ func (m *model) applyTaskEdit(content string) {
 	}
 
 	if title == task.Title && description == task.Description {
+		return
+	}
+	if task.IsNote() && task.ParentID == "" && title != task.Title && domain.NoteNameConflict(m.project.Tasks, title, task.ID) >= 0 {
+		m.ui.Screen.StatusMsg = "A category with that name already exists"
 		return
 	}
 

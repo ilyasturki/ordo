@@ -6,6 +6,7 @@ import (
 
 	"github.com/ilyasturki/ordo/internal/app/modes"
 	"github.com/ilyasturki/ordo/internal/app/selection"
+	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/operations"
 )
 
@@ -17,34 +18,10 @@ func (m *model) moveSelectedRow(dir int) {
 	if !ok {
 		return
 	}
-	var reason string
 	switch pos.Kind {
-	case selection.FocusCategory:
-		reason = m.shiftCategories(pos.CategoryIndex, pos.CategoryIndex+1, dir)
 	case selection.FocusTask, selection.FocusSeparator, selection.FocusDescription:
-		m.shiftTasks([]string{m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID}, dir)
-	default:
-		return
+		m.shiftTasks([]string{pos.ID}, dir)
 	}
-	if reason != "" {
-		m.ui.Screen.StatusMsg = reason
-	}
-}
-
-func (m *model) shiftCategories(lo, hi, dir int) string {
-	ids := make([]string, 0, hi-lo)
-	for _, c := range m.project.Categories()[lo:hi] {
-		ids = append(ids, c.ID)
-	}
-	m.recordHistory()
-	if err := operations.ShiftCategories(&m.project, ids, dir); err != nil {
-		m.discardLastHistory()
-		return err.Error()
-	}
-	m.rebuildPositions()
-	m.ensureVisible()
-	m.storeTaskUpdate()
-	return ""
 }
 
 type autoUnfold struct {
@@ -113,13 +90,14 @@ func (m *model) shiftTasks(ids []string, dir int) {
 }
 
 func (m *model) anyRowIn(rowIDs, categoryIDs []string) bool {
-	for i := range m.project.Categories() {
-		cat := &m.project.Categories()[i]
-		if !slices.Contains(categoryIDs, cat.ID) {
+	tasks := m.project.Tasks
+	for _, cid := range categoryIDs {
+		ci := m.rowIndex(cid)
+		if ci < 0 {
 			continue
 		}
-		for _, id := range rowIDs {
-			if _, err := cat.FindTaskByID(id); err == nil {
+		for _, t := range domain.Subtree(tasks, ci) {
+			if slices.Contains(rowIDs, t.ID) {
 				return true
 			}
 		}

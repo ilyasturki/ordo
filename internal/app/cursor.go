@@ -11,7 +11,6 @@ import (
 // cursor of that kind, which degrades to "start on the first task".
 var cursorKindNames = map[selection.FocusKind]string{
 	selection.FocusProject:     "project",
-	selection.FocusCategory:    "category",
 	selection.FocusTask:        "task",
 	selection.FocusSeparator:   "separator",
 	selection.FocusDescription: "description",
@@ -21,6 +20,10 @@ var cursorKindNames = map[selection.FocusKind]string{
 func cursorKindFromName(name string) (selection.FocusKind, bool) {
 	if name == "section" {
 		// Older builds saved a separator the filter hid under this name.
+		return selection.FocusSeparator, true
+	}
+	if name == "category" {
+		// Older builds saved a category header; a former category is a top-level note.
 		return selection.FocusSeparator, true
 	}
 	for kind, n := range cursorKindNames {
@@ -48,17 +51,13 @@ func (m model) currentCursor() (data.Cursor, bool) {
 	if pos.Kind == selection.FocusProject {
 		return cursor, true
 	}
-	if pos.CategoryIndex < 0 || pos.CategoryIndex >= len(m.project.Categories()) {
+	if pos.Row < 0 || pos.Row >= len(m.project.Tasks) {
 		return data.Cursor{}, false
 	}
-
-	cat := m.project.CategoryAt(pos.CategoryIndex)
-	cursor.CategoryID = cat.ID
-	// Separators and descriptions share the task addressing: both hang off an
-	// entry in the category's Tasks slice. An out-of-range index leaves TaskID
-	// empty, which resolves back to the category header rather than nothing.
-	if pos.Kind != selection.FocusCategory && pos.TaskIndex >= 0 && pos.TaskIndex < len(cat.Tasks) {
-		cursor.TaskID = cat.Tasks[pos.TaskIndex].ID
+	// CategoryID is the top-level row the cursor is in: older builds read it as the category.
+	cursor.CategoryID = m.project.Tasks[domain.RootIndex(m.project.Tasks, pos.Row)].ID
+	if pos.Kind != selection.FocusHidden {
+		cursor.TaskID = m.project.Tasks[pos.Row].ID
 	}
 	return cursor, true
 }
@@ -114,7 +113,14 @@ func (m *model) restoreCursor(cursor data.Cursor) bool {
 	if !ok {
 		return false
 	}
-	return m.restoreSelection(kind, cursor.CategoryID, cursor.TaskID)
+	id := cursor.TaskID
+	if id == "" {
+		id = cursor.CategoryID
+	}
+	if m.restoreSelection(kind, id) {
+		return true
+	}
+	return kind != selection.FocusProject && cursor.CategoryID != "" && m.restoreSelection(selection.FocusSeparator, cursor.CategoryID)
 }
 
 // applyStoredCursor puts the cursor where this project was last left, falling
@@ -151,23 +157,17 @@ func (m *model) itemAnchors(kind selection.FocusKind, id string) []itemRef {
 	case selection.FocusProject:
 		return refs
 	case selection.FocusHidden:
-		return append(refs, m.itemAnchors(selection.FocusCategory, id)...)
-	case selection.FocusCategory:
-		return refs
-	case selection.FocusDescription:
+		return append(refs, m.itemAnchors(selection.FocusSeparator, id)...)
+	case selection.FocusDescription, selection.FocusTask, selection.FocusSeparator:
 		refs = append(refs, itemRef{selection.FocusTask, id}, itemRef{selection.FocusSeparator, id})
 	}
-	ci, ti := m.findTaskByID(id)
-	if ci < 0 {
+	row := m.rowIndex(id)
+	if row < 0 {
 		return refs
 	}
-	cat := m.project.CategoryAt(ci)
-	for parent := domain.ParentIndex(cat.Tasks, ti); parent >= 0; parent = domain.ParentIndex(cat.Tasks, parent) {
-		parentKind := selection.FocusTask
-		if !cat.Tasks[parent].IsTask() {
-			parentKind = selection.FocusSeparator
-		}
-		refs = append(refs, itemRef{parentKind, cat.Tasks[parent].ID})
+	tasks := m.project.Tasks
+	for parent := domain.ParentIndex(tasks, row); parent >= 0; parent = domain.ParentIndex(tasks, parent) {
+		refs = append(refs, itemRef{rowFocus(tasks[parent]), tasks[parent].ID})
 	}
-	return append(refs, m.itemAnchors(selection.FocusCategory, cat.ID)...)
+	return refs
 }

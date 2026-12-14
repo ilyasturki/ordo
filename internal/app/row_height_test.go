@@ -64,7 +64,7 @@ func TestRowHeight_LayoutMatchesRenderWithBadges(t *testing.T) {
 				m.ui.Screen.Width = 60
 				_ = m.deps.CfgManager.Update(func(cfg *config.Config) { cfg.StatusDisplay = display })
 				if cut {
-					m.ui.Clipboard = ClipboardState{IsCut: true, TaskIDs: []string{"t1"}, CategoryIDs: []string{"c1"}}
+					m.ui.Clipboard = ClipboardState{IsCut: true, TaskIDs: []string{"t1"}}
 				}
 				m.invalidateLayout()
 

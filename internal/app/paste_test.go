@@ -34,7 +34,7 @@ func TestCutPaste_KeepsEditsMadeAfterTheCut(t *testing.T) {
 	assert.Equal(t, "Moved!", m.ui.Screen.StatusMsg)
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, "t1", m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID)
+	assert.Equal(t, "t1", pos.ID)
 }
 
 func TestCutPaste_RangeKeepsIDsAndEdits(t *testing.T) {
@@ -98,14 +98,13 @@ func TestCutPaste_CountsEveryLiftedRowAboveTheCursor(t *testing.T) {
 	assert.Equal(t, []string{"t6", "t1", "t2", "t3", "t7"}, taskIDs(m.project.Categories()[0]))
 }
 
-func TestCutPaste_CategoriesLandInTheFocusedOnesPlace(t *testing.T) {
+func TestCutPaste_TopLevelNotesLandAtTheTopFromTheProjectRow(t *testing.T) {
 	p := sampleProject()
 	p.AddCategory(domain.Category{ID: "c3", Name: "Cat C"})
 	m := newTestModel(t, p)
-	m.ui.Clipboard = ClipboardState{IsCut: true, Categories: p.Categories()[:2], CategoryIDs: []string{"c1", "c2"}}
-	require.True(t, m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusCategory && p.CategoryIndex == 2
-	}))
+	cut := p.Categories()[2]
+	m.ui.Clipboard = ClipboardState{IsCut: true, Tasks: p.Tasks[cut.Index : cut.Index+1], TaskIDs: []string{"c3"}}
+	m.ui.Selection.MoveTo(0)
 
 	m.pasteInternal()
 
@@ -113,7 +112,7 @@ func TestCutPaste_CategoriesLandInTheFocusedOnesPlace(t *testing.T) {
 	for i, c := range m.project.Categories() {
 		ids[i] = c.ID
 	}
-	assert.Equal(t, []string{"c1", "c2", "c3"}, ids)
+	assert.Equal(t, []string{"c3", "c1", "c2"}, ids)
 }
 
 func TestCutPaste_SourceGoneMovesNothing(t *testing.T) {
@@ -136,21 +135,21 @@ func TestCutPaste_SourceGoneMovesNothing(t *testing.T) {
 func TestCutPaste_CategoryKeepsEditsToItsTasks(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	require.True(t, m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusCategory && p.CategoryIndex == 1
+		return p.Kind == selection.FocusSeparator && p.ID == "c2"
 	}))
 	m.enterVisualMode()
 	m.visualCut()
 
 	require.True(t, m.selectTaskIdx(1, 0))
 	m.toggleSelectedTask()
-	m.ui.Selection.MoveTo(1) // Cat A
+	m.ui.Selection.MoveTo(0)
 	m.pasteInternal()
 
 	require.Len(t, m.project.Categories(), 2)
 	assert.Equal(t, "c2", m.project.Categories()[0].ID)
 	assert.Equal(t, "c1", m.project.Categories()[1].ID)
 	assert.Equal(t, domain.StatusInProgress, m.project.Categories()[0].Tasks[0].Status)
-	assert.Equal(t, "Moved 1 category", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Moved 3 rows", m.ui.Screen.StatusMsg)
 }
 
 func TestPaste_RepeatsTheCopyWhileTheClipboardHoldsIt(t *testing.T) {
@@ -204,7 +203,7 @@ func TestPaste_UnreadableClipboardFallsBackToTheCopy(t *testing.T) {
 func TestPaste_DeletedTaskSkipsTheClipboard(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	require.True(t, m.selectTaskIdx(0, 0))
-	m.deleteTask(selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0}, false)
+	m.deleteTask(posAt(m.project, selection.FocusTask, 0, 0), false)
 	assert.False(t, m.ui.Clipboard.Written, "d writes nothing to the system clipboard")
 
 	require.True(t, m.selectTaskIdx(1, 0))

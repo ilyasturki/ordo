@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/ilyasturki/ordo/internal/app/selection"
+	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/ui"
 )
 
@@ -55,68 +56,41 @@ func (m model) confirmDeleteSelectionTitle() (title, keep string) {
 		return "", ""
 	}
 	children := m.deletedChildren(position)
-	if position.Kind == selection.FocusTask || position.Kind == selection.FocusSeparator {
-		task := m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex]
-		if children > 0 {
-			kind := "task"
-			if task.IsNote() {
-				kind = "note"
-			}
-			return fmt.Sprintf("Delete %s %q and the %d row%s under it?", kind, truncateText(task.Title, 30), children, plural(children, "", "s")), "Keep its rows"
+	task := m.project.Tasks[position.Row]
+	if children > 0 {
+		kind := "task"
+		if task.IsNote() {
+			kind = "note"
 		}
-		return fmt.Sprintf("Delete task %q?", truncateText(task.Title, 30)), ""
+		return fmt.Sprintf("Delete %s %q and the %d row%s under it?", kind, truncateText(task.Title, 30), children, plural(children, "", "s")), "Keep its rows"
 	}
-	cat := m.project.CategoryAt(position.CategoryIndex)
-	return fmt.Sprintf("Delete category %q%s?", truncateText(cat.Name, 30), andRows(len(cat.Tasks))), ""
+	return fmt.Sprintf("Delete task %q?", truncateText(task.Title, 30)), ""
 }
 
 func (m model) confirmDeleteVisualRangeTitle() string {
-	var message string
-	if len(m.ui.ConfirmDelete.CategoryIDs) > 0 {
-		drop := make(map[string]bool)
-		for _, id := range m.ui.ConfirmDelete.CategoryIDs {
-			drop[id] = true
-		}
-		cats, rows := 0, 0
-		for _, c := range m.project.Categories() {
-			if drop[c.ID] {
-				cats++
-				rows += len(c.Tasks)
-			}
-		}
-		message = fmt.Sprintf("Delete %d categor%s%s?", cats, plural(cats, "y", "ies"), andRows(rows))
-	} else {
-		message = "Delete " + rowCount(len(m.ui.ConfirmDelete.TaskIDs)) + "?"
-	}
-	return message
+	return "Delete " + rowCount(len(m.ui.ConfirmDelete.TaskIDs)) + "?"
 }
 
-func andRows(n int) string {
-	if n == 0 {
-		return ""
-	}
-	return " and " + rowCount(n)
-}
-
-// mergeLines tell what merging the edited category into the one whose name it took does.
+// mergeLines tell what merging the edited note into the one whose name it took does.
 func (m model) mergeLines() []string {
-	srcIdx, dst, ok := m.mergeOffer()
+	srcRow, dstRow, ok := m.mergeOffer()
 	if !ok {
 		return nil
 	}
-	target := truncateText(m.project.CategoryAt(dst).Name, 30)
-	src := m.project.CategoryAt(srcIdx)
-	srcName := truncateText(src.Name, 30)
-	moved := "Its " + rowCount(len(src.Tasks)) + " move"
+	tasks := m.project.Tasks
+	target := truncateText(tasks[dstRow].Title, 30)
+	srcName := truncateText(tasks[srcRow].Title, 30)
+	count := len(domain.Subtree(tasks, srcRow))
+	moved := "Its " + rowCount(count) + " move"
 	switch {
 	case m.ui.Edit.isAdding:
-		return []string{fmt.Sprintf("The new category is dropped and the cursor moves to %q.", target)}
-	case len(src.Tasks) == 0:
+		return []string{fmt.Sprintf("The new note is dropped and the cursor moves to %q.", target)}
+	case count == 0:
 		return []string{fmt.Sprintf("%q is empty, so it is deleted.", srcName)}
 	}
 	return []string{
 		fmt.Sprintf("%s to the end of %q under a %q separator,", moved, target, srcName),
-		"then the category is deleted. u undoes it.",
+		"then the note is deleted. u undoes it.",
 	}
 }
 

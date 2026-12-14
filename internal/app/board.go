@@ -9,6 +9,7 @@ import (
 
 	"github.com/ilyasturki/ordo/internal/app/modes"
 	"github.com/ilyasturki/ordo/internal/app/selection"
+	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/ui"
 )
 
@@ -32,7 +33,7 @@ type BoardState struct {
 	On bool
 	// bandTop is the first band on screen.
 	bandTop int
-	// colTop is each column's rows scrolled off the top, by category ID.
+	// colTop is each column's rows scrolled off the top, by column key.
 	colTop map[string]int
 	// wantRank is the rank ←/→ started from, kept while the cursor stays where a run of them left it.
 	wantRank, wantAt int
@@ -41,8 +42,10 @@ type BoardState struct {
 }
 
 type boardColumn struct {
-	cat int
-	// first is the category's own row, last its final row, both positions.
+	// head is the row of the top-level row titling the column, -1 for a column of loose rows.
+	head int
+	key  string
+	// first is the column's first position (its header's for a titled one), last its final one.
 	first, last int
 }
 
@@ -70,7 +73,7 @@ func boardFit(screen int) (perBand, colW int) {
 }
 
 func (m model) boardOn() bool {
-	return m.ui.Board.On && m.ui.Screen.Width >= boardMinWidth && len(m.project.Categories()) > 0
+	return m.ui.Board.On && m.ui.Screen.Width >= boardMinWidth && len(m.project.Tasks) > 0
 }
 
 // contentWidth is the width a row is laid out in.
@@ -83,16 +86,33 @@ func (m model) contentWidth() int {
 }
 
 func (m model) boardColumns() []boardColumn {
+	tasks := m.project.Tasks
 	var cols []boardColumn
 	for i, p := range m.positions() {
-		switch {
-		case p.Kind == selection.FocusCategory:
-			cols = append(cols, boardColumn{cat: p.CategoryIndex, first: i, last: i})
-		case p.Kind != selection.FocusProject && len(cols) > 0 && cols[len(cols)-1].cat == p.CategoryIndex:
-			cols[len(cols)-1].last = i
+		if p.Kind == selection.FocusProject {
+			continue
 		}
+		root := domain.RootIndex(tasks, p.Row)
+		head := root
+		key := tasks[root].ID
+		if !headed(tasks, root) {
+			head, key = -1, "loose:"+key
+		}
+		if n := len(cols); n > 0 && cols[n-1].head == head && (head >= 0 || cols[n-1].last == i-1) {
+			cols[n-1].last = i
+			continue
+		}
+		cols = append(cols, boardColumn{head: head, key: key, first: i, last: i})
 	}
 	return cols
+}
+
+// columnName is the title of a column; the loose rows have none.
+func (m model) columnName(c boardColumn) string {
+	if c.head < 0 {
+		return "Untitled"
+	}
+	return m.project.Tasks[c.head].Title
 }
 
 func (m model) boardGrid() boardGrid {
@@ -102,7 +122,7 @@ func (m model) boardGrid() boardGrid {
 	used := 0
 	for i, c := range g.cols {
 		cell := boardCell{col: i, w: g.colW}
-		if m.ui.Fold.IsFolded(m.project.CategoryAt(c.cat).ID) {
+		if c.head >= 0 && m.ui.Fold.IsFolded(m.project.Tasks[c.head].ID) {
 			cell.w, cell.thin = min(boardThinCol, g.colW), true
 		}
 		if len(g.bands) == 0 || used+boardColGap+cell.w > avail {
@@ -130,11 +150,12 @@ func (g boardGrid) bandOf(col int) int {
 // cursorColumn is the column holding the cursor; the project row counts as the first.
 func (m model) cursorColumn(cols []boardColumn) int {
 	pos, ok := m.selectedPosition()
-	if !ok {
+	if !ok || pos.Kind == selection.FocusProject {
 		return 0
 	}
+	cur := m.selected()
 	for i, c := range cols {
-		if c.cat == pos.CategoryIndex && pos.Kind != selection.FocusProject {
+		if cur >= c.first && cur <= c.last {
 			return i
 		}
 	}
@@ -162,17 +183,26 @@ func (b boardBody) rangeOf(posIndex int) (int, int, bool) {
 	return 0, 0, false
 }
 
-func boardBodies(layout *Layout) map[int]*boardBody {
+func boardBodies(layout *Layout, cols []boardColumn) map[int]*boardBody {
 	bodies := make(map[int]*boardBody)
 	for _, it := range layout.Items {
 		switch it.Kind {
 		case LayoutProject, LayoutCategory, LayoutSpacing:
 			continue
 		}
-		b := bodies[it.CategoryIndex]
+		col := slices.IndexFunc(cols, func(c boardColumn) bool {
+			if it.PositionIndex >= 0 {
+				return it.PositionIndex >= c.first && it.PositionIndex <= c.last
+			}
+			return c.head == it.Row
+		})
+		if col < 0 {
+			continue
+		}
+		b := bodies[col]
 		if b == nil {
 			b = &boardBody{}
-			bodies[it.CategoryIndex] = b
+			bodies[col] = b
 		}
 		b.items = append(b.items, it)
 		b.starts = append(b.starts, b.total)
@@ -222,9 +252,10 @@ func (m *model) ensureBoardVisible() {
 		return
 	}
 	m.ui.Board.bandTop = m.boardBandTop(g)
-	col := g.cols[m.cursorColumn(g.cols)]
-	body := boardBodies(m.buildLayout())[col.cat]
-	id := m.project.CategoryAt(col.cat).ID
+	cur := m.cursorColumn(g.cols)
+	col := g.cols[cur]
+	body := boardBodies(m.buildLayout(), g.cols)[cur]
+	id := col.key
 	if body == nil {
 		m.setColTop(id, 0)
 		return
@@ -241,13 +272,15 @@ func (m *model) ensureBoardVisible() {
 }
 
 func (m model) renderBoardHeader(col boardColumn, cell boardCell, selected, inRange, isCursor bool) string {
-	cat := m.project.CategoryAt(col.cat)
-	if m.editorOpen() && isCursor {
-		return firstLine(m.renderEditCategoryLine(m.rowIndent(col.cat, -1)))
+	if col.head < 0 {
+		return strings.Repeat(" ", prefixWidth+categoryFoldWidth) + ui.MutedStyle.Render("Untitled")
 	}
-	cut := m.categoryRowCut(cat)
-	header := headerOf(&m.project, col.cat, &m.ui.Fold, cut, m.deps.CfgManager.Get().ShowCategoryCounts)
-	header.filtered = m.ui.Filter.HasOwn(cat.ID)
+	head := m.project.Tasks[col.head]
+	if m.editorOpen() && isCursor {
+		return firstLine(m.renderEditCategoryLine(0))
+	}
+	header := headerOf(blockAt(m.project.Tasks, col.head), &m.ui.Fold, m.taskRowCut(head), m.deps.CfgManager.Get().ShowCategoryCounts)
+	header.filtered = m.ui.Filter.HasOwn(head.ID)
 	line := renderCategoryLine(header, selected, cell.w, 1, m.ui.Screen.WindowFocused, inRange, isCursor, m.searchQuery(), m.searchMatchStyle(isCursor))
 	return firstLine(line)
 }
@@ -283,14 +316,13 @@ func (m model) boardRule(w int, focus bool, above int) string {
 // boardCellLines is a cell's header, rule and g.body body rows, each cell wide.
 func (m model) boardCellLines(g boardGrid, cell boardCell, bodies map[int]*boardBody, focusCol int) []string {
 	col := g.cols[cell.col]
-	cat := m.project.CategoryAt(col.cat)
-	hdrSelected := m.selected() == col.first
-	inRange := m.isInVisualRange(col.first)
+	hdrSelected := col.head >= 0 && m.selected() == col.first
+	inRange := col.head >= 0 && m.isInVisualRange(col.first)
 	lines := []string{padCell(m.renderBoardHeader(col, cell, hdrSelected || inRange, inRange, hdrSelected), cell.w)}
-	body := bodies[col.cat]
+	body := bodies[cell.col]
 	top := 0
 	if body != nil && !cell.thin {
-		top = min(m.ui.Board.colTop[cat.ID], max(body.total-g.body, 0))
+		top = min(m.ui.Board.colTop[col.key], max(body.total-g.body, 0))
 	}
 	above := 0
 	if body != nil && !cell.thin {
@@ -346,7 +378,7 @@ func (m model) renderBoard() string {
 	g := m.boardGrid()
 	focusCol := m.cursorColumn(g.cols)
 	layout := m.buildLayout()
-	bodies := boardBodies(layout)
+	bodies := boardBodies(layout, g.cols)
 	top := m.boardBandTop(g)
 	lines := []string{m.boardTitle(g, focusCol), ""}
 	margin := strings.Repeat(" ", boardMargin)
@@ -374,7 +406,7 @@ func (m model) renderBoard() string {
 func (m model) boardTitle(g boardGrid, focusCol int) string {
 	line := ui.HeaderStyle.Render("  ■ "+m.project.Name) + "   " + ui.HeaderStyle.Render("board")
 	if len(g.cols) > 0 {
-		name := m.project.Categories()[g.cols[focusCol].cat].Name
+		name := m.columnName(g.cols[focusCol])
 		line += ui.MutedStyle.Render(fmt.Sprintf(" · %s · column %d/%d", name, focusCol+1, len(g.cols)))
 	}
 	if m.ui.Filter.HasActiveFilter() {
@@ -411,7 +443,7 @@ func (m model) boardBandNames(g boardGrid, from, to int) string {
 	var names []string
 	for b := from; b < to && b < len(g.bands); b++ {
 		for _, cell := range g.bands[b] {
-			names = append(names, m.project.Categories()[g.cols[cell.col].cat].Name)
+			names = append(names, m.columnName(g.cols[cell.col]))
 		}
 	}
 	return strings.Join(names, " · ")
@@ -570,8 +602,8 @@ func (m *model) boardColTop(mode string) {
 	if len(g.cols) == 0 {
 		return
 	}
-	col := g.cols[m.cursorColumn(g.cols)]
-	body := boardBodies(m.buildLayout())[col.cat]
+	cur := m.cursorColumn(g.cols)
+	body := boardBodies(m.buildLayout(), g.cols)[cur]
 	if body == nil {
 		return
 	}
@@ -588,7 +620,7 @@ func (m *model) boardColTop(mode string) {
 	default:
 		top = start - max(g.body-(end-start), 0)/2
 	}
-	m.setColTop(m.project.CategoryAt(col.cat).ID, min(max(top, 0), max(body.total-g.body, 0)))
+	m.setColTop(g.cols[cur].key, min(max(top, 0), max(body.total-g.body, 0)))
 }
 
 // boardScroll scrolls the cursor's column by the wheel.
@@ -597,12 +629,12 @@ func (m *model) boardScroll(delta int) {
 	if len(g.cols) == 0 {
 		return
 	}
-	col := g.cols[m.cursorColumn(g.cols)]
-	body := boardBodies(m.buildLayout())[col.cat]
+	cur := m.cursorColumn(g.cols)
+	body := boardBodies(m.buildLayout(), g.cols)[cur]
 	if body == nil {
 		return
 	}
-	id := m.project.CategoryAt(col.cat).ID
+	id := g.cols[cur].key
 	m.setColTop(id, min(max(m.colTop(id)+delta, 0), max(body.total-g.body, 0)))
 }
 
@@ -618,17 +650,26 @@ func (m *model) carryRows(ids []string, dir int) {
 		m.ui.Screen.StatusMsg = fmt.Sprintf("No column to the %s", map[bool]string{true: "right", false: "left"}[dir > 0])
 		return
 	}
-	dst := cols[to].cat
-	if m.ui.Fold.IsFolded(m.project.CategoryAt(dst).ID) {
-		m.ui.Screen.StatusMsg = "Can't carry into a folded column"
-		return
+	dst := cols[to]
+	tasks := m.project.Tasks
+	scope, index, name := "", 0, "the untitled column"
+	if dst.head >= 0 {
+		head := tasks[dst.head]
+		if m.ui.Fold.IsFolded(head.ID) {
+			m.ui.Screen.StatusMsg = "Can't carry into a folded column"
+			return
+		}
+		scope, index, name = head.ID, domain.BlockEnd(tasks, dst.head)-dst.head-1, head.Title
+	} else {
+		last := m.positions()[dst.last]
+		index = domain.BlockEnd(tasks, domain.RootIndex(tasks, last.Row))
 	}
 	rows := m.movedRows(ids)
 	if len(rows) == 0 {
 		return
 	}
 	m.recordHistory()
-	moved := m.moveRows(ids, dst, len(m.project.CategoryAt(dst).Tasks), "")
+	moved := m.moveRows(ids, scope, index, "")
 	if len(moved) == 0 {
 		m.discardLastHistory()
 		return
@@ -639,7 +680,7 @@ func (m *model) carryRows(ids []string, dir int) {
 	m.ui.Board.wantAt = -1
 	m.ensureVisible()
 	m.storeTaskUpdate()
-	m.ui.Screen.StatusMsg = fmt.Sprintf("Carried %d %s to %s", len(moved), plural(len(moved), "row", "rows"), m.project.CategoryAt(dst).Name)
+	m.ui.Screen.StatusMsg = fmt.Sprintf("Carried %d %s to %s", len(moved), plural(len(moved), "row", "rows"), name)
 }
 
 func (m *model) carrySelected(dir int) {
@@ -655,15 +696,11 @@ func (m *model) carrySelected(dir int) {
 		m.ui.Screen.StatusMsg = "Put the cursor on a row to carry it"
 		return
 	}
-	m.carryRows([]string{m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID}, dir)
+	m.carryRows([]string{pos.ID}, dir)
 }
 
 func (m *model) visualCarry(dir int) {
 	if !m.boardOn() {
-		return
-	}
-	if m.ui.Visual.Kind == selection.FocusCategory {
-		m.ui.Screen.StatusMsg = "Select rows to carry them"
 		return
 	}
 	rows := m.visualTaskRows(m.visualSelectedPositions())

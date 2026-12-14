@@ -48,15 +48,13 @@ func (m model) infoLines() []string {
 	switch pos.Kind {
 	case selection.FocusProject:
 		return m.projectInfoLines()
-	case selection.FocusCategory, selection.FocusHidden:
-		return m.categoryInfoLines(pos.CategoryIndex)
-	case selection.FocusSeparator:
-		return m.separatorInfoLines(pos.CategoryIndex, pos.TaskIndex)
+	case selection.FocusHidden, selection.FocusSeparator:
+		return m.separatorInfoLines(pos.Row)
 	case selection.FocusTask, selection.FocusDescription:
-		if m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].IsNote() {
-			return m.noteInfoLines(pos.CategoryIndex, pos.TaskIndex)
+		if m.project.Tasks[pos.Row].IsNote() {
+			return m.noteInfoLines(pos.Row)
 		}
-		return m.taskInfoLines(pos.CategoryIndex, pos.TaskIndex)
+		return m.taskInfoLines(pos.Row)
 	}
 	return nil
 }
@@ -72,9 +70,9 @@ func (m model) infoMaxScroll() int {
 	return max(len(m.infoLines())-m.infoViewportHeight(), 0)
 }
 
-func (m model) taskInfoLines(catIdx, taskIdx int) []string {
-	task := m.project.CategoryAt(catIdx).Tasks[taskIdx]
-	category := m.project.CategoryAt(catIdx)
+func (m model) taskInfoLines(row int) []string {
+	tasks := m.project.Tasks
+	task := tasks[row]
 
 	lines := []string{
 		ui.DialogTitleStyle.Render("Task Info"),
@@ -100,12 +98,11 @@ func (m model) taskInfoLines(catIdx, taskIdx int) []string {
 		fmt.Sprintf("Status:   %s", formatStatusLabel(task.Status)),
 		fmt.Sprintf("Priority: %s", formatPriorityLabel(task.Priority)),
 		fmt.Sprintf("Tag:      %s", formatTagInfo(task)),
-		fmt.Sprintf("Category: %s", m.infoValue(m.project.CategoryAt(catIdx).Name)),
 	)
-	if parent := domain.ParentIndex(category.Tasks, taskIdx); parent >= 0 {
-		lines = append(lines, fmt.Sprintf("Parent:   %s", m.infoValue(category.Tasks[parent].Title)))
+	if parent := domain.ParentIndex(tasks, row); parent >= 0 {
+		lines = append(lines, fmt.Sprintf("Parent:   %s", m.infoValue(tasks[parent].Title)))
 	}
-	if done, total := category.ChildProgress(taskIdx); total > 0 {
+	if done, total := domain.Progress(tasks, row); total > 0 {
 		lines = append(lines, fmt.Sprintf("Subtasks: %d of %d done", done, total))
 	}
 	lines = append(lines,
@@ -167,11 +164,12 @@ func imageInfoLines(img taskImage, width int) []string {
 
 // infoValue keeps a value behind a 10-column label on one row: the dialog's window counts rows, not wraps.
 func (m model) infoValue(s string) string {
-	return truncateText(s, max(m.dialogWidth()-len("Category: ")-3, 1))
+	return truncateText(s, max(m.dialogWidth()-len("Priority: ")-3, 1))
 }
 
-func (m model) noteInfoLines(catIdx, taskIdx int) []string {
-	note := m.project.CategoryAt(catIdx).Tasks[taskIdx]
+func (m model) noteInfoLines(row int) []string {
+	tasks := m.project.Tasks
+	note := tasks[row]
 	lines := []string{ui.DialogTitleStyle.Render("Note Info"), ""}
 	const textLabel = "Text:     "
 	indent := strings.Repeat(" ", len(textLabel))
@@ -183,19 +181,27 @@ func (m model) noteInfoLines(catIdx, taskIdx int) []string {
 		}
 		lines = append(lines, line)
 	}
-	return append(lines,
-		fmt.Sprintf("Category: %s", m.infoValue(m.project.CategoryAt(catIdx).Name)),
+	if parent := domain.ParentIndex(tasks, row); parent >= 0 {
+		lines = append(lines, fmt.Sprintf("Parent:   %s", m.infoValue(tasks[parent].Title)))
+	}
+	lines = append(lines,
 		fmt.Sprintf("Tag:      %s", formatTagInfo(note)),
 		"",
 		fmt.Sprintf("Created:  %s", FormatDateWithRelative(note.CreatedAt)),
 		fmt.Sprintf("Updated:  %s", FormatDateWithRelative(note.UpdatedAt)),
 	)
+	if counts := domain.CountStatuses(domain.Subtree(tasks, row)); counts.Total() > 0 {
+		lines = append(lines, "", fmt.Sprintf("Total Tasks: %d", counts.Total()), "")
+		lines = append(lines, statusBreakdownLines(counts)...)
+	}
+	return lines
 }
 
-func (m model) separatorInfoLines(catIdx, taskIdx int) []string {
-	sep := m.project.CategoryAt(catIdx).Tasks[taskIdx]
+func (m model) separatorInfoLines(row int) []string {
+	tasks := m.project.Tasks
+	sep := tasks[row]
 	if sep.IsNote() {
-		return m.noteInfoLines(catIdx, taskIdx)
+		return m.noteInfoLines(row)
 	}
 
 	label := sep.Title
@@ -203,43 +209,20 @@ func (m model) separatorInfoLines(catIdx, taskIdx int) []string {
 		label = ui.MutedStyle.Render("(none)")
 	}
 
-	return []string{
+	lines := []string{
 		ui.DialogTitleStyle.Render("Separator Info"),
 		"",
 		fmt.Sprintf("Label:    %s", label),
-		fmt.Sprintf("Category: %s", m.infoValue(m.project.CategoryAt(catIdx).Name)),
+	}
+	if parent := domain.ParentIndex(tasks, row); parent >= 0 {
+		lines = append(lines, fmt.Sprintf("Parent:   %s", m.infoValue(tasks[parent].Title)))
+	}
+	return append(lines,
 		fmt.Sprintf("Tag:      %s", formatTagInfo(sep)),
 		"",
 		fmt.Sprintf("Created:  %s", FormatDateWithRelative(sep.CreatedAt)),
 		fmt.Sprintf("Updated:  %s", FormatDateWithRelative(sep.UpdatedAt)),
-	}
-}
-
-func (m model) categoryInfoLines(catIdx int) []string {
-	category := m.project.CategoryAt(catIdx)
-	counts := category.StatusCounts()
-
-	lines := []string{
-		ui.DialogTitleStyle.Render("Category Info"),
-		"",
-		fmt.Sprintf("Name:     %s", category.Name),
-	}
-	lines = append(lines,
-		fmt.Sprintf("Created:  %s", FormatDateWithRelative(category.CreatedAt)),
 	)
-
-	if category.UpdatedAt != "" {
-		lines = append(lines, fmt.Sprintf("Updated:  %s", FormatDateWithRelative(category.UpdatedAt)))
-	}
-
-	lines = append(lines,
-		"",
-		fmt.Sprintf("Total Tasks: %d", category.TaskCount()),
-		"",
-	)
-	lines = append(lines, statusBreakdownLines(counts)...)
-
-	return lines
 }
 
 func (m model) projectInfoLines() []string {
@@ -251,7 +234,7 @@ func (m model) projectInfoLines() []string {
 		fmt.Sprintf("Created:    %s", FormatDateWithRelative(m.project.CreatedAt)),
 		fmt.Sprintf("Updated:    %s", FormatDateWithRelative(m.project.UpdatedAt)),
 		"",
-		fmt.Sprintf("Categories: %d", len(m.project.Categories())),
+		fmt.Sprintf("Notes:      %d", topLevelNotes(m.project.Tasks)),
 		fmt.Sprintf("Total Tasks: %d", counts.Total()),
 		"",
 	}
@@ -309,4 +292,14 @@ func formatPriorityLabel(priority string) string {
 	default:
 		return priority
 	}
+}
+
+func topLevelNotes(tasks []domain.Task) int {
+	n := 0
+	for _, t := range tasks {
+		if t.IsNote() && t.ParentID == "" {
+			n++
+		}
+	}
+	return n
 }

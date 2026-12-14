@@ -37,6 +37,7 @@ func copyProject() domain.Project {
 
 func TestCopyTextForPosition(t *testing.T) {
 	m := newTestModel(t, copyProject())
+	p := m.project
 
 	cases := []struct {
 		name string
@@ -44,11 +45,11 @@ func TestCopyTextForPosition(t *testing.T) {
 		want string
 	}{
 		{"project", selection.Position{Kind: selection.FocusProject}, "My Project"},
-		{"category", selection.Position{Kind: selection.FocusCategory, CategoryIndex: 0}, "Cat A"},
-		{"task", selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0}, "Alpha\n\nthe body of alpha"},
-		{"description", selection.Position{Kind: selection.FocusDescription, CategoryIndex: 0, TaskIndex: 0}, "the body of alpha"},
-		{"separator", selection.Position{Kind: selection.FocusSeparator, CategoryIndex: 0, TaskIndex: 1}, "### — divider —"},
-		{"task without description", selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 2}, "Bravo"},
+		{"category", posAt(p, selection.FocusSeparator, 0, -1), "> Cat A"},
+		{"task", posAt(p, selection.FocusTask, 0, 0), "Alpha\n\nthe body of alpha"},
+		{"description", posAt(p, selection.FocusDescription, 0, 0), "the body of alpha"},
+		{"separator", posAt(p, selection.FocusSeparator, 0, 1), "### — divider —"},
+		{"task without description", posAt(p, selection.FocusTask, 0, 2), "Bravo"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -57,7 +58,7 @@ func TestCopyTextForPosition(t *testing.T) {
 	}
 
 	m.project.Categories()[0].Tasks[1].Title = "  "
-	assert.Equal(t, "---", m.copyTextForPosition(selection.Position{Kind: selection.FocusSeparator, CategoryIndex: 0, TaskIndex: 1}), "bare separator")
+	assert.Equal(t, "---", m.copyTextForPosition(posAt(p, selection.FocusSeparator, 0, 1)), "bare separator")
 }
 
 func TestCopySelected_SeparatorPastesBackAsSeparator(t *testing.T) {
@@ -176,7 +177,7 @@ func TestCopySelected_CopiesDescriptionBody(t *testing.T) {
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusDescription && p.CategoryIndex == 0 && p.TaskIndex == 0
+		return p.Kind == selection.FocusDescription && p.Row == rowAt(m.project, 0, 0)
 	})
 
 	pos, ok := m.selectedPosition()

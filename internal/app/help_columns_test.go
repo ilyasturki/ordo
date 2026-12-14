@@ -48,7 +48,7 @@ func TestHelpColumn_InertOnOneColumn(t *testing.T) {
 		setup func(t *testing.T, m *model)
 	}{
 		{"full reference", func(t *testing.T, m *model) { helpExpand(t, m); m.moveHelpFocus(2) }},
-		{"filtering", func(t *testing.T, m *model) { helpFiltering(t, m, "cat") }},
+		{"filtering", func(t *testing.T, m *model) { helpFiltering(t, m, "note") }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := newTestModel(t, sampleProject())

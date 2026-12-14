@@ -13,13 +13,13 @@ func focusedCategory(t *testing.T, m *model) string {
 	t.Helper()
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	require.Equal(t, selection.FocusCategory, pos.Kind)
-	return m.project.Categories()[pos.CategoryIndex].ID
+	require.Equal(t, selection.FocusSeparator, pos.Kind)
+	return pos.ID
 }
 
 func TestJKOnACategoryAtTheEdgeRefuses(t *testing.T) {
 	m := newNestedModel(t)
-	require.True(t, m.selectItem(selection.FocusCategory, "v2"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "v2"))
 	m.moveSelectedRow(-1)
 	assert.Equal(t, "Already at the top", m.ui.Screen.StatusMsg)
 	assert.Equal(t, []string{"v2", "ui", "api", "v1"}, categoryOrder(m.project))

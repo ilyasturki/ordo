@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -40,7 +41,7 @@ func (m *model) cycleTag() {
 	if !ok || !taggable(position.Kind) {
 		return
 	}
-	id := m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex].ID
+	id := position.ID
 	m.recordHistory()
 	if _, err := operations.CycleTags(&m.project, []string{id}); m.applied(err) {
 		m.storeTaskUpdate()
@@ -58,14 +59,14 @@ func (m *model) startTagEdit() {
 	if !ok || !taggable(position.Kind) {
 		return
 	}
-	cat := m.project.CategoryAt(position.CategoryIndex)
-	task := cat.Tasks[position.TaskIndex]
+	b := blockOf(m.project.Tasks, position.Row)
+	task := m.project.Tasks[position.Row]
 	m.beginTagEdit([]string{task.ID}, task.TagColor)
 	if task.TagColor == "" {
 		return
 	}
 	var batch []string
-	for _, t := range cat.Tasks {
+	for _, t := range append([]domain.Task{b.head}, b.rows...) {
 		if t.TagColor == task.TagColor {
 			batch = append(batch, t.ID)
 		}
@@ -73,7 +74,7 @@ func (m *model) startTagEdit() {
 	if len(batch) > 1 {
 		m.ui.TagEdit.batchIDs = batch
 		m.ui.TagEdit.batchColor = task.TagColor
-		m.ui.TagEdit.batchCat = cat.Name
+		m.ui.TagEdit.batchCat = b.head.Title
 	}
 }
 
@@ -194,7 +195,7 @@ func (m *model) copyTagFromSelected() {
 		m.ui.Screen.StatusMsg = "Copy tag: focus a task first"
 		return
 	}
-	task := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex]
+	task := m.project.Tasks[pos.Row]
 	m.ui.TagClip = TagClipboard{Set: true, Color: task.TagColor}
 	m.ui.TagCopiedLast = true
 	m.ui.Screen.StatusMsg = "Copied tag: " + tagClipDescription(m.ui.TagClip)
@@ -225,7 +226,7 @@ func (m *model) pasteTagOntoSelected() {
 		m.ui.Screen.StatusMsg = "Paste tag: focus a task first"
 		return
 	}
-	taskID := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID
+	taskID := pos.ID
 	m.recordHistory()
 	if _, err := operations.SetTags(&m.project, []string{taskID}, m.ui.TagClip.Color); !m.applied(err) {
 		return
@@ -238,9 +239,9 @@ func (m *model) pasteTagOntoSelected() {
 // visualTaskPositions keeps the rows a tag marks. Description rows round up to
 // their parent task (deduped), so a task touched via both its row and its
 // description is tagged exactly once.
-func visualTaskPositions(cats []domain.Category, positions []selection.Position) []selection.Position {
+func visualTaskPositions(tasks []domain.Task, positions []selection.Position) []selection.Position {
 	var out []selection.Position
-	for _, p := range visualRoundUpPositions(cats, positions) {
+	for _, p := range visualRoundUpPositions(tasks, positions) {
 		if taggable(p.Kind) {
 			out = append(out, p)
 		}
@@ -255,17 +256,13 @@ func (m *model) visualPasteTag() {
 		m.exitVisualMode()
 		return
 	}
-	if m.ui.Visual.Kind != selection.FocusTask {
-		m.exitVisualMode()
-		return
-	}
-	selPositions := visualTaskPositions(m.project.Categories(), m.visualSelectedPositions())
+	selPositions := visualTaskPositions(m.project.Tasks, m.visualSelectedPositions())
 	if len(selPositions) == 0 {
 		m.exitVisualMode()
 		return
 	}
 	m.recordHistory()
-	ids := positionIDs(m.project, selPositions)
+	ids := positionIDs(selPositions)
 	changed, err := operations.SetTags(&m.project, ids, m.ui.TagClip.Color)
 	m.exitVisualMode()
 	if !m.applied(err) {
@@ -290,15 +287,12 @@ func tagClipDescription(clip TagClipboard) string {
 // together. When that task is untagged the block gets the first mark no open
 // task outside it uses in its categories. Stays in visual mode.
 func (m *model) visualCycleTag() {
-	if m.ui.Visual.Kind != selection.FocusTask {
-		return
-	}
-	selPositions := visualTaskPositions(m.project.Categories(), m.visualSelectedPositions())
+	selPositions := visualTaskPositions(m.project.Tasks, m.visualSelectedPositions())
 	if len(selPositions) == 0 {
 		return
 	}
 	m.recordHistory()
-	ids := positionIDs(m.project, selPositions)
+	ids := positionIDs(selPositions)
 	if _, err := operations.CycleTags(&m.project, ids); m.applied(err) {
 		m.storeTaskUpdate()
 		m.holdFilteredOut(ids)
@@ -318,12 +312,12 @@ func nounCount(n int, noun string) string {
 func rowsNoun(p domain.Project, ids []string) string {
 	noun := ""
 	for _, id := range ids {
-		ci, ti, err := operations.LocateTask(&p, id)
-		if err != nil {
+		row := slices.IndexFunc(p.Tasks, func(t domain.Task) bool { return t.ID == id })
+		if row < 0 {
 			continue
 		}
 		kind := "task"
-		switch t := p.CategoryAt(ci).Tasks[ti]; {
+		switch t := p.Tasks[row]; {
 		case t.IsSeparator():
 			kind = "separator"
 		case t.IsNote():
@@ -340,10 +334,10 @@ func rowsNoun(p domain.Project, ids []string) string {
 	return noun
 }
 
-func positionIDs(p domain.Project, positions []selection.Position) []string {
+func positionIDs(positions []selection.Position) []string {
 	ids := make([]string, len(positions))
 	for i, pos := range positions {
-		ids[i] = p.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID
+		ids[i] = pos.ID
 	}
 	return ids
 }
@@ -352,18 +346,11 @@ func positionIDs(p domain.Project, positions []selection.Position) []string {
 // can only open from normal mode), and opens the tag picker seeded from the
 // first task's color for a shared edit across the whole selection.
 func (m *model) visualStartTagEdit() {
-	if m.ui.Visual.Kind != selection.FocusTask {
-		m.exitVisualMode()
-		return
-	}
-	selPositions := visualTaskPositions(m.project.Categories(), m.visualSelectedPositions())
-	ids := make([]string, 0, len(selPositions))
+	selPositions := visualTaskPositions(m.project.Tasks, m.visualSelectedPositions())
+	ids := positionIDs(selPositions)
 	color := ""
 	if len(selPositions) > 0 {
-		color = m.project.Categories()[selPositions[0].CategoryIndex].Tasks[selPositions[0].TaskIndex].TagColor
-	}
-	for _, pos := range selPositions {
-		ids = append(ids, m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID)
+		color = m.project.Tasks[selPositions[0].Row].TagColor
 	}
 	m.exitVisualMode()
 	m.beginTagEdit(ids, color)
@@ -371,11 +358,11 @@ func (m *model) visualStartTagEdit() {
 
 // taskByID returns a pointer to the stored task with the given ID, or nil.
 func (m *model) taskByID(id string) *domain.Task {
-	ci, ti := m.findTaskByID(id)
-	if ci < 0 {
+	row := m.rowIndex(id)
+	if row < 0 {
 		return nil
 	}
-	return &m.project.Categories()[ci].Tasks[ti]
+	return &m.project.Tasks[row]
 }
 
 // tagColorIndex is the position of color within tagEditColors (0 = None).

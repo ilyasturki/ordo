@@ -3,7 +3,6 @@ package app
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -27,26 +26,21 @@ func (m *model) editOrFocusDescription() tea.Cmd {
 	}
 	switch pos.Kind {
 	case selection.FocusDescription:
-		return m.startDescriptionInlineEdit(pos.CategoryIndex, pos.TaskIndex)
+		return m.startDescriptionInlineEdit(pos.Row)
 	case selection.FocusTask, selection.FocusSeparator:
-		task := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex]
+		task := m.project.Tasks[pos.Row]
 		if task.IsSeparator() {
 			return nil
 		}
 		if task.Description == "" {
-			return m.startDescriptionInlineEdit(pos.CategoryIndex, pos.TaskIndex)
+			return m.startDescriptionInlineEdit(pos.Row)
 		}
 		if !m.ui.Screen.ExpandDescriptions {
 			m.ui.Screen.ExpandDescriptions = true
 			m.rebuildPositions()
 		}
-		taskID := task.ID
 		m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-			if p.Kind != selection.FocusDescription || p.CategoryIndex != pos.CategoryIndex {
-				return false
-			}
-			cat := m.project.CategoryAt(p.CategoryIndex)
-			return p.TaskIndex >= 0 && p.TaskIndex < len(cat.Tasks) && cat.Tasks[p.TaskIndex].ID == taskID
+			return p.Kind == selection.FocusDescription && p.ID == task.ID
 		})
 		m.ensureVisible()
 		return nil
@@ -64,52 +58,45 @@ func (m *model) startEditing() {
 	case selection.FocusProject:
 		m.ui.Modes.ToEdit()
 		m.ui.Edit = newEditState(m.project.Name, false, "", selection.FocusProject)
-	case selection.FocusTask:
-		task := m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex]
+	case selection.FocusTask, selection.FocusSeparator:
+		row := m.project.Tasks[position.Row]
 		m.ui.Modes.ToEdit()
-		m.ui.Edit = newEditState(task.Title, false, "", selection.FocusTask)
-	case selection.FocusCategory:
-		category := m.project.CategoryAt(position.CategoryIndex)
-		m.ui.Modes.ToEdit()
-		m.ui.Edit = newEditState(category.Name, false, "", selection.FocusCategory)
-	case selection.FocusSeparator:
-		sep := m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex]
-		m.ui.Modes.ToEdit()
-		m.ui.Edit = newEditState(sep.Title, false, "", selection.FocusSeparator)
+		m.ui.Edit = newEditState(row.Title, false, "", position.Kind)
 	}
 }
 
+// startAddingTask puts a task after the focused row at its level; on a note heading a card
+// it opens the card with it, and on the project row it starts a top-level one.
 func (m *model) startAddingTask() {
-	if len(m.project.Categories()) == 0 {
-		m.startAddingCategory()
-		return
-	}
 	position, ok := m.selectedPosition()
 	if !ok {
-		return
-	}
-	catIndex := position.CategoryIndex
-	if catIndex < 0 || catIndex >= len(m.project.Categories()) {
 		return
 	}
 	newTask, err := domain.NewTask("")
 	if err != nil {
 		return
 	}
-
-	cat := &m.project.Categories()[catIndex]
-	taskIndex := 0
+	tasks := m.project.Tasks
+	at, parent := 0, ""
 	switch position.Kind {
-	case selection.FocusTask, selection.FocusDescription, selection.FocusSeparator:
-		taskIndex = domain.BlockEnd(cat.Tasks, position.TaskIndex)
-		newTask.ParentID = cat.Tasks[position.TaskIndex].ParentID
 	case selection.FocusHidden:
-		taskIndex = len(cat.Tasks)
+		at, parent = domain.BlockEnd(tasks, position.Row), position.ID
+	case selection.FocusProject:
+	default:
+		if row := tasks[position.Row]; row.IsNote() && row.ParentID == "" {
+			at, parent = position.Row+1, row.ID
+		} else {
+			at, parent = domain.BlockEnd(tasks, position.Row), row.ParentID
+		}
 	}
+	newTask.ParentID = parent
 	m.recordHistory()
-	m.project.InsertTask(catIndex, taskIndex, newTask)
-	m.holdNewRow(m.project.CategoryAt(catIndex), taskIndex)
-	m.revealChildrenOf(cat.ID)
+	m.project.InsertRows(at, newTask)
+	if parent == "" {
+		m.project.SettlePinned()
+	}
+	m.holdNewRow(newTask.ID)
+	m.revealChildrenOf(parent)
 
 	m.rebuildPositions()
 	m.selectItem(selection.FocusTask, newTask.ID)
@@ -157,15 +144,15 @@ func (m *model) startAddingHeading() {
 
 func (m *model) rowAbove() string {
 	pos, ok := m.selectedPosition()
-	if !ok || pos.TaskIndex <= 0 {
+	if !ok || pos.Row <= 0 || m.project.Tasks[pos.Row].ParentID == "" {
 		return ""
 	}
-	return m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex-1].ID
+	return m.project.Tasks[pos.Row-1].ID
 }
 
 func (m *model) startAddingInside(parentID string) {
-	ci, pi, err := operations.LocateTask(&m.project, parentID)
-	if err != nil {
+	pi := m.rowIndex(parentID)
+	if pi < 0 {
 		return
 	}
 	row, err := domain.NewTask("")
@@ -173,12 +160,10 @@ func (m *model) startAddingInside(parentID string) {
 		return
 	}
 	row.ParentID = parentID
-	cat := &m.project.Categories()[ci]
-	at := domain.BlockEnd(cat.Tasks, pi)
 	m.recordHistory()
-	m.project.InsertTask(ci, at, row)
-	m.holdNewRow(m.project.CategoryAt(ci), at)
-	m.revealChildrenOf(cat.ID)
+	m.project.InsertRows(domain.BlockEnd(m.project.Tasks, pi), row)
+	m.holdNewRow(row.ID)
+	m.revealChildrenOf(parentID)
 	m.rebuildPositions()
 	m.selectItem(selection.FocusTask, row.ID)
 	m.ui.Modes.ToEdit()
@@ -191,77 +176,77 @@ func (m *model) insertLineRow(kind string) (domain.Task, bool) {
 	if !ok || hiddenRowKind(position.Kind) {
 		return domain.Task{}, false
 	}
-	catIndex := position.CategoryIndex
-	if catIndex < 0 || catIndex >= len(m.project.Categories()) {
-		return domain.Task{}, false
-	}
 	row, err := domain.NewLine(kind, "")
 	if err != nil {
 		return domain.Task{}, false
 	}
-	cat := &m.project.Categories()[catIndex]
-	taskIndex := 0
+	tasks := m.project.Tasks
+	at := 0
 	switch position.Kind {
 	case selection.FocusTask, selection.FocusSeparator, selection.FocusDescription:
-		anchor := position.TaskIndex
-		if kind == domain.KindSeparator {
-			anchor = domain.RootIndex(cat.Tasks, anchor)
+		root := domain.RootIndex(tasks, position.Row)
+		if position.Row == root && headed(tasks, root) {
+			at, row.ParentID = root+1, tasks[root].ID
+			break
 		}
-		taskIndex, row.ParentID = domain.BlockEnd(cat.Tasks, anchor), cat.Tasks[anchor].ParentID
+		anchor := position.Row
+		if kind == domain.KindSeparator {
+			for anchor != root && tasks[anchor].ParentID != tasks[root].ID {
+				anchor = domain.ParentIndex(tasks, anchor)
+			}
+		}
+		at, row.ParentID = domain.BlockEnd(tasks, anchor), tasks[anchor].ParentID
 	}
 	m.recordHistory()
-	m.project.InsertTask(catIndex, taskIndex, row)
-	m.holdNewRow(m.project.CategoryAt(catIndex), taskIndex)
-	m.revealChildrenOf(cat.ID)
+	m.project.InsertRows(at, row)
+	if row.ParentID == "" {
+		m.project.SettlePinned()
+	}
+	m.holdNewRow(row.ID)
+	m.revealChildrenOf(row.ParentID)
 	return row, true
 }
 
 // holdNewRow keeps a new row the filter would hide in view until the cursor leaves it.
-func (m *model) holdNewRow(cat domain.Category, ti int) {
-	if m.ui.Filter.HasActiveFilter() && !filterRows(cat, &m.ui.Filter)[ti] {
-		m.ui.Filter.hold(cat.Tasks[ti].ID)
+func (m *model) holdNewRow(id string) {
+	if !m.ui.Filter.HasActiveFilter() {
+		return
+	}
+	row := m.rowIndex(id)
+	b := blockOf(m.project.Tasks, row)
+	if row == b.at && !b.titled() {
+		if !headShown(b, &m.ui.Filter) {
+			m.ui.Filter.hold(id)
+		}
+		return
+	}
+	if row != b.at && !filterRows(b, &m.ui.Filter)[b.index(row)] {
+		m.ui.Filter.hold(id)
 	}
 }
 
+// startAddingCategory puts a note after the focused row's top-level block, the heading of a new card.
 func (m *model) startAddingCategory() {
 	position, ok := m.selectedPosition()
 	if !ok {
 		return
 	}
-	newCat, err := domain.NewCategory("")
+	note, err := domain.NewLine(domain.KindNote, "")
 	if err != nil {
 		return
 	}
-	insertIndex := 0
-	if ci := position.CategoryIndex; ci >= 0 && ci < len(m.project.Categories()) {
-		insertIndex = ci + 1
+	tasks := m.project.Tasks
+	at := 0
+	if position.Kind != selection.FocusProject {
+		at = domain.BlockEnd(tasks, domain.RootIndex(tasks, position.Row))
 	}
 	m.recordHistory()
-	m.project.InsertCategory(insertIndex, newCat)
+	m.project.InsertRows(at, note)
 	m.project.SettlePinned()
 	m.rebuildPositions()
-	m.selectItem(selection.FocusCategory, newCat.ID)
+	m.selectItem(selection.FocusSeparator, note.ID)
 	m.ui.Modes.ToEdit()
-	m.ui.Edit = newEditState("", true, newCat.ID, selection.FocusCategory)
-	m.ensureVisible()
-}
-
-func (m *model) removeNewCategory() {
-	if m.ui.Edit.newItemID == "" {
-		return
-	}
-	catIndex := -1
-	for i, cat := range m.project.Categories() {
-		if cat.ID == m.ui.Edit.newItemID {
-			catIndex = i
-			break
-		}
-	}
-	if catIndex < 0 {
-		return
-	}
-	_ = m.project.RemoveCategory(catIndex)
-	m.rebuildPositions()
+	m.ui.Edit = newEditState("", true, note.ID, selection.FocusSeparator)
 	m.ensureVisible()
 }
 
@@ -350,7 +335,15 @@ func (m *model) finishEditing() {
 	trimmed := strings.TrimSpace(m.ui.Edit.input.Value())
 	// A separator label may legitimately be cleared back to bare, so it bypasses
 	// the empty-title guard that cancels task/category edits; a note doesn't.
-	if position.Kind == selection.FocusSeparator && (trimmed != "" || m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex].IsSeparator()) {
+	if position.Kind == selection.FocusSeparator && trimmed != "" && m.namesCard(position) {
+		if !m.finishCategoryEditing(position, trimmed) {
+			return
+		}
+		m.ui.Modes.ToNormal()
+		m.ui.Edit.reset()
+		return
+	}
+	if position.Kind == selection.FocusSeparator && (trimmed != "" || m.project.Tasks[position.Row].IsSeparator()) {
 		m.finishSeparatorEditing(position, trimmed)
 		m.ui.Modes.ToNormal()
 		m.ui.Edit.reset()
@@ -371,7 +364,7 @@ func (m *model) finishEditing() {
 			}
 		}
 	case selection.FocusTask:
-		task := &m.project.Categories()[position.CategoryIndex].Tasks[position.TaskIndex]
+		task := &m.project.Tasks[position.Row]
 		if task.Title != trimmed || m.ui.Edit.isAdding {
 			if !m.ui.Edit.isAdding {
 				m.recordHistory()
@@ -379,10 +372,6 @@ func (m *model) finishEditing() {
 			task.Title = trimmed
 			task.UpdatedAt = domain.NowTimestamp()
 			m.storeTaskUpdate()
-		}
-	case selection.FocusCategory:
-		if !m.finishCategoryEditing(position, trimmed) {
-			return
 		}
 	default:
 		m.cancelEditing()
@@ -416,7 +405,7 @@ func (m *model) splitTitleIntoDescription() tea.Cmd {
 		m.ui.Screen.StatusMsg = "Put the cursor where the title ends"
 		return nil
 	}
-	id := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID
+	id := pos.ID
 	if rest == "" {
 		m.finishEditing()
 		if m.ui.Modes.IsEdit() {
@@ -440,11 +429,11 @@ func (m *model) splitTitleIntoDescription() tea.Cmd {
 		m.rebuildPositions()
 	}
 	m.selectTaskByID(id)
-	ci, ti, err := operations.LocateTask(&m.project, id)
-	if err != nil {
+	row := m.rowIndex(id)
+	if row < 0 {
 		return nil
 	}
-	cmd := m.startDescriptionInlineEdit(ci, ti)
+	cmd := m.startDescriptionInlineEdit(row)
 	if ta := &m.ui.DescriptionEdit.textarea; rest != "" && strings.HasPrefix(ta.Value(), rest) {
 		after := strings.TrimPrefix(ta.Value(), rest)
 		ta.SetValue(after)
@@ -468,7 +457,7 @@ func (m *model) commitEditToQuit() bool {
 }
 
 func (m *model) finishSeparatorEditing(position selection.Position, label string) {
-	sep := &m.project.Categories()[position.CategoryIndex].Tasks[position.TaskIndex]
+	sep := &m.project.Tasks[position.Row]
 	if m.ui.Edit.isAdding {
 		sep.Title = label
 		m.storeTaskUpdate()
@@ -483,18 +472,23 @@ func (m *model) finishSeparatorEditing(position selection.Position, label string
 	m.storeTaskUpdate()
 }
 
+// namesCard is true on a top-level note, whose name no other top-level note may take.
+func (m model) namesCard(position selection.Position) bool {
+	row := m.project.Tasks[position.Row]
+	return row.IsNote() && row.ParentID == ""
+}
+
 // finishCategoryEditing applies the name and reports whether the editor can
 // close. A name a sibling holds keeps the editor open with an error and opens
 // the chooser of what to do about it.
 func (m *model) finishCategoryEditing(position selection.Position, name string) bool {
-	currentName := m.project.CategoryAt(position.CategoryIndex).Name
-	if !m.ui.Edit.isAdding && currentName == name {
+	edited := m.project.Tasks[position.Row]
+	if !m.ui.Edit.isAdding && edited.Title == name {
 		return true
 	}
-	edited := m.project.CategoryAt(position.CategoryIndex)
-	if i := domain.CategoryNameConflict(m.project.Categories(), name, position.CategoryIndex); i >= 0 {
-		target := m.project.CategoryAt(i)
-		m.ui.Edit.err = fmt.Sprintf("A category named %q already exists", target.Name)
+	if i := domain.NoteNameConflict(m.project.Tasks, name, edited.ID); i >= 0 {
+		target := m.project.Tasks[i]
+		m.ui.Edit.err = fmt.Sprintf("A category named %q already exists", target.Title)
 		m.ui.Edit.clash, m.ui.Edit.clashPick = target.ID, 0
 		return false
 	}
@@ -503,7 +497,7 @@ func (m *model) finishCategoryEditing(position selection.Position, name string) 
 	}
 	if _, err := operations.RenameCategory(&m.project, edited.ID, name); err != nil {
 		if m.ui.Edit.isAdding {
-			m.removeNewCategory()
+			m.removeNewTask()
 		}
 		m.discardLastHistory()
 		m.ui.Screen.StatusMsg = fmt.Sprintf("Rename failed: %v", err)
@@ -513,60 +507,70 @@ func (m *model) finishCategoryEditing(position selection.Position, name string) 
 	return true
 }
 
-// mergeEditedCategory accepts the merge offer: the edited category goes into
+// mergeEditedCategory accepts the merge offer: the edited note goes into
 // the one whose name it took, as one undo step, and the editor closes. A new
-// category was only ever a name, so it is dropped and the cursor moves to the
+// note was only ever a name, so it is dropped and the cursor moves to the
 // existing one.
 func (m *model) mergeEditedCategory() {
-	srcIdx, dst, ok := m.mergeOffer()
+	src, dst, ok := m.mergeOffer()
 	if !ok {
 		m.cancelEditing()
 		return
 	}
-	target := m.project.CategoryAt(dst)
-	src := m.project.CategoryAt(srcIdx)
+	target := m.project.Tasks[dst]
+	source := m.project.Tasks[src]
+	moved := len(domain.Subtree(m.project.Tasks, src))
 	if m.ui.Edit.isAdding {
 		m.cancelEditing()
 	} else {
 		m.recordHistory()
-		if err := m.project.MergeCategory(srcIdx, dst); err != nil {
+		if err := m.project.MergeNotes(source.ID, target.ID); err != nil {
 			m.discardLastHistory()
 			m.ui.Screen.StatusMsg = fmt.Sprintf("Merge failed: %v", err)
 		} else {
 			m.storeTaskUpdate()
-			m.ui.Screen.StatusMsg = fmt.Sprintf("Merged %q into %q", src.Name, target.Name)
+			m.ui.Screen.StatusMsg = fmt.Sprintf("Merged %q into %q", source.Title, target.Title)
 		}
 		m.ui.Modes.ToNormal()
 		m.ui.Edit.reset()
 	}
 	m.rebuildPositions()
 
-	// Land on the separator that now heads the moved tasks, else the header.
-	onTarget := func(p selection.Position) bool {
-		return p.Kind != selection.FocusProject && m.project.CategoryAt(p.CategoryIndex).ID == target.ID
-	}
-	if len(src.Tasks) == 0 || !m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return onTarget(p) && p.Kind == selection.FocusSeparator && p.TaskIndex == len(target.Tasks)
-	}) {
-		m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-			return onTarget(p) && p.Kind == selection.FocusCategory
-		})
+	// Land on the separator that now heads the moved rows, else the heading.
+	if moved == 0 || !m.selectMergedSeparator(target.ID, source.Title) {
+		m.selectItem(selection.FocusSeparator, target.ID)
 	}
 	m.ensureVisible()
 }
 
-// mergeOffer returns the edited category and the one the open merge offer
-// would merge it into.
+// selectMergedSeparator lands on the last separator under the note targetID, which a merge put there.
+func (m *model) selectMergedSeparator(targetID, title string) bool {
+	tasks := m.project.Tasks
+	at := m.rowIndex(targetID)
+	if at < 0 {
+		return false
+	}
+	for i := domain.BlockEnd(tasks, at) - 1; i > at; i-- {
+		if tasks[i].IsSeparator() && tasks[i].ParentID == targetID && tasks[i].Title == strings.TrimSpace(title) {
+			return m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
+				return p.Kind == selection.FocusSeparator && p.ID == tasks[i].ID
+			})
+		}
+	}
+	return false
+}
+
+// mergeOffer returns the places of the edited note and of the note the open merge offer would merge it into.
 func (m model) mergeOffer() (src, dst int, ok bool) {
 	pos, ok := m.selectedPosition()
-	if !ok || pos.Kind != selection.FocusCategory {
+	if !ok || pos.Kind != selection.FocusSeparator || !m.namesCard(pos) {
 		return 0, 0, false
 	}
-	dst, err := m.project.FindCategoryByID(m.ui.Edit.clash)
-	if err != nil {
+	dst = m.rowIndex(m.ui.Edit.clash)
+	if dst < 0 {
 		return 0, 0, false
 	}
-	return pos.CategoryIndex, dst, true
+	return pos.Row, dst, true
 }
 
 // renameProject checks the name against every other project, then renames the
@@ -587,8 +591,6 @@ func (m *model) cancelEditing() {
 		switch m.ui.Edit.itemType {
 		case selection.FocusTask, selection.FocusSeparator:
 			m.removeNewTask()
-		case selection.FocusCategory:
-			m.removeNewCategory()
 		}
 		// startAddingTask/startAddingCategory pushed a history entry; the cancel
 		// rolls back the addition, so drop that snapshot to avoid a no-op undo.
@@ -643,12 +645,7 @@ func (m *model) removeNewTask() {
 	if m.ui.Edit.newItemID == "" {
 		return
 	}
-	for cIndex, cat := range m.project.Categories() {
-		if tIndex := slices.IndexFunc(cat.Tasks, func(t domain.Task) bool { return t.ID == m.ui.Edit.newItemID }); tIndex >= 0 {
-			_ = m.project.RemoveTask(cIndex, tIndex)
-			break
-		}
-	}
+	m.removeTaskByID(m.ui.Edit.newItemID)
 	m.rebuildPositions()
 	m.ensureVisible()
 }
@@ -659,7 +656,7 @@ func (m *model) handlePaste(text string) tea.Cmd {
 	switch m.ui.Modes.Current() {
 	case modes.ModeNormal:
 		if m.onHiddenRow() {
-			m.ui.Screen.StatusMsg = "Paste onto a task or a category"
+			m.ui.Screen.StatusMsg = "Paste onto a task or a note"
 			return nil
 		}
 		cmd = m.pasteTextOrImages(text, false)

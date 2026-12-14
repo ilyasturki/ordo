@@ -18,7 +18,7 @@ func TestMoveSelectedRow_DescriptionRowMovesParentTask(t *testing.T) {
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
 	require.True(t, m.ui.Selection.SelectByPredicate(func(pp selection.Position) bool {
-		return pp.Kind == selection.FocusDescription && pp.CategoryIndex == 0 && pp.TaskIndex == 0
+		return pp.Kind == selection.FocusDescription && pp.Row == rowAt(m.project, 0, 0)
 	}), "focus t1's description row")
 
 	m.moveSelectedRow(1)
@@ -27,7 +27,7 @@ func TestMoveSelectedRow_DescriptionRowMovesParentTask(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusDescription, pos.Kind)
-	assert.Equal(t, 1, pos.TaskIndex)
+	assert.Equal(t, rowAt(m.project, 0, 1), pos.Row)
 }
 
 func TestMoveSelectedRow_HopsFilteredRunDownInOneStep(t *testing.T) {
@@ -53,7 +53,7 @@ func TestMoveSelectedRow_HopsFilteredRunDownInOneStep(t *testing.T) {
 	assert.Equal(t, []string{"b", "c", "d", "a"}, taskIDs(m.project.Categories()[0]))
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, "a", m.project.Categories()[0].Tasks[pos.TaskIndex].ID)
+	assert.Equal(t, "a", m.project.Tasks[pos.Row].ID)
 }
 
 func TestMoveSelectedRow_HopsFilteredRunUpInOneStep(t *testing.T) {

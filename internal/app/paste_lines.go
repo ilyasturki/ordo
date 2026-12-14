@@ -304,19 +304,22 @@ func (m *model) pasteLinesInEdit(text string) bool {
 		m.recordHistory()
 	}
 
-	ci := pos.CategoryIndex
-	cat := m.project.CategoryAt(ci)
-	idx := pos.TaskIndex
-	if adding && rows[0].kind == domain.KindSeparator {
-		for cat.Tasks[idx].ParentID != cat.ID {
-			out, err := cat.OutdentTasks(idx, idx+1)
-			if err != nil {
-				break
+	row := pos.Row
+	if root := domain.RootIndex(m.project.Tasks, row); adding && rows[0].kind == domain.KindSeparator && row != root {
+		if ci, err := m.project.FindCategoryByID(m.project.Tasks[root].ID); err == nil {
+			cat := m.project.CategoryAt(ci)
+			idx := row - root - 1
+			for cat.Tasks[idx].ParentID != cat.ID {
+				out, err := cat.OutdentTasks(idx, idx+1)
+				if err != nil {
+					break
+				}
+				idx = out
 			}
-			idx = out
+			row = root + 1 + idx
 		}
 	}
-	edited := &cat.Tasks[idx]
+	edited := &m.project.Tasks[row]
 	switch {
 	case adding:
 		edited.Title = rows[0].title
@@ -335,13 +338,10 @@ func (m *model) pasteLinesInEdit(text string) bool {
 		edited.Description = operations.JoinDescription(edited.Description, rows[0].description)
 	}
 	edited.UpdatedAt = domain.NowTimestamp()
-	editedID, parentID := edited.ID, edited.ParentID
-	if parentID == cat.ID {
-		parentID = ""
-	}
-	settles := parentID != "" || !edited.IsTask()
+	editedID := edited.ID
+	spot := m.spotAt(domain.BlockEnd(m.project.Tasks, row), edited.ParentID)
 	last := editedID
-	at := domain.BlockEnd(cat.Tasks, idx)
+	at := domain.BlockEnd(m.project.Tasks, row)
 	if fold && edited.Nests() {
 		linkRows(newRows, rest, editedID)
 	} else {
@@ -351,14 +351,9 @@ func (m *model) pasteLinesInEdit(text string) bool {
 	for own < len(newRows) && newRows[own].ParentID != "" {
 		own++
 	}
-	m.project.InsertTasks(ci, at, newRows[:own])
-	at += own
-	beside := newRows[own:]
-	if settles {
-		at = operations.SettleTasks(cat.ID, m.project.CategoryAt(ci).Tasks, beside, at, parentID)
-	}
-	m.project.InsertTasks(ci, at, beside)
-	m.project.Tasks[cat.Index].UpdatedAt = domain.NowTimestamp()
+	m.project.InsertRows(at, newRows[:own]...)
+	spot.index += own
+	m.insertAt(spot, newRows[own:])
 	if own > 0 {
 		m.revealChildrenOf(editedID)
 	}
@@ -463,9 +458,9 @@ func (m *model) pasteText(text string, retiresCopy bool) {
 }
 
 func (m *model) insertPastedRows(rows []pastedRow, retiresCopy bool) {
-	catIndex, taskIndex, parentID, ok := m.pasteDestination()
+	spot, ok := m.pasteDestination()
 	if !ok {
-		m.ui.Screen.StatusMsg = "No category to paste into"
+		m.ui.Screen.StatusMsg = "No place to paste into"
 		return
 	}
 
@@ -484,10 +479,7 @@ func (m *model) insertPastedRows(rows []pastedRow, retiresCopy bool) {
 		m.ui.Clipboard = ClipboardState{}
 	}
 	linkRows(newRows, rows, "")
-	cat := m.project.CategoryAt(catIndex)
-	taskIndex = operations.SettleTasks(cat.ID, cat.Tasks, newRows, taskIndex, parentID)
-	m.project.InsertTasks(catIndex, taskIndex, newRows)
-	m.project.Tasks[cat.Index].UpdatedAt = domain.NowTimestamp()
+	m.insertAt(spot, newRows)
 
 	m.rebuildPositions()
 	m.selectTaskLevelRow(newRows[len(newRows)-1].ID)

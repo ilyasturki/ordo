@@ -32,7 +32,7 @@ func TestVisualCycleTag_IgnoresMarksInsideTheBlock(t *testing.T) {
 	m := newTestModel(t, p)
 	m.ui.Selection.SetSelected(2) // t1
 	m.enterVisualMode()
-	m.visualMoveCursor(3) // t2, t3, t4
+	m.visualMoveCursor(4) // t2, t3, the second note's header, t4
 
 	m.visualCycleTag()
 
@@ -40,6 +40,7 @@ func TestVisualCycleTag_IgnoresMarksInsideTheBlock(t *testing.T) {
 		m.project.Categories()[0].Tasks[0],
 		m.project.Categories()[0].Tasks[1],
 		m.project.Categories()[0].Tasks[2],
+		m.project.Tasks[m.rowIndex("c2")],
 		m.project.Categories()[1].Tasks[0],
 	} {
 		assert.Equal(t, domain.TagGreen, task.TagColor, task.ID)

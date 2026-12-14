@@ -14,7 +14,7 @@ func (m *model) swapTitleAndDescription() {
 		m.ui.Screen.StatusMsg = "gs swaps a task's title and its description"
 		return
 	}
-	id := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID
+	id := pos.ID
 	m.recordHistory()
 	out, err := operations.Apply(&m.project, operations.Op{Action: "task.swap", IDs: []string{id}})
 	if !m.applied(err) {

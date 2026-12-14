@@ -49,7 +49,7 @@ func longTitleProject(title string) domain.Project {
 func longTitleItem(t *testing.T, m *model) (LayoutItem, int) {
 	t.Helper()
 	for _, item := range m.buildLayout().Items {
-		if item.Kind == LayoutTask && item.TaskIndex == 1 {
+		if item.Kind == LayoutTask && item.Row == rowAt(m.project, 0, 1) {
 			return item, item.PositionIndex
 		}
 	}
@@ -269,7 +269,7 @@ func TestLongTitle_EveryEditedRowWraps(t *testing.T) {
 		kind selection.FocusKind
 	}{
 		{"project", selection.FocusProject},
-		{"category", selection.FocusCategory},
+		{"category", selection.FocusSeparator},
 		{"separator", selection.FocusSeparator},
 		{"task", selection.FocusTask},
 	} {

@@ -19,7 +19,6 @@ func cursorItem(t *testing.T, m *model) string {
 	require.True(t, ok)
 	kinds := map[selection.FocusKind]string{
 		selection.FocusProject:     "project",
-		selection.FocusCategory:    "category",
 		selection.FocusTask:        "task",
 		selection.FocusSeparator:   "separator",
 		selection.FocusDescription: "description",
@@ -65,7 +64,7 @@ func TestFilterKeepsTheCursorOnItsTask(t *testing.T) {
 	selectRow(t, m, selection.FocusTask, "t4")
 	m.ui.Filter.statuses = map[string]bool{domain.StatusCompleted: true}
 	m.rebuildPositions()
-	assert.Equal(t, "category:c2", cursorItem(t, m), "a filtered-out task hands the cursor to its category")
+	assert.Equal(t, "separator:c2", cursorItem(t, m), "a filtered-out task hands the cursor to its category")
 }
 
 func TestFilterKeepsTheCursorInView(t *testing.T) {
@@ -99,7 +98,7 @@ func TestFoldAllFromASeparatorLandsOnItsCategory(t *testing.T) {
 	selectRow(t, m, selection.FocusSeparator, "s1")
 
 	m.foldAll()
-	assert.Equal(t, "category:c2", cursorItem(t, m))
+	assert.Equal(t, "separator:c2", cursorItem(t, m))
 }
 
 func TestRebuildAfterAnEditElsewhereKeepsTheCursor(t *testing.T) {
@@ -114,7 +113,7 @@ func TestRebuildAfterAnEditElsewhereKeepsTheCursor(t *testing.T) {
 func TestDeletingTheCursorTaskKeepsItsRow(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	selectRow(t, m, selection.FocusTask, "t2")
-	m.deleteTask(selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 1}, false)
+	m.deleteTask(posAt(m.project, selection.FocusTask, 0, 1), false)
 	assert.Equal(t, "task:t3", cursorItem(t, m), "the row below takes the deleted task's place")
 }
 

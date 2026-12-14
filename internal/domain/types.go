@@ -556,6 +556,16 @@ func (c *Category) StatusCounts() StatusCounts {
 	return statusCounts(slices.Values(c.Tasks))
 }
 
+// CountStatuses counts the tasks among rows by status.
+func CountStatuses(rows []Task) StatusCounts {
+	return statusCounts(slices.Values(rows))
+}
+
+// StatusOf is the status the tasks among rows add up to, "" when there is none.
+func StatusOf(rows []Task) string {
+	return aggregateStatus(slices.Values(rows))
+}
+
 func statusCounts(tasks iter.Seq[Task]) StatusCounts {
 	var counts StatusCounts
 	for task := range tasks {

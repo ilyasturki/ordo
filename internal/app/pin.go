@@ -16,18 +16,18 @@ func (m *model) togglePin() {
 	if !ok {
 		return
 	}
-	if pos.Kind != selection.FocusCategory {
-		m.ui.Screen.StatusMsg = "Put the cursor on a category to pin it"
+	if pos.Kind == selection.FocusProject || pos.Row < 0 || m.project.Tasks[pos.Row].ParentID != "" {
+		m.ui.Screen.StatusMsg = "Put the cursor on a top-level row to pin it"
 		return
 	}
-	cat := m.project.CategoryAt(pos.CategoryIndex)
+	row := m.project.Tasks[pos.Row]
 	m.recordHistory()
-	out, err := operations.Apply(&m.project, operations.Op{Action: "category.pin", Cat: cat.ID, Value: strconv.FormatBool(!cat.Pinned)})
+	out, err := operations.Apply(&m.project, operations.Op{Action: "row.pin", IDs: []string{row.ID}, Value: strconv.FormatBool(!row.Pinned)})
 	if !m.applied(err) {
 		return
 	}
 	m.rebuildPositions()
-	m.selectItem(selection.FocusCategory, cat.ID)
+	m.selectItem(rowFocus(m.project.Tasks[m.rowIndex(row.ID)]), row.ID)
 	m.ensureVisible()
 	m.storeTaskUpdate()
 	m.ui.Screen.StatusMsg = out.Msg

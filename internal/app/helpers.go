@@ -71,18 +71,6 @@ func (m model) isTaskCut(taskID string) bool {
 	return false
 }
 
-func (m model) isCategoryCut(categoryID string) bool {
-	if !m.ui.Clipboard.IsCut || categoryID == "" || m.cutElsewhere() {
-		return false
-	}
-	for _, id := range m.ui.Clipboard.CategoryIDs {
-		if id == categoryID {
-			return true
-		}
-	}
-	return false
-}
-
 // A paste moves a cut row with the rows it holds then, so one nested since the cut is cut too.
 func (m model) taskRowCut(t domain.Task) bool {
 	if !m.ui.Clipboard.IsCut || len(m.ui.Clipboard.TaskIDs) == 0 {
@@ -96,10 +84,6 @@ func (m model) taskRowCut(t domain.Task) bool {
 		t = *parent
 	}
 	return true
-}
-
-func (m model) categoryRowCut(c domain.Category) bool {
-	return m.isCategoryCut(c.ID)
 }
 
 const (

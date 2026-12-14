@@ -97,7 +97,8 @@ func focusIndex(t *testing.T, m *model) int {
 	t.Helper()
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	return pos.CategoryIndex
+	ci, _ := coords(m.project, pos)
+	return ci
 }
 
 func TestClashChooserStepsANumber(t *testing.T) {

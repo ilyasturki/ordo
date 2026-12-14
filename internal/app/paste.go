@@ -3,7 +3,6 @@ package app
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -66,48 +65,119 @@ func sameClipboardText(a, b string) bool {
 }
 
 func (m *model) pasteInternal() {
-	switch {
-	case len(m.ui.Clipboard.Tasks) > 0:
+	if len(m.ui.Clipboard.Tasks) > 0 {
 		m.pasteTasks()
-	case len(m.ui.Clipboard.Categories) > 0:
-		m.pasteCategories()
 	}
 }
 
-func (m *model) pasteDestination() (catIndex, index int, parentID string, ok bool) {
+// pasteSpot is where rows paste: index counts the rows of scope, the top-level row whose card
+// takes them or "" for the top level, and parentID is the row among scope's they nest under.
+type pasteSpot struct {
+	scope    string
+	lo       int
+	index    int
+	parentID string
+}
+
+func (m *model) pasteDestination() (pasteSpot, bool) {
 	pos, found := m.selectedPosition()
-	if !found || len(m.project.Categories()) == 0 {
-		return 0, 0, "", false
+	if !found {
+		return pasteSpot{}, false
 	}
+	tasks := m.project.Tasks
+	at, parentID := 0, ""
 	switch pos.Kind {
 	case selection.FocusProject:
-		return 0, 0, "", true
-	case selection.FocusTask, selection.FocusDescription, selection.FocusSeparator:
-		cat := m.project.CategoryAt(pos.CategoryIndex)
-		parentID := cat.Tasks[pos.TaskIndex].ParentID
-		if parentID == cat.ID {
-			parentID = ""
+	case selection.FocusHidden:
+		if m.clipHoldsTopLevelNote() {
+			at = domain.BlockEnd(tasks, pos.Row)
+			break
 		}
-		return pos.CategoryIndex, domain.BlockEnd(cat.Tasks, pos.TaskIndex), parentID, true
+		at, parentID = domain.BlockEnd(tasks, pos.Row), pos.ID
+	case selection.FocusTask, selection.FocusDescription, selection.FocusSeparator:
+		if m.clipHoldsTopLevelNote() {
+			at = domain.BlockEnd(tasks, domain.RootIndex(tasks, pos.Row))
+		} else if row := tasks[pos.Row]; row.IsNote() && row.ParentID == "" {
+			at, parentID = pos.Row+1, row.ID
+		} else {
+			at, parentID = domain.BlockEnd(tasks, pos.Row), row.ParentID
+		}
 	}
-	return pos.CategoryIndex, 0, "", true
+	return m.spotAt(at, parentID), true
+}
+
+// clipHoldsTopLevelNote is true when the clipboard leads with a top-level note, which lands among the top-level rows, after the card under the cursor.
+func (m *model) clipHoldsTopLevelNote() bool {
+	rows := m.ui.Clipboard.Tasks
+	return len(rows) > 0 && rows[0].IsNote() && rows[0].ParentID == ""
+}
+
+// spotAt reads the place at index at of the rows, under parentID, as a spot in a card or the top level.
+func (m *model) spotAt(at int, parentID string) pasteSpot {
+	if parentID == "" {
+		return pasteSpot{index: at}
+	}
+	pi := m.rowIndex(parentID)
+	if pi < 0 {
+		return pasteSpot{index: at}
+	}
+	root := domain.RootIndex(m.project.Tasks, pi)
+	scope := m.project.Tasks[root].ID
+	if parentID == scope {
+		parentID = ""
+	}
+	return pasteSpot{scope: scope, lo: root + 1, index: at - root - 1, parentID: parentID}
+}
+
+// insertAt puts rows into the spot, nested as the spot says, and returns the index in the project's rows.
+func (m *model) insertAt(spot pasteSpot, rows []domain.Task) int {
+	hi := len(m.project.Tasks)
+	if spot.scope != "" {
+		hi = domain.BlockEnd(m.project.Tasks, spot.lo-1)
+	}
+	index := operations.SettleTasks(spot.scope, m.project.Tasks[spot.lo:hi], rows, spot.index, spot.parentID)
+	m.uniqueNoteNames(rows)
+	m.project.InsertRows(spot.lo+index, rows...)
+	if spot.scope == "" {
+		m.project.SettlePinned()
+	} else {
+		m.project.Tasks[spot.lo-1].UpdatedAt = domain.NowTimestamp()
+	}
+	return spot.lo + index
+}
+
+// uniqueNoteNames renames the top-level notes among rows that take a name another top-level note holds.
+func (m *model) uniqueNoteNames(rows []domain.Task) {
+	moving := idSet(rowIDsOf(rows))
+	var taken []domain.Category
+	for _, t := range m.project.Tasks {
+		if t.IsNote() && t.ParentID == "" && !moving[t.ID] {
+			taken = append(taken, domain.Category{Name: t.Title})
+		}
+	}
+	for i := range rows {
+		if rows[i].IsNote() && rows[i].ParentID == "" {
+			rows[i].Title = domain.UniqueCategoryName(taken, rows[i].Title)
+			taken = append(taken, domain.Category{Name: rows[i].Title})
+		}
+	}
 }
 
 func (m *model) pasteTasks() {
-	catIndex, index, parentID, ok := m.pasteDestination()
+	spot, ok := m.pasteDestination()
 	if !ok {
-		m.ui.Screen.StatusMsg = "No category to paste into"
+		m.ui.Screen.StatusMsg = "No place to paste into"
 		return
 	}
 	if m.cutElsewhere() {
-		m.pasteTasksAway(catIndex, index, parentID)
+		m.pasteTasksAway(spot)
 		return
 	}
 	clip := m.ui.Clipboard
 	var rows []domain.Task
 	if clip.IsCut {
 		m.recordHistory()
-		rows = m.moveRows(clip.TaskIDs, catIndex, index, parentID)
+		rows = m.moveRows(clip.TaskIDs, spot.scope, spot.index, spot.parentID)
 		if len(rows) == 0 {
 			m.discardLastHistory()
 			m.ui.Clipboard = ClipboardState{}
@@ -135,10 +205,7 @@ func (m *model) pasteTasks() {
 			}
 		}
 		m.recordHistory()
-		cat := m.project.CategoryAt(catIndex)
-		index = operations.SettleTasks(cat.ID, cat.Tasks, rows, index, parentID)
-		m.project.InsertTasks(catIndex, index, rows)
-		m.project.Tasks[cat.Index].UpdatedAt = domain.NowTimestamp()
+		m.insertAt(spot, rows)
 	}
 
 	if clip.IsCut {
@@ -156,10 +223,13 @@ func (m *model) pasteTasks() {
 	m.ui.Screen.StatusMsg = pastedRowsStatus(rows, clip.IsCut)
 }
 
-func (m *model) moveRows(ids []string, catIndex, index int, parentID string) []domain.Task {
-	rows, err := operations.MoveRows(&m.project, ids, m.project.CategoryAt(catIndex).ID, index, parentID)
+func (m *model) moveRows(ids []string, scope string, index int, parentID string) []domain.Task {
+	rows, err := operations.MoveRows(&m.project, ids, scope, index, parentID)
 	if err != nil {
 		return nil
+	}
+	if scope == "" {
+		m.project.SettlePinned()
 	}
 	return rows
 }
@@ -180,151 +250,4 @@ func pastedRowsStatus(rows []domain.Task, moved bool) string {
 
 func rowCount(n int) string {
 	return fmt.Sprintf("%d %s", n, plural(n, "row", "rows"))
-}
-
-func (m *model) categoryDestination() (index int, ok bool) {
-	pos, found := m.selectedPosition()
-	if !found {
-		return 0, false
-	}
-	if pos.Kind == selection.FocusProject || pos.CategoryIndex < 0 {
-		return 0, true
-	}
-	return pos.CategoryIndex, true
-}
-
-func uniqueCategoryNames(cats, rows []domain.Category) {
-	moving := make(map[string]bool, len(rows))
-	for _, r := range rows {
-		moving[r.ID] = true
-	}
-	var taken []domain.Category
-	for _, c := range cats {
-		if !moving[c.ID] {
-			taken = append(taken, c)
-		}
-	}
-	for i := range rows {
-		rows[i].Name = domain.UniqueCategoryName(taken, rows[i].Name)
-		taken = append(taken, rows[i])
-	}
-}
-
-func (m *model) pasteCategories() {
-	index, ok := m.categoryDestination()
-	if !ok {
-		return
-	}
-	if m.cutElsewhere() {
-		m.pasteCategoriesAway(index)
-		return
-	}
-	clip := m.ui.Clipboard
-	var cats []domain.Category
-	if clip.IsCut {
-		m.recordHistory()
-		cats = m.moveCategories(clip.CategoryIDs, index)
-		if len(cats) == 0 {
-			m.discardLastHistory()
-			m.ui.Clipboard = ClipboardState{}
-			m.ui.Screen.StatusMsg = "Nothing to move: the cut categories are gone"
-			return
-		}
-	} else {
-		cats = make([]domain.Category, len(clip.Categories))
-		for i, src := range clip.Categories {
-			cat, err := copyCategory(src)
-			if err != nil {
-				m.ui.Screen.StatusMsg = "Failed to create category ID"
-				return
-			}
-			cats[i] = cat
-		}
-		m.recordHistory()
-		uniqueCategoryNames(m.project.Categories(), cats)
-		for i, c := range cats {
-			m.project.InsertCategory(index+i, c)
-		}
-		m.project.SettlePinned()
-		m.project.UpdatedAt = domain.NowTimestamp()
-	}
-
-	if clip.IsCut {
-		ids := make([]string, len(cats))
-		for i, c := range cats {
-			ids[i] = c.ID
-		}
-		m.ui.Clipboard = cloneClipboard(ClipboardState{Categories: cats, CategoryIDs: ids, Text: clip.Text, Written: clip.Written, Moved: true})
-	}
-	m.rebuildPositions()
-	m.selectItem(selection.FocusCategory, cats[0].ID)
-	m.ensureVisible()
-	m.storeTaskUpdate()
-	verb := "Pasted"
-	if clip.IsCut {
-		verb = "Moved"
-	}
-	m.ui.Screen.StatusMsg = fmt.Sprintf("%s %d categor%s", verb, len(cats), plural(len(cats), "y", "ies"))
-}
-
-// moveCategories counts index before the lift and skips an ID no longer in the project.
-func (m *model) moveCategories(ids []string, index int) []domain.Category {
-	cats := m.project.Categories()
-	var moved []domain.Category
-	var kept, lifted []domain.Task
-	keptCount := 0
-	at := index
-	for i, c := range cats {
-		block := m.project.Tasks[c.Index : c.Index+1+len(c.Tasks)]
-		if !slices.Contains(ids, c.ID) {
-			kept = append(kept, block...)
-			keptCount++
-			continue
-		}
-		moved = append(moved, domain.CategoryCopy(c))
-		lifted = append(lifted, block...)
-		if i < at {
-			index--
-		}
-	}
-	if len(moved) == 0 {
-		return nil
-	}
-	index = max(0, min(index, keptCount))
-	cut := len(kept)
-	if index < keptCount {
-		cut = domain.TopLevel(kept)[index]
-	}
-	m.project.Tasks = slices.Concat(kept[:cut], lifted, kept[cut:])
-	m.project.SettlePinned()
-	m.project.UpdatedAt = domain.NowTimestamp()
-	return moved
-}
-
-// Fresh IDs throughout: the project must never hold two of one.
-func copyCategory(src domain.Category) (domain.Category, error) {
-	id, err := domain.NewID()
-	if err != nil {
-		return domain.Category{}, err
-	}
-	out := src
-	out.ID = id
-	out.UpdatedAt = domain.NowTimestamp()
-	out.Tasks = make([]domain.Task, len(src.Tasks))
-	fresh := make(map[string]string, len(src.Tasks))
-	for i, t := range src.Tasks {
-		tid, err := domain.NewID()
-		if err != nil {
-			return domain.Category{}, err
-		}
-		fresh[t.ID] = tid
-		t.ID = tid
-		out.Tasks[i] = t
-	}
-	for i := range out.Tasks {
-		if parent := out.Tasks[i].ParentID; parent != "" {
-			out.Tasks[i].ParentID = fresh[parent]
-		}
-	}
-	return out, nil
 }

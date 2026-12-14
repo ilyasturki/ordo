@@ -30,7 +30,7 @@ func lineCapHeights(t *testing.T, m *model) map[LayoutItemKind]int {
 	t.Helper()
 	heights := map[LayoutItemKind]int{}
 	for _, item := range m.buildLayout().Items {
-		if item.Kind == LayoutSpacing || item.Kind == LayoutProject || item.TaskIndex == 2 {
+		if item.Kind == LayoutSpacing || item.Kind == LayoutProject || item.Row == rowAt(m.project, 0, 2) {
 			continue
 		}
 		drawn := strings.Count(m.renderLayoutItem(item), "\n") + 1

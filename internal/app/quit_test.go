@@ -36,7 +36,7 @@ func TestCtrlC_InlineEditsSaveThenQuit(t *testing.T) {
 			},
 		},
 		"category": {
-			open: func(m *model) { m.selectItem(selection.FocusCategory, "c1"); m.startEditing() },
+			open: func(m *model) { m.selectItem(selection.FocusSeparator, "c1"); m.startEditing() },
 			check: func(t *testing.T, p domain.Project) {
 				assert.Equal(t, "Typed before ctrl+c", p.Categories()[0].Name)
 			},
@@ -60,7 +60,7 @@ func TestCtrlC_InlineEditsSaveThenQuit(t *testing.T) {
 
 func TestCtrlC_RefusedInlineEditQuitsOnTheSecondPress(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	m.selectItem(selection.FocusCategory, "c1")
+	m.selectItem(selection.FocusSeparator, "c1")
 	m.startEditing()
 	m.ui.Edit.input.SetValue("Cat B")
 
@@ -114,7 +114,7 @@ func TestCtrlC_DescriptionEditSavesThenQuits(t *testing.T) {
 	p := sampleProject()
 	p.Categories()[0].Tasks[0].Description = "original"
 	m := newTestModel(t, p)
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	m.ui.DescriptionEdit.textarea.SetValue("a long description\nworth keeping")
 
 	after, cmd := m.handleKeyMsg(ctrlC)

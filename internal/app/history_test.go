@@ -53,7 +53,7 @@ func TestUndo_Priority(t *testing.T) {
 func TestUndo_DeleteTask(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(2) // t1
-	m.deleteTask(selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0}, false)
+	m.deleteTask(posAt(m.project, selection.FocusTask, 0, 0), false)
 	require.Len(t, m.project.Categories()[0].Tasks, 2)
 
 	m.undo()
@@ -68,7 +68,7 @@ func TestUndo_DeleteTask(t *testing.T) {
 func TestUndo_DeleteCategory(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(1) // Cat A
-	m.deleteCategory(selection.Position{Kind: selection.FocusCategory, CategoryIndex: 0})
+	m.deleteTask(posAt(m.project, selection.FocusSeparator, 0, -1), false)
 	require.Len(t, m.project.Categories(), 1)
 	assert.Equal(t, "c2", m.project.Categories()[0].ID)
 
@@ -106,7 +106,7 @@ func TestUndo_PasteCopy(t *testing.T) {
 	src := m.project.Categories()[0].Tasks[0]
 	m.ui.Clipboard = ClipboardState{Tasks: []domain.Task{src}, TaskIDs: []string{src.ID}}
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusTask && p.CategoryIndex == 1 && p.TaskIndex == 0
+		return p.Kind == selection.FocusTask && p.Row == rowAt(m.project, 1, 0)
 	})
 	m.pasteInternal()
 	require.Len(t, m.project.Categories()[1].Tasks, 3)
@@ -123,7 +123,7 @@ func TestUndo_PasteCut(t *testing.T) {
 	m.ui.Selection.MoveTo(2) // t1
 	m.cutSelectedTask()
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusTask && p.CategoryIndex == 1 && p.TaskIndex == 0
+		return p.Kind == selection.FocusTask && p.Row == rowAt(m.project, 1, 0)
 	})
 	m.pasteInternal()
 	require.Len(t, m.project.Categories()[0].Tasks, 2)
@@ -211,7 +211,7 @@ func TestUndo_ClearDescription(t *testing.T) {
 	p.Categories()[0].Tasks[0].Description = "Old desc"
 	m := newTestModel(t, p)
 	m.ui.Selection.MoveTo(2) // t1
-	m.clearDescription(selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0})
+	m.clearDescription(posAt(m.project, selection.FocusTask, 0, 0))
 	require.Equal(t, "", m.project.Categories()[0].Tasks[0].Description)
 
 	m.undo()
@@ -257,8 +257,9 @@ func TestUndo_RestoresSelection(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusTask, pos.Kind)
-	assert.Equal(t, 0, pos.CategoryIndex)
-	assert.Equal(t, 0, pos.TaskIndex)
+	ci, ti := coords(m.project, pos)
+	assert.Equal(t, 0, ci)
+	assert.Equal(t, 0, ti)
 }
 
 func TestUndo_HistoryLimitCaps(t *testing.T) {
@@ -325,7 +326,7 @@ func TestUndoRedo_PriorityThenMove_UndoMoveOnlyRevertsMove(t *testing.T) {
 	m := newTestModel(t, p)
 	// Select t2 (Beta) at category 0, index 1.
 	m.ui.Selection.SelectByPredicate(func(pp selection.Position) bool {
-		return pp.Kind == selection.FocusTask && pp.CategoryIndex == 0 && pp.TaskIndex == 1
+		return pp.Kind == selection.FocusTask && pp.Row == rowAt(m.project, 0, 1)
 	})
 
 	m.increasePriority()
@@ -378,7 +379,7 @@ func TestDiscardLastHistory_PreservesRedoStack(t *testing.T) {
 func TestUndo_DeleteThenPasteDoesNotDuplicate(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.MoveTo(2) // t1
-	m.deleteTask(selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0}, false)
+	m.deleteTask(posAt(m.project, selection.FocusTask, 0, 0), false)
 	require.Len(t, m.project.Categories()[0].Tasks, 2)
 	require.NotEmpty(t, m.ui.Clipboard.Tasks, "delete stages the task in clipboard")
 
@@ -403,7 +404,7 @@ func TestPaste_FocusDescriptionTargetsParentTaskCategory(t *testing.T) {
 	m.rebuildPositions()
 	// Park the cursor on the description row of c2/t4.
 	require.True(t, m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusDescription && p.CategoryIndex == 1 && p.TaskIndex == 0
+		return p.Kind == selection.FocusDescription && p.Row == rowAt(m.project, 1, 0)
 	}), "expected to land on the description row")
 
 	src := m.project.Categories()[0].Tasks[0]

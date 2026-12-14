@@ -8,7 +8,7 @@ import (
 
 func loadFilterState(sm data.StateRepository, project domain.Project) FilterState {
 	f := filterStateFrom(sm.GetFilter(project.ID))
-	f.pruneCategories(project.Categories())
+	f.prune(project.Tasks)
 	return f
 }
 
@@ -49,12 +49,11 @@ func (m *model) toggleHiddenTasks() bool {
 	if !ok || !hiddenRowKind(pos.Kind) {
 		return false
 	}
-	cat := m.project.CategoryAt(pos.CategoryIndex)
-	if m.ui.Filter.peeksRows(cat.ID) {
+	if m.ui.Filter.peeksRows(pos.ID) {
 		m.hidePeek()
 		return true
 	}
-	m.startPeek(pos, func() { m.ui.Filter.startPeek(cat.ID) })
+	m.startPeek(pos, func() { m.ui.Filter.startPeek(pos.ID) })
 	return true
 }
 
@@ -68,8 +67,9 @@ func (m *model) startPeek(pos selection.Position, start func()) {
 	}
 	start()
 	m.rebuildPositions()
+	end := domain.BlockEnd(m.project.Tasks, pos.Row)
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return (p.Kind == selection.FocusTask || p.Kind == selection.FocusSeparator) && p.CategoryIndex == pos.CategoryIndex && !shown[p.ID]
+		return (p.Kind == selection.FocusTask || p.Kind == selection.FocusSeparator) && p.Row > pos.Row && p.Row < end && !shown[p.ID]
 	})
 	m.ensureVisible()
 	m.ui.Screen.StatusMsg = "Hidden again by esc, or on leaving the category"
@@ -90,7 +90,7 @@ func (m *model) hidePeek() {
 
 // releasePeek waits for normal mode, like releaseFilteredOut.
 func (m *model) releasePeek() {
-	if !m.ui.Modes.IsNormal() || m.ui.Filter.peek == "" || m.ui.Filter.peeks(m.cursorCategoryID()) {
+	if !m.ui.Modes.IsNormal() || m.ui.Filter.peek == "" || m.ui.Filter.peeks(m.cursorBlockID()) {
 		return
 	}
 	m.ui.Filter.endPeek()
@@ -98,12 +98,13 @@ func (m *model) releasePeek() {
 	m.ensureVisible()
 }
 
-func (m *model) cursorCategoryID() string {
+// cursorBlockID is the ID of the top-level row the cursor is in, or on.
+func (m *model) cursorBlockID() string {
 	pos, ok := m.selectedPosition()
-	if !ok || pos.CategoryIndex < 0 || pos.CategoryIndex >= len(m.project.Categories()) {
+	if !ok || pos.Kind == selection.FocusProject || pos.Row < 0 || pos.Row >= len(m.project.Tasks) {
 		return ""
 	}
-	return m.project.CategoryAt(pos.CategoryIndex).ID
+	return m.project.Tasks[domain.RootIndex(m.project.Tasks, pos.Row)].ID
 }
 
 // holdFilteredOut keeps each edited row the filter stops matching where it is, until the cursor leaves it.
@@ -119,17 +120,17 @@ func (m *model) holdFilteredOut(ids []string) {
 	}
 	held := false
 	for _, id := range ids {
-		ci, ti := m.findTaskByID(id)
-		if ci < 0 || !shown[id] {
+		row := m.rowIndex(id)
+		if row < 0 || !shown[id] {
 			continue
 		}
-		cat := m.project.CategoryAt(ci)
+		b := blockOf(m.project.Tasks, row)
 		m.ui.Filter.unhold(id)
-		if m.filterShows(cat, ti) {
+		if m.filterShows(b, b.index(row)) {
 			continue
 		}
 		m.ui.Filter.hold(id)
-		held = held || !m.ui.Filter.peeks(cat.ID)
+		held = held || !m.ui.Filter.peeks(b.head.ID)
 	}
 	m.rebuildPositions()
 	m.ensureVisible()
@@ -138,14 +139,18 @@ func (m *model) holdFilteredOut(ids []string) {
 	}
 }
 
-// filterShows is the row's verdict with no peek: a note's counts the rows under it.
-func (m *model) filterShows(cat domain.Category, ti int) bool {
-	if cat.Tasks[ti].IsTask() {
-		return m.ui.Filter.TaskVisible(cat, ti)
+// filterShows is the row's verdict with no peek, ti its place in b's rows or -1 for b's head: a
+// note's counts the rows under it.
+func (m *model) filterShows(b block, ti int) bool {
+	if ti < 0 {
+		return headShown(b, &m.ui.Filter)
+	}
+	if b.rows[ti].IsTask() {
+		return m.ui.Filter.TaskVisible(b, ti)
 	}
 	unpeeked := m.ui.Filter
 	unpeeked.endPeek()
-	return shownRows(cat, &unpeeked, nil)[ti]
+	return shownRows(b, &unpeeked, nil)[ti]
 }
 
 // releaseFilteredOut waits for normal mode: a visual range may still cover the held rows.

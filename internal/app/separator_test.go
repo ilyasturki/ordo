@@ -31,7 +31,7 @@ func separatorProject() domain.Project {
 
 func (m *model) selectSeparator(catIdx, taskIdx int) bool {
 	return m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusSeparator && p.CategoryIndex == catIdx && p.TaskIndex == taskIdx
+		return p.Kind == selection.FocusSeparator && p.Row == rowAt(m.project, catIdx, taskIdx)
 	})
 }
 
@@ -39,7 +39,7 @@ func TestRebuildPositionsEmitsSeparator(t *testing.T) {
 	m := newTestModel(t, separatorProject())
 	var found bool
 	for _, p := range m.ui.Selection.Positions() {
-		if p.Kind == selection.FocusSeparator && p.CategoryIndex == 0 && p.TaskIndex == 1 {
+		if p.Kind == selection.FocusSeparator && p.Row == rowAt(separatorProject(), 0, 1) {
 			found = true
 		}
 	}
@@ -50,7 +50,7 @@ func TestStartAddingSeparatorInsertsBelow(t *testing.T) {
 	m := newTestModel(t, separatorProject())
 	// Select the first task (Alpha) then insert a separator below it.
 	require.True(t, m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusTask && p.TaskIndex == 0
+		return p.Kind == selection.FocusTask && p.Row == rowAt(m.project, 0, 0)
 	}))
 	m.startAddingSeparator()
 
@@ -64,7 +64,7 @@ func TestStartAddingSeparatorInsertsBelow(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusSeparator, pos.Kind)
-	assert.Equal(t, 1, pos.TaskIndex)
+	assert.Equal(t, 1, m.taskIdxOf(pos))
 }
 
 func TestStartAddingTaskBelowSeparator(t *testing.T) {
@@ -85,7 +85,7 @@ func TestStartAddingTaskBelowSeparator(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusTask, pos.Kind)
-	assert.Equal(t, 2, pos.TaskIndex)
+	assert.Equal(t, 2, m.taskIdxOf(pos))
 }
 
 func TestDeleteSeparatorInstant(t *testing.T) {
@@ -120,7 +120,7 @@ func TestMoveSeparatorDown(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusSeparator, pos.Kind)
-	assert.Equal(t, 2, pos.TaskIndex)
+	assert.Equal(t, 2, m.taskIdxOf(pos))
 }
 
 func TestSeparatorLabelEditAndClear(t *testing.T) {
@@ -157,7 +157,7 @@ func TestSeparatorTaskActionsAreNoOps(t *testing.T) {
 // selectTaskIdx lands the cursor on the task at (catIdx, taskIdx).
 func (m *model) selectTaskIdx(catIdx, taskIdx int) bool {
 	return m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusTask && p.CategoryIndex == catIdx && p.TaskIndex == taskIdx
+		return p.Kind == selection.FocusTask && p.Row == rowAt(m.project, catIdx, taskIdx)
 	})
 }
 
@@ -168,8 +168,6 @@ func TestEnterVisualMode_StartsOnSeparator(t *testing.T) {
 	m.enterVisualMode()
 
 	require.True(t, m.ui.Modes.IsVisual(), "visual mode should start on a separator")
-	// A separator anchor normalizes to the task-level domain.
-	assert.Equal(t, selection.FocusTask, m.ui.Visual.Kind)
 	assert.Equal(t, "s1", m.ui.Visual.AnchorTaskID)
 }
 
@@ -183,7 +181,7 @@ func TestVisualCursor_StopsOnSeparator(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusSeparator, pos.Kind)
-	assert.Equal(t, 1, pos.TaskIndex)
+	assert.Equal(t, 1, m.taskIdxOf(pos))
 }
 
 func TestVisualRange_SweepsInteriorSeparator(t *testing.T) {
@@ -200,7 +198,7 @@ func TestVisualRange_SweepsInteriorSeparator(t *testing.T) {
 
 	// The separator's own row reports as in-range so it renders inside the band.
 	sepIdx := m.ui.Selection.FindPositionIndex(func(p selection.Position) bool {
-		return p.Kind == selection.FocusSeparator
+		return p.Kind == selection.FocusSeparator && p.ID == sel[1].ID
 	})
 	require.GreaterOrEqual(t, sepIdx, 0)
 	assert.True(t, m.isInVisualRange(sepIdx))

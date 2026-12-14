@@ -18,11 +18,7 @@ import (
 func selectTask(t *testing.T, m *model, taskID string) {
 	t.Helper()
 	ok := m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		if p.Kind != selection.FocusTask || p.CategoryIndex >= len(m.project.Categories()) {
-			return false
-		}
-		cat := m.project.Categories()[p.CategoryIndex]
-		return p.TaskIndex < len(cat.Tasks) && cat.Tasks[p.TaskIndex].ID == taskID
+		return p.Kind == selection.FocusTask && p.ID == taskID
 	})
 	require.True(t, ok, "task %s has no row", taskID)
 }
@@ -36,7 +32,7 @@ func selectedTaskID(t *testing.T, m *model) string {
 	if pos.Kind != selection.FocusTask {
 		return ""
 	}
-	return m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID
+	return pos.ID
 }
 
 func TestSaveCursorState_StoresStableIDs(t *testing.T) {
@@ -91,8 +87,8 @@ func TestApplyStoredCursor_DeletedTaskFallsBackToItsCategory(t *testing.T) {
 
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, selection.FocusCategory, pos.Kind)
-	assert.Equal(t, "c2", m.project.Categories()[pos.CategoryIndex].ID,
+	assert.Equal(t, selection.FocusSeparator, pos.Kind)
+	assert.Equal(t, "c2", pos.ID,
 		"a deleted task should leave the cursor on its category, not at the top")
 }
 
@@ -128,8 +124,8 @@ func TestApplyStoredCursor_InsideFoldedCategoryLandsOnHeader(t *testing.T) {
 
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, selection.FocusCategory, pos.Kind)
-	assert.Equal(t, "c1", m.project.Categories()[pos.CategoryIndex].ID)
+	assert.Equal(t, selection.FocusSeparator, pos.Kind)
+	assert.Equal(t, "c1", pos.ID)
 }
 
 func TestCursorRoundTrip_SeparatorRow(t *testing.T) {
@@ -138,9 +134,7 @@ func TestCursorRoundTrip_SeparatorRow(t *testing.T) {
 	m := newTestModel(t, project)
 	stub := withStubStateManager(m)
 	m.rebuildPositions()
-	require.True(t, m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusSeparator
-	}))
+	require.True(t, m.selectItem(selection.FocusSeparator, "sep1"))
 
 	m.saveCursorState()
 	assert.Equal(t, data.Cursor{Kind: "separator", CategoryID: "c1", TaskID: "sep1"}, stub.cursors["p1"])
@@ -151,7 +145,7 @@ func TestCursorRoundTrip_SeparatorRow(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusSeparator, pos.Kind)
-	assert.Equal(t, "sep1", m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID)
+	assert.Equal(t, "sep1", pos.ID)
 }
 
 // Descriptions are expanded per config, so a session that saved a description

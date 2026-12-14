@@ -41,7 +41,7 @@ func expandProject(title, description string) domain.Project {
 func itemFor(t *testing.T, m *model, kind LayoutItemKind, taskIdx int) LayoutItem {
 	t.Helper()
 	for _, item := range m.buildLayout().Items {
-		if item.Kind == kind && item.TaskIndex == taskIdx {
+		if item.Kind == kind && item.Row == taskIdx+1 {
 			return item
 		}
 	}
@@ -106,7 +106,7 @@ func TestExpandRow_ShowsDescriptionWithDescriptionsHidden(t *testing.T) {
 	assert.Empty(t, am.ui.Screen.ExpandedTaskID)
 	pos, _ = am.selectedPosition()
 	assert.Equal(t, selection.FocusTask, pos.Kind)
-	assert.Equal(t, 1, pos.TaskIndex)
+	assert.Equal(t, 1, coordTask(am.project, pos))
 	for _, p := range am.positions() {
 		assert.NotEqual(t, selection.FocusDescription, p.Kind)
 	}
@@ -139,7 +139,7 @@ func TestExpandRow_JScrollsThroughATallRowBeforeMoving(t *testing.T) {
 		require.Less(t, scrolls, 100)
 		assert.Equal(t, before+1, am.ui.Screen.TopRow, "one row per press")
 	}
-	assert.Equal(t, 1, pos.TaskIndex, "j lands on the next task")
+	assert.Equal(t, 1, coordTask(am.project, pos), "j lands on the next task")
 	assert.Greater(t, scrolls, 30, "the row scrolled through its body")
 }
 
@@ -168,7 +168,7 @@ func TestExpandRow_KScrollsBackUpBeforeMoving(t *testing.T) {
 func TestExpandRow_OnlyTasks(t *testing.T) {
 	m := newTestModel(t, expandProject("short", ""))
 	require.True(t, m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusCategory
+		return p.Kind == selection.FocusProject
 	}))
 
 	am := press(t, *m, "z", "e")
@@ -182,14 +182,14 @@ func TestExpandRow_SearchEscReturnsToTheExpandedDescription(t *testing.T) {
 	require.True(t, m.selectTaskIdx(0, 0))
 	am := press(t, *m, "z", "e", "j", "/", "a", "f", "t")
 	pos, _ := am.selectedPosition()
-	require.Equal(t, 1, pos.TaskIndex, "the preview lands on the hit")
+	require.Equal(t, 1, coordTask(am.project, pos), "the preview lands on the hit")
 
 	next, _ := am.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 	am = next.(model)
 
 	pos, _ = am.selectedPosition()
 	assert.Equal(t, selection.FocusDescription, pos.Kind)
-	assert.Equal(t, 0, pos.TaskIndex)
+	assert.Equal(t, 0, coordTask(am.project, pos))
 	assert.Equal(t, "t1", am.ui.Screen.ExpandedTaskID)
 }
 
@@ -204,7 +204,7 @@ func TestExpandRow_NextMatchFromTheExpandedDescription(t *testing.T) {
 	am := press(t, *m, "z", "e", "j", "n")
 
 	pos, _ := am.selectedPosition()
-	assert.Equal(t, 2, pos.TaskIndex, "n steps past the expanded task, not back to the first hit")
+	assert.Equal(t, 2, coordTask(am.project, pos), "n steps past the expanded task, not back to the first hit")
 }
 
 func TestExpandRow_ResizeKeepsTheScrollInsideATallRow(t *testing.T) {

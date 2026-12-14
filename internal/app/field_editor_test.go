@@ -134,7 +134,7 @@ func TestCtrlG_DescriptionTakesTheEditorTextAndEscSavesIt(t *testing.T) {
 	p := sampleProject()
 	p.Categories()[0].Tasks[0].Description = "saved"
 	m := newTestModel(t, p)
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	m.ui.DescriptionEdit.textarea.InsertString(" unsaved")
 
 	m, _ = pressCtrlG(t, m)
@@ -156,7 +156,7 @@ func TestCtrlG_LongDescriptionShowsTheCursorAtTheEnd(t *testing.T) {
 	useFakeEditor(t, numberedLines(30)+"\n", "0")
 	m := newTestModel(t, sampleProject())
 	m.ui.Screen.Width, m.ui.Screen.Height = 60, 24
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 
 	m, _ = pressCtrlG(t, m)
 
@@ -170,7 +170,7 @@ func TestCtrlG_DescriptionSavesWithEnter(t *testing.T) {
 	useFakeEditor(t, "from the editor", "0")
 	p := sampleProject()
 	m := newTestModel(t, p)
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 
 	m, _ = pressCtrlG(t, m)
 	next, _ := m.Update(keyPress("enter"))

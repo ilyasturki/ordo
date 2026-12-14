@@ -15,7 +15,7 @@ import (
 var normalShortcuts = []ui.Hint{
 	{Key: "?", Label: "help"},
 	{Key: "a", Label: "add"},
-	{Key: "A", Label: "category"},
+	{Key: "A", Label: "top note"},
 	{Key: "m", Label: "move"},
 	{Key: "f", Label: "filter"},
 	{Key: "/", Label: "search"},
@@ -120,12 +120,12 @@ func (m model) normalHints() []ui.Hint {
 	pos, ok := m.selectedPosition()
 	switch {
 	case ok && pos.Kind == selection.FocusHidden:
-		cat := m.project.CategoryAt(pos.CategoryIndex)
+		b := blockAt(m.project.Tasks, pos.Row)
 		label := "show "
-		if m.ui.Filter.peeksRows(cat.ID) {
+		if m.ui.Filter.peeksRows(b.head.ID) {
 			label = "hide "
 		}
-		hints = slices.Insert(hints, 0, ui.Hint{Key: "enter", Label: label + strconv.Itoa(hiddenByFilter(cat, &m.ui.Filter))})
+		hints = slices.Insert(hints, 0, ui.Hint{Key: "enter", Label: label + strconv.Itoa(hiddenByFilter(b, &m.ui.Filter))})
 	case peeking:
 		hints = slices.Insert(hints, 0, hide)
 	}
@@ -136,12 +136,11 @@ func (m model) peekEscHint() (ui.Hint, bool) {
 	if m.ui.Filter.peek == "" {
 		return ui.Hint{}, false
 	}
-	ci, err := m.project.FindCategoryByID(m.ui.Filter.peek)
-	if err != nil {
+	row := m.rowIndex(m.ui.Filter.peek)
+	if row < 0 {
 		return ui.Hint{}, false
 	}
-	cat := m.project.CategoryAt(ci)
-	n := hiddenByFilter(cat, &m.ui.Filter)
+	n := hiddenByFilter(blockAt(m.project.Tasks, row), &m.ui.Filter)
 	return ui.Hint{Key: "esc", Label: "hide " + strconv.Itoa(n)}, n > 0
 }
 

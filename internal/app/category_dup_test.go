@@ -18,7 +18,7 @@ func TestYankPasteCategory_SuffixesTheName(t *testing.T) {
 	m.ui.Selection.MoveTo(1) // Cat A header
 	m.enterVisualMode()
 	_ = m.visualCopyBullets()
-	require.Len(t, m.ui.Clipboard.Categories, 1)
+	require.NotEmpty(t, m.ui.Clipboard.Tasks)
 
 	m.pasteFromClipboard()
 
@@ -118,8 +118,8 @@ func TestAddCategory_MergeDropsTheNewRowAndJumpsToTheExisting(t *testing.T) {
 	assert.Equal(t, []string{"Cat A", "Cat B"}, categoryNamesOf(m))
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, selection.FocusCategory, pos.Kind)
-	assert.Equal(t, "c2", m.project.Categories()[pos.CategoryIndex].ID)
+	assert.Equal(t, selection.FocusSeparator, pos.Kind)
+	assert.Equal(t, "c2", pos.ID)
 	assert.False(t, m.ui.History.CanUndo(), "dropping the new row leaves nothing to undo")
 }
 

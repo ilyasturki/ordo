@@ -24,8 +24,13 @@ func levelWidth(statusDisplay string) int {
 	return statusSlot(statusDisplay)/2 + 3
 }
 
-func taskIndent(cat domain.Category, ti int, statusDisplay string) int {
-	return rowLead + levelWidth(statusDisplay)*domain.Depth(cat.Tasks, ti)
+// rowDepth is how deep row i draws: a card's rows hang from its header, one level up from their tree depth.
+func rowDepth(tasks []domain.Task, i int) int {
+	return max(domain.Depth(tasks, i)-1, 0)
+}
+
+func taskIndent(tasks []domain.Task, i int, statusDisplay string) int {
+	return rowLead + levelWidth(statusDisplay)*rowDepth(tasks, i)
 }
 
 const (
@@ -34,11 +39,11 @@ const (
 )
 
 // foldMark is the glyph of a row that holds rows: open or folded, "" for any other.
-func foldMark(cat domain.Category, ti int, fold *FoldState) string {
-	if !domain.HasChildren(cat.Tasks, ti) {
+func foldMark(tasks []domain.Task, i int, fold *FoldState) string {
+	if !domain.HasChildren(tasks, i) {
 		return ""
 	}
-	if fold != nil && fold.IsFolded(cat.Tasks[ti].ID) {
+	if fold != nil && fold.IsFolded(tasks[i].ID) {
 		return foldedMark
 	}
 	return openMark
@@ -46,14 +51,14 @@ func foldMark(cat domain.Category, ti int, fold *FoldState) string {
 
 // childCount is what a parent shows of the rows under it: done/total of its
 // tasks, or how many rows when it holds none.
-func childCount(cat domain.Category, ti int) string {
-	if !domain.HasChildren(cat.Tasks, ti) {
+func childCount(tasks []domain.Task, i int) string {
+	if !domain.HasChildren(tasks, i) {
 		return ""
 	}
-	if done, total := cat.ChildProgress(ti); total > 0 {
+	if done, total := domain.Progress(tasks, i); total > 0 {
 		return fmt.Sprintf("%d/%d", done, total)
 	}
-	return fmt.Sprintf("%d", domain.DescendantCount(cat.Tasks, ti))
+	return fmt.Sprintf("%d", domain.DescendantCount(tasks, i))
 }
 
 // rowGuide is the plain text drawn left of a row: lead on its first line, rest
@@ -65,34 +70,41 @@ type rowGuide struct {
 
 // treeGuides draws the guides of the rows positions shows, keyed by position
 // index, so a row the filter or a fold hides never leaves a dangling branch.
-func treeGuides(categories []domain.Category, positions []selection.Position, statusDisplay string, fold *FoldState) map[int]rowGuide {
+func treeGuides(tasks []domain.Task, positions []selection.Position, statusDisplay string, fold *FoldState) map[int]rowGuide {
 	guides := make(map[int]rowGuide)
-	for start := 0; start < len(positions); {
-		ci := positions[start].CategoryIndex
+	depths := domain.Depths(tasks)
+	for start := 1; start < len(positions); {
+		root := rootRow(tasks, positions[start])
 		end := start + 1
-		for end < len(positions) && positions[end].CategoryIndex == ci && positions[end].Kind != selection.FocusCategory {
+		for end < len(positions) && rootRow(tasks, positions[end]) == root {
 			end++
 		}
-		if ci >= 0 && ci < len(categories) {
-			categoryGuides(categories[ci], positions, start, end, statusDisplay, fold, guides)
-		}
+		blockGuides(tasks, depths, positions, start, end, statusDisplay, fold, guides)
 		start = end
 	}
 	return guides
 }
 
-func categoryGuides(cat domain.Category, positions []selection.Position, from, to int, statusDisplay string, fold *FoldState, guides map[int]rowGuide) {
+// rootRow is the top-level row that holds the row pos is on, -1 on the project row.
+func rootRow(tasks []domain.Task, pos selection.Position) int {
+	if pos.Kind == selection.FocusProject || pos.Row < 0 || pos.Row >= len(tasks) {
+		return -1
+	}
+	return domain.RootIndex(tasks, pos.Row)
+}
+
+func blockGuides(tasks []domain.Task, depths []int, positions []selection.Position, from, to int, statusDisplay string, fold *FoldState, guides map[int]rowGuide) {
 	var rows []int // position indexes of the rows shown, in order
 	for i := from; i < to; i++ {
-		if k := positions[i].Kind; k == selection.FocusTask || k == selection.FocusSeparator {
+		pos := positions[i]
+		if (pos.Kind == selection.FocusTask || pos.Kind == selection.FocusSeparator) && !headed(tasks, pos.Row) {
 			rows = append(rows, i)
 		}
 	}
 	if len(rows) == 0 {
 		return
 	}
-	depths := domain.Depths(cat.Tasks)
-	depth := func(r int) int { return depths[positions[rows[r]].TaskIndex] }
+	depth := func(r int) int { return max(depths[positions[rows[r]].Row]-1, 0) }
 
 	hasNext := make([]bool, len(rows))
 	var seen []bool
@@ -118,8 +130,8 @@ func categoryGuides(cat domain.Category, positions []selection.Position, from, t
 		}
 		open = append(open, hasNext[r])
 		mark := ""
-		if positions[at].Kind == selection.FocusTask && cat.Tasks[positions[at].TaskIndex].IsTask() {
-			mark = foldMark(cat, positions[at].TaskIndex, fold)
+		if positions[at].Kind == selection.FocusTask && tasks[positions[at].Row].IsTask() {
+			mark = foldMark(tasks, positions[at].Row, fold)
 		}
 		var lead, rest strings.Builder
 		if d == 0 && mark != "" {
@@ -181,29 +193,28 @@ type categoryHeader struct {
 	filtered bool
 }
 
-func headerOf(p *domain.Project, ci int, fold *FoldState, cut, showCounts bool) categoryHeader {
-	cat := p.CategoryAt(ci)
+// headerOf is the header of the card b heads: a note shows what its tasks add up to, a task its own status.
+func headerOf(b block, fold *FoldState, cut, showCounts bool) categoryHeader {
 	h := categoryHeader{
-		name:   cat.Name,
-		status: cat.AggregateStatus(),
-		folded: fold != nil && fold.IsFolded(cat.ID),
+		name:   b.head.Title,
+		status: b.aggregateStatus(),
+		folded: fold != nil && fold.IsFolded(b.head.ID),
 		cut:    cut,
-		pinned: cat.Pinned,
+		pinned: b.head.Pinned,
 	}
-	counts := cat.StatusCounts()
+	if b.head.IsTask() {
+		h.status = b.head.Status
+	}
+	counts := b.statusCounts()
 	if showCounts && counts.Total() > 0 {
 		h.progress = fmt.Sprintf("%d/%d", counts.Completed+counts.Cancelled, counts.Total())
 	}
 	return h
 }
 
-func (m model) rowIndent(catIdx, taskIdx int) int {
-	if catIdx < 0 || catIdx >= len(m.project.Categories()) {
+func (m model) rowIndent(row int) int {
+	if row < 0 || row >= len(m.project.Tasks) {
 		return 0
 	}
-	cat := m.project.CategoryAt(catIdx)
-	if taskIdx < 0 || taskIdx >= len(cat.Tasks) {
-		return 0
-	}
-	return taskIndent(cat, taskIdx, m.deps.CfgManager.Get().StatusDisplay)
+	return taskIndent(m.project.Tasks, row, m.deps.CfgManager.Get().StatusDisplay)
 }

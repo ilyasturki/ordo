@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/operations"
@@ -21,14 +20,10 @@ func (m *model) startMoveAway() {
 		m.ui.Screen.StatusMsg = "Put the cursor on a task to move it"
 		return
 	}
-	m.openMoveProjectPicker([]string{m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID})
+	m.openMoveProjectPicker([]string{pos.ID})
 }
 
 func (m *model) visualMoveAway() {
-	if m.ui.Visual.Kind == selection.FocusCategory {
-		m.ui.Screen.StatusMsg = "Select tasks to move them"
-		return
-	}
 	ids := rowIDsOf(m.visualTaskRows(m.visualSelectedPositions()))
 	if len(ids) == 0 {
 		m.ui.Screen.StatusMsg = "Select tasks to move them"
@@ -72,22 +67,18 @@ func (m *model) chooseMoveProject() {
 		return
 	}
 	targets := projectMoveTargets(dest, nil, nil)
-	if len(targets) == 0 {
-		m.ui.Screen.StatusMsg = dest.Name + " has no category to move to"
-		m.ui.Modes.ToNormal()
-		return
-	}
 	title := "Move to"
 	if rows := m.movedRows(ids); len(rows) > 1 {
 		title = "Move " + rowCount(len(rows)) + " to"
 	}
 	m.ui.MovePicker = MovePickerState{
-		all:     targets,
-		targets: targets,
-		taskIDs: ids,
-		title:   title + " " + truncateText(dest.Name, 40),
-		last:    m.ui.MovePicker.last,
-		dest:    struct{ id, name string }{dest.ID, dest.Name},
+		all:      targets,
+		targets:  targets,
+		selected: min(1, len(targets)-1),
+		taskIDs:  ids,
+		title:    title + " " + truncateText(dest.Name, 40),
+		last:     m.ui.MovePicker.last,
+		dest:     struct{ id, name string }{dest.ID, dest.Name},
 	}
 	m.ui.MovePicker.ensureVisible(m.movePickerRows())
 	m.ui.Modes.ToNormal()
@@ -117,17 +108,22 @@ func (m *model) moveAway(target moveTarget) {
 	var catName string
 	_, err := m.deps.Store.WithProjectLocked(dest.id, func(p *domain.Project) error {
 		away.take, away.restore, landed = nil, nil, nil
-		ci, err := p.FindCategoryByID(target.categoryID)
-		if err != nil {
-			return err
+		if target.categoryID != "" {
+			ci, err := p.FindCategoryByID(target.categoryID)
+			if err != nil {
+				return err
+			}
+			catName = p.CategoryAt(ci).Name
 		}
-		catName = p.CategoryAt(ci).Name
 		rows, err := freeTaskIDsIn(p, moved)
 		if err != nil {
 			return err
 		}
 		for _, block := range rowBlocks(rows) {
 			block[0].ParentID = target.noteID
+			if target.noteID == "" {
+				block[0].ParentID = target.categoryID
+			}
 			op := operations.Op{Action: "task.restore", Cat: target.categoryID, Parent: target.noteID, Rows: block}
 			if _, err := operations.Apply(p, op); err != nil {
 				return err
@@ -164,6 +160,9 @@ func (m *model) moveAway(target moveTarget) {
 	m.ensureVisible()
 	m.storeTaskUpdate()
 	place := catName
+	if place == "" {
+		place = "the top level"
+	}
 	if target.noteID != "" {
 		place = strings.ReplaceAll(target.path, " / ", " › ")
 	}

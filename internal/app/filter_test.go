@@ -48,7 +48,7 @@ func dispatchKeys(m *model, keys ...string) tea.Cmd {
 func TestHiddenRowFollowsTheCategorysLastShownRow(t *testing.T) {
 	m := newTodoFilteredModel(t)
 
-	assert.Equal(t, []string{"project:", "category:c1", "task:t1", "hidden:c1", "category:c2", "task:t4", "task:t5"}, rowIDs(m))
+	assert.Equal(t, []string{"project:", "separator:c1", "task:t1", "hidden:c1", "separator:c2", "task:t4", "task:t5"}, rowIDs(m))
 	lineWith(t, screen(m), "(2 hidden by the filter)")
 }
 
@@ -101,7 +101,7 @@ func TestEnterOnHiddenRowShowsItsCategorysTasks(t *testing.T) {
 
 			m, _ = pressKeys(m, key)
 
-			assert.Equal(t, []string{"project:", "category:c1", "task:t1", "task:t2", "task:t3", "hidden:c1", "category:c2", "task:t4", "task:t5"}, rowIDs(m), "the row stays where it is")
+			assert.Equal(t, []string{"project:", "separator:c1", "task:t1", "task:t2", "task:t3", "hidden:c1", "separator:c2", "task:t4", "task:t5"}, rowIDs(m), "the row stays where it is")
 			assert.Equal(t, "task:t2", cursorItem(t, m), "the cursor lands on the first task it shows")
 			lines := screen(m)
 			lineWith(t, lines, "(hide the 2 filtered out)")
@@ -126,7 +126,7 @@ func peekingModel(t *testing.T) *model {
 func TestPeekLastsUntilTheCursorLeavesTheCategory(t *testing.T) {
 	t.Run("up", func(t *testing.T) {
 		m, _ := pressKeys(peekingModel(t), "j", "k", "k", "k")
-		assert.Equal(t, "category:c1", cursorItem(t, m))
+		assert.Equal(t, "separator:c1", cursorItem(t, m))
 		assert.Contains(t, rowIDs(m), "task:t3", "moving inside the category, header included, keeps the tasks")
 
 		m, _ = pressKeys(m, "k")
@@ -141,8 +141,8 @@ func TestPeekLastsUntilTheCursorLeavesTheCategory(t *testing.T) {
 		assert.Contains(t, rowIDs(m), "task:t3", "the row is still in the category")
 
 		m, _ = pressKeys(m, "j")
-		assert.Equal(t, "category:c2", cursorItem(t, m))
-		assert.Equal(t, []string{"project:", "category:c1", "task:t1", "hidden:c1", "category:c2", "task:t4", "task:t5"}, rowIDs(m))
+		assert.Equal(t, "separator:c2", cursorItem(t, m))
+		assert.Equal(t, []string{"project:", "separator:c1", "task:t1", "hidden:c1", "separator:c2", "task:t4", "task:t5"}, rowIDs(m))
 	})
 }
 
@@ -162,14 +162,14 @@ func hiddenSectionsModel(t *testing.T) *model {
 
 func TestSeparatorsStayRealUnderAFilter(t *testing.T) {
 	m := hiddenSectionsModel(t)
-	assert.Equal(t, []string{"project:", "category:c1", "task:todo", "separator:sep", "hidden:c1"}, rowIDs(m))
+	assert.Equal(t, []string{"project:", "separator:c1", "task:todo", "separator:sep", "hidden:c1"}, rowIDs(m))
 	lines := screen(m)
 	assert.Contains(t, ansi.Strip(lineWith(t, lines, "Done")), "━━ Done · 2 hidden ━")
 	lineWith(t, lines, "(3 hidden by the filter)")
 
 	selectRow(t, m, selection.FocusHidden, "c1")
 	m, _ = pressKeys(m, "enter")
-	assert.Equal(t, []string{"project:", "category:c1", "task:todo", "task:old", "separator:sep", "task:done", "task:gone", "hidden:c1"}, rowIDs(m), "the peek shows every row")
+	assert.Equal(t, []string{"project:", "separator:c1", "task:todo", "task:old", "separator:sep", "task:done", "task:gone", "hidden:c1"}, rowIDs(m), "the peek shows every row")
 	assert.Contains(t, ansi.Strip(lineWith(t, screen(m), "Done")), "Done · 2 hidden", "the count stays during a peek")
 }
 
@@ -187,7 +187,7 @@ func TestEveryKeyWorksOnASeparatorUnderAFilter(t *testing.T) {
 		require.Len(t, tasks, 6)
 		next := tasks[3]
 		require.True(t, next.IsSeparator())
-		assert.Equal(t, []string{"project:", "category:c1", "task:todo", "separator:sep", "separator:" + next.ID, "hidden:c1"}, rowIDs(m))
+		assert.Equal(t, []string{"project:", "separator:c1", "task:todo", "separator:sep", "separator:" + next.ID, "hidden:c1"}, rowIDs(m))
 		assert.Equal(t, "separator:"+next.ID, cursorItem(t, m))
 
 		m, _ = pressKeys(m, "_")
@@ -251,7 +251,7 @@ func TestEnterOnTheRowHidesThePeekAgain(t *testing.T) {
 
 			m, _ = pressKeys(m, key)
 
-			assert.Equal(t, []string{"project:", "category:c1", "task:t1", "hidden:c1", "category:c2", "task:t4", "task:t5"}, rowIDs(m))
+			assert.Equal(t, []string{"project:", "separator:c1", "task:t1", "hidden:c1", "separator:c2", "task:t4", "task:t5"}, rowIDs(m))
 			assert.Equal(t, "hidden:c1", cursorItem(t, m), "the cursor stays on the row")
 			lineWith(t, screen(m), "(2 hidden by the filter)")
 			assert.Equal(t, "Hidden by the filter again", m.ui.Screen.StatusMsg)
@@ -287,12 +287,12 @@ func TestEscHidesThePeekAgain(t *testing.T) {
 	})
 	t.Run("from the category header, the cursor stays", func(t *testing.T) {
 		m, _ := pressKeys(peekingModel(t), "k", "k")
-		require.Equal(t, "category:c1", cursorItem(t, m))
+		require.Equal(t, "separator:c1", cursorItem(t, m))
 
 		m, _ = pressKeys(m, "esc")
 
 		assert.NotContains(t, rowIDs(m), "task:t2")
-		assert.Equal(t, "category:c1", cursorItem(t, m))
+		assert.Equal(t, "separator:c1", cursorItem(t, m))
 	})
 	t.Run("a row an edit took out of the filter stays held", func(t *testing.T) {
 		m, _ := pressKeys(peekingModel(t), "space")
@@ -335,8 +335,8 @@ func TestEscGoesThroughSearchPeekAndCutOneAtATime(t *testing.T) {
 
 func TestHiddenRowCountsTheSameDuringAPeek(t *testing.T) {
 	m := peekingModel(t)
-	assert.Equal(t, 2, hiddenByFilter(m.project.Categories()[0], &m.ui.Filter))
-	assert.Equal(t, 0, hiddenByFilter(m.project.Categories()[1], &m.ui.Filter), "another category has none")
+	assert.Equal(t, 2, hiddenByFilter(blockAt(m.project.Tasks, m.project.Categories()[0].Index), &m.ui.Filter))
+	assert.Equal(t, 0, hiddenByFilter(blockAt(m.project.Tasks, m.project.Categories()[1].Index), &m.ui.Filter), "another category has none")
 
 	m, _ = pressKeys(m, "space")
 	require.True(t, m.ui.Filter.holds("t2"))
@@ -347,7 +347,7 @@ func TestHiddenRowCountsTheSameDuringAPeek(t *testing.T) {
 }
 
 func TestVisualRangeKeepsThePeekUntilVisualModeEnds(t *testing.T) {
-	m, _ := pressKeys(peekingModel(t), "j", "v", "j")
+	m, _ := pressKeys(peekingModel(t), "j", "v", "j", "j")
 	require.True(t, m.ui.Modes.IsVisual())
 	assert.Equal(t, "task:t4", cursorItem(t, m))
 	assert.Contains(t, rowIDs(m), "task:t2", "a visual range may still reach back")
@@ -358,7 +358,7 @@ func TestVisualRangeKeepsThePeekUntilVisualModeEnds(t *testing.T) {
 }
 
 func TestEditWhilePeekingFollowsTheHeldRowRules(t *testing.T) {
-	m, _ := pressKeys(peekingModel(t), "j", "v", "j", "space")
+	m, _ := pressKeys(peekingModel(t), "j", "v", "j", "j", "space")
 	require.NotEqual(t, domain.StatusTodo, taskStatus(m, "t4"))
 
 	m, _ = pressKeys(m, "esc")
@@ -385,7 +385,7 @@ func TestPeekEndsOnFilterChangeUndoRedoAndReload(t *testing.T) {
 	t.Run("filter change", func(t *testing.T) {
 		m := peekingModel(t)
 		m.ui.Filter.SetView(FilterViewPriority)
-		m.ui.Filter.ToggleSelected(m.project.Categories())
+		m.ui.Filter.ToggleSelected(m.project.Tasks)
 		assert.False(t, m.ui.Filter.peeks("c1"))
 	})
 	t.Run("clear all", func(t *testing.T) {
@@ -454,7 +454,7 @@ func TestTerminalPasteRefusesTheHiddenRow(t *testing.T) {
 	assert.Nil(t, cmd)
 	assert.Equal(t, before, m2.project)
 	assert.True(t, m2.ui.Modes.IsNormal(), "no paste chooser opens")
-	assert.Equal(t, "Paste onto a task or a category", m2.ui.Screen.StatusMsg)
+	assert.Equal(t, "Paste onto a task or a note", m2.ui.Screen.StatusMsg)
 }
 
 func TestEveryBindingSurvivesTheHiddenRow(t *testing.T) {
@@ -476,7 +476,7 @@ func TestAddOnHiddenRowAppendsToItsCategory(t *testing.T) {
 	require.True(t, m.ui.Modes.IsEdit())
 	tasks := m.project.Categories()[0].Tasks
 	assert.Equal(t, m.ui.Edit.newItemID, tasks[len(tasks)-1].ID)
-	assert.Equal(t, []string{"project:", "category:c1", "task:t1", "task:" + m.ui.Edit.newItemID, "hidden:c1"}, rowIDs(m)[:5])
+	assert.Equal(t, []string{"project:", "separator:c1", "task:t1", "task:" + m.ui.Edit.newItemID, "hidden:c1"}, rowIDs(m)[:5])
 }
 
 func TestVisualModeStepsOverTheHiddenRow(t *testing.T) {
@@ -484,6 +484,8 @@ func TestVisualModeStepsOverTheHiddenRow(t *testing.T) {
 	selectRow(t, m, selection.FocusTask, "t1")
 	m.enterVisualMode()
 
+	m.visualMoveCursor(1)
+	assert.Equal(t, "separator:c2", cursorItem(t, m))
 	m.visualMoveCursor(1)
 
 	assert.Equal(t, "task:t4", cursorItem(t, m))
@@ -514,7 +516,7 @@ func TestCursorOnHiddenRowIsRemembered(t *testing.T) {
 	m.ui.Filter.ClearAll()
 	m.rebuildPositions()
 	require.True(t, m.restoreCursor(cursor))
-	assert.Equal(t, "category:c1", cursorItem(t, m), "without the filter it lands on the category")
+	assert.Equal(t, "separator:c1", cursorItem(t, m), "without the filter it lands on the category")
 }
 
 func TestShortcutBarShowsTheFilterIsOn(t *testing.T) {
@@ -703,7 +705,7 @@ func TestHeldRowsGoOnFilterChangeUndoAndRedo(t *testing.T) {
 	t.Run("filter change", func(t *testing.T) {
 		m := held(t)
 		m.ui.Filter.SetView(FilterViewPriority)
-		m.ui.Filter.ToggleSelected(m.project.Categories())
+		m.ui.Filter.ToggleSelected(m.project.Tasks)
 		assert.False(t, m.ui.Filter.holding())
 	})
 	t.Run("undo and redo", func(t *testing.T) {
@@ -883,7 +885,7 @@ func TestDeletedCategoryLeavesTheFilter(t *testing.T) {
 		m.ui.Filter.categories["c1"] = true
 		m.saveFilter()
 		m.rebuildPositions()
-		selectRow(t, m, selection.FocusCategory, "c1")
+		selectRow(t, m, selection.FocusSeparator, "c1")
 
 		m.confirmDeleteAction()
 

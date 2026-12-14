@@ -73,9 +73,22 @@ func TestVisualCTurnsTheSelectionFromItsFirstRow(t *testing.T) {
 	}
 }
 
-func TestCOnACategorySaysWhatItDoes(t *testing.T) {
+func TestCOnTheProjectRowSaysWhatItDoes(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	selectRow(t, m, selection.FocusCategory, "c1")
+	m.ui.Selection.MoveTo(0)
 	m, _ = pressKeys(m, "c")
 	require.Equal(t, "c turns a task into a note, or a note into a task", m.ui.Screen.StatusMsg)
+}
+
+func TestCOnATopLevelNoteTurnsItIntoATaskAndBack(t *testing.T) {
+	m := newTestModel(t, sampleProject())
+	selectRow(t, m, selection.FocusSeparator, "c1")
+	m, _ = pressKeys(m, "c")
+	require.Equal(t, "Turned into a task", m.ui.Screen.StatusMsg)
+	row := m.project.Tasks[m.rowIndex("c1")]
+	assert.True(t, row.IsTask())
+	assert.Equal(t, "Cat A", row.Title)
+
+	m, _ = pressKeys(m, "c")
+	assert.True(t, m.project.Tasks[m.rowIndex("c1")].IsNote())
 }

@@ -16,17 +16,13 @@ import (
 	"github.com/ilyasturki/ordo/internal/ui"
 )
 
-// startDescriptionInlineEdit opens the in-app textarea editor for the task's
-// description at (catIdx, taskIdx). Use this instead of an external editor.
-func (m *model) startDescriptionInlineEdit(catIdx, taskIdx int) tea.Cmd {
-	if catIdx < 0 || catIdx >= len(m.project.Categories()) {
+// startDescriptionInlineEdit opens the in-app textarea editor for the description
+// of the row at row. Use this instead of an external editor.
+func (m *model) startDescriptionInlineEdit(row int) tea.Cmd {
+	if row < 0 || row >= len(m.project.Tasks) {
 		return nil
 	}
-	cat := &m.project.Categories()[catIdx]
-	if taskIdx < 0 || taskIdx >= len(cat.Tasks) {
-		return nil
-	}
-	task := cat.Tasks[taskIdx]
+	task := m.project.Tasks[row]
 
 	ta := textarea.New()
 	// Add ctrl-based bindings alongside the widget's alt-based defaults so the
@@ -58,11 +54,10 @@ func (m *model) startDescriptionInlineEdit(catIdx, taskIdx int) tea.Cmd {
 	ta, _ = ta.Update(nil)
 
 	m.ui.DescriptionEdit = DescriptionEditState{
-		textarea:      areaField{Model: ta},
-		categoryIndex: catIdx,
-		taskIndex:     taskIdx,
-		original:      task.Description,
-		creating:      task.Description == "",
+		textarea: areaField{Model: ta},
+		row:      row,
+		original: task.Description,
+		creating: task.Description == "",
 	}
 	if !m.ui.Modes.ToDescriptionEdit() {
 		return nil
@@ -162,16 +157,11 @@ func (m *model) cancelDescriptionEdit() {
 
 func (m *model) finishDescriptionEdit() {
 	state := m.ui.DescriptionEdit
-	if state.categoryIndex < 0 || state.categoryIndex >= len(m.project.Categories()) {
+	if state.row < 0 || state.row >= len(m.project.Tasks) {
 		m.cancelDescriptionEdit()
 		return
 	}
-	cat := &m.project.Categories()[state.categoryIndex]
-	if state.taskIndex < 0 || state.taskIndex >= len(cat.Tasks) {
-		m.cancelDescriptionEdit()
-		return
-	}
-	task := &cat.Tasks[state.taskIndex]
+	task := &m.project.Tasks[state.row]
 	taskID := task.ID
 
 	newDesc := strings.Trim(strings.ReplaceAll(state.textarea.Value(), "\r\n", "\n"), "\n")
@@ -203,11 +193,7 @@ func (m *model) finishDescriptionEdit() {
 	// Restore selection: prefer the description row if it still exists, else the task row.
 	if newDesc != "" && m.ui.Screen.ExpandDescriptions {
 		m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-			if p.Kind != selection.FocusDescription || p.CategoryIndex < 0 || p.CategoryIndex >= len(m.project.Categories()) {
-				return false
-			}
-			c := m.project.CategoryAt(p.CategoryIndex)
-			return p.TaskIndex >= 0 && p.TaskIndex < len(c.Tasks) && c.Tasks[p.TaskIndex].ID == taskID
+			return p.Kind == selection.FocusDescription && p.ID == taskID
 		})
 	} else {
 		m.selectRowOf(taskID)
@@ -302,14 +288,10 @@ func (m model) descriptionHints(width int) string {
 
 func (m model) descriptionEditTask() (domain.Task, bool) {
 	s := m.ui.DescriptionEdit
-	if s.categoryIndex < 0 || s.categoryIndex >= len(m.project.Categories()) {
+	if s.row < 0 || s.row >= len(m.project.Tasks) {
 		return domain.Task{}, false
 	}
-	cat := m.project.CategoryAt(s.categoryIndex)
-	if s.taskIndex < 0 || s.taskIndex >= len(cat.Tasks) {
-		return domain.Task{}, false
-	}
-	return cat.Tasks[s.taskIndex], true
+	return m.project.Tasks[s.row], true
 }
 
 func (m model) descriptionEditTaskTitle() string {

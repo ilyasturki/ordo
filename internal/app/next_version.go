@@ -6,35 +6,37 @@ import (
 	"github.com/ilyasturki/ordo/internal/operations"
 )
 
-// startNextVersion adds the next version of the cursor's category and opens its name in the editor.
+// startNextVersion adds the next version of the cursor's top-level note and opens its name in the editor.
 func (m *model) startNextVersion() {
 	pos, ok := m.selectedPosition()
 	if !ok || pos.Kind == selection.FocusProject {
-		m.ui.Screen.StatusMsg = "Put the cursor on a category to add its next version"
+		m.ui.Screen.StatusMsg = "Put the cursor on a top-level note to add its next version"
 		return
 	}
+	head := m.project.Tasks[domain.RootIndex(m.project.Tasks, pos.Row)]
 	m.recordHistory()
-	out, err := operations.Apply(&m.project, operations.Op{Action: "version.next", Cat: m.project.CategoryAt(pos.CategoryIndex).ID})
+	out, err := operations.Apply(&m.project, operations.Op{Action: "version.next", Cat: head.ID})
 	if !m.applied(err) {
 		return
 	}
-	ci, err := m.project.FindCategoryByID(out.Row)
-	if err != nil {
+	row := m.rowIndex(out.Row)
+	if row < 0 {
 		return
 	}
-	created := m.project.CategoryAt(ci)
+	created := m.project.Tasks[row]
 	m.rebuildPositions()
-	m.selectItem(selection.FocusCategory, created.ID)
+	m.selectItem(selection.FocusSeparator, created.ID)
 	m.ui.Modes.ToEdit()
-	m.ui.Edit = newEditState(created.Name, true, created.ID, selection.FocusCategory)
+	m.ui.Edit = newEditState(created.Title, true, created.ID, selection.FocusSeparator)
 	m.ensureVisible()
 }
 
-// onVersion tells whether the cursor's category holds a version gn can go from.
+// onVersion tells whether the cursor's top-level note holds a version gn can go from.
 func (m model) onVersion() bool {
 	pos, ok := m.selectedPosition()
 	if !ok || pos.Kind == selection.FocusProject {
 		return false
 	}
-	return domain.HasVersion(m.project.CategoryAt(pos.CategoryIndex).Name)
+	head := m.project.Tasks[domain.RootIndex(m.project.Tasks, pos.Row)]
+	return head.IsNote() && domain.HasVersion(head.Title)
 }

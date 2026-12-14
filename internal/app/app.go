@@ -585,14 +585,14 @@ func (m model) handleFilterKey(msg tea.KeyPressMsg) model {
 			m.closeFilter()
 		}
 	case "j", "down":
-		m.ui.Filter.MoveDown(m.project.Categories())
+		m.ui.Filter.MoveDown(m.project.Tasks)
 	case "k", "up":
 		m.ui.Filter.MoveUp()
 	case "enter", "space":
 		if m.ui.Filter.View() == FilterViewHub {
 			m.openFilterHubSelection()
 		} else {
-			m.ui.Filter.ToggleSelected(m.project.Categories())
+			m.ui.Filter.ToggleSelected(m.project.Tasks)
 			m.saveFilter()
 			m.rebuildPositions()
 			m.ensureVisible()
@@ -744,24 +744,22 @@ func (m *model) copyTextForPosition(pos selection.Position) string {
 	switch pos.Kind {
 	case selection.FocusProject:
 		return m.project.Name
-	case selection.FocusCategory:
-		return m.project.CategoryAt(pos.CategoryIndex).Name
 	case selection.FocusSeparator:
-		line := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex]
+		line := m.project.Tasks[pos.Row]
 		text := export.LineMarkdown(line)
 		if line.Description != "" {
 			text += "\n\n" + line.Description
 		}
 		return m.deps.Attachments.Absolute(text)
 	case selection.FocusTask:
-		task := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex]
+		task := m.project.Tasks[pos.Row]
 		text := task.Title
 		if task.Description != "" {
 			text += "\n\n" + task.Description
 		}
 		return m.deps.Attachments.Absolute(text)
 	case selection.FocusDescription:
-		return m.deps.Attachments.Absolute(m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].Description)
+		return m.deps.Attachments.Absolute(m.project.Tasks[pos.Row].Description)
 	}
 	return ""
 }
@@ -787,7 +785,11 @@ func (m *model) copyCategoryContent() tea.Cmd {
 	if !ok || pos.Kind == selection.FocusProject || hiddenRowKind(pos.Kind) {
 		return nil
 	}
-	return m.copyToClipboard(export.CategoryMarkdown(m.project, pos.CategoryIndex, export.Options{Rewrite: m.deps.Attachments.Absolute}), "")
+	ci, err := m.project.FindCategoryByID(m.project.Tasks[domain.RootIndex(m.project.Tasks, pos.Row)].ID)
+	if err != nil {
+		return nil
+	}
+	return m.copyToClipboard(export.CategoryMarkdown(m.project, ci, export.Options{Rewrite: m.deps.Attachments.Absolute}), "")
 }
 
 func (m model) View() tea.View {
@@ -923,10 +925,8 @@ func (m model) inDeleteRange(item LayoutItem) bool {
 		return false
 	}
 	switch item.Kind {
-	case LayoutCategory:
-		return slices.Contains(c.CategoryIDs, m.project.CategoryAt(item.CategoryIndex).ID)
-	case LayoutTask, LayoutSeparator, LayoutDescription:
-		return slices.Contains(c.TaskIDs, m.project.CategoryAt(item.CategoryIndex).Tasks[item.TaskIndex].ID)
+	case LayoutCategory, LayoutTask, LayoutSeparator, LayoutDescription:
+		return slices.Contains(c.TaskIDs, m.project.Tasks[item.Row].ID)
 	}
 	return false
 }
@@ -999,50 +999,47 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 		return renderProjectLine(m.project.Name, isSelected, focused, m.ui.Filter.HasActiveFilter(), visualMode, m.ui.Save.mark(), m.statusText(), m.ui.Screen.Width)
 
 	case LayoutCategory:
-		indent := m.rowIndent(item.CategoryIndex, -1)
 		if m.editorOpen() && isCursor {
-			return m.renderEditCategoryLine(indent)
+			return m.renderEditCategoryLine(0)
 		}
-		cut := m.categoryRowCut(m.project.CategoryAt(item.CategoryIndex))
-		header := headerOf(&m.project, item.CategoryIndex, &m.ui.Fold, cut, m.deps.CfgManager.Get().ShowCategoryCounts)
-		header.filtered = m.ui.Filter.HasOwn(m.project.CategoryAt(item.CategoryIndex).ID)
+		blk := blockAt(m.project.Tasks, item.Row)
+		header := headerOf(blk, &m.ui.Fold, m.taskRowCut(blk.head), m.deps.CfgManager.Get().ShowCategoryCounts)
+		header.filtered = m.ui.Filter.HasOwn(blk.head.ID)
 		return renderCategoryLine(header, isSelected, m.contentWidth(), m.rowLimits().lineCap, focused, inVisualRange, isCursor, m.searchQuery(), m.searchMatchStyle(isCursor))
 
 	case LayoutTask:
-		task := m.project.CategoryAt(item.CategoryIndex).Tasks[item.TaskIndex]
+		task := m.project.Tasks[item.Row]
 		if m.editorOpen() && isCursor {
-			return m.renderEditTaskLine(task, m.rowIndent(item.CategoryIndex, item.TaskIndex), item.Guide.lead)
+			return m.renderEditTaskLine(task, m.rowIndent(item.Row), item.Guide.lead)
 		}
-		cut := m.taskRowCut(task)
-		return m.renderTaskLine(item.CategoryIndex, item.TaskIndex, item.Guide, isSelected, m.contentWidth(), focused, inVisualRange, isCursor, cut)
+		return m.renderTaskLine(item.Row, item.Guide, isSelected, m.contentWidth(), focused, inVisualRange, isCursor, m.taskRowCut(task))
 
 	case LayoutSeparator:
-		indent := m.rowIndent(item.CategoryIndex, item.TaskIndex)
-		sep := m.project.CategoryAt(item.CategoryIndex).Tasks[item.TaskIndex]
+		indent := m.rowIndent(item.Row)
+		sep := m.project.Tasks[item.Row]
 		if sep.IsNote() {
 			if m.editorOpen() && isCursor {
 				return m.renderEditNoteLine(sep, indent, item.Guide.lead)
 			}
-			return m.renderNoteLine(item.CategoryIndex, item.TaskIndex, item.Guide, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep))
+			return m.renderNoteLine(item.Row, item.Guide, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep))
 		}
 		if m.editorOpen() && isCursor {
 			return m.renderEditSeparatorLine(sep, indent)
 		}
-		return m.renderSeparatorLine(sep, sectionHidden(m.project.CategoryAt(item.CategoryIndex), &m.ui.Filter, item.TaskIndex), indent, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep), m.contentWidth(), m.searchQuery(), m.searchMatchStyle(isCursor))
+		blk := blockOf(m.project.Tasks, item.Row)
+		return m.renderSeparatorLine(sep, sectionHidden(blk, &m.ui.Filter, blk.index(item.Row)), indent, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep), m.contentWidth(), m.searchQuery(), m.searchMatchStyle(isCursor))
 
 	case LayoutDescription:
-		task := m.project.CategoryAt(item.CategoryIndex).Tasks[item.TaskIndex]
-		cut := m.taskRowCut(task)
+		task := m.project.Tasks[item.Row]
 		rows := m.rowLimits().descriptionRows(task.ID)
-		return m.renderTaskDescription(item.CategoryIndex, item.TaskIndex, item.Guide, rows, isSelected, m.contentWidth(), focused, visualMode, isCursor, cut)
+		return m.renderTaskDescription(item.Row, item.Guide, rows, isSelected, m.contentWidth(), focused, visualMode, isCursor, m.taskRowCut(task))
 
 	case LayoutEmptyCategory:
-		return ui.MutedStyle.Render(placeholderIndent(m.rowIndent(item.CategoryIndex, -1)) + "(no tasks)")
+		return ui.MutedStyle.Render(placeholderIndent(0) + "(no tasks)")
 
 	case LayoutHidden:
-		cat := m.project.CategoryAt(item.CategoryIndex)
-		hidden := hiddenByFilter(cat, &m.ui.Filter)
-		return renderHiddenLine(hidden, m.ui.Filter.peeksRows(cat.ID), rowLead, isSelected, focused, m.contentWidth())
+		blk := blockAt(m.project.Tasks, item.Row)
+		return renderHiddenLine(hiddenByFilter(blk, &m.ui.Filter), m.ui.Filter.peeksRows(blk.head.ID), rowLead, isSelected, focused, m.contentWidth())
 
 	case LayoutSpacing:
 		return strings.Repeat("\n", item.Height-1)
@@ -1225,7 +1222,7 @@ func newSession(dataDir, projectSelector, taskSelector string, cfgManager config
 	foldState := loadFoldState(stateManager, project)
 	filterState := loadFilterState(stateManager, project)
 	expandDescriptions := cfgManager.Get().ExpandDescriptionsByDefault
-	positions := rebuildPositions(project.Categories(), &filterState, &foldState, expandDescriptions, "")
+	positions := rebuildPositions(project.Tasks, &filterState, &foldState, expandDescriptions, "")
 	initialSelection := findFirstTaskIndex(positions)
 	selMgr := selection.NewManager(positions, initialSelection)
 	modeMachine := modes.NewMachine(startMode)

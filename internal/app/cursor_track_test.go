@@ -109,7 +109,7 @@ func TestTrackCursor_RecordsCursorPulledByAFold(t *testing.T) {
 	_, _ = m.Update(tea.KeyPressMsg{Code: 'c'})
 
 	_, cursor := saver.last(t)
-	assert.Equal(t, data.Cursor{Kind: "category", CategoryID: "c1"}, cursor)
+	assert.Equal(t, data.Cursor{Kind: "separator", CategoryID: "c1", TaskID: "c1"}, cursor)
 }
 
 // The synchronous save is authoritative for the row it writes, so the queued

@@ -172,6 +172,16 @@ func PerformIn(p *domain.Project, op Op, v View) (Outcome, Op, error) {
 		}
 		return out, Op{Action: "task.text", IDs: op.IDs[:1], Title: t.Title, Text: t.Description, Base: base, BaseTitle: baseTitle}, nil
 	case "task.nest", "task.unnest", "task.shift":
+		if _, hi, top, err := TopRun(p, op.IDs); err != nil || top {
+			if err != nil {
+				return out, Op{}, err
+			}
+			place := Op{Action: "task.place", IDs: op.IDs}
+			if hi < len(p.Tasks) && p.Tasks[hi].ParentID == "" {
+				place.Before = p.Tasks[hi].ID
+			}
+			return out, place, nil
+		}
 		ci, lo, hi, err := TaskRun(p, op.IDs)
 		if err != nil {
 			return out, Op{}, err

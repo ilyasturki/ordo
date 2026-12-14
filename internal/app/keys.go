@@ -52,7 +52,7 @@ var normalBindings = []keyBinding{
 		action: void((*model).jumpToFirst)},
 	{keys: []string{"G"}, desc: "last item", section: sectionNavigation,
 		action: void((*model).jumpToLast)},
-	{keys: []string{"}"}, display: "} / {", desc: "next / previous category", section: sectionNavigation,
+	{keys: []string{"}"}, display: "} / {", desc: "next / previous top-level row", section: sectionNavigation,
 		action: void((*model).jumpToNextCategory)},
 	{keys: []string{"{"}, section: sectionNavigation,
 		action: void((*model).jumpToPrevCategory)},
@@ -66,7 +66,7 @@ var normalBindings = []keyBinding{
 		action: void((*model).toggleFold)},
 	{keys: []string{"a"}, prefix: 'z', section: sectionNavigation,
 		action: void((*model).toggleFold)},
-	{keys: []string{"c"}, prefix: 'z', display: "zc", desc: "fold every category", section: sectionNavigation,
+	{keys: []string{"c"}, prefix: 'z', display: "zc", desc: "fold every top-level row", section: sectionNavigation,
 		action: void((*model).foldAll)},
 	{keys: []string{"o"}, prefix: 'z', display: "zo", desc: "unfold everything", section: sectionNavigation,
 		action: void((*model).unfoldAll)},
@@ -93,7 +93,7 @@ var normalBindings = []keyBinding{
 
 	{keys: []string{"a"}, desc: "add task", section: sectionTasks,
 		action: void((*model).startAddingTask)},
-	{keys: []string{"A"}, desc: "add category", section: sectionTasks,
+	{keys: []string{"A"}, desc: "add a top-level note", section: sectionTasks,
 		action: void((*model).startAddingCategory)},
 	{keys: []string{"-", "o"}, display: "- / o", desc: "add note", section: sectionTasks,
 		action: void((*model).startAddingNote)},
@@ -109,7 +109,7 @@ var normalBindings = []keyBinding{
 				return nil
 			}
 			if pos, ok := m.selectedPosition(); ok && pos.Kind == selection.FocusDescription {
-				return m.startDescriptionInlineEdit(pos.CategoryIndex, pos.TaskIndex)
+				return m.startDescriptionInlineEdit(pos.Row)
 			}
 			m.startEditing()
 			return nil
@@ -155,7 +155,7 @@ var normalBindings = []keyBinding{
 		action: func(m *model) tea.Cmd { m.carrySelected(-1); return nil }},
 	{keys: []string{"shift+right"}, section: sectionOrganise,
 		action: func(m *model) tea.Cmd { m.carrySelected(1); return nil }},
-	{keys: []string{"m"}, desc: "move to a category or a note", section: sectionOrganise,
+	{keys: []string{"m"}, desc: "move under a row or to the top level", section: sectionOrganise,
 		action: void((*model).startMove)},
 	{keys: []string{"M"}, desc: "move to another project", section: sectionOrganise,
 		action: void((*model).startMoveAway)},
@@ -167,11 +167,11 @@ var normalBindings = []keyBinding{
 		action: func(m *model) tea.Cmd { m.bumpSelected(domain.MinorPart, 1); return nil }},
 	{keys: []string{"M"}, prefix: 'g', section: sectionOrganise,
 		action: func(m *model) tea.Cmd { m.bumpSelected(domain.MajorPart, 1); return nil }},
-	{keys: []string{"n"}, prefix: 'g', display: "gn", desc: "add the next version's category", section: sectionOrganise,
+	{keys: []string{"n"}, prefix: 'g', display: "gn", desc: "add the next version's note", section: sectionOrganise,
 		action: void((*model).startNextVersion)},
-	{keys: []string{"p"}, prefix: 'g', display: "gp", desc: "pin / unpin category", section: sectionOrganise,
+	{keys: []string{"p"}, prefix: 'g', display: "gp", desc: "pin / unpin a top-level row", section: sectionOrganise,
 		action: void((*model).togglePin)},
-	{keys: []string{"S"}, desc: "reverse category order", section: sectionOrganise,
+	{keys: []string{"S"}, desc: "reverse the top-level order", section: sectionOrganise,
 		action: void((*model).reverseCategories)},
 	{keys: []string{"v"}, desc: "select several rows", section: sectionOrganise,
 		action: void((*model).enterVisualMode)},
@@ -179,7 +179,7 @@ var normalBindings = []keyBinding{
 		action: func(m *model) tea.Cmd { m.ui.Modes.ToFilter(); return nil }},
 	{keys: []string{"F"}, desc: "turn the filter off / on, keeping it", section: sectionOrganise,
 		action: void((*model).toggleFilterOff)},
-	{keys: []string{"f"}, prefix: 'g', display: "gf", desc: "filter this category alone", section: sectionOrganise,
+	{keys: []string{"f"}, prefix: 'g', display: "gf", desc: "filter this top-level row alone", section: sectionOrganise,
 		action: void((*model).openOwnFilter)},
 
 	{keys: []string{"y"}, display: "y / Y", desc: "copy / copy as markdown", section: sectionClipboard,

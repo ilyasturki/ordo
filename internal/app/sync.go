@@ -72,45 +72,38 @@ func (m *model) showProject(project domain.Project) {
 	m.ensureVisible()
 }
 
-// restoreSelection moves the cursor onto the row identified by (kind, catID,
-// taskID), reporting whether it landed. A row addressed by task ID that no
-// longer exists degrades to its category header rather than failing outright, so
-// deleting a task leaves the cursor nearby instead of at the top of the list.
-func (m *model) restoreSelection(kind selection.FocusKind, catID, taskID string) bool {
-	switch kind {
-	case selection.FocusProject:
+// restoreSelection moves the cursor onto the row of kind with ID id, reporting whether it landed.
+func (m *model) restoreSelection(kind selection.FocusKind, id string) bool {
+	if kind == selection.FocusProject {
 		return m.selectItem(selection.FocusProject, "")
-	case selection.FocusCategory, selection.FocusHidden:
-		return catID != "" && m.selectItem(kind, catID)
 	}
-	return (taskID != "" && m.selectItem(kind, taskID)) ||
-		(catID != "" && m.selectItem(selection.FocusCategory, catID))
+	return id != "" && m.selectItem(kind, id)
 }
 
-// filterRows is what the filter shows of the category, held rows included, before any peek or fold.
-func filterRows(cat domain.Category, filter *FilterState) []bool {
-	shown := make([]bool, len(cat.Tasks))
+// filterRows is what the filter shows of the rows under b's head, held rows included, before any peek or fold.
+func filterRows(b block, filter *FilterState) []bool {
+	shown := make([]bool, len(b.rows))
 	section := ""
-	for i, task := range cat.Tasks {
+	for i, task := range b.rows {
 		if task.IsSeparator() {
 			section = task.ID
 		}
-		shown[i] = filter == nil || filter.holds(task.ID) || filter.rowVisible(cat, task, section)
+		shown[i] = filter == nil || filter.holds(task.ID) || filter.rowVisible(b, task, section)
 	}
-	domain.ShowAncestors(cat.Tasks, shown)
+	domain.ShowAncestors(b.rows, shown)
 	return shown
 }
 
-func shownRows(cat domain.Category, filter *FilterState, fold *FoldState) []bool {
-	shown := filterRows(cat, filter)
-	if filter != nil && filter.peeks(cat.ID) {
+func shownRows(b block, filter *FilterState, fold *FoldState) []bool {
+	shown := filterRows(b, filter)
+	if filter != nil && filter.peeks(b.head.ID) {
 		for i := range shown {
 			shown[i] = true
 		}
 	}
 	if fold != nil {
-		for i := 0; i < len(cat.Tasks); i++ {
-			if end := domain.BlockEnd(cat.Tasks, i); end > i+1 && fold.IsFolded(cat.Tasks[i].ID) {
+		for i := 0; i < len(b.rows); i++ {
+			if end := domain.BlockEnd(b.rows, i); end > i+1 && fold.IsFolded(b.rows[i].ID) {
 				clear(shown[i+1 : end])
 				i = end - 1
 			}
@@ -119,18 +112,18 @@ func shownRows(cat domain.Category, filter *FilterState, fold *FoldState) []bool
 	return shown
 }
 
-// hiddenByFilter counts the tasks of the category the filter hides, the same during a peek.
-func hiddenByFilter(cat domain.Category, filter *FilterState) int {
+// hiddenByFilter counts the tasks under b's head the filter hides, the same during a peek.
+func hiddenByFilter(b block, filter *FilterState) int {
 	if filter == nil || !filter.HasActiveFilter() {
 		return 0
 	}
-	return countHidden(cat, filterRows(cat, filter), 0, len(cat.Tasks))
+	return countHidden(b, filterRows(b, filter), 0, len(b.rows))
 }
 
-func countHidden(cat domain.Category, shown []bool, from, to int) int {
+func countHidden(b block, shown []bool, from, to int) int {
 	n := 0
 	for i := from; i < to; i++ {
-		if !shown[i] && cat.Tasks[i].IsTask() {
+		if !shown[i] && b.rows[i].IsTask() {
 			n++
 		}
 	}
@@ -138,63 +131,50 @@ func countHidden(cat domain.Category, shown []bool, from, to int) int {
 }
 
 // sectionHidden counts the tasks the filter hides in the section of the separator at sep.
-func sectionHidden(cat domain.Category, filter *FilterState, sep int) int {
+func sectionHidden(b block, filter *FilterState, sep int) int {
 	if filter == nil || !filter.HasActiveFilter() {
 		return 0
 	}
 	end := sep + 1
-	for end < len(cat.Tasks) && !cat.Tasks[end].IsSeparator() {
+	for end < len(b.rows) && !b.rows[end].IsSeparator() {
 		end++
 	}
-	return countHidden(cat, filterRows(cat, filter), sep+1, end)
+	return countHidden(b, filterRows(b, filter), sep+1, end)
+}
+
+// headShown is whether a loose top-level row shows, which the filter judges like any task; a titled block's head always shows.
+func headShown(b block, filter *FilterState) bool {
+	return b.titled() || filter == nil || filter.holds(b.head.ID) || filter.headVisible(b)
 }
 
 // expandedTaskID's description row shows even while descriptions are hidden.
-func rebuildPositions(categories []domain.Category, filter *FilterState, fold *FoldState, expandDescriptions bool, expandedTaskID string) []selection.Position {
-	positions := make([]selection.Position, 0)
-	positions = append(positions, selection.Position{
-		Kind:          selection.FocusProject,
-		CategoryIndex: -1,
-		TaskIndex:     -1,
-	})
-	for cIndex, category := range categories {
-		positions = append(positions, selection.Position{
-			Kind:          selection.FocusCategory,
-			CategoryIndex: cIndex,
-			TaskIndex:     -1,
-			ID:            category.ID,
-		})
-		if fold != nil && fold.IsFolded(category.ID) {
+func rebuildPositions(tasks []domain.Task, filter *FilterState, fold *FoldState, expandDescriptions bool, expandedTaskID string) []selection.Position {
+	positions := make([]selection.Position, 0, len(tasks)+1)
+	positions = append(positions, selection.Position{Kind: selection.FocusProject, Row: -1})
+	for _, b := range blocks(tasks) {
+		if !headShown(b, filter) {
 			continue
 		}
-		shown := shownRows(category, filter, fold)
-		hidden := hiddenByFilter(category, filter)
-		for tIndex, task := range category.Tasks {
-			if !shown[tIndex] {
+		positions = append(positions, selection.Position{Kind: rowFocus(b.head), Row: b.at, ID: b.head.ID})
+		if (expandDescriptions || b.head.ID == expandedTaskID) && b.head.Description != "" {
+			positions = append(positions, selection.Position{Kind: selection.FocusDescription, Row: b.at, ID: b.head.ID})
+		}
+		if !b.titled() || fold != nil && fold.IsFolded(b.head.ID) {
+			continue
+		}
+		shown := shownRows(b, filter, fold)
+		for i, task := range b.rows {
+			if !shown[i] {
 				continue
 			}
-			positions = append(positions, selection.Position{
-				Kind:          rowFocus(task),
-				CategoryIndex: cIndex,
-				TaskIndex:     tIndex,
-				ID:            task.ID,
-			})
+			row := b.at + 1 + i
+			positions = append(positions, selection.Position{Kind: rowFocus(task), Row: row, ID: task.ID})
 			if (expandDescriptions || task.ID == expandedTaskID) && task.Description != "" {
-				positions = append(positions, selection.Position{
-					Kind:          selection.FocusDescription,
-					CategoryIndex: cIndex,
-					TaskIndex:     tIndex,
-					ID:            task.ID,
-				})
+				positions = append(positions, selection.Position{Kind: selection.FocusDescription, Row: row, ID: task.ID})
 			}
 		}
-		if hidden > 0 {
-			positions = append(positions, selection.Position{
-				Kind:          selection.FocusHidden,
-				CategoryIndex: cIndex,
-				TaskIndex:     -1,
-				ID:            category.ID,
-			})
+		if hiddenByFilter(b, filter) > 0 {
+			positions = append(positions, selection.Position{Kind: selection.FocusHidden, Row: b.at, ID: b.head.ID})
 		}
 	}
 	return positions
@@ -214,15 +194,15 @@ func (m *model) holdsDescription(pos selection.Position) bool {
 	case selection.FocusTask, selection.FocusDescription:
 		return true
 	case selection.FocusSeparator:
-		return m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].IsNote()
+		return m.project.Tasks[pos.Row].IsNote()
 	}
 	return false
 }
 
 func (m *model) rebuildPositions() {
-	m.ui.Filter.pruneCategories(m.project.Categories())
+	m.ui.Filter.prune(m.project.Tasks)
 	prev, had := m.selectedPosition()
-	positions := rebuildPositions(m.project.Categories(), &m.ui.Filter, &m.ui.Fold, m.ui.Screen.ExpandDescriptions, m.ui.Screen.ExpandedTaskID)
+	positions := rebuildPositions(m.project.Tasks, &m.ui.Filter, &m.ui.Fold, m.ui.Screen.ExpandDescriptions, m.ui.Screen.ExpandedTaskID)
 	m.ui.Selection.SetPositions(positions)
 	if had {
 		m.selectItem(prev.Kind, prev.ID)

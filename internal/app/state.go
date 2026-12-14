@@ -203,7 +203,7 @@ func (f *FilterState) MoveUp() {
 	}
 }
 
-func (f *FilterState) MoveDown(categories []domain.Category) {
+func (f *FilterState) MoveDown(tasks []domain.Task) {
 	switch f.view {
 	case FilterViewHub:
 		if f.hubSelected < len(f.hubRows())-1 {
@@ -218,11 +218,11 @@ func (f *FilterState) MoveDown(categories []domain.Category) {
 			f.prioritySelected++
 		}
 	case FilterViewCategory:
-		if f.categorySelected < len(categories)-1 {
+		if f.categorySelected < len(filterCards(tasks))-1 {
 			f.categorySelected++
 		}
 	case FilterViewSection:
-		if f.sectionSelected < len(filterSections(categories))-1 {
+		if f.sectionSelected < len(filterSections(tasks))-1 {
 			f.sectionSelected++
 		}
 	case FilterViewTag:
@@ -232,23 +232,31 @@ func (f *FilterState) MoveDown(categories []domain.Category) {
 	}
 }
 
-// sectionRef is a separator the section filter lists: CategoryIndex and TaskIndex address it.
-type sectionRef struct{ CategoryIndex, TaskIndex int }
+// filterCards lists the places of the top-level rows the category filter offers: each card's header.
+func filterCards(tasks []domain.Task) []int {
+	var cards []int
+	for _, i := range domain.TopLevel(tasks) {
+		if headed(tasks, i) {
+			cards = append(cards, i)
+		}
+	}
+	return cards
+}
 
-// filterSections lists the project's separators in the order they show.
-func filterSections(categories []domain.Category) []sectionRef {
-	var refs []sectionRef
-	for ci, cat := range categories {
-		for ti, task := range cat.Tasks {
+// filterSections lists the places of the separators under a header, in the order they show.
+func filterSections(tasks []domain.Task) []int {
+	var refs []int
+	for _, b := range blocks(tasks) {
+		for i, task := range b.rows {
 			if task.IsSeparator() {
-				refs = append(refs, sectionRef{ci, ti})
+				refs = append(refs, b.at+1+i)
 			}
 		}
 	}
 	return refs
 }
 
-func (f *FilterState) ToggleSelected(categories []domain.Category) {
+func (f *FilterState) ToggleSelected(tasks []domain.Task) {
 	f.releaseHeld()
 	f.endPeek()
 	f.off = false
@@ -263,13 +271,12 @@ func (f *FilterState) ToggleSelected(categories []domain.Category) {
 			toggleSetMember(lists.priorities, filterPriorities[f.prioritySelected])
 		}
 	case FilterViewCategory:
-		if f.categorySelected >= 0 && f.categorySelected < len(categories) {
-			toggleSetMember(f.categories, categories[f.categorySelected].ID)
+		if cards := filterCards(tasks); f.categorySelected >= 0 && f.categorySelected < len(cards) {
+			toggleSetMember(f.categories, tasks[cards[f.categorySelected]].ID)
 		}
 	case FilterViewSection:
-		if refs := filterSections(categories); f.sectionSelected >= 0 && f.sectionSelected < len(refs) {
-			ref := refs[f.sectionSelected]
-			toggleSetMember(f.sections, categories[ref.CategoryIndex].Tasks[ref.TaskIndex].ID)
+		if refs := filterSections(tasks); f.sectionSelected >= 0 && f.sectionSelected < len(refs) {
+			toggleSetMember(f.sections, tasks[refs[f.sectionSelected]].ID)
 		}
 	case FilterViewTag:
 		if f.tagSelected >= 0 && f.tagSelected < len(filterTagColors) {
@@ -360,9 +367,14 @@ func (f *FilterState) CategoryVisible(categoryID string) bool {
 	return f.off || len(f.categories) == 0 || f.categories[categoryID]
 }
 
-// TaskVisible is the filter's own verdict on the row at ti, before the rows under it bring it back.
-func (f *FilterState) TaskVisible(cat domain.Category, ti int) bool {
-	return f.rowVisible(cat, cat.Tasks[ti], sectionOf(cat.Tasks, ti))
+// TaskVisible is the filter's own verdict on the row at ti of b's rows, before the rows under it bring it back.
+func (f *FilterState) TaskVisible(b block, ti int) bool {
+	return f.rowVisible(b, b.rows[ti], sectionOf(b.rows, ti))
+}
+
+// headVisible is the filter's verdict on a loose top-level row.
+func (f *FilterState) headVisible(b block) bool {
+	return f.rowVisible(b, b.head, "")
 }
 
 // sectionOf is the ID of the separator whose section holds the row at ti, "" above the first.
@@ -375,13 +387,13 @@ func sectionOf(tasks []domain.Task, ti int) string {
 	return ""
 }
 
-// rowVisible judges row of cat, inside the section of separator section: a separator always shows
-// in a category the filter keeps, and only a tag list hides a note.
-func (f *FilterState) rowVisible(cat domain.Category, row domain.Task, section string) bool {
+// rowVisible judges row of b, inside the section of separator section: a separator always shows
+// in a block the filter keeps, and only a tag list hides a note.
+func (f *FilterState) rowVisible(b block, row domain.Task, section string) bool {
 	if !f.HasActiveFilter() {
 		return true
 	}
-	if !f.CategoryVisible(cat.ID) {
+	if !f.CategoryVisible(b.head.ID) {
 		return false
 	}
 	if row.IsSeparator() {
@@ -390,7 +402,7 @@ func (f *FilterState) rowVisible(cat domain.Category, row domain.Task, section s
 	if len(f.sections) > 0 && !f.sections[section] {
 		return false
 	}
-	own := f.own[cat.ID]
+	own := f.own[b.head.ID]
 	if row.IsTask() {
 		return f.globalLists().matchesTask(row) && own.matchesTask(row)
 	}
@@ -420,8 +432,16 @@ func (f *FilterState) peeksRows(categoryID string) bool { return f.peeks(categor
 func (f *FilterState) endPeek() { f.peek = "" }
 
 // FilteredOut is false for a held task an edit brought back into the filter.
-func (f *FilterState) FilteredOut(cat domain.Category, ti int) bool {
-	return (f.holds(cat.Tasks[ti].ID) || f.peeks(cat.ID)) && !f.TaskVisible(cat, ti)
+func (f *FilterState) FilteredOut(b block, ti int) bool {
+	return (f.holds(b.rows[ti].ID) || f.peeks(b.head.ID)) && !f.TaskVisible(b, ti)
+}
+
+// RowFilteredOut is FilteredOut for the row at row of b, which may be b's head.
+func (f *FilterState) RowFilteredOut(b block, row int) bool {
+	if row == b.at {
+		return f.holds(b.head.ID) && !f.headVisible(b)
+	}
+	return f.FilteredOut(b, b.index(row))
 }
 
 func (f *FilterState) saved() data.Filter {
@@ -506,11 +526,12 @@ func restoreValues(set map[string]bool, saved, offered []string) {
 	}
 }
 
-// pruneCategories drops categories and separators the project doesn't hold, which would otherwise
-// hide every task. In memory only: a view can arrive before the project holding its categories.
-func (f *FilterState) pruneCategories(categories []domain.Category) {
+// prune drops top-level rows and separators the project doesn't hold, which would otherwise
+// hide every task. In memory only: a view can arrive before the project holding its rows.
+func (f *FilterState) prune(tasks []domain.Task) {
 	held := func(id string) bool {
-		return slices.ContainsFunc(categories, func(c domain.Category) bool { return c.ID == id })
+		i := slices.IndexFunc(tasks, func(t domain.Task) bool { return t.ID == id })
+		return i >= 0 && tasks[i].ParentID == ""
 	}
 	for id := range f.categories {
 		if !held(id) {
@@ -529,8 +550,8 @@ func (f *FilterState) pruneCategories(categories []domain.Category) {
 		return
 	}
 	separators := make(map[string]bool)
-	for _, ref := range filterSections(categories) {
-		separators[categories[ref.CategoryIndex].Tasks[ref.TaskIndex].ID] = true
+	for _, row := range filterSections(tasks) {
+		separators[tasks[row].ID] = true
 	}
 	for id := range f.sections {
 		if !separators[id] {
@@ -618,19 +639,17 @@ const (
 )
 
 type ConfirmDeleteState struct {
-	Kind        ConfirmDeleteKind
-	ProjectID   string
-	TaskIDs     []string
-	CategoryIDs []string
-	Cursor      int // visual range: position index the cursor lands on once the rows are gone
-	Pick        int
+	Kind      ConfirmDeleteKind
+	ProjectID string
+	TaskIDs   []string
+	Cursor    int // visual range: position index the cursor lands on once the rows are gone
+	Pick      int
 }
 
 func (c *ConfirmDeleteState) reset() {
 	c.Kind = ConfirmDeleteSelection
 	c.ProjectID = ""
 	c.TaskIDs = nil
-	c.CategoryIDs = nil
 	c.Cursor = 0
 	c.Pick = 0
 }

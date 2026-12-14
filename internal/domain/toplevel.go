@@ -142,6 +142,33 @@ func (p *Project) FindTask(selector string) (catIdx, taskIdx int, err error) {
 	return -1, -1, ErrTaskNotFound
 }
 
+// InsertRows puts rows at place at among the project's rows, as given: their parents are the caller's.
+func (p *Project) InsertRows(at int, rows ...Task) {
+	p.Tasks = slices.Insert(p.Tasks, at, rows...)
+	p.UpdatedAt = NowTimestamp()
+}
+
+// FindTaskRow is FindTask's match as a place among the project's rows.
+func (p *Project) FindTaskRow(selector string) (int, error) {
+	selector = strings.TrimSpace(selector)
+	if selector == "" {
+		return -1, ErrTaskNotFound
+	}
+	needle := NormalizeName(selector)
+	lower := strings.ToLower(selector)
+	for i, task := range p.Tasks {
+		if !task.IsTask() {
+			continue
+		}
+		if task.ID == selector ||
+			(len(selector) >= minTaskIDPrefix && strings.HasPrefix(strings.ToLower(task.ID), lower)) ||
+			NormalizeName(task.Title) == needle {
+			return i, nil
+		}
+	}
+	return -1, ErrTaskNotFound
+}
+
 // CategoryHead is the note a category becomes.
 func CategoryHead(c Category) Task {
 	return Task{
@@ -306,6 +333,62 @@ func CategoryNameConflict(cats []Category, name string, except int) int {
 		}
 	}
 	return -1
+}
+
+// NoteNameConflict is the one name rule among the rows: the place of the top-level note other than
+// the row exceptID that already carries name, or -1.
+func NoteNameConflict(tasks []Task, name, exceptID string) int {
+	normalized := NormalizeName(name)
+	for _, i := range TopLevel(tasks) {
+		if tasks[i].IsNote() && tasks[i].ID != exceptID && NormalizeName(tasks[i].Title) == normalized {
+			return i
+		}
+	}
+	return -1
+}
+
+// MergeNotes appends the rows under the top-level note srcID to the top-level note dstID, under a
+// separator named after src, and drops src.
+func (p *Project) MergeNotes(srcID, dstID string) error {
+	src, dst := -1, -1
+	for _, i := range TopLevel(p.Tasks) {
+		switch p.Tasks[i].ID {
+		case srcID:
+			src = i
+		case dstID:
+			dst = i
+		}
+	}
+	if src < 0 || dst < 0 {
+		return errors.New("category not found")
+	}
+	if src == dst {
+		return errors.New("cannot merge a category into itself")
+	}
+	if !p.Tasks[src].IsNote() {
+		return errors.New("only a note merges as a category")
+	}
+	srcHead := p.Tasks[src]
+	rows := slices.Clone(Subtree(p.Tasks, src))
+	if len(rows) > 0 {
+		sep, err := NewSeparator()
+		if err != nil {
+			return err
+		}
+		sep.Title = strings.TrimSpace(srcHead.Title)
+		sep.ParentID = dstID
+		for i := range rows {
+			if rows[i].ParentID == srcHead.ID {
+				rows[i].ParentID = dstID
+			}
+		}
+		rows = append([]Task{sep}, rows...)
+	}
+	p.Tasks = slices.Delete(p.Tasks, src, BlockEnd(p.Tasks, src))
+	at := slices.IndexFunc(p.Tasks, func(t Task) bool { return t.ID == dstID })
+	p.Tasks = slices.Insert(p.Tasks, BlockEnd(p.Tasks, at), rows...)
+	p.UpdatedAt = NowTimestamp()
+	return nil
 }
 
 // MergeCategory appends src's rows to dst under a separator named src.

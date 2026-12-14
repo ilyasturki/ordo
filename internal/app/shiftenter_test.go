@@ -69,6 +69,6 @@ func TestPlainEnterEditsTitle(t *testing.T) {
 
 func selectFirstTask(m *model) {
 	m.ui.Selection.SelectByPredicate(func(pp selection.Position) bool {
-		return pp.Kind == selection.FocusTask && pp.CategoryIndex == 0 && pp.TaskIndex == 0
+		return pp.Kind == selection.FocusTask && pp.Row == rowAt(m.project, 0, 0)
 	})
 }

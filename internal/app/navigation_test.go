@@ -105,8 +105,8 @@ func TestJumpToNextCategory_FromTaskInFirstCategory(t *testing.T) {
 	m.jumpToNextCategory()
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, selection.FocusCategory, pos.Kind)
-	assert.Equal(t, 1, pos.CategoryIndex)
+	assert.Equal(t, selection.FocusSeparator, pos.Kind)
+	assert.Equal(t, rowAt(m.project, 1, -1), pos.Row)
 }
 
 func TestJumpToNextCategory_NoopWhenNoFollowingCategory(t *testing.T) {
@@ -122,8 +122,8 @@ func TestJumpToPrevCategory_FromTaskInSecondCategory(t *testing.T) {
 	m.jumpToPrevCategory()
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, selection.FocusCategory, pos.Kind)
-	assert.Equal(t, 1, pos.CategoryIndex) // Cat B is "prev category" header from t5
+	assert.Equal(t, selection.FocusSeparator, pos.Kind)
+	assert.Equal(t, rowAt(m.project, 1, -1), pos.Row) // Cat B is "prev category" header from t5
 }
 
 func TestJumpToPrevCategory_NoopAtProjectRow(t *testing.T) {

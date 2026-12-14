@@ -15,12 +15,10 @@ func (m *model) nestSelected(in bool) {
 		return
 	}
 	switch pos.Kind {
-	case selection.FocusCategory:
-		m.ui.Screen.StatusMsg = operations.ErrSubCategories.Error()
 	case selection.FocusTask, selection.FocusDescription:
-		m.nestTasks([]string{m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID}, in)
+		m.nestTasks([]string{pos.ID}, in)
 	case selection.FocusSeparator:
-		row := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex]
+		row := m.project.Tasks[pos.Row]
 		if !row.Nests() {
 			m.ui.Screen.StatusMsg = "A separator doesn't nest"
 			return
@@ -30,13 +28,9 @@ func (m *model) nestSelected(in bool) {
 }
 
 func (m *model) visualNest(in bool) {
-	if m.ui.Visual.Kind != selection.FocusCategory {
-		if ids := m.visualTaskIDs(); len(ids) > 0 {
-			m.nestTasks(ids, in)
-		}
-		return
+	if ids := m.visualTaskIDs(); len(ids) > 0 {
+		m.nestTasks(ids, in)
 	}
-	m.ui.Screen.StatusMsg = operations.ErrSubCategories.Error()
 }
 
 func (m *model) nestOrCarrySelected(forward bool) {

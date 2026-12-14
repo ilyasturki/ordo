@@ -55,7 +55,7 @@ saved move undone
 
 
                                                                                                               3 per band
-? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
 -- saved status cycled --
 # Inbox
   [ ] Alpha
@@ -122,7 +122,7 @@ saved move undone
 
 
                                                                                                               3 per band
-? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
 -- saved row deleted --
 # Inbox
   [ ] Alpha
@@ -174,7 +174,7 @@ saved move undone
 
 
                                                                                                               3 per band
-? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
 -- saved pasted --
 # Inbox
   [x] Beta edited !critical ¶ a description
@@ -211,13 +211,13 @@ saved move undone
       [ ] Alpha                          >   [ ] Echo                               [x] Golf
       [x] ⇈ Beta edited ¶ a description      [x] Foxtrot
       ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-      [x] Gamma
-       -  A note      ╭──────────────────────────────────────────────────────────────────────────╮
-    ▼ [ ] Delta  1/1  │                                                                          │
-       └─ [x] Delta ch│  Move to                                                                 │
-                      │                                                                          │
-                      │    1  Inbox                                                              │
-                      │    2  Done                                                               │
+      [x] Gamma       ╭──────────────────────────────────────────────────────────────────────────╮
+       -  A note      │                                                                          │
+    ▼ [ ] Delta  1/1  │  Move to                                                                 │
+       └─ [x] Delta ch│                                                                          │
+                      │    1  Top level                                                          │
+                      │    2  Inbox                                                              │
+                      │    3  Done                                                               │
                       │                                                                          │
                       ╰──────────────────────────────────────────────────────────────────────────╯
 

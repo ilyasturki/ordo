@@ -12,10 +12,10 @@ import (
 type LayoutItemKind int
 
 const (
-	LayoutProject LayoutItemKind = iota
-	LayoutCategory
+	LayoutProject  LayoutItemKind = iota
+	LayoutCategory                // A top-level row with rows under it, or a note: its card's header
 	LayoutTask
-	LayoutSeparator     // In-category separator or note row
+	LayoutSeparator     // Separator or note row
 	LayoutDescription   // Inline description block for the task above it (own focusable row)
 	LayoutEmptyCategory // "(no tasks)" placeholder
 	LayoutHidden        // "(N hidden by the filter)" row (own focusable row)
@@ -26,9 +26,9 @@ type LayoutItem struct {
 	Kind          LayoutItemKind
 	Height        int // Screen rows this item occupies
 	PositionIndex int // Index into model.positions (-1 for non-selectable)
-	CategoryIndex int
-	TaskIndex     int
-	Guide         rowGuide
+	// Row is the place of the row in the project's rows, -1 when the item is no row's.
+	Row   int
+	Guide rowGuide
 }
 
 type Layout struct {
@@ -62,8 +62,7 @@ type LayoutBuilder struct {
 	editPos    int
 	editHeight int
 	// A cut row carries a ✂ badge that narrows its title.
-	taskCut     func(domain.Task) bool
-	categoryCut func(domain.Category) bool
+	taskCut func(domain.Task) bool
 	// A filtered-out row carries a trailing mark that narrows its title.
 	filter *FilterState
 }
@@ -93,8 +92,8 @@ func (b *LayoutBuilder) WithRowLimits(l rowLimits) *LayoutBuilder {
 	return b
 }
 
-func (b *LayoutBuilder) WithCutMarks(taskCut func(domain.Task) bool, categoryCut func(domain.Category) bool) *LayoutBuilder {
-	b.taskCut, b.categoryCut = taskCut, categoryCut
+func (b *LayoutBuilder) WithCutMarks(taskCut func(domain.Task) bool) *LayoutBuilder {
+	b.taskCut = taskCut
 	return b
 }
 
@@ -119,104 +118,134 @@ func (b *LayoutBuilder) rowHeight(posIndex, fallback int) int {
 
 func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Position) Layout {
 	var layout Layout
+	tasks := project.Tasks
 	add := func(item LayoutItem) {
 		layout.Items = append(layout.Items, item)
 		layout.TotalHeight += item.Height
 	}
 	spacing := func(height int) {
 		if height > 0 {
-			add(LayoutItem{Kind: LayoutSpacing, Height: height, PositionIndex: -1, CategoryIndex: -1, TaskIndex: -1})
+			add(LayoutItem{Kind: LayoutSpacing, Height: height, PositionIndex: -1, Row: -1})
 		}
 	}
-	placeholder := func(kind LayoutItemKind, catIdx int) {
-		add(LayoutItem{Kind: kind, Height: 1, PositionIndex: -1, CategoryIndex: catIdx, TaskIndex: -1})
+	placeholder := func(row int) {
+		add(LayoutItem{Kind: LayoutEmptyCategory, Height: 1, PositionIndex: -1, Row: row})
 	}
 
-	guides := treeGuides(project.Categories(), positions, b.statusDisplay, b.fold)
-	seenCategory := false
+	guides := treeGuides(tasks, positions, b.statusDisplay, b.fold)
+	seenCard, afterLoose := false, false
+	// emptyHead is the header of an open card holding no row, whose placeholder waits for the header's description.
+	emptyHead := -1
 	for posIndex, pos := range positions {
-		item := LayoutItem{PositionIndex: posIndex, CategoryIndex: pos.CategoryIndex, TaskIndex: pos.TaskIndex, Guide: guides[posIndex]}
+		item := LayoutItem{PositionIndex: posIndex, Row: pos.Row, Guide: guides[posIndex]}
 		switch pos.Kind {
 		case selection.FocusProject:
+			item.Row = -1
 			item.Kind, item.Height = LayoutProject, b.rowHeight(posIndex, 1)
 			add(item)
 			spacing(b.config.BlankAfterProject)
-
-		case selection.FocusCategory:
-			category := project.CategoryAt(pos.CategoryIndex)
-			folded := b.fold != nil && b.fold.IsFolded(category.ID)
-			if seenCategory {
-				spacing(b.config.BlankBetweenCats)
-			}
-			seenCategory = true
-			item.Kind, item.Height = LayoutCategory, b.rowHeight(posIndex, b.countCategoryLines(&project, pos.CategoryIndex))
-			add(item)
-			if !folded && !rowOfCategory(positions, posIndex+1, pos.CategoryIndex) {
-				placeholder(LayoutEmptyCategory, pos.CategoryIndex)
-			}
-
-		case selection.FocusSeparator:
-			item.Kind, item.Height = LayoutSeparator, b.rowHeight(posIndex, b.countNoteLines(project.CategoryAt(pos.CategoryIndex), pos.TaskIndex))
-			add(item)
 
 		case selection.FocusHidden:
 			item.Kind, item.Height = LayoutHidden, 1
 			add(item)
 
-		case selection.FocusTask:
-			item.Kind, item.Height = LayoutTask, b.rowHeight(posIndex, b.countTaskLines(project.CategoryAt(pos.CategoryIndex), pos.TaskIndex))
-			add(item)
-
 		case selection.FocusDescription:
-			cat := project.CategoryAt(pos.CategoryIndex)
-			task := cat.Tasks[pos.TaskIndex]
+			task := tasks[pos.Row]
 			item.Kind = LayoutDescription
-			column := taskTitleColumn(task, b.statusDisplay, taskIndent(cat, pos.TaskIndex, b.statusDisplay))
+			column := taskTitleColumn(task, b.statusDisplay, taskIndent(tasks, pos.Row, b.statusDisplay))
+			if headed(tasks, pos.Row) {
+				column = rowLead
+			}
 			item.Height = components.DescriptionHeight(task.Description, b.width, column, b.limits.descriptionRows(task.ID))
 			add(item)
+			if emptyHead == pos.Row {
+				placeholder(pos.Row)
+				emptyHead = -1
+			}
+
+		default:
+			top := tasks[pos.Row].ParentID == ""
+			if top {
+				titled := headed(tasks, pos.Row)
+				if seenCard && (titled || !afterLoose) {
+					spacing(b.config.BlankBetweenCats)
+				}
+				seenCard, afterLoose = true, !titled
+			}
+			switch {
+			case headed(tasks, pos.Row):
+				folded := b.fold != nil && b.fold.IsFolded(tasks[pos.Row].ID)
+				item.Kind, item.Height = LayoutCategory, b.rowHeight(posIndex, b.countCategoryLines(blockAt(tasks, pos.Row)))
+				add(item)
+				if !folded && !rowOfBlock(tasks, positions, posIndex+1, pos.Row) {
+					if posIndex+1 < len(positions) && positions[posIndex+1].Kind == selection.FocusDescription && positions[posIndex+1].Row == pos.Row {
+						emptyHead = pos.Row
+					} else {
+						placeholder(pos.Row)
+					}
+				}
+			case pos.Kind == selection.FocusSeparator:
+				item.Kind, item.Height = LayoutSeparator, b.rowHeight(posIndex, b.countNoteLines(tasks, pos.Row))
+				add(item)
+			default:
+				item.Kind, item.Height = LayoutTask, b.rowHeight(posIndex, b.countTaskLines(tasks, blockOf(tasks, pos.Row), pos.Row))
+				add(item)
+			}
 		}
 	}
 	return layout
 }
 
-func rowOfCategory(positions []selection.Position, i, catIdx int) bool {
-	return i < len(positions) && positions[i].Kind != selection.FocusCategory &&
-		positions[i].Kind != selection.FocusProject && positions[i].CategoryIndex == catIdx
+// rowOfBlock is true when position i holds a row under the header at head, or its hidden row.
+func rowOfBlock(tasks []domain.Task, positions []selection.Position, i, head int) bool {
+	if i >= len(positions) {
+		return false
+	}
+	p := positions[i]
+	switch p.Kind {
+	case selection.FocusHidden:
+		return p.Row == head
+	case selection.FocusProject:
+		return false
+	}
+	if p.Row == head && p.Kind == selection.FocusDescription {
+		return rowOfBlock(tasks, positions, i+1, head)
+	}
+	return p.Row > head && p.Row < domain.BlockEnd(tasks, head)
 }
 
-func (b *LayoutBuilder) countTaskLines(cat domain.Category, taskIdx int) int {
-	task := cat.Tasks[taskIdx]
+func (b *LayoutBuilder) countTaskLines(tasks []domain.Task, blk block, row int) int {
+	task := tasks[row]
 	return components.NewTaskLineRenderer(b.width, b.statusDisplay, "", false).
-		WithNesting(taskIndent(cat, taskIdx, b.statusDisplay), childCount(cat, taskIdx)).
+		WithNesting(taskIndent(tasks, row, b.statusDisplay), childCount(tasks, row)).
 		WithDescriptionExpanded(b.expandDescriptions || b.limits.expands(task.ID)).
 		WithCut(b.taskCut != nil && b.taskCut(task)).
-		WithFilteredOut(b.filter != nil && b.filter.FilteredOut(cat, taskIdx)).
+		WithFilteredOut(b.filter != nil && b.filter.RowFilteredOut(blk, row)).
 		WithRowLimits(b.limits.titleRows(task.ID), components.DescriptionPreviewLines).
 		TitleRows(task)
 }
 
 // countNoteLines is 1 for a separator, which never wraps.
-func (b *LayoutBuilder) countNoteLines(cat domain.Category, taskIdx int) int {
-	note := cat.Tasks[taskIdx]
+func (b *LayoutBuilder) countNoteLines(tasks []domain.Task, row int) int {
+	note := tasks[row]
 	if !note.IsNote() || b.width <= 0 {
 		return 1
 	}
 	cut := b.taskCut != nil && b.taskCut(note)
-	column := noteTextColumn(note, b.statusDisplay, taskIndent(cat, taskIdx, b.statusDisplay))
-	badges := noteFoldText(childCount(cat, taskIdx)) + components.NoteBadgesText(note, b.expandDescriptions || b.limits.expands(note.ID))
+	column := noteTextColumn(note, b.statusDisplay, taskIndent(tasks, row, b.statusDisplay))
+	badges := noteFoldText(childCount(tasks, row)) + components.NoteBadgesText(note, b.expandDescriptions || b.limits.expands(note.ID))
 	return ui.CountClamped(note.Title, noteTextWidth(b.width, column, cut, badges), noteRows(b.limits, note))
 }
 
-func (b *LayoutBuilder) countCategoryLines(project *domain.Project, catIdx int) int {
+func (b *LayoutBuilder) countCategoryLines(blk block) int {
 	if b.width <= 0 {
 		return 1
 	}
-	category := project.CategoryAt(catIdx)
-	cut := b.categoryCut != nil && b.categoryCut(category)
-	header := headerOf(project, catIdx, b.fold, cut, b.categoryCounts)
-	header.filtered = b.filter != nil && b.filter.HasOwn(category.ID)
+	cut := b.taskCut != nil && b.taskCut(blk.head)
+	header := headerOf(blk, b.fold, cut, b.categoryCounts)
+	header.filtered = b.filter != nil && b.filter.HasOwn(blk.head.ID)
 	available := categoryNameWidth(b.width, header)
-	return ui.CountClamped(category.Name, available, b.limits.categoryRows(category.Name))
+	return ui.CountClamped(blk.head.Title, available, b.limits.categoryRows(blk.head.Title))
 }
 
 func (m *model) buildLayout() *Layout {
@@ -235,7 +264,7 @@ func (m *model) buildLayout() *Layout {
 		WithCategoryCounts(cfg.ShowCategoryCounts).
 		WithRowLimits(limits).
 		WithEditOverlay(editPos, editHeight).
-		WithCutMarks(m.taskRowCut, m.categoryRowCut).
+		WithCutMarks(m.taskRowCut).
 		WithFilter(&m.ui.Filter)
 	layout := builder.Build(m.project, m.positions())
 	m.ui.layout = layoutCache{width: w, limits: limits, editPos: editPos, editHeight: editHeight, cut: cut, layout: &layout}
@@ -248,7 +277,7 @@ func (m *model) cutKey() string {
 	if !c.IsCut {
 		return ""
 	}
-	return strings.Join(c.TaskIDs, ",") + "|" + strings.Join(c.CategoryIDs, ",")
+	return strings.Join(c.TaskIDs, ",")
 }
 
 // editOverlay is the row an editor is open on and the rows its live buffer
@@ -270,15 +299,19 @@ func (m *model) editOverlay() (int, int) {
 
 // editOverhead is the width left of the edited text for the field at pos.
 func (m *model) editOverhead(pos selection.Position) int {
-	indent := m.rowIndent(pos.CategoryIndex, pos.TaskIndex)
+	if pos.Kind == selection.FocusProject {
+		return projectPrefixWidth
+	}
+	tasks := m.project.Tasks
+	if headed(tasks, pos.Row) {
+		return prefixWidth
+	}
+	indent := m.rowIndent(pos.Row)
 	switch pos.Kind {
 	case selection.FocusTask:
-		task := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex]
-		return taskTitleColumn(task, m.deps.CfgManager.Get().StatusDisplay, indent)
-	case selection.FocusProject:
-		return projectPrefixWidth
+		return taskTitleColumn(tasks[pos.Row], m.deps.CfgManager.Get().StatusDisplay, indent)
 	case selection.FocusSeparator:
-		if m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].IsSeparator() {
+		if tasks[pos.Row].IsSeparator() {
 			return separatorPrefixWidth + indent
 		}
 	}

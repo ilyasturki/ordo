@@ -84,12 +84,8 @@ func (m *model) buildYankItems(pos selection.Position) []components.YankItem {
 	case selection.FocusProject:
 		set.add(m.project.Name)
 		addEntities(m.project.Name)
-	case selection.FocusCategory:
-		cat := m.project.CategoryAt(pos.CategoryIndex)
-		set.add(cat.Name)
-		addEntities(cat.Name)
 	case selection.FocusTask, selection.FocusDescription, selection.FocusSeparator:
-		task := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex]
+		task := m.project.Tasks[pos.Row]
 		set.add(task.Title)
 		if task.Description != "" {
 			set.add(task.Description)

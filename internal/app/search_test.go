@@ -23,8 +23,9 @@ func assertOnTask(t *testing.T, m *model, catIdx, taskIdx int) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusTask, pos.Kind)
-	assert.Equal(t, catIdx, pos.CategoryIndex)
-	assert.Equal(t, taskIdx, pos.TaskIndex)
+	ci, ti := coords(m.project, pos)
+	assert.Equal(t, catIdx, ci)
+	assert.Equal(t, taskIdx, ti)
 }
 
 func TestSearch_PreviewJumpsToFirstMatch(t *testing.T) {
@@ -139,8 +140,8 @@ func TestSearch_MatchesCategoryName(t *testing.T) {
 	m.commitSearch()
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, selection.FocusCategory, pos.Kind)
-	assert.Equal(t, 1, pos.CategoryIndex)
+	assert.Equal(t, selection.FocusSeparator, pos.Kind)
+	assert.Equal(t, rowAt(m.project, 1, -1), pos.Row)
 }
 
 func TestRowMatches_TitleCategoryAndCollapsedDescription(t *testing.T) {
@@ -149,8 +150,8 @@ func TestRowMatches_TitleCategoryAndCollapsedDescription(t *testing.T) {
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = false
 
-	catRow := selection.Position{Kind: selection.FocusCategory, CategoryIndex: 0, TaskIndex: -1}
-	taskRow := selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0}
+	catRow := posAt(m.project, selection.FocusSeparator, 0, -1)
+	taskRow := posAt(m.project, selection.FocusTask, 0, 0)
 
 	assert.True(t, m.rowMatches(catRow, "Cat A"))
 	assert.True(t, m.rowMatches(taskRow, "Alpha"))  // title
@@ -164,8 +165,8 @@ func TestRowMatches_ExpandedDescriptionOwnsItsMatch(t *testing.T) {
 	m := newTestModel(t, p)
 	m.ui.Screen.ExpandDescriptions = true
 
-	taskRow := selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0}
-	descRow := selection.Position{Kind: selection.FocusDescription, CategoryIndex: 0, TaskIndex: 0}
+	taskRow := posAt(m.project, selection.FocusTask, 0, 0)
+	descRow := posAt(m.project, selection.FocusDescription, 0, 0)
 
 	// When expanded, the task row matches only its title; the description row
 	// owns the description match.
@@ -190,9 +191,9 @@ func TestSearch_RespectsActiveFilter(t *testing.T) {
 
 func TestNextMatchingRow_DirectionsWrapAndIncludeFrom(t *testing.T) {
 	rows := []selection.Position{
-		{Kind: selection.FocusCategory, CategoryIndex: 0, TaskIndex: -1},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 1},
+		{Kind: selection.FocusSeparator, Row: 0},
+		{Kind: selection.FocusTask, Row: 1},
+		{Kind: selection.FocusTask, Row: 2},
 	}
 	// Match only the task rows.
 	match := func(r selection.Position) bool { return r.Kind == selection.FocusTask }
@@ -219,8 +220,9 @@ func TestCurrentLogicalIndex_ProjectRowMapsToMinusOne(t *testing.T) {
 	idx := m.currentLogicalIndex(rows)
 	require.GreaterOrEqual(t, idx, 0)
 	assert.Equal(t, selection.FocusTask, rows[idx].Kind)
-	assert.Equal(t, 0, rows[idx].CategoryIndex)
-	assert.Equal(t, 1, rows[idx].TaskIndex)
+	ci, ti := coords(m.project, rows[idx])
+	assert.Equal(t, 0, ci)
+	assert.Equal(t, 1, ti)
 }
 
 func TestSearchQuery_ReflectsModeAndActive(t *testing.T) {

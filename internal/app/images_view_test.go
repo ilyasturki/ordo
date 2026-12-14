@@ -85,7 +85,7 @@ func TestGy_OffersEachImagesPath(t *testing.T) {
 	m, path := imageTaskModel(t)
 	gone := filepath.Join(m.deps.Attachments.Dir(), filepath.Base(goneTarget))
 
-	values := entityValues(m.buildYankItems(selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0}))
+	values := entityValues(m.buildYankItems(posAt(m.project, selection.FocusTask, 0, 0)))
 
 	assert.Contains(t, values, path)
 	assert.Contains(t, values, gone)
@@ -96,8 +96,7 @@ func TestGy_OffersEachImagesPath(t *testing.T) {
 
 func TestSearch_MatchesAnImagesNameNotItsHash(t *testing.T) {
 	m, _ := imageTaskModel(t)
-	cat := m.project.Categories()[0]
-	row := selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0, ID: cat.Tasks[0].ID}
+	row := posAt(m.project, selection.FocusTask, 0, 0)
 
 	assert.True(t, m.rowMatches(row, "old shot"))
 	assert.False(t, m.rowMatches(row, "fedcba"))

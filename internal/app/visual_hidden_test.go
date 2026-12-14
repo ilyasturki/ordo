@@ -28,7 +28,7 @@ func TestVisualShiftOfPeekedRowsKeepsThemSelected(t *testing.T) {
 	assert.Contains(t, rowIDs(m), "task:t3")
 
 	m, _ = pressKeys(m, "esc", "k", "k")
-	assert.Equal(t, "category:c2", cursorItem(t, m))
+	assert.Equal(t, "separator:c2", cursorItem(t, m))
 	assert.NotContains(t, rowIDs(m), "task:t2", "hidden once the cursor leaves them in normal mode")
 }
 
@@ -129,7 +129,7 @@ func hiddenSectionModel(t *testing.T) *model {
 	withStubStateManager(m)
 	m.ui.Filter.statuses[domain.StatusTodo] = true
 	m.rebuildPositions()
-	require.Equal(t, []string{"project:", "category:c1", "task:p", "separator:done", "separator:next", "task:c", "task:r", "hidden:c1"}, rowIDs(m))
+	require.Equal(t, []string{"project:", "separator:c1", "task:p", "separator:done", "separator:next", "task:c", "task:r", "hidden:c1"}, rowIDs(m))
 	return m
 }
 
@@ -138,7 +138,7 @@ func TestShiftMovesPastASeparatorWhoseRowsTheFilterHides(t *testing.T) {
 	selectRow(t, m, selection.FocusTask, "c")
 	m, _ = pressKeys(m, "K")
 	assert.Equal(t, []string{"p", "done", "b", "k", "c", "next", "r"}, taskIDs(m.project.Categories()[0]), "K lands at the end of the section above")
-	assert.Equal(t, []string{"project:", "category:c1", "task:p", "separator:done", "task:c", "separator:next", "task:r", "hidden:c1"}, rowIDs(m))
+	assert.Equal(t, []string{"project:", "separator:c1", "task:p", "separator:done", "task:c", "separator:next", "task:r", "hidden:c1"}, rowIDs(m))
 	assert.Contains(t, lineWith(t, screen(m), "done"), "done · 2 hidden")
 
 	m, _ = pressKeys(m, "K")
@@ -155,7 +155,7 @@ func TestVisualShiftMovesPastASeparatorWhoseRowsTheFilterHides(t *testing.T) {
 	m, _ = pressKeys(m, "v", "j", "K", "K")
 	assert.Equal(t, []string{"p", "c", "r", "done", "b", "k", "next"}, taskIDs(m.project.Categories()[0]))
 	assert.True(t, m.ui.Modes.IsVisual())
-	assert.Equal(t, []string{"project:", "category:c1", "task:p", "task:c", "task:r", "separator:done", "separator:next", "hidden:c1"}, rowIDs(m))
+	assert.Equal(t, []string{"project:", "separator:c1", "task:p", "task:c", "task:r", "separator:done", "separator:next", "hidden:c1"}, rowIDs(m))
 }
 
 func TestASeparatorWhoseRowsTheFilterHidesMovesAlone(t *testing.T) {

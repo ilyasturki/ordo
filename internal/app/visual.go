@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -14,24 +13,11 @@ import (
 	"github.com/ilyasturki/ordo/internal/operations"
 )
 
-// visualTaskLevel reports whether kind is a row that belongs to the unified
-// task-level visual domain — a real task, a separator divider, or an expanded
-// description row. Task-level selections cover all three, so any of them
-// caught in the range (or chosen as an endpoint) highlights and travels with
-// the block.
+// visualTaskLevel reports whether kind is a row that belongs to the visual domain: a
+// task, a separator, a note or an expanded description row. Any of them caught in the
+// range (or chosen as an endpoint) highlights and travels with the block.
 func visualTaskLevel(kind selection.FocusKind) bool {
 	return kind == selection.FocusTask || kind == selection.FocusSeparator || kind == selection.FocusDescription
-}
-
-// matchesVisualDomain reports whether a row of kind k belongs to the same
-// visual-selection domain as an anchor whose normalized kind is visualKind
-// (either FocusCategory or FocusTask). Category anchors select only category
-// rows; task-level anchors select the whole task+separator+description domain.
-func matchesVisualDomain(k, visualKind selection.FocusKind) bool {
-	if visualKind == selection.FocusCategory {
-		return k == selection.FocusCategory
-	}
-	return visualTaskLevel(k)
 }
 
 // visualRoundUpPositions maps each description row in a visual selection to
@@ -40,18 +26,17 @@ func matchesVisualDomain(k, visualKind selection.FocusKind) bool {
 // tags) act on whole tasks, so the pair counts once. A description whose
 // parent sits above the range still pulls that task in ("round up").
 // Separators pass through untouched.
-func visualRoundUpPositions(cats []domain.Category, positions []selection.Position) []selection.Position {
+func visualRoundUpPositions(tasks []domain.Task, positions []selection.Position) []selection.Position {
 	out := make([]selection.Position, 0, len(positions))
-	seen := make(map[[2]int]struct{}, len(positions))
+	seen := make(map[int]struct{}, len(positions))
 	for _, p := range positions {
 		if p.Kind == selection.FocusDescription {
-			p.Kind = rowFocus(cats[p.CategoryIndex].Tasks[p.TaskIndex])
+			p.Kind = rowFocus(tasks[p.Row])
 		}
-		key := [2]int{p.CategoryIndex, p.TaskIndex}
-		if _, dup := seen[key]; dup {
+		if _, dup := seen[p.Row]; dup {
 			continue
 		}
-		seen[key] = struct{}{}
+		seen[p.Row] = struct{}{}
 		out = append(out, p)
 	}
 	return out
@@ -70,27 +55,9 @@ func countRealTasks(positions []selection.Position) int {
 	return n
 }
 
-// inVisualDomain reports whether row p belongs to the visual selection's
-// domain. In a task-level selection a folded category header joins it, like a
-// closed fold in vim, and stands for the rows foldedCategoryRows lists.
+// inVisualDomain reports whether row p belongs to the visual selection.
 func (m model) inVisualDomain(p selection.Position) bool {
-	if matchesVisualDomain(p.Kind, m.ui.Visual.Kind) {
-		return true
-	}
-	return m.ui.Visual.Kind == selection.FocusTask && p.Kind == selection.FocusCategory && m.ui.Fold.IsFolded(p.ID)
-}
-
-// foldedCategoryRows lists the rows of the category at i, as the filter shows them.
-func (m model) foldedCategoryRows(i int) []domain.Task {
-	c := m.project.CategoryAt(i)
-	shown := shownRows(c, &m.ui.Filter, nil)
-	var rows []domain.Task
-	for j, t := range c.Tasks {
-		if shown[j] {
-			rows = append(rows, t)
-		}
-	}
-	return rows
+	return visualTaskLevel(p.Kind)
 }
 
 func (m *model) enterVisualMode() {
@@ -103,29 +70,17 @@ func (m *model) enterVisualMode() {
 		return
 	}
 	if hiddenRowKind(pos.Kind) {
-		m.ui.Screen.StatusMsg = "Visual mode starts on a task or a category"
+		m.ui.Screen.StatusMsg = "Visual mode starts on a row"
 		return
 	}
 	if !m.ui.Modes.ToVisual() {
 		return
 	}
-	cat := m.project.CategoryAt(pos.CategoryIndex)
-	// Normalize a separator anchor to the task-level kind so the whole selection
-	// (tasks and separators alike) shares one navigable domain.
-	kind := selection.FocusCategory
-	if visualTaskLevel(pos.Kind) {
-		kind = selection.FocusTask
+	m.ui.Visual = VisualState{
+		Active:              true,
+		AnchorTaskID:        pos.ID,
+		AnchorOnDescription: pos.Kind == selection.FocusDescription,
 	}
-	anchor := VisualState{
-		Active:           true,
-		Kind:             kind,
-		AnchorCategoryID: cat.ID,
-	}
-	if visualTaskLevel(pos.Kind) {
-		anchor.AnchorTaskID = cat.Tasks[pos.TaskIndex].ID
-		anchor.AnchorOnDescription = pos.Kind == selection.FocusDescription
-	}
-	m.ui.Visual = anchor
 }
 
 func (m *model) exitVisualMode() {
@@ -163,20 +118,11 @@ func (m *model) visualSwap() {
 		return
 	}
 	curPos := positions[cursorIdx]
-	if curPos.CategoryIndex < 0 || curPos.CategoryIndex >= len(m.project.Categories()) {
+	if !visualTaskLevel(curPos.Kind) {
 		return
 	}
-	cat := m.project.CategoryAt(curPos.CategoryIndex)
-	m.ui.Visual.AnchorCategoryID = cat.ID
-	m.ui.Visual.AnchorTaskID = ""
-	m.ui.Visual.AnchorOnDescription = false
-	if visualTaskLevel(curPos.Kind) {
-		if curPos.TaskIndex < 0 || curPos.TaskIndex >= len(cat.Tasks) {
-			return
-		}
-		m.ui.Visual.AnchorTaskID = cat.Tasks[curPos.TaskIndex].ID
-		m.ui.Visual.AnchorOnDescription = curPos.Kind == selection.FocusDescription
-	}
+	m.ui.Visual.AnchorTaskID = curPos.ID
+	m.ui.Visual.AnchorOnDescription = curPos.Kind == selection.FocusDescription
 	m.ui.Selection.MoveTo(anchorIdx)
 	m.ensureVisible()
 }
@@ -195,7 +141,7 @@ func (m *model) visualMoveCursor(delta int) {
 		step = -1
 	}
 	lo, hi := 0, len(positions)-1
-	if m.boardOn() && m.ui.Visual.Kind != selection.FocusCategory {
+	if m.boardOn() {
 		cols := m.boardColumns()
 		col := cols[m.cursorColumn(cols)]
 		lo, hi = col.first, col.last
@@ -245,36 +191,14 @@ func (m model) visualRange() (lo, hi int, active bool) {
 }
 
 // resolveVisualAnchor finds the current position index of the visual anchor by
-// its stable ID. Returns -1 if the anchor item no longer exists in the
-// position list (e.g., it was deleted or filtered out). Task-level anchors
-// resolve by task/separator ID alone — IDs are unique project-wide, so the
-// anchor keeps resolving even after its row moves to another category.
+// its stable ID. Returns -1 if the anchor item no longer exists in the position
+// list (e.g., it was deleted or filtered out). IDs are unique project-wide, so the
+// anchor keeps resolving even after its row moves.
 func (m model) resolveVisualAnchor() int {
-	positions := m.ui.Selection.Positions()
-	for i, p := range positions {
-		if !m.inVisualDomain(p) {
-			continue
-		}
-		if p.CategoryIndex < 0 || p.CategoryIndex >= len(m.project.Categories()) {
-			continue
-		}
-		cat := m.project.CategoryAt(p.CategoryIndex)
-		if p.Kind == selection.FocusCategory {
-			// A task-level anchor swapped onto a folded header carries no task, as a category-level one.
-			if m.ui.Visual.AnchorTaskID == "" && cat.ID == m.ui.Visual.AnchorCategoryID {
-				return i
-			}
-			continue
-		}
+	for i, p := range m.ui.Selection.Positions() {
 		// A task row and its description row share the task's ID, so the
 		// description flag disambiguates which of the two the anchor sits on.
-		if (p.Kind == selection.FocusDescription) != m.ui.Visual.AnchorOnDescription {
-			continue
-		}
-		if p.TaskIndex < 0 || p.TaskIndex >= len(cat.Tasks) {
-			continue
-		}
-		if cat.Tasks[p.TaskIndex].ID == m.ui.Visual.AnchorTaskID {
+		if m.inVisualDomain(p) && (p.Kind == selection.FocusDescription) == m.ui.Visual.AnchorOnDescription && p.ID == m.ui.Visual.AnchorTaskID {
 			return i
 		}
 	}
@@ -340,25 +264,25 @@ func (m *model) visualCopyChecklist() tea.Cmd {
 // description row's body indented under its parent's item. A separator is the
 // exporter's unindented line, so pasting the text anywhere rebuilds it.
 func (m model) visualMarkdownText(selPositions []selection.Position, checkboxes bool) string {
-	if m.ui.Visual.Kind == selection.FocusCategory {
-		return m.visualCategoryText(selPositions, checkboxes)
-	}
+	tasks := m.project.Tasks
 	picked := make(map[string]bool)
 	described := make(map[string]bool)
 	for _, pos := range selPositions {
-		if pos.Kind == selection.FocusCategory {
-			for _, t := range m.foldedCategoryRows(pos.CategoryIndex) {
-				picked[t.ID] = true
-			}
-			continue
-		}
-		id := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID
 		switch pos.Kind {
-		case selection.FocusTask:
-			picked[id] = true
+		case selection.FocusTask, selection.FocusSeparator:
+			picked[pos.ID] = true
+			if headed(tasks, pos.Row) {
+				for _, t := range domain.Subtree(tasks, pos.Row) {
+					picked[t.ID] = true
+				}
+			}
 		case selection.FocusDescription:
-			described[id] = true
+			described[pos.ID] = true
 		}
+	}
+	parents := make(map[string]bool, len(tasks))
+	for _, t := range tasks {
+		parents[t.ID] = t.IsTask()
 	}
 	absolute := m.deps.Attachments.Absolute
 	var lines []string
@@ -371,7 +295,7 @@ func (m model) visualMarkdownText(selPositions []selection.Position, checkboxes 
 			continue
 		}
 		indent := ""
-		if task.ParentID != "" && picked[task.ParentID] {
+		if picked[task.ParentID] && parents[task.ParentID] {
 			indent = "  "
 		}
 		body := indent + "  "
@@ -417,50 +341,19 @@ func markdownItem(task domain.Task, checkboxes bool) string {
 	return fmt.Sprintf("- [%s] %s", mark, task.Title)
 }
 
-func (m model) visualCategoryText(selPositions []selection.Position, checkboxes bool) string {
-	cats := m.visualCategoryRows(selPositions)
-	lines := make([]string, 0, len(cats))
-	for _, c := range cats {
-		i, _ := m.project.FindCategoryByID(c.ID)
-		switch {
-		case checkboxes:
-			lines = append(lines, "## "+export.CategoryHeading(m.project, i))
-		default:
-			lines = append(lines, "- "+c.Name)
-		}
-	}
-	return strings.Join(lines, "\n")
-}
-
 func (m model) visualTaskRows(selPositions []selection.Position) []domain.Task {
+	tasks := m.project.Tasks
 	seen := make(map[string]bool)
 	var rows []domain.Task
-	for _, pos := range visualRoundUpPositions(m.project.Categories(), selPositions) {
-		var block []domain.Task
-		if pos.Kind == selection.FocusCategory {
-			block = m.foldedCategoryRows(pos.CategoryIndex)
-		} else {
-			tasks := m.project.CategoryAt(pos.CategoryIndex).Tasks
-			block = tasks[pos.TaskIndex:domain.BlockEnd(tasks, pos.TaskIndex)]
-		}
-		for _, t := range block {
-			if !seen[t.ID] {
+	for _, pos := range visualRoundUpPositions(tasks, selPositions) {
+		b := blockOf(tasks, pos.Row)
+		shown := filterRows(b, &m.ui.Filter)
+		peeking := m.ui.Filter.peeks(b.head.ID)
+		for i := pos.Row; i < domain.BlockEnd(tasks, pos.Row); i++ {
+			if t := tasks[i]; !seen[t.ID] && (i == pos.Row || peeking || shown[b.index(i)]) {
 				seen[t.ID] = true
 				rows = append(rows, t)
 			}
-		}
-	}
-	return rows
-}
-
-func (m model) visualCategoryRows(selPositions []selection.Position) []domain.Category {
-	cats := m.project.Categories()
-	seen := make(map[string]bool)
-	var rows []domain.Category
-	for _, pos := range selPositions {
-		if c := cats[pos.CategoryIndex]; !seen[c.ID] {
-			seen[c.ID] = true
-			rows = append(rows, domain.CategoryCopy(c))
 		}
 	}
 	return rows
@@ -471,27 +364,15 @@ func (m *model) stashVisualClipboard(selPositions []selection.Position, isCut bo
 		return
 	}
 	m.ui.TagCopiedLast = false
-	switch m.ui.Visual.Kind {
-	case selection.FocusCategory:
-		cats := m.visualCategoryRows(selPositions)
-		ids := make([]string, len(cats))
-		for i, c := range cats {
-			ids[i] = c.ID
-		}
-		// Cloned: each category's Tasks would otherwise alias the project's backing array.
-		m.ui.Clipboard = cloneClipboard(ClipboardState{Categories: cats, CategoryIDs: ids, IsCut: isCut, Text: text, Written: true})
-		m.ui.Clipboard.Source, m.ui.Clipboard.SourceName = m.cutSource(isCut)
-	default:
-		// Task-level: stash the tasks and any interleaved separators so a paste
-		// reproduces the block, dividers and all.
-		tasks := m.visualTaskRows(selPositions)
-		ids := make([]string, len(tasks))
-		for i, t := range tasks {
-			ids[i] = t.ID
-		}
-		m.ui.Clipboard = ClipboardState{Tasks: tasks, TaskIDs: ids, IsCut: isCut, Text: text, Written: true}
-		m.ui.Clipboard.Source, m.ui.Clipboard.SourceName = m.cutSource(isCut)
+	// Task-level: stash the tasks and any interleaved separators so a paste
+	// reproduces the block, dividers and all.
+	tasks := m.visualTaskRows(selPositions)
+	ids := make([]string, len(tasks))
+	for i, t := range tasks {
+		ids[i] = t.ID
 	}
+	m.ui.Clipboard = ClipboardState{Tasks: tasks, TaskIDs: ids, IsCut: isCut, Text: text, Written: true}
+	m.ui.Clipboard.Source, m.ui.Clipboard.SourceName = m.cutSource(isCut)
 }
 
 func (m *model) cutSource(isCut bool) (string, string) {
@@ -507,15 +388,12 @@ func (m *model) cutSource(isCut bool) (string, string) {
 // Separators carry no status and are skipped; description rows round up to
 // their parent task. Stays in visual mode.
 func (m *model) visualCycleStatus(reverse bool) {
-	if m.ui.Visual.Kind != selection.FocusTask {
-		return
-	}
-	selPositions := visualTaskPositions(m.project.Categories(), m.visualSelectedPositions())
+	selPositions := visualTaskPositions(m.project.Tasks, m.visualSelectedPositions())
 	if len(selPositions) == 0 {
 		return
 	}
 	m.recordHistory()
-	ids := positionIDs(m.project, selPositions)
+	ids := positionIDs(selPositions)
 	next, changed, err := operations.CycleStatus(&m.project, ids, reverse)
 	if !m.applied(err) {
 		return
@@ -526,16 +404,12 @@ func (m *model) visualCycleStatus(reverse bool) {
 }
 
 func (m *model) visualPriority(up bool) {
-	if m.ui.Visual.Kind != selection.FocusTask {
-		m.ui.Screen.StatusMsg = "Select tasks to change their priority"
-		return
-	}
-	selPositions := visualTaskPositions(m.project.Categories(), m.visualSelectedPositions())
+	selPositions := visualTaskPositions(m.project.Tasks, m.visualSelectedPositions())
 	if len(selPositions) == 0 {
 		return
 	}
 	m.recordHistory()
-	ids := positionIDs(m.project, selPositions)
+	ids := positionIDs(selPositions)
 	changed := 0
 	for _, id := range ids {
 		if operations.StepPriority(&m.project, id, up) == nil {
@@ -559,15 +433,8 @@ func (m *model) visualDelete() {
 		return
 	}
 	state := ConfirmDeleteState{Kind: ConfirmDeleteVisualRange, Cursor: m.visualDeleteCursor()}
-	switch m.ui.Visual.Kind {
-	case selection.FocusTask:
-		for _, t := range m.visualTaskRows(selPositions) {
-			state.TaskIDs = append(state.TaskIDs, t.ID)
-		}
-	case selection.FocusCategory:
-		for _, c := range m.visualCategoryRows(selPositions) {
-			state.CategoryIDs = append(state.CategoryIDs, c.ID)
-		}
+	for _, t := range m.visualTaskRows(selPositions) {
+		state.TaskIDs = append(state.TaskIDs, t.ID)
 	}
 	m.exitVisualMode()
 	m.ui.ConfirmDelete = state
@@ -587,33 +454,12 @@ func (m model) visualDeleteCursor() int {
 func (m *model) confirmDeleteVisualRange() {
 	cursor := m.ui.ConfirmDelete.Cursor
 	taskIDs := m.ui.ConfirmDelete.TaskIDs
-	catIDs := m.ui.ConfirmDelete.CategoryIDs
 	m.ui.ConfirmDelete.reset()
 	m.ui.Modes.ToNormal()
 
 	m.recordHistory()
 	rows, _ := operations.DeleteTasks(&m.project, taskIDs, false)
-	removed := len(rows)
-	deletedCats := 0
-	if len(catIDs) > 0 {
-		idSet := make(map[string]struct{}, len(catIDs))
-		for _, id := range catIDs {
-			idSet[id] = struct{}{}
-		}
-		kept := make([]domain.Task, 0, len(m.project.Tasks))
-		for _, c := range m.project.Categories() {
-			if _, drop := idSet[c.ID]; drop {
-				deletedCats++
-				removed++
-				continue
-			}
-			kept = append(kept, m.project.Tasks[c.Index:c.Index+1+len(c.Tasks)]...)
-		}
-		m.project.Tasks = kept
-		m.project.UpdatedAt = domain.NowTimestamp()
-	}
-
-	if removed == 0 {
+	if len(rows) == 0 {
 		m.discardLastHistory()
 		return
 	}
@@ -621,11 +467,7 @@ func (m *model) confirmDeleteVisualRange() {
 	m.ui.Selection.SetSelected(cursor)
 	m.ensureVisible()
 	m.storeTaskUpdate()
-	if len(catIDs) > 0 {
-		m.ui.Screen.StatusMsg = fmt.Sprintf("Deleted %d categor%s", deletedCats, plural(deletedCats, "y", "ies"))
-	} else {
-		m.ui.Screen.StatusMsg = "Deleted " + rowCount(len(rows))
-	}
+	m.ui.Screen.StatusMsg = "Deleted " + rowCount(len(rows))
 }
 
 // visualMoveDown/visualMoveUp shift the visual selection block one row through
@@ -639,51 +481,18 @@ func (m *model) visualMoveUp() {
 }
 
 func (m *model) visualShift(dir int) {
-	if m.ui.Visual.Kind != selection.FocusCategory {
-		if ids := m.visualTaskIDs(); len(ids) > 0 {
-			m.shiftTasks(ids, dir)
-		}
-		return
-	}
-	lo, hi, ok := m.visualCategoryRun()
-	if !ok {
-		return
-	}
-	if reason := m.shiftCategories(lo, hi, dir); reason != "" {
-		m.ui.Screen.StatusMsg = reason
+	if ids := m.visualTaskIDs(); len(ids) > 0 {
+		m.shiftTasks(ids, dir)
 	}
 }
 
-// visualTaskIDs lists the task-level selection's rows, a description standing
-// for its task, for J/K and >/<; a folded category in range refuses on the status line.
+// visualTaskIDs lists the selection's rows, a description standing for its task, for J/K and >/<.
 func (m *model) visualTaskIDs() []string {
 	var ids []string
-	for _, p := range visualRoundUpPositions(m.project.Categories(), m.visualSelectedPositions()) {
-		if p.Kind == selection.FocusCategory {
-			m.ui.Screen.StatusMsg = "Can't: the selection holds a folded category"
-			return nil
-		}
-		ids = append(ids, m.project.CategoryAt(p.CategoryIndex).Tasks[p.TaskIndex].ID)
+	for _, p := range visualRoundUpPositions(m.project.Tasks, m.visualSelectedPositions()) {
+		ids = append(ids, p.ID)
 	}
 	return ids
-}
-
-// visualCategoryRun returns the selected categories as [lo, hi); a refusal goes to the status line.
-func (m *model) visualCategoryRun() (lo, hi int, ok bool) {
-	selPositions := m.visualSelectedPositions()
-	if len(selPositions) == 0 {
-		return 0, 0, false
-	}
-	idxs := make([]int, 0, len(selPositions))
-	for _, p := range selPositions {
-		idxs = append(idxs, p.CategoryIndex)
-	}
-	lo, hi = slices.Min(idxs), slices.Max(idxs)+1
-	if hi-lo != len(idxs) {
-		m.ui.Screen.StatusMsg = "Can't: selection isn't contiguous (rows hidden by filter)"
-		return 0, 0, false
-	}
-	return lo, hi, true
 }
 
 func (m *model) selectTaskLevelRow(id string) {
@@ -694,13 +503,13 @@ func (m *model) selectTaskLevelRow(id string) {
 		if !visualTaskLevel(p.Kind) || p.Kind == selection.FocusDescription {
 			return false
 		}
-		return m.project.CategoryAt(p.CategoryIndex).Tasks[p.TaskIndex].ID == id
+		return p.ID == id
 	})
 }
 
 func (m *model) visualCut() tea.Cmd {
 	raw := m.visualSelectedPositions()
-	selPositions := visualRoundUpPositions(m.project.Categories(), raw)
+	selPositions := visualRoundUpPositions(m.project.Tasks, raw)
 	if len(selPositions) == 0 {
 		m.exitVisualMode()
 		return nil
@@ -708,12 +517,7 @@ func (m *model) visualCut() tea.Cmd {
 	text := m.visualMarkdownText(raw, false)
 	m.stashVisualClipboard(selPositions, true, text)
 	n := len(m.ui.Clipboard.Tasks)
-	what := rowCount(n)
-	if m.ui.Visual.Kind == selection.FocusCategory {
-		n = len(m.ui.Clipboard.Categories)
-		what = fmt.Sprintf("%d categor%s", n, plural(n, "y", "ies"))
-	}
-	status := "Cut: " + what + ", p moves " + plural(n, "it", "them") + " here, esc cancels"
+	status := "Cut: " + rowCount(n) + ", p moves " + plural(n, "it", "them") + " here, esc cancels"
 	m.ui.Screen.StatusMsg = status
 	m.exitVisualMode()
 	return m.writeClipboard(clipboardResultMsg{text: text, status: status})

@@ -158,7 +158,7 @@ func TestCutCategoryAcrossProjects(t *testing.T) {
 	openOther(t, m, beta.ID)
 	hit(m, "p")
 
-	assert.Equal(t, "Moved 1 category from Alpha", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Moved 4 rows from Alpha", m.ui.Screen.StatusMsg)
 	assert.Empty(t, onDisk(t, store, alpha.ID).Categories())
 	require.Len(t, m.project.Categories(), 2)
 	moved := m.project.Categories()[slices.IndexFunc(m.project.Categories(), func(c domain.Category) bool { return c.Name == "Inbox" })]

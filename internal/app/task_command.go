@@ -118,7 +118,7 @@ func (m model) focusedTask() (int, domain.Task, bool) {
 	if !ok || (pos.Kind != selection.FocusTask && pos.Kind != selection.FocusDescription) {
 		return -1, domain.Task{}, false
 	}
-	return pos.CategoryIndex, m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex], true
+	return pos.Row, m.project.Tasks[pos.Row], true
 }
 
 func (m *model) startTaskCommand(c taskCommand) tea.Cmd {
@@ -154,14 +154,14 @@ func (m model) handleCommandPromptKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) 
 		if input == "" {
 			return m, nil
 		}
-		ci, ti := m.findTaskByID(s.taskID)
-		if ci < 0 {
+		row := m.rowIndex(s.taskID)
+		if row < 0 {
 			m.ui.Screen.StatusMsg = s.command.Label + ": the task is gone"
 			return m, nil
 		}
 		m.ui.Screen.StatusMsg = s.command.Label + "…"
-		task := m.project.CategoryAt(ci).Tasks[ti]
-		return m, runTaskCommand(s.command.TaskCommand, taskCommandEnv(m.project, ci, task, m.imagePaths(task), input))
+		task := m.project.Tasks[row]
+		return m, runTaskCommand(s.command.TaskCommand, taskCommandEnv(m.project, row, task, m.imagePaths(task), input))
 	}
 	var cmd tea.Cmd
 	s.input, cmd = s.input.Update(msg)
@@ -174,7 +174,8 @@ func (m model) renderCommandPrompt() string {
 	return m.promptRow(s.command.Prompt+": ", s.input, ui.MutedStyle.Render(s.command.Label), m.ui.Screen.Width)
 }
 
-func taskCommandEnv(p domain.Project, ci int, t domain.Task, images []string, input string) []string {
+func taskCommandEnv(p domain.Project, row int, t domain.Task, images []string, input string) []string {
+	root := p.Tasks[domain.RootIndex(p.Tasks, row)]
 	return append(os.Environ(),
 		"ORDO_PROJECT_ID="+p.ID,
 		"ORDO_PROJECT_NAME="+p.Name,
@@ -182,8 +183,8 @@ func taskCommandEnv(p domain.Project, ci int, t domain.Task, images []string, in
 		"ORDO_TASK_TITLE="+t.Title,
 		"ORDO_TASK_DESCRIPTION="+t.Description,
 		"ORDO_TASK_IMAGES="+strings.Join(images, "\n"),
-		"ORDO_CATEGORY="+p.CategoryAt(ci).Name,
-		"ORDO_CATEGORY_ID="+p.CategoryAt(ci).ID,
+		"ORDO_CATEGORY="+root.Title,
+		"ORDO_CATEGORY_ID="+root.ID,
 		"ORDO_INPUT="+input,
 	)
 }

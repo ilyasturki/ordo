@@ -64,7 +64,7 @@ func TestExtractEntities(t *testing.T) {
 
 func TestBuildYankItemsSeparatorOffersItsLabel(t *testing.T) {
 	m := newTestModel(t, separatorProject())
-	pos := selection.Position{Kind: selection.FocusSeparator, CategoryIndex: 0, TaskIndex: 1}
+	pos := posAt(m.project, selection.FocusSeparator, 0, 1)
 	if got := entityValues(m.buildYankItems(pos)); !reflect.DeepEqual(got, []string{"mid"}) {
 		t.Errorf("labelled separator = %#v, want the plain label", got)
 	}

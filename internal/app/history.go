@@ -122,21 +122,6 @@ func cloneClipboard(c ClipboardState) ClipboardState {
 		out.TaskIDs = make([]string, len(c.TaskIDs))
 		copy(out.TaskIDs, c.TaskIDs)
 	}
-	if len(c.Categories) > 0 {
-		out.Categories = make([]domain.Category, len(c.Categories))
-		for i, cat := range c.Categories {
-			nc := cat
-			if len(cat.Tasks) > 0 {
-				nc.Tasks = make([]domain.Task, len(cat.Tasks))
-				copy(nc.Tasks, cat.Tasks)
-			}
-			out.Categories[i] = nc
-		}
-	}
-	if len(c.CategoryIDs) > 0 {
-		out.CategoryIDs = make([]string, len(c.CategoryIDs))
-		copy(out.CategoryIDs, c.CategoryIDs)
-	}
 	return out
 }
 

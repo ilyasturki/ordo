@@ -61,7 +61,7 @@ func TestBumpKeysOnACategoryHeader(t *testing.T) {
 		{[]string{"g", "M"}, "v1.0.0 - app polish"},
 	} {
 		m := newBumpModel(t)
-		selectRow(t, m, selection.FocusCategory, "v010")
+		selectRow(t, m, selection.FocusSeparator, "v010")
 		m = pressSweep(m, tc.keys...)
 		assert.Equal(t, tc.want, categoryName(m, "v010"), tc.keys)
 		assert.Equal(t, "Bumped to "+tc.want, m.ui.Screen.StatusMsg)
@@ -72,7 +72,7 @@ func TestBumpKeysOnACategoryHeader(t *testing.T) {
 
 func TestBumpDownStopsAtZero(t *testing.T) {
 	m := newBumpModel(t)
-	selectRow(t, m, selection.FocusCategory, "v010")
+	selectRow(t, m, selection.FocusSeparator, "v010")
 	m = pressSweep(m, "g", "-")
 	assert.Equal(t, "v0.1.0 - app polish", categoryName(m, "v010"))
 	assert.Equal(t, "v0.1.0 - app polish can't go below 0", m.ui.Screen.StatusMsg)
@@ -81,7 +81,7 @@ func TestBumpDownStopsAtZero(t *testing.T) {
 
 func TestBumpIsOneUndoStep(t *testing.T) {
 	m := newBumpModel(t)
-	selectRow(t, m, selection.FocusCategory, "v012")
+	selectRow(t, m, selection.FocusSeparator, "v012")
 	m = pressSweep(m, "g", "+", "g", "+")
 	assert.Equal(t, "v0.1.4", categoryName(m, "v012"))
 
@@ -92,19 +92,21 @@ func TestBumpIsOneUndoStep(t *testing.T) {
 	assert.False(t, m.ui.History.CanUndo())
 }
 
-func TestBumpFromATaskActsOnItsCategory(t *testing.T) {
+func TestBumpFromATaskLeavesItsNoteAlone(t *testing.T) {
 	m := newBumpModel(t)
 	selectRow(t, m, selection.FocusTask, "a")
 	m = pressSweep(m, "g", "-")
-	assert.Equal(t, "v0.0.0", categoryName(m, "v001"))
+	assert.Equal(t, "v0.0.1", categoryName(m, "v001"))
+	assert.Equal(t, "Put the cursor on a top-level note to bump its version", m.ui.Screen.StatusMsg)
 	assert.Equal(t, "Old", m.project.Categories()[0].Tasks[0].Title)
+	assert.False(t, m.ui.History.CanUndo())
 }
 
 func TestBumpWithoutAVersionLeavesTaskTitlesAlone(t *testing.T) {
 	m := newBumpModel(t)
 	selectRow(t, m, selection.FocusTask, "nix")
 	m = pressSweep(m, "g", "+")
-	assert.Equal(t, "No version in this name", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Put the cursor on a top-level note to bump its version", m.ui.Screen.StatusMsg)
 	assert.Equal(t, "update nixpkgs to 26.05", m.project.Categories()[4].Tasks[0].Title)
 	assert.Equal(t, "MARKETING + SEO", categoryName(m, "mkt"))
 	assert.False(t, m.ui.History.CanUndo())
@@ -112,7 +114,7 @@ func TestBumpWithoutAVersionLeavesTaskTitlesAlone(t *testing.T) {
 
 func TestBumpRefusesASiblingsName(t *testing.T) {
 	m := newBumpModel(t)
-	selectRow(t, m, selection.FocusCategory, "v011")
+	selectRow(t, m, selection.FocusSeparator, "v011")
 	m = pressSweep(m, "g", "+")
 	assert.Equal(t, "v0.1.1", categoryName(m, "v011"))
 	assert.Equal(t, "v0.1.2 already exists", m.ui.Screen.StatusMsg)

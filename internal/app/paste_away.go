@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/operations"
@@ -99,15 +98,12 @@ func (m *model) runAway(a *awayMove, ops []operations.Op) bool {
 	return false
 }
 
-func (m *model) pasteTasksAway(catIndex, index int, parentID string) {
+func (m *model) pasteTasksAway(spot pasteSpot) {
 	clip := m.ui.Clipboard
 	var rows []domain.Task
 	away, ok := m.takeAway(func(p *domain.Project) ([]operations.Op, error) {
 		picked := idSet(clip.TaskIDs)
-		var now []domain.Task
-		for _, c := range p.Categories() {
-			now = append(now, domain.PickBlocks(c.Tasks, picked)...)
-		}
+		now := domain.PickBlocks(p.Tasks, picked)
 		if len(now) == 0 {
 			return nil, errCutGone
 		}
@@ -125,10 +121,7 @@ func (m *model) pasteTasksAway(catIndex, index int, parentID string) {
 	}
 	m.recordHistory()
 	m.ui.History.markAway(away)
-	cat := m.project.CategoryAt(catIndex)
-	index = operations.SettleTasks(cat.ID, cat.Tasks, rows, index, parentID)
-	m.project.InsertTasks(catIndex, index, rows)
-	m.project.Tasks[cat.Index].UpdatedAt = domain.NowTimestamp()
+	m.insertAt(spot, rows)
 
 	m.ui.Clipboard = ClipboardState{Tasks: rows, TaskIDs: rowIDsOf(rows), Text: clip.Text, Written: clip.Written, Moved: true}
 	m.rebuildPositions()
@@ -136,57 +129,6 @@ func (m *model) pasteTasksAway(catIndex, index int, parentID string) {
 	m.ensureVisible()
 	m.storeTaskUpdate()
 	m.ui.Screen.StatusMsg = movedFrom(pastedRowsStatus(rows, true), away.name)
-}
-
-func (m *model) pasteCategoriesAway(index int) {
-	clip := m.ui.Clipboard
-	var cats []domain.Category
-	away, ok := m.takeAway(func(p *domain.Project) ([]operations.Op, error) {
-		picked := idSet(clip.CategoryIDs)
-		var now []domain.Category
-		for _, c := range p.Categories() {
-			if picked[c.ID] {
-				now = append(now, domain.CategoryCopy(c))
-			}
-		}
-		if len(now) == 0 {
-			return nil, errCutGone
-		}
-		if !sameCategories(now, clip.Categories) {
-			return nil, errCutChanged
-		}
-		take := make([]operations.Op, len(now))
-		for i, c := range now {
-			take[i] = operations.Op{Action: "category.delete", Cat: c.ID}
-		}
-		var err error
-		if cats, err = m.freeCategoryIDs(now); err != nil {
-			return nil, err
-		}
-		return take, nil
-	})
-	if !ok {
-		return
-	}
-	m.recordHistory()
-	m.ui.History.markAway(away)
-	uniqueCategoryNames(m.project.Categories(), cats)
-	for i, c := range cats {
-		m.project.InsertCategory(index+i, c)
-	}
-	m.project.SettlePinned()
-	m.project.UpdatedAt = domain.NowTimestamp()
-
-	ids := make([]string, len(cats))
-	for i, c := range cats {
-		ids[i] = c.ID
-	}
-	m.ui.Clipboard = cloneClipboard(ClipboardState{Categories: cats, CategoryIDs: ids, Text: clip.Text, Written: clip.Written, Moved: true})
-	m.rebuildPositions()
-	m.selectItem(selection.FocusCategory, cats[0].ID)
-	m.ensureVisible()
-	m.storeTaskUpdate()
-	m.ui.Screen.StatusMsg = movedFrom(fmt.Sprintf("Moved %d categor%s", len(cats), plural(len(cats), "y", "ies")), away.name)
 }
 
 func movedFrom(status, project string) string {
@@ -221,26 +163,6 @@ func freeTaskIDsIn(p *domain.Project, rows []domain.Task) ([]domain.Task, error)
 	return rows, nil
 }
 
-func (m *model) freeCategoryIDs(cats []domain.Category) ([]domain.Category, error) {
-	cats = slices.Clone(cats)
-	for i := range cats {
-		tasks, err := m.freeTaskIDs(cats[i].Tasks)
-		if err != nil {
-			return nil, err
-		}
-		cats[i].Tasks = tasks
-		if _, err := m.project.FindCategoryByID(cats[i].ID); err != nil {
-			continue
-		}
-		id, err := domain.NewID()
-		if err != nil {
-			return nil, err
-		}
-		cats[i].ID = id
-	}
-	return cats, nil
-}
-
 func idSet(ids []string) map[string]bool {
 	set := make(map[string]bool, len(ids))
 	for _, id := range ids {
@@ -260,16 +182,4 @@ func unstampedRows(rows []domain.Task) map[string]domain.Task {
 
 func sameRows(a, b []domain.Task) bool {
 	return reflect.DeepEqual(unstampedRows(a), unstampedRows(b))
-}
-
-func sameCategories(a, b []domain.Category) bool {
-	key := func(cats []domain.Category) map[string]any {
-		out := make(map[string]any, len(cats))
-		for _, c := range cats {
-			c.UpdatedAt = ""
-			out[c.ID] = []any{c.Name, c.Pinned, unstampedRows(c.Tasks)}
-		}
-		return out
-	}
-	return reflect.DeepEqual(key(a), key(b))
 }

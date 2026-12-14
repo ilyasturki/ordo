@@ -31,7 +31,7 @@ func TestGNOpensTheNextVersionInTheEditorOnTheNewestSide(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := newTestModel(t, versionProject(tc.cats...))
-			require.True(t, m.selectItem(selection.FocusCategory, "v1.3.0"))
+			require.True(t, m.selectItem(selection.FocusSeparator, "v1.3.0"))
 
 			m = pressSweep(m, "g", "n")
 
@@ -61,7 +61,7 @@ func TestGNFromATaskActsOnItsCategorysVersion(t *testing.T) {
 
 func TestGNLandsBeforeWhatFollowsTheVersions(t *testing.T) {
 	m := newBumpModel(t)
-	require.True(t, m.selectItem(selection.FocusCategory, "v012"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "v012"))
 
 	m = pressSweep(m, "g", "n")
 
@@ -72,7 +72,7 @@ func TestGNLandsBeforeWhatFollowsTheVersions(t *testing.T) {
 
 func TestGNIsOneUndoStep(t *testing.T) {
 	m := newTestModel(t, versionProject("v1.3.0", "v1.2.0"))
-	require.True(t, m.selectItem(selection.FocusCategory, "v1.3.0"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "v1.3.0"))
 	m = pressSweep(m, "g", "n")
 	typeText(m, "1")
 	pressKey(m, tea.KeyEnter)
@@ -84,7 +84,7 @@ func TestGNIsOneUndoStep(t *testing.T) {
 
 func TestGNOnAnEditThatCannotSaveKeepsTheClashChooser(t *testing.T) {
 	m := newTestModel(t, versionProject("v1.3.0", "v1.2.0"))
-	require.True(t, m.selectItem(selection.FocusCategory, "v1.3.0"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "v1.3.0"))
 	m = pressSweep(m, "g", "n")
 	for range len("v1.4.0") {
 		pressKey(m, tea.KeyBackspace)
@@ -99,7 +99,7 @@ func TestGNOnAnEditThatCannotSaveKeepsTheClashChooser(t *testing.T) {
 
 func TestGNWithoutAVersionSaysSo(t *testing.T) {
 	m := newBumpModel(t)
-	require.True(t, m.selectItem(selection.FocusCategory, "mkt"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "mkt"))
 	before := categoryNames(m)
 
 	m = pressSweep(m, "g", "n")
@@ -117,12 +117,12 @@ func TestGNOnTheProjectRowAsksForACategory(t *testing.T) {
 	m = pressSweep(m, "g", "n")
 
 	assert.False(t, m.ui.Modes.IsEdit())
-	assert.Equal(t, "Put the cursor on a category to add its next version", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Put the cursor on a top-level note to add its next version", m.ui.Screen.StatusMsg)
 }
 
 func TestEscInTheGNEditorSavesTheName(t *testing.T) {
 	m := newTestModel(t, versionProject("v1.3.0", "v1.2.0"))
-	require.True(t, m.selectItem(selection.FocusCategory, "v1.3.0"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "v1.3.0"))
 	m = pressSweep(m, "g", "n")
 	typeText(m, " - plan")
 
@@ -136,7 +136,7 @@ func TestEscInTheGNEditorSavesTheName(t *testing.T) {
 
 func TestEscSavesAnOrdinaryNewCategoryToo(t *testing.T) {
 	m := newTestModel(t, versionProject("v1.3.0"))
-	require.True(t, m.selectItem(selection.FocusCategory, "v1.3.0"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "v1.3.0"))
 	m.startAddingCategory()
 	typeText(m, "draft")
 
@@ -147,13 +147,13 @@ func TestEscSavesAnOrdinaryNewCategoryToo(t *testing.T) {
 
 func TestTheShortcutBarOffersGNOnAVersionOnly(t *testing.T) {
 	m := newBumpModel(t)
-	require.True(t, m.selectItem(selection.FocusCategory, "v012"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "v012"))
 	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "gn next version")
 	require.True(t, m.selectTaskByID("a"))
 	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "gn next version")
 	require.True(t, m.selectTaskByID("nix"))
 	assert.NotContains(t, ansi.Strip(m.renderShortcutBar()), "gn next version")
-	require.True(t, m.selectItem(selection.FocusCategory, "mkt"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "mkt"))
 	assert.NotContains(t, ansi.Strip(m.renderShortcutBar()), "gn next version")
 }
 
@@ -161,7 +161,7 @@ func TestTheHelpListsGN(t *testing.T) {
 	var found bool
 	for _, s := range builtinHelpSections {
 		for _, e := range s.entries {
-			found = found || (e.keys == "gn" && e.desc == "add the next version's category")
+			found = found || (e.keys == "gn" && e.desc == "add the next version's note")
 		}
 	}
 	assert.True(t, found)

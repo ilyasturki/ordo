@@ -21,7 +21,7 @@ func TestFTurnsTheFilterOffAndBackOnKeepingItsValues(t *testing.T) {
 	m, _ = pressKeys(m, "F")
 	assert.False(t, m.ui.Filter.HasActiveFilter())
 	assert.True(t, m.ui.Filter.IsStatusEnabled(domain.StatusTodo), "the values stay")
-	assert.Equal(t, []string{"project:", "category:c1", "task:t1", "task:t2", "task:t3", "category:c2", "task:t4", "task:t5"}, rowIDs(m))
+	assert.Equal(t, []string{"project:", "separator:c1", "task:t1", "task:t2", "task:t3", "separator:c2", "task:t4", "task:t5"}, rowIDs(m))
 	assert.Equal(t, "Filter off, F turns it back on", m.ui.Screen.StatusMsg)
 	assert.Equal(t, data.Filter{Off: true, Statuses: []string{"todo"}}, stub.filters["p1"])
 	assert.NotContains(t, strings.Join(screen(m), "\n"), "[filtered]")

@@ -134,13 +134,13 @@ func TestNoteRendersADashUnderTheStatusGlyph(t *testing.T) {
 			_ = m.deps.CfgManager.Update(func(cfg *config.Config) { cfg.StatusDisplay = display })
 			m.invalidateLayout()
 
-			task := ansi.Strip(m.renderTaskLine(0, 3, rowGuide{}, false, m.ui.Screen.Width, true, false, false, false))
+			task := ansi.Strip(m.renderTaskLine(rowAt(m.project, 0, 3), rowGuide{}, false, m.ui.Screen.Width, true, false, false, false))
 			titleColumn := strings.Index(task, "Beta")
 			require.Equal(t, len(lead), titleColumn, "the note's text starts where titles start")
 			assert.Equal(t, "-", lead[strings.Index(task, "[")+len(statusLabel("", display))/2+1:][:1], "the dash sits under the status glyph")
 
 			item := itemFor(t, m, LayoutSeparator, 2)
-			rendered := m.renderNoteLine(0, 2, rowGuide{}, false, true, false, false, false)
+			rendered := m.renderNoteLine(rowAt(m.project, 0, 2), rowGuide{}, false, true, false, false, false)
 			lines := strings.Split(ansi.Strip(rendered), "\n")
 			assert.Len(t, lines, 3, "a long note clamps like a title")
 			assert.Equal(t, item.Height, len(lines), "the layout reserves the rows the note draws")
@@ -289,7 +289,7 @@ func TestEditingANoteInTheEditorKeepsItANote(t *testing.T) {
 	require.True(t, m.selectRow("n1"))
 	_ = m.startExternalEdit()
 	require.Equal(t, selection.FocusTask, m.ui.ExternalEdit.ItemType, "e opens a note in the editor like a task")
-	require.Equal(t, 2, m.ui.ExternalEdit.TaskIndex)
+	require.Equal(t, rowAt(m.project, 0, 2), m.ui.ExternalEdit.Row)
 	_ = os.Remove(m.ui.ExternalEdit.TempFilePath)
 
 	m.applyTaskEdit("ask Sam\n\nbefore merging")

@@ -50,13 +50,13 @@ func TestOutsideChangeCursorFallsToTheCategoryWhenItsRowGoes(t *testing.T) {
 	m, web, p := sharedModel(t)
 	task := tasksIn(p, 1)[0]
 	m.selectItem(selection.FocusTask, task.ID)
-	ci, ti := m.findTaskByID(task.ID)
+	ci, ti := coords(m.project, selection.Position{Row: m.rowIndex(task.ID)})
 	cat := p.Categories()[ci].ID
 
 	onWeb(t, web, p.ID, func(p *domain.Project) { require.NoError(t, p.RemoveTask(ci, ti)) })
 	tick(t, m)
 
-	assert.Equal(t, "category:"+cat, cursorItem(t, m))
+	assert.Equal(t, "separator:"+cat, cursorItem(t, m))
 	assert.Equal(t, changedMessage, m.ui.Screen.StatusMsg)
 }
 

@@ -16,15 +16,11 @@ func (m *model) convertSelected() {
 		m.ui.Screen.StatusMsg = "c turns a task into a note, or a note into a task"
 		return
 	}
-	m.convertRows([]string{m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID})
+	m.convertRows([]string{pos.ID})
 }
 
 func (m *model) visualConvert() {
-	if m.ui.Visual.Kind == selection.FocusCategory {
-		m.ui.Screen.StatusMsg = "c turns tasks into notes, not categories"
-		return
-	}
-	m.convertRows(positionIDs(m.project, visualTaskPositions(m.project.Categories(), m.visualSelectedPositions())))
+	m.convertRows(positionIDs(visualTaskPositions(m.project.Tasks, m.visualSelectedPositions())))
 }
 
 // convertRows turns ids into notes, or into tasks when the first row that isn't a separator is a note.

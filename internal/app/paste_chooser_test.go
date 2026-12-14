@@ -139,9 +139,9 @@ func TestPasteChooser_TitleSummarisesTheParse(t *testing.T) {
 	assert.Contains(t, view, "Paste: 4 tasks, 2 separators, 1 description")
 }
 
-func TestPasteChooser_AppendOnlyOnATask(t *testing.T) {
+func TestPasteChooser_AppendOnlyOnARowThatHoldsADescription(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	m.ui.Selection.MoveTo(1) // Cat A
+	m.ui.Selection.MoveTo(0) // the project row
 	m.pasteText(threeLines, false)
 	assert.Len(t, m.ui.PasteChooser.options, 3)
 	send(t, m, key("esc"))
@@ -319,7 +319,7 @@ func TestPaste_OneLineInputsFlattenIt(t *testing.T) {
 		send(t, m, tea.PasteMsg{Content: "Gam\n"})
 		assert.Equal(t, "Gam", m.ui.Search.input.Value())
 		pos, _ := m.selectedPosition()
-		assert.Equal(t, "Gamma", m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].Title,
+		assert.Equal(t, "Gamma", m.project.Tasks[pos.Row].Title,
 			"the search follows the pasted query")
 	})
 	t.Run("tag picker", func(t *testing.T) {
@@ -367,7 +367,7 @@ func TestPaste_OneLineInputsFlattenIt(t *testing.T) {
 func TestPaste_DescriptionEditorReadsThroughTheClipboardPackage(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	require.True(t, m.selectTaskIdx(0, 0))
-	m.startDescriptionInlineEdit(0, 0)
+	m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	require.True(t, m.ui.Modes.IsDescriptionEdit())
 
 	require.NotNil(t, send(t, m, key("ctrl+v")))
@@ -410,7 +410,7 @@ func TestInputs_LeaveTheClipboardKeysUnbound(t *testing.T) {
 	m.startSearch()
 	assert.False(t, m.ui.Search.input.KeyMap.Paste.Enabled())
 
-	m.startDescriptionInlineEdit(0, 0)
+	m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	km := m.ui.DescriptionEdit.textarea.KeyMap
 	assert.False(t, km.Paste.Enabled())
 	assert.False(t, km.CopySelection.Enabled())
@@ -431,7 +431,7 @@ func TestPaste_CtrlVInSearchReadsThroughTheClipboardPackage(t *testing.T) {
 
 func TestDescriptionEditor_CopiesTheSelectionThroughTheApp(t *testing.T) {
 	m := newTestModelWithDescription(t)
-	m.startDescriptionInlineEdit(0, 0)
+	m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	m.ui.DescriptionEdit.textarea.SelectAll()
 
 	cmd := send(t, m, tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl | tea.ModShift})

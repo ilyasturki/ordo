@@ -48,7 +48,7 @@ keys esc
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
 -- frame h is back on the rank it had --
   ■ Wide   board · Backlog · column 1/7
 
@@ -69,7 +69,7 @@ keys esc
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
 -- saved L carried with its child --
 # Backlog
   [ ] Sketch the board
@@ -128,7 +128,7 @@ keys esc
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
 -- saved one undo --
 # Backlog
   [ ] Sketch the board
@@ -187,7 +187,7 @@ keys esc
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
 -- saved two undos --
 # Backlog
   [ ] Sketch the board

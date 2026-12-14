@@ -10,7 +10,7 @@ import (
 type tuiView struct{ m *model }
 
 func (v tuiView) Shown(cat domain.Category) []bool {
-	return shownRows(cat, &v.m.ui.Filter, &v.m.ui.Fold)
+	return shownRows(blockAt(v.m.project.Tasks, cat.Index), &v.m.ui.Filter, &v.m.ui.Fold)
 }
 
 func (v tuiView) Filtering() bool       { return v.m.ui.Filter.HasActiveFilter() }

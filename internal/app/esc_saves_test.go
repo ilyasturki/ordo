@@ -95,7 +95,7 @@ func TestEscInSeparatorLabel_Saves(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	require.Equal(t, selection.FocusSeparator, pos.Kind)
-	assert.Equal(t, "Later", m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].Title)
+	assert.Equal(t, "Later", m.project.Tasks[pos.Row].Title)
 }
 
 func TestEscInCategoryName_SavesANewOne(t *testing.T) {

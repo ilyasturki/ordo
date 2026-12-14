@@ -23,22 +23,22 @@ func threeCategories() domain.Project {
 func TestGPPinsAndUnpinsTheFocusedCategory(t *testing.T) {
 	m := newTestModel(t, threeCategories())
 	withStubStateManager(m)
-	require.True(t, m.selectItem(selection.FocusCategory, "c"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "c"))
 
 	m.togglePin()
 	assert.Equal(t, []string{"c", "a", "b"}, categoryOrder(m.project))
 	assert.True(t, m.project.Categories()[0].Pinned)
 	assert.Equal(t, "c", focusedCategory(t, m), "the cursor follows the category")
-	assert.Equal(t, "Pinned “C”", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Pinned", m.ui.Screen.StatusMsg)
 
-	require.True(t, m.selectItem(selection.FocusCategory, "b"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "b"))
 	m.togglePin()
 	assert.Equal(t, []string{"c", "b", "a"}, categoryOrder(m.project))
 
-	require.True(t, m.selectItem(selection.FocusCategory, "c"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "c"))
 	m.togglePin()
 	assert.Equal(t, []string{"b", "c", "a"}, categoryOrder(m.project), "an unpinned one starts the unpinned run")
-	assert.Equal(t, "Unpinned “C”", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Unpinned", m.ui.Screen.StatusMsg)
 
 	m.undo()
 	assert.Equal(t, []string{"c", "b", "a"}, categoryOrder(m.project))
@@ -49,7 +49,7 @@ func TestGPOnATaskSaysWhere(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	require.True(t, m.selectTaskByID("t1"))
 	m.togglePin()
-	assert.Equal(t, "Put the cursor on a category to pin it", m.ui.Screen.StatusMsg)
+	assert.Equal(t, "Put the cursor on a top-level row to pin it", m.ui.Screen.StatusMsg)
 }
 
 func TestAOnAPinnedCategoryAddsAfterThePinnedRun(t *testing.T) {
@@ -57,7 +57,7 @@ func TestAOnAPinnedCategoryAddsAfterThePinnedRun(t *testing.T) {
 	p.Tasks[p.Categories()[0].Index].Pinned, p.Tasks[p.Categories()[1].Index].Pinned = true, true
 	m := newTestModel(t, p)
 	withStubStateManager(m)
-	require.True(t, m.selectItem(selection.FocusCategory, "a"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "a"))
 
 	m.startAddingCategory()
 	typeText(m, "New")
@@ -76,20 +76,20 @@ func TestPasteKeepsPinsFirst(t *testing.T) {
 	t.Run("a copy pasted above a pinned one lands after the pinned run", func(t *testing.T) {
 		m := newTestModel(t, pinnedA())
 		withStubStateManager(m)
-		selectRow(t, m, selection.FocusCategory, "c")
+		selectRow(t, m, selection.FocusSeparator, "c")
 		m.enterVisualMode()
 		_ = m.visualCopyBullets()
-		selectRow(t, m, selection.FocusCategory, "a")
+		selectRow(t, m, selection.FocusSeparator, "a")
 		m.pasteInternal()
 		assert.Equal(t, []string{"A", "C (2)", "B", "C"}, categoryNamesOf(m))
 	})
 	t.Run("a cut one pasted above a pinned one lands after the pinned run", func(t *testing.T) {
 		m := newTestModel(t, pinnedA())
 		withStubStateManager(m)
-		selectRow(t, m, selection.FocusCategory, "c")
+		selectRow(t, m, selection.FocusSeparator, "c")
 		m.enterVisualMode()
 		m.visualCut()
-		selectRow(t, m, selection.FocusCategory, "a")
+		selectRow(t, m, selection.FocusSeparator, "a")
 		m.pasteInternal()
 		assert.Equal(t, []string{"a", "c", "b"}, categoryOrder(m.project))
 		assert.Equal(t, "c", focusedCategory(t, m))
@@ -97,10 +97,10 @@ func TestPasteKeepsPinsFirst(t *testing.T) {
 	t.Run("a pinned copy pasted among unpinned ones ends the pinned run", func(t *testing.T) {
 		m := newTestModel(t, pinnedA())
 		withStubStateManager(m)
-		selectRow(t, m, selection.FocusCategory, "a")
+		selectRow(t, m, selection.FocusSeparator, "a")
 		m.enterVisualMode()
 		_ = m.visualCopyBullets()
-		selectRow(t, m, selection.FocusCategory, "c")
+		selectRow(t, m, selection.FocusSeparator, "c")
 		m.pasteInternal()
 		assert.Equal(t, []string{"A", "A (2)", "B", "C"}, categoryNamesOf(m))
 		assert.True(t, m.project.Categories()[1].Pinned)

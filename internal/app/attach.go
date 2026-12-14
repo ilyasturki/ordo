@@ -54,7 +54,7 @@ func (m *model) attachImages(images []pendingImage, retiresCopy bool) tea.Cmd {
 		m.ui.Screen.StatusMsg = "Focus a task or a note to attach an image"
 		return nil
 	}
-	taskID := m.project.CategoryAt(pos.CategoryIndex).Tasks[pos.TaskIndex].ID
+	taskID := pos.ID
 	return storeImages(m.deps.Attachments, imagesStoredMsg{taskID: taskID, retiresCopy: retiresCopy}, images)
 }
 
@@ -102,12 +102,12 @@ func (m *model) handleImagesStored(msg imagesStoredMsg) tea.Cmd {
 		lines[i] = attachments.Line(r.Name, r.Target)
 	}
 	block := strings.Join(lines, "\n")
-	ci, ti := m.findTaskByID(msg.taskID)
-	if ci < 0 {
+	row := m.rowIndex(msg.taskID)
+	if row < 0 {
 		m.ui.Screen.StatusMsg = "The task is gone: nothing attached"
 		return nil
 	}
-	task := &m.project.Categories()[ci].Tasks[ti]
+	task := &m.project.Tasks[row]
 	status := attachedStatus(msg, task.Title)
 	if m.ui.Modes.IsDescriptionEdit() && m.descriptionEditTaskID() == msg.taskID {
 		var cmd tea.Cmd

@@ -75,7 +75,7 @@ func TestMovePickerListsEveryOtherCategory(t *testing.T) {
 	m.startMove()
 
 	require.True(t, m.ui.Modes.IsMovePicker())
-	assert.Equal(t, []string{"v0.10.0", "v0.9.1", "ui", "v0.9.0", "MARKETING + SEO"}, targetLabels(m), "every category but the source, in project order")
+	assert.Equal(t, []string{"Top level", "v0.10.0", "v0.9.1", "ui", "v0.9.0", "MARKETING + SEO"}, targetLabels(m), "the top level, then every top-level row but the source, in project order")
 	assert.Equal(t, "v10", selectedTarget(m), "the category right after the source")
 	assert.Equal(t, "Move 2 rows to", m.ui.MovePicker.title, "a parent brings its subtask")
 }
@@ -178,7 +178,7 @@ func TestMovePickerFilter(t *testing.T) {
 	m = movePickerKeys(m, "esc")
 	assert.False(t, m.ui.MovePicker.filtering)
 	assert.True(t, m.ui.Modes.IsMovePicker(), "esc clears the filter first")
-	assert.Len(t, m.ui.MovePicker.targets, 5)
+	assert.Len(t, m.ui.MovePicker.targets, 6)
 	assert.Equal(t, "v91ui", selectedTarget(m), "the highlighted target survives the clear")
 
 	m = movePickerKeys(m, "/", "M", "A", "R", "enter")
@@ -219,33 +219,34 @@ func TestVisualMoveSendsTheRange(t *testing.T) {
 	assert.Equal(t, []string{"n1", "n1a", "n2", "n3"}, taskIDs(m.project.Categories()[0]))
 }
 
-func TestVisualMoveRefusesCategories(t *testing.T) {
+func TestVisualMoveSendsTopLevelNotesWithTheirRows(t *testing.T) {
 	m := newMoveModel(t)
-	require.True(t, m.selectItem(selection.FocusCategory, "v10"))
+	require.True(t, m.selectItem(selection.FocusSeparator, "v10"))
 	m.enterVisualMode()
 	m.visualMoveCursor(1)
 
 	m.visualMove()
 
-	assert.True(t, m.ui.Modes.IsVisual())
-	assert.Equal(t, "Select tasks to move them", m.ui.Screen.StatusMsg)
+	require.True(t, m.ui.Modes.IsMovePicker())
+	assert.Equal(t, []string{"v10", "v91", "a1"}, m.ui.MovePicker.taskIDs)
+	assert.Equal(t, []string{"next", "ui", "v0.9.0", "MARKETING + SEO"}, targetLabels(m), "the notes sit at the top level already")
 }
 
 func TestMoveRefusals(t *testing.T) {
 	m := newMoveModel(t)
-	require.True(t, m.selectItem(selection.FocusCategory, "inbox"))
+	require.True(t, m.selectItem(selection.FocusProject, ""))
 	m.startMove()
 	assert.False(t, m.ui.Modes.IsMovePicker())
 	assert.Equal(t, "Put the cursor on a task to move it", m.ui.Screen.StatusMsg)
 
-	lone := newTestModel(t, domain.Project{ID: "p1", Tasks: domain.Rows([]domain.Category{
-		{ID: "c1", Name: "todo", Tasks: []domain.Task{{ID: "t1", Title: "Alpha", Status: domain.StatusTodo}}},
-	})})
+	lone := newTestModel(t, domain.Project{ID: "p1", Tasks: []domain.Task{
+		{ID: "t1", Title: "Alpha", Status: domain.StatusTodo},
+	}})
 	lone.rebuildPositions()
 	require.True(t, lone.selectItem(selection.FocusTask, "t1"))
 	lone.startMove()
 	assert.Equal(t, modes.ModeNormal, lone.ui.Modes.Current())
-	assert.Equal(t, "No other category to move to", lone.ui.Screen.StatusMsg)
+	assert.Equal(t, "No other place to move to", lone.ui.Screen.StatusMsg)
 }
 
 func TestMKeyOpensThePicker(t *testing.T) {
@@ -272,7 +273,7 @@ func TestMovePickerScrollsALongList(t *testing.T) {
 	view := ansi.Strip(m.movePickerView())
 	assert.Contains(t, view, "cat 30")
 	assert.Equal(t, "c30", selectedTarget(m))
-	assert.Contains(t, view, "↑ 20 more")
+	assert.Contains(t, view, "↑ 21 more")
 	assert.NotContains(t, view, "cat 01")
 
 	m = sendMsg(m, tea.WindowSizeMsg{Width: m.ui.Screen.Width, Height: 16})
@@ -292,8 +293,8 @@ func TestMovePickerOffersTheNotesThatHoldRows(t *testing.T) {
 
 	selectRow(t, m, selection.FocusTask, "chore")
 	m.startMove()
-	assert.Equal(t, []string{"Cat", "Dock", "  Meeting"}, targetLabels(m),
-		"the top of its own category, and every note holding rows but the one it sits in")
+	assert.Equal(t, []string{"Top level", "Cat", "Dock", "  Meeting"}, targetLabels(m),
+		"the top level, the top of its own row, and every note holding rows but the one it sits in")
 
 	m = movePickerKeys(m, "/", "m", "e", "e", "t")
 	require.Len(t, m.ui.MovePicker.targets, 1, "the filter reads the category and the note")
@@ -303,5 +304,5 @@ func TestMovePickerOffersTheNotesThatHoldRows(t *testing.T) {
 
 	selectRow(t, m, selection.FocusSeparator, "area")
 	m.startMove()
-	assert.Equal(t, []string{"Dock", "  Meeting"}, targetLabels(m), "a note never goes into itself")
+	assert.Equal(t, []string{"Top level", "Dock", "  Meeting"}, targetLabels(m), "a note never goes into itself")
 }

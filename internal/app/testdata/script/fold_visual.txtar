@@ -10,7 +10,7 @@ frame pasted
 keys u
 saved undone
 -- frame selected --
-  ■ Board [visual]   -- VISUAL -- 2 tasks + 1 folded category (2 tasks) selected
+  ■ Board [visual]                         -- VISUAL -- 2 tasks, 1 note selected
 
   ▼ Inbox [/]
     [ ] Alpha
@@ -41,15 +41,15 @@ J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
   ---
   [x] Gamma
   - A note
-# Later
 # Done
   [x] Golf
   [ ] Delta
     [x] Delta child
-  [ ] Echo
-  [x] Foxtrot
+  - Later
+    [ ] Echo
+    [x] Foxtrot
 -- frame pasted --
-  ■ Board                                                           Moved 4 rows
+  ■ Board                                                           Moved 5 rows
 
   ▼ Inbox [/]
     [ ] Alpha
@@ -58,21 +58,21 @@ J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
     [x] Gamma
      -  A note
 
-  ▶ Later
-
   ▼ Done [/]
     [x] Golf
 > ▼ [ ] Delta  1/1
      └─ [x] Delta child
-    [ ] Echo
-    [x] Foxtrot
+     ▶  Later 1/2
 
 
 
 
 
 
-? help  ·  a add  ·  A category  ·  m move  ·  f filter  ·  / search
+
+
+
+? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
 -- saved undone --
 # Inbox
   [ ] Alpha

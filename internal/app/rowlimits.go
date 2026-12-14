@@ -70,14 +70,10 @@ func (m *model) cursorTaskID() string {
 	if !ok || (pos.Kind != selection.FocusTask && pos.Kind != selection.FocusDescription && pos.Kind != selection.FocusSeparator) {
 		return ""
 	}
-	if pos.CategoryIndex < 0 || pos.CategoryIndex >= len(m.project.Categories()) {
+	if pos.Row < 0 || pos.Row >= len(m.project.Tasks) || m.project.Tasks[pos.Row].IsSeparator() {
 		return ""
 	}
-	tasks := m.project.CategoryAt(pos.CategoryIndex).Tasks
-	if pos.TaskIndex < 0 || pos.TaskIndex >= len(tasks) || tasks[pos.TaskIndex].IsSeparator() {
-		return ""
-	}
-	return tasks[pos.TaskIndex].ID
+	return pos.ID
 }
 
 // toggleExpandRow shows the description too, even while descriptions are hidden.

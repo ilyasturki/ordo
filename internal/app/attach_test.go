@@ -104,7 +104,7 @@ func TestPaste_AppendsTheImageBelowTheDescription(t *testing.T) {
 
 func TestPaste_AnImageNeedsATask(t *testing.T) {
 	m, store := newAttachModel(t)
-	selectRow(t, m, selection.FocusCategory, "c1")
+	m.ui.Selection.MoveTo(0)
 	clipboardHolds(t, pngBytes(t, 8, 8))
 
 	runAll(t, m, m.paste())
@@ -210,7 +210,7 @@ func TestDescriptionEditor_InsertsTheImageAtTheCursor(t *testing.T) {
 		m.project.Categories()[0].Tasks[0].Description = "before after"
 		m.rebuildPositions()
 		require.True(t, m.selectTaskIdx(0, 0))
-		m.startDescriptionInlineEdit(0, 0)
+		m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 		m.ui.DescriptionEdit.textarea.SetCursorColumn(len("before "))
 		clipboardHolds(t, pngBytes(t, 4, 4))
 
@@ -229,7 +229,7 @@ func TestDescriptionEditor_InsertsTheImageAtTheCursor(t *testing.T) {
 	t.Run("a drop", func(t *testing.T) {
 		m, _ := newAttachModel(t)
 		require.True(t, m.selectTaskIdx(0, 0))
-		m.startDescriptionInlineEdit(0, 0)
+		m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 		img := imageFile(t, "a b.png", 4)
 
 		runAll(t, m, send(t, m, tea.PasteMsg{Content: strings.ReplaceAll(img, " ", `\ `)}))
@@ -240,7 +240,7 @@ func TestDescriptionEditor_InsertsTheImageAtTheCursor(t *testing.T) {
 	t.Run("a pasted text stays text", func(t *testing.T) {
 		m, _ := newAttachModel(t)
 		require.True(t, m.selectTaskIdx(0, 0))
-		m.startDescriptionInlineEdit(0, 0)
+		m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 
 		send(t, m, tea.PasteMsg{Content: "/nowhere/a.png"})
 
@@ -298,7 +298,7 @@ func TestAttach_LandsInTheTasksOpenEditor(t *testing.T) {
 	m, _ := newAttachModel(t)
 	require.True(t, m.selectTaskIdx(0, 0))
 	cmd := m.attachImages(imageFiles([]string{imageFile(t, "a.png", 4)}), false)
-	m.startDescriptionInlineEdit(0, 0)
+	m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 
 	runAll(t, m, cmd)
 

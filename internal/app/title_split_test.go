@@ -152,7 +152,7 @@ func TestShiftEnterInTitle_AltEnterToo(t *testing.T) {
 
 func TestShiftEnterInCategoryName_SaysOnlyATaskHasOne(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool { return p.Kind == selection.FocusCategory })
+	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool { return p.Kind == selection.FocusSeparator })
 	m = pressAll(m, "enter")
 	require.True(t, m.ui.Modes.IsEdit())
 

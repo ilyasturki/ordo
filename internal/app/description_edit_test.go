@@ -32,7 +32,7 @@ func TestDescriptionEdit_CursorRowFollowsTheCursor(t *testing.T) {
 	m := newTestModel(t, p)
 	m.ui.Screen.Width = 60
 	m.ui.Screen.Height = 24
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 
 	// Cursor starts at the end → last logical line.
 	require.Equal(t, 2, descriptionMarkerRow(t, m))
@@ -58,7 +58,7 @@ func TestHandleMouseWheel_ScrollsDescriptionEditor(t *testing.T) {
 	m := newTestModel(t, p)
 	m.ui.Screen.Width = 60
 	m.ui.Screen.Height = 24
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	// Render once so the textarea's viewport learns its content height, exactly
 	// as the app's render loop does before any wheel event arrives.
 	_ = m.ui.DescriptionEdit.textarea.View()
@@ -113,26 +113,25 @@ func TestStartDescriptionInlineEdit_EntersModeAndPrefillsTextarea(t *testing.T) 
 	p.Categories()[0].Tasks[0].Description = "Hello\nworld"
 	m := newTestModel(t, p)
 
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 
 	assert.True(t, m.ui.Modes.IsDescriptionEdit(), "should be in description-edit mode")
 	assert.Equal(t, "Hello\nworld", m.ui.DescriptionEdit.textarea.Value())
-	assert.Equal(t, 0, m.ui.DescriptionEdit.categoryIndex)
-	assert.Equal(t, 0, m.ui.DescriptionEdit.taskIndex)
+	assert.Equal(t, rowAt(m.project, 0, 0), m.ui.DescriptionEdit.row)
 	assert.Equal(t, "Hello\nworld", m.ui.DescriptionEdit.original)
 	assert.False(t, m.ui.DescriptionEdit.creating)
 }
 
 func TestStartDescriptionInlineEdit_CreatingWhenEmpty(t *testing.T) {
 	m := newTestModel(t, sampleProject()) // t1 has no description
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	assert.True(t, m.ui.DescriptionEdit.creating, "creating flag set when starting from empty description")
 }
 
 func TestFinishDescriptionEdit_SavesAndLeavesMode(t *testing.T) {
 	p := sampleProject()
 	m := newTestModel(t, p)
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	m.ui.DescriptionEdit.textarea.SetValue("New body line 1\nline 2")
 	m.finishDescriptionEdit()
 
@@ -145,7 +144,7 @@ func TestFinishDescriptionEdit_EmptyValueClearsDescription(t *testing.T) {
 	p := sampleProject()
 	p.Categories()[0].Tasks[0].Description = "to be removed"
 	m := newTestModel(t, p)
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	m.ui.DescriptionEdit.textarea.SetValue("   ") // whitespace only
 	m.finishDescriptionEdit()
 
@@ -157,7 +156,7 @@ func TestCancelDescriptionEdit_DiscardsChanges(t *testing.T) {
 	p := sampleProject()
 	p.Categories()[0].Tasks[0].Description = "original"
 	m := newTestModel(t, p)
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	m.ui.DescriptionEdit.textarea.SetValue("would-be-new")
 	m.cancelDescriptionEdit()
 
@@ -168,7 +167,7 @@ func TestCancelDescriptionEdit_DiscardsChanges(t *testing.T) {
 
 func TestHandleDescriptionEditKey_EscSaves(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	m.ui.DescriptionEdit.textarea.SetValue("ten minutes of typing")
 
 	_, _ = m.handleDescriptionEditKey(tea.KeyPressMsg{Code: tea.KeyEscape})
@@ -183,7 +182,7 @@ func TestDescriptionEsc_UndoTakesItBack(t *testing.T) {
 	p.Categories()[0].Tasks[0].Description = "before"
 	m := newTestModel(t, p)
 	selectFirstTask(m)
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	m.ui.DescriptionEdit.textarea.SetValue("after")
 
 	m = pressAll(m, "esc", "u")
@@ -195,7 +194,7 @@ func TestHandleDescriptionEditKey_EnterSaves(t *testing.T) {
 	p := sampleProject()
 	p.Categories()[0].Tasks[0].Description = "existing body"
 	m := newTestModel(t, p)
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 
 	_, _ = m.handleDescriptionEditKey(tea.KeyPressMsg{Code: tea.KeyEnter})
 
@@ -214,7 +213,7 @@ func TestHandleDescriptionEditKey_ShiftEnterInsertsNewline(t *testing.T) {
 		p := sampleProject()
 		p.Categories()[0].Tasks[0].Description = "abc" // cursor starts at end
 		m := newTestModel(t, p)
-		_ = m.startDescriptionInlineEdit(0, 0)
+		_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 
 		_, _ = m.handleDescriptionEditKey(key)
 
@@ -226,7 +225,7 @@ func TestHandleDescriptionEditKey_ShiftEnterInsertsNewline(t *testing.T) {
 
 func TestHandleDescriptionEditKey_CtrlSSaves(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	m.ui.DescriptionEdit.textarea.SetValue("saved via ctrl+s")
 
 	_, _ = m.handleDescriptionEditKey(tea.KeyPressMsg{Code: 's', Mod: tea.ModCtrl})
@@ -240,7 +239,7 @@ func TestForwardToInput_DescriptionEdit_InsertsBracketedPaste(t *testing.T) {
 	// press), routed through forwardToInput. Description-edit mode must forward
 	// it to the textarea or paste silently does nothing (the reported bug).
 	m := newTestModel(t, sampleProject())
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	m.ui.DescriptionEdit.textarea.SetValue("start ")
 	m.ui.DescriptionEdit.textarea.CursorEnd()
 
@@ -252,7 +251,7 @@ func TestForwardToInput_DescriptionEdit_InsertsBracketedPaste(t *testing.T) {
 
 func TestDescriptionEdit_CtrlArrowWordNavAndDelete(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	m.ui.DescriptionEdit.textarea.SetValue("alpha beta gamma")
 	m.ui.DescriptionEdit.textarea.CursorEnd()
 
@@ -271,7 +270,7 @@ func TestEditOrFocusDescription_TaskWithoutDescription_EntersInlineEditMode(t *t
 	// now drop the user straight into the in-app textarea.
 	m := newTestModel(t, sampleProject())
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusTask && p.CategoryIndex == 0 && p.TaskIndex == 0
+		return p.Kind == selection.FocusTask && p.Row == rowAt(m.project, 0, 0)
 	})
 
 	_ = m.editOrFocusDescription()
@@ -290,7 +289,7 @@ func TestStartExternalEdit_FromDescriptionRow_EditsWholeTask(t *testing.T) {
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
 	m.ui.Selection.SelectByPredicate(func(pp selection.Position) bool {
-		return pp.Kind == selection.FocusDescription && pp.CategoryIndex == 0 && pp.TaskIndex == 0
+		return pp.Kind == selection.FocusDescription && pp.Row == rowAt(m.project, 0, 0)
 	})
 
 	// We can't easily run the editor process inside a unit test, but we can
@@ -298,8 +297,7 @@ func TestStartExternalEdit_FromDescriptionRow_EditsWholeTask(t *testing.T) {
 	_ = m.startExternalEdit()
 	assert.Equal(t, selection.FocusTask, m.ui.ExternalEdit.ItemType,
 		"external edit from a description row must be scoped to the whole task")
-	assert.Equal(t, 0, m.ui.ExternalEdit.CategoryIndex)
-	assert.Equal(t, 0, m.ui.ExternalEdit.TaskIndex)
+	assert.Equal(t, rowAt(m.project, 0, 0), m.ui.ExternalEdit.Row)
 	// Clean up the temp file that startExternalEdit created.
 	if m.ui.ExternalEdit.TempFilePath != "" {
 		_ = os.Remove(m.ui.ExternalEdit.TempFilePath)
@@ -321,7 +319,7 @@ func rowContaining(rows []string, text string) int {
 
 func TestDescriptionEdit_ShowsTheTaskTitleInTheTopBorder(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	_ = m.startDescriptionInlineEdit(0, 1)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 1))
 
 	rows := strings.Split(ansi.Strip(m.descriptionEditView()), "\n")
 	assert.Contains(t, rows[0], "Add Description")
@@ -333,7 +331,7 @@ func TestDescriptionEdit_CutsALongTitleIntoTheTopBorder(t *testing.T) {
 	p.Categories()[0].Tasks[0].Title = strings.Repeat("渡し船の時刻表 ", 20) + "END"
 	m := newTestModel(t, p)
 	m.ui.Screen.Width = 50
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 
 	view := ansi.Strip(m.descriptionEditView())
 	rows := strings.Split(view, "\n")
@@ -351,13 +349,13 @@ func TestDescriptionEdit_KeepsItsHeightWhateverTheText(t *testing.T) {
 	p.Categories()[0].Tasks[1].Description = numberedLines(100)
 	m := newTestModel(t, p)
 
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	short := m.ui.DescriptionEdit.textarea.Height()
 	shortRows := ansi.Strip(m.descriptionEditView())
 	shortTop := rowContaining(descriptionScreen(m), "Edit Description")
 	m.finishDescriptionEdit()
 
-	_ = m.startDescriptionInlineEdit(0, 1)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 1))
 	assert.Equal(t, short, m.ui.DescriptionEdit.textarea.Height(), "long text scrolls inside the same box")
 	assert.Equal(t, strings.Count(shortRows, "\n"), strings.Count(ansi.Strip(m.descriptionEditView()), "\n"))
 	assert.Equal(t, shortTop, rowContaining(descriptionScreen(m), "Edit Description"), "the dialog's top stays put")
@@ -366,7 +364,7 @@ func TestDescriptionEdit_KeepsItsHeightWhateverTheText(t *testing.T) {
 
 func TestDescriptionEdit_DoesNotGrowAsLinesAreTyped(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 	top := rowContaining(descriptionScreen(m), "Add Description")
 	height := m.ui.DescriptionEdit.textarea.Height()
 
@@ -384,7 +382,7 @@ func TestDescriptionEdit_FollowsATerminalResize(t *testing.T) {
 	p := sampleProject()
 	p.Categories()[0].Tasks[0].Description = numberedLines(100)
 	m := newTestModel(t, p)
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 
 	next, _ := m.Update(tea.WindowSizeMsg{Width: 50, Height: 24})
 	resized := asModel(next)
@@ -402,7 +400,7 @@ func TestDescriptionEdit_KeepsALongDescriptionWhole(t *testing.T) {
 	long := numberedLines(200)
 	p.Categories()[0].Tasks[0].Description = long
 	m := newTestModel(t, p)
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 
 	assert.Equal(t, long, m.ui.DescriptionEdit.textarea.Value())
 	_, _ = m.handleDescriptionEditKey(keyPress("esc"))
@@ -414,7 +412,7 @@ func TestDescriptionEdit_TakesANewlinePastTwoHundredLines(t *testing.T) {
 	p := sampleProject()
 	p.Categories()[0].Tasks[0].Description = numberedLines(200)
 	m := newTestModel(t, p)
-	_ = m.startDescriptionInlineEdit(0, 0)
+	_ = m.startDescriptionInlineEdit(rowAt(m.project, 0, 0))
 
 	_, _ = m.handleDescriptionEditKey(tea.KeyPressMsg{Code: tea.KeyEnter, Mod: tea.ModShift})
 	_, _ = m.handleDescriptionEditKey(tea.KeyPressMsg{Code: 'z', Text: "z"})

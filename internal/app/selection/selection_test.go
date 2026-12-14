@@ -9,9 +9,9 @@ import (
 
 func TestNewManager(t *testing.T) {
 	positions := []Position{
-		{Kind: FocusProject, CategoryIndex: -1, TaskIndex: -1},
-		{Kind: FocusCategory, CategoryIndex: 0, TaskIndex: -1},
-		{Kind: FocusTask, CategoryIndex: 0, TaskIndex: 0},
+		{Kind: FocusProject, Row: -1},
+		{Kind: FocusSeparator, Row: 0},
+		{Kind: FocusTask, Row: 0},
 	}
 
 	t.Run("initializes with valid selection", func(t *testing.T) {
@@ -40,7 +40,7 @@ func TestNewManager(t *testing.T) {
 func TestManager_MoveBy(t *testing.T) {
 	positions := []Position{
 		{Kind: FocusProject},
-		{Kind: FocusCategory},
+		{Kind: FocusSeparator},
 		{Kind: FocusTask},
 		{Kind: FocusTask},
 	}
@@ -83,7 +83,7 @@ func TestManager_MoveBy(t *testing.T) {
 func TestManager_MoveTo(t *testing.T) {
 	positions := []Position{
 		{Kind: FocusProject},
-		{Kind: FocusCategory},
+		{Kind: FocusSeparator},
 		{Kind: FocusTask},
 	}
 
@@ -105,7 +105,7 @@ func TestManager_MoveTo(t *testing.T) {
 func TestManager_JumpToFirst(t *testing.T) {
 	positions := []Position{
 		{Kind: FocusProject},
-		{Kind: FocusCategory},
+		{Kind: FocusSeparator},
 		{Kind: FocusTask},
 	}
 
@@ -126,7 +126,7 @@ func TestManager_JumpToFirst(t *testing.T) {
 func TestManager_JumpToLast(t *testing.T) {
 	positions := []Position{
 		{Kind: FocusProject},
-		{Kind: FocusCategory},
+		{Kind: FocusSeparator},
 		{Kind: FocusTask},
 	}
 
@@ -146,8 +146,8 @@ func TestManager_JumpToLast(t *testing.T) {
 
 func TestManager_SelectedPosition(t *testing.T) {
 	positions := []Position{
-		{Kind: FocusProject, CategoryIndex: -1, TaskIndex: -1},
-		{Kind: FocusTask, CategoryIndex: 0, TaskIndex: 2},
+		{Kind: FocusProject, Row: -1},
+		{Kind: FocusTask, Row: 2},
 	}
 
 	t.Run("returns selected position", func(t *testing.T) {
@@ -155,8 +155,7 @@ func TestManager_SelectedPosition(t *testing.T) {
 		pos, ok := m.SelectedPosition()
 		require.True(t, ok)
 		assert.Equal(t, FocusTask, pos.Kind)
-		assert.Equal(t, 0, pos.CategoryIndex)
-		assert.Equal(t, 2, pos.TaskIndex)
+		assert.Equal(t, 2, pos.Row)
 	})
 
 	t.Run("returns false when empty", func(t *testing.T) {
@@ -169,16 +168,16 @@ func TestManager_SelectedPosition(t *testing.T) {
 func TestManager_FindPositionIndex(t *testing.T) {
 	positions := []Position{
 		{Kind: FocusProject},
-		{Kind: FocusCategory, CategoryIndex: 0},
-		{Kind: FocusTask, CategoryIndex: 0, TaskIndex: 0},
-		{Kind: FocusTask, CategoryIndex: 0, TaskIndex: 1},
-		{Kind: FocusCategory, CategoryIndex: 1},
+		{Kind: FocusSeparator, Row: 0},
+		{Kind: FocusTask, Row: 1},
+		{Kind: FocusTask, Row: 2},
+		{Kind: FocusSeparator, Row: 3},
 	}
 
 	t.Run("finds matching position", func(t *testing.T) {
 		m := NewManager(positions, 0)
 		idx := m.FindPositionIndex(func(p Position) bool {
-			return p.Kind == FocusTask && p.TaskIndex == 1
+			return p.Kind == FocusTask && p.Row == 2
 		})
 		assert.Equal(t, 3, idx)
 	})
@@ -186,7 +185,7 @@ func TestManager_FindPositionIndex(t *testing.T) {
 	t.Run("returns -1 when not found", func(t *testing.T) {
 		m := NewManager(positions, 0)
 		idx := m.FindPositionIndex(func(p Position) bool {
-			return p.Kind == FocusTask && p.TaskIndex == 99
+			return p.Kind == FocusTask && p.Row == 99
 		})
 		assert.Equal(t, -1, idx)
 	})
@@ -195,14 +194,14 @@ func TestManager_FindPositionIndex(t *testing.T) {
 func TestManager_SelectByPredicate(t *testing.T) {
 	positions := []Position{
 		{Kind: FocusProject},
-		{Kind: FocusCategory, CategoryIndex: 1},
-		{Kind: FocusTask, CategoryIndex: 1, TaskIndex: 0},
+		{Kind: FocusSeparator, Row: 1},
+		{Kind: FocusTask, Row: 2},
 	}
 
 	t.Run("selects matching position", func(t *testing.T) {
 		m := NewManager(positions, 0)
 		ok := m.SelectByPredicate(func(p Position) bool {
-			return p.Kind == FocusCategory && p.CategoryIndex == 1
+			return p.Kind == FocusSeparator && p.Row == 1
 		})
 		assert.True(t, ok)
 		assert.Equal(t, 1, m.Selected())
@@ -211,7 +210,7 @@ func TestManager_SelectByPredicate(t *testing.T) {
 	t.Run("returns false when not found", func(t *testing.T) {
 		m := NewManager(positions, 0)
 		ok := m.SelectByPredicate(func(p Position) bool {
-			return p.Kind == FocusCategory && p.CategoryIndex == 99
+			return p.Kind == FocusSeparator && p.Row == 99
 		})
 		assert.False(t, ok)
 		assert.Equal(t, 0, m.Selected())

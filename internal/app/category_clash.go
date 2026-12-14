@@ -33,7 +33,7 @@ func (m model) clashNames() (operations.Clash, bool) {
 		return operations.Clash{}, false
 	}
 	p := m.project
-	clash := operations.CategoryClash(&p, operations.Op{Action: "category.rename", Cat: p.CategoryAt(src).ID, Title: m.ui.Edit.input.Value()})
+	clash := operations.CategoryClash(&p, operations.Op{Action: "category.rename", Cat: p.Tasks[src].ID, Title: m.ui.Edit.input.Value()})
 	if clash == nil {
 		return operations.Clash{}, false
 	}
@@ -46,7 +46,7 @@ func (m model) clashOptions() []clashOption {
 		return nil
 	}
 	_, dst, _ := m.mergeOffer()
-	taken := truncateText(m.project.CategoryAt(dst).Name, 30)
+	taken := truncateText(m.project.Tasks[dst].Title, 30)
 	which := "this one"
 	if m.ui.Edit.isAdding {
 		which = "the new one"
@@ -78,7 +78,7 @@ func (m model) clashChoice() (ui.Choice, []clashOption) {
 	}
 	options := m.clashOptions()
 	c := ui.Choice{
-		Title:    fmt.Sprintf("“%s” is taken", truncateText(m.project.CategoryAt(dst).Name, 30)),
+		Title:    fmt.Sprintf("“%s” is taken", truncateText(m.project.Tasks[dst].Title, 30)),
 		Selected: m.ui.Edit.clashPick,
 	}
 	for _, o := range options {
@@ -116,7 +116,7 @@ func (m *model) resolveClash(choice clashChoice) {
 		m.cancelEditing()
 		return
 	}
-	edited, taken := m.project.CategoryAt(src), m.project.CategoryAt(dst)
+	edited, taken := m.project.Tasks[src], m.project.Tasks[dst]
 	typed := strings.TrimSpace(m.ui.Edit.input.Value())
 	if !m.ui.Edit.isAdding {
 		m.recordHistory()
@@ -134,7 +134,7 @@ func (m *model) resolveClash(choice clashChoice) {
 		if _, err = operations.RenameCategory(&m.project, taken.ID, names.Other); err == nil {
 			_, err = operations.RenameCategory(&m.project, edited.ID, typed)
 		}
-		m.ui.Screen.StatusMsg = fmt.Sprintf("Renamed %q to %q", taken.Name, names.Other)
+		m.ui.Screen.StatusMsg = fmt.Sprintf("Renamed %q to %q", taken.Title, names.Other)
 	case clashStepUp:
 		_, err = operations.RenameCategory(&m.project, edited.ID, names.Up)
 	case clashStepDown:
@@ -154,7 +154,7 @@ func (m *model) resolveClash(choice clashChoice) {
 	m.ui.Modes.ToNormal()
 	m.ui.Edit.reset()
 	m.rebuildPositions()
-	m.selectItem(selection.FocusCategory, edited.ID)
+	m.selectItem(selection.FocusSeparator, edited.ID)
 }
 
 func (m model) clashChooserView() string {

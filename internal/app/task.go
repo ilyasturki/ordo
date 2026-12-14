@@ -35,14 +35,10 @@ func (m *model) deleteSelected() {
 }
 
 func (m *model) clearDescription(pos selection.Position) {
-	if pos.CategoryIndex < 0 || pos.CategoryIndex >= len(m.project.Categories()) {
+	if pos.Row < 0 || pos.Row >= len(m.project.Tasks) {
 		return
 	}
-	cat := &m.project.Categories()[pos.CategoryIndex]
-	if pos.TaskIndex < 0 || pos.TaskIndex >= len(cat.Tasks) {
-		return
-	}
-	task := &cat.Tasks[pos.TaskIndex]
+	task := &m.project.Tasks[pos.Row]
 	if task.Description == "" {
 		return
 	}
@@ -70,11 +66,8 @@ func (m *model) confirmDelete(keepChildren bool) {
 	if !ok {
 		return
 	}
-	switch position.Kind {
-	case selection.FocusTask, selection.FocusSeparator:
+	if position.Kind == selection.FocusTask || position.Kind == selection.FocusSeparator {
 		m.deleteTask(position, keepChildren)
-	case selection.FocusCategory:
-		m.deleteCategory(position)
 	}
 }
 
@@ -82,11 +75,11 @@ func (m model) deletedChildren(pos selection.Position) int {
 	if pos.Kind != selection.FocusTask && pos.Kind != selection.FocusSeparator {
 		return 0
 	}
-	return domain.DescendantCount(m.project.CategoryAt(pos.CategoryIndex).Tasks, pos.TaskIndex)
+	return domain.DescendantCount(m.project.Tasks, pos.Row)
 }
 
 func (m *model) deleteTask(position selection.Position, keepChildren bool) {
-	id := m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex].ID
+	id := position.ID
 	// Snapshot BEFORE stashing the task in the clipboard, so that undo
 	// restores both the project (task back) AND the clipboard (back to its
 	// pre-delete contents). Otherwise `d`→`u`→`p` would paste a duplicate of
@@ -102,13 +95,6 @@ func (m *model) deleteTask(position selection.Position, keepChildren bool) {
 	}
 	m.ui.Clipboard = ClipboardState{Tasks: removed, TaskIDs: ids}
 	m.ui.TagCopiedLast = false
-	m.rebuildAndClamp()
-	m.storeTaskUpdate()
-}
-
-func (m *model) deleteCategory(position selection.Position) {
-	m.recordHistory()
-	m.project.RemoveCategory(position.CategoryIndex)
 	m.rebuildAndClamp()
 	m.storeTaskUpdate()
 }
@@ -137,7 +123,7 @@ func (m *model) cycleSelectedTask(reverse bool) {
 	if !ok || position.Kind != selection.FocusTask {
 		return
 	}
-	id := m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex].ID
+	id := position.ID
 	m.recordHistory()
 	if _, _, err := operations.CycleStatus(&m.project, []string{id}, reverse); m.applied(err) {
 		m.storeTaskUpdate()
@@ -153,7 +139,7 @@ func (m *model) increasePriority() {
 	if !ok || position.Kind != selection.FocusTask {
 		return
 	}
-	id := m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex].ID
+	id := position.ID
 	m.recordHistory()
 	if m.applied(operations.StepPriority(&m.project, id, true)) {
 		m.storeTaskUpdate()
@@ -169,7 +155,7 @@ func (m *model) decreasePriority() {
 	if !ok || position.Kind != selection.FocusTask {
 		return
 	}
-	id := m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex].ID
+	id := position.ID
 	m.recordHistory()
 	if m.applied(operations.StepPriority(&m.project, id, false)) {
 		m.storeTaskUpdate()
@@ -186,7 +172,7 @@ func (m *model) reverseCategories() {
 	if !m.ui.Modes.CanPerformAction(modes.ActionMoveItem) {
 		return
 	}
-	if len(m.project.Categories()) < 2 {
+	if len(domain.TopLevel(m.project.Tasks)) < 2 {
 		return
 	}
 	m.recordHistory()
@@ -208,7 +194,7 @@ func (m *model) cutSelectedTask() tea.Cmd {
 		return nil
 	}
 
-	task := m.project.CategoryAt(position.CategoryIndex).Tasks[position.TaskIndex]
+	task := m.project.Tasks[position.Row]
 	text := m.copyTextForPosition(position)
 	tasks, ids := m.taskBlock(position)
 	m.ui.Clipboard = ClipboardState{Tasks: tasks, TaskIDs: ids, IsCut: true, Text: text, Written: true, Source: m.project.ID, SourceName: m.project.Name}
@@ -233,8 +219,7 @@ func (m *model) cutSelectedTask() tea.Cmd {
 }
 
 func (m *model) taskBlock(pos selection.Position) ([]domain.Task, []string) {
-	cat := m.project.CategoryAt(pos.CategoryIndex)
-	tasks := slices.Clone(cat.Tasks[pos.TaskIndex:domain.BlockEnd(cat.Tasks, pos.TaskIndex)])
+	tasks := slices.Clone(m.project.Tasks[pos.Row:domain.BlockEnd(m.project.Tasks, pos.Row)])
 	ids := make([]string, len(tasks))
 	for i, t := range tasks {
 		ids[i] = t.ID
@@ -242,24 +227,15 @@ func (m *model) taskBlock(pos selection.Position) ([]domain.Task, []string) {
 	return tasks, ids
 }
 
-func (m *model) removeTaskByID(id string) {
-	for catIdx, cat := range m.project.Categories() {
-		if taskIdx := slices.IndexFunc(cat.Tasks, func(t domain.Task) bool { return t.ID == id }); taskIdx >= 0 {
-			_ = m.project.RemoveTask(catIdx, taskIdx)
-			return
-		}
-	}
+// rowIndex is the place of the row with ID id among the project's rows, -1 when there is none.
+func (m model) rowIndex(id string) int {
+	return slices.IndexFunc(m.project.Tasks, func(t domain.Task) bool { return t.ID == id })
 }
 
-func (m *model) findTaskByID(id string) (int, int) {
-	for catIdx := range m.project.Categories() {
-		for taskIdx, task := range m.project.CategoryAt(catIdx).Tasks {
-			if task.ID == id {
-				return catIdx, taskIdx
-			}
-		}
+func (m *model) removeTaskByID(id string) {
+	if row := m.rowIndex(id); row >= 0 {
+		m.project.Tasks = slices.Delete(m.project.Tasks, row, row+1)
 	}
-	return -1, -1
 }
 
 // selectTaskByID moves the cursor onto the visible task row with the given ID.
@@ -267,19 +243,15 @@ func (m *model) findTaskByID(id string) (int, int) {
 // cursor on a task whose position may have shifted.
 func (m *model) selectTaskByID(id string) bool {
 	return m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		if p.Kind != selection.FocusTask {
-			return false
-		}
-		return m.project.CategoryAt(p.CategoryIndex).Tasks[p.TaskIndex].ID == id
+		return p.Kind == selection.FocusTask && p.ID == id
 	})
 }
 
 func (m *model) focusTask(selector string) error {
-	catIdx, taskIdx, err := m.project.FindTask(selector)
+	row, err := m.project.FindTaskRow(selector)
 	if err != nil {
 		return fmt.Errorf("task %q not found in project %q", selector, m.project.Name)
 	}
-	m.landOnRow(selection.Position{Kind: selection.FocusTask, CategoryIndex: catIdx, TaskIndex: taskIdx,
-		ID: m.project.CategoryAt(catIdx).Tasks[taskIdx].ID})
+	m.landOnRow(selection.Position{Kind: selection.FocusTask, Row: row, ID: m.project.Tasks[row].ID})
 	return nil
 }

@@ -30,10 +30,10 @@ func TestComputeVisibility_ScrollOffsetZero_ProjectVisible(t *testing.T) {
 
 	// Build positions (mimicking what the app does)
 	positions := []selection.Position{
-		{Kind: selection.FocusProject, CategoryIndex: -1, TaskIndex: -1},
-		{Kind: selection.FocusCategory, CategoryIndex: 0, TaskIndex: -1},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 1},
+		{Kind: selection.FocusProject, Row: -1},
+		posAt(project, selection.FocusSeparator, 0, -1),
+		posAt(project, selection.FocusTask, 0, 0),
+		posAt(project, selection.FocusTask, 0, 1),
 	}
 
 	// Build layout
@@ -71,9 +71,9 @@ func TestComputeVisibility_ZeroHeight_ProjectStillVisible(t *testing.T) {
 	}
 
 	positions := []selection.Position{
-		{Kind: selection.FocusProject, CategoryIndex: -1, TaskIndex: -1},
-		{Kind: selection.FocusCategory, CategoryIndex: 0, TaskIndex: -1},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0},
+		{Kind: selection.FocusProject, Row: -1},
+		posAt(project, selection.FocusSeparator, 0, -1),
+		posAt(project, selection.FocusTask, 0, 0),
 	}
 
 	builder := NewLayoutBuilder(DefaultLayoutConfig(), 80, "icons", nil)
@@ -173,10 +173,10 @@ func TestComputeVisibility_RemainingContentHeight(t *testing.T) {
 		}),
 	}
 	positions := []selection.Position{
-		{Kind: selection.FocusProject, CategoryIndex: -1, TaskIndex: -1},
-		{Kind: selection.FocusCategory, CategoryIndex: 0, TaskIndex: -1},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 1},
+		{Kind: selection.FocusProject, Row: -1},
+		posAt(project, selection.FocusSeparator, 0, -1),
+		posAt(project, selection.FocusTask, 0, 0),
+		posAt(project, selection.FocusTask, 0, 1),
 	}
 	builder := NewLayoutBuilder(DefaultLayoutConfig(), 80, "icons", nil)
 	layout := builder.Build(project, positions)
@@ -207,10 +207,10 @@ func TestComputeVisibility_ScrollOffsetNonZero(t *testing.T) {
 	}
 
 	positions := []selection.Position{
-		{Kind: selection.FocusProject, CategoryIndex: -1, TaskIndex: -1},
-		{Kind: selection.FocusCategory, CategoryIndex: 0, TaskIndex: -1},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 1},
+		{Kind: selection.FocusProject, Row: -1},
+		posAt(project, selection.FocusSeparator, 0, -1),
+		posAt(project, selection.FocusTask, 0, 0),
+		posAt(project, selection.FocusTask, 0, 1),
 	}
 
 	builder := NewLayoutBuilder(DefaultLayoutConfig(), 80, "icons", nil)
@@ -240,11 +240,11 @@ func TestCenterOnPosition_ConsistentlyCentered(t *testing.T) {
 		Tasks: domain.Rows([]domain.Category{{Name: "C", Tasks: tasks}}),
 	}
 	positions := []selection.Position{
-		{Kind: selection.FocusProject, CategoryIndex: -1, TaskIndex: -1},
-		{Kind: selection.FocusCategory, CategoryIndex: 0, TaskIndex: -1},
+		{Kind: selection.FocusProject, Row: -1},
+		posAt(project, selection.FocusSeparator, 0, -1),
 	}
 	for i := range tasks {
-		positions = append(positions, selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: i})
+		positions = append(positions, posAt(project, selection.FocusTask, 0, i))
 	}
 
 	config := DefaultLayoutConfig()
@@ -295,17 +295,17 @@ func TestLayoutBuilder_ExpandedDescriptions_AddsSeparateRow(t *testing.T) {
 	}
 	// Positions for the expanded case: project, cat, task A, desc A, task B.
 	expandedPositions := []selection.Position{
-		{Kind: selection.FocusProject, CategoryIndex: -1, TaskIndex: -1},
-		{Kind: selection.FocusCategory, CategoryIndex: 0, TaskIndex: -1},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0},
-		{Kind: selection.FocusDescription, CategoryIndex: 0, TaskIndex: 0},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 1},
+		{Kind: selection.FocusProject, Row: -1},
+		posAt(project, selection.FocusSeparator, 0, -1),
+		posAt(project, selection.FocusTask, 0, 0),
+		posAt(project, selection.FocusDescription, 0, 0),
+		posAt(project, selection.FocusTask, 0, 1),
 	}
 	basePositions := []selection.Position{
-		{Kind: selection.FocusProject, CategoryIndex: -1, TaskIndex: -1},
-		{Kind: selection.FocusCategory, CategoryIndex: 0, TaskIndex: -1},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0},
-		{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 1},
+		{Kind: selection.FocusProject, Row: -1},
+		posAt(project, selection.FocusSeparator, 0, -1),
+		posAt(project, selection.FocusTask, 0, 0),
+		posAt(project, selection.FocusTask, 0, 1),
 	}
 
 	base := NewLayoutBuilder(DefaultLayoutConfig(), 80, "icons", nil).Build(project, basePositions)
@@ -333,12 +333,12 @@ func TestLayoutBuilder_ExpandedDescriptions_AddsSeparateRow(t *testing.T) {
 	// Task A's own row height should be unchanged (description is now separate).
 	var baseA, expA int
 	for _, it := range base.Items {
-		if it.Kind == LayoutTask && it.TaskIndex == 0 {
+		if it.Kind == LayoutTask && it.Row == 1 {
 			baseA = it.Height
 		}
 	}
 	for _, it := range expanded.Items {
-		if it.Kind == LayoutTask && it.TaskIndex == 0 {
+		if it.Kind == LayoutTask && it.Row == 1 {
 			expA = it.Height
 		}
 	}
@@ -350,10 +350,10 @@ func TestLayoutBuilder_ExpandedDescriptions_AddsSeparateRow(t *testing.T) {
 // rather than about what wraps to what.
 func tallItemLayout(tallHeight int) *Layout {
 	items := []LayoutItem{
-		{Kind: LayoutProject, Height: 1, PositionIndex: 0, CategoryIndex: -1, TaskIndex: -1},
-		{Kind: LayoutTask, Height: tallHeight, PositionIndex: 1, CategoryIndex: 0, TaskIndex: 0},
-		{Kind: LayoutTask, Height: 1, PositionIndex: 2, CategoryIndex: 0, TaskIndex: 1},
-		{Kind: LayoutTask, Height: 1, PositionIndex: 3, CategoryIndex: 0, TaskIndex: 2},
+		{Kind: LayoutProject, Height: 1, PositionIndex: 0, Row: -1},
+		{Kind: LayoutTask, Height: tallHeight, PositionIndex: 1, Row: 1},
+		{Kind: LayoutTask, Height: 1, PositionIndex: 2, Row: 2},
+		{Kind: LayoutTask, Height: 1, PositionIndex: 3, Row: 3},
 	}
 	total := 0
 	for _, item := range items {

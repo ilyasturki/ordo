@@ -95,7 +95,7 @@ func (m *model) jumpToNextCategory() {
 	positions := m.ui.Selection.Positions()
 	selected := m.ui.Selection.Selected()
 	for i := selected + 1; i < len(positions); i++ {
-		if positions[i].Kind == selection.FocusCategory {
+		if m.isCardHead(positions[i]) {
 			m.ui.Selection.MoveTo(i)
 			m.ensureVisible()
 			return
@@ -114,10 +114,15 @@ func (m *model) jumpToPrevCategory() {
 	positions := m.ui.Selection.Positions()
 	selected := m.ui.Selection.Selected()
 	for i := selected - 1; i >= 0; i-- {
-		if positions[i].Kind == selection.FocusCategory {
+		if m.isCardHead(positions[i]) {
 			m.ui.Selection.MoveTo(i)
 			m.ensureVisible()
 			return
 		}
 	}
+}
+
+// isCardHead is true on the row that heads a card.
+func (m model) isCardHead(p selection.Position) bool {
+	return (p.Kind == selection.FocusTask || p.Kind == selection.FocusSeparator) && p.Row >= 0 && headed(m.project.Tasks, p.Row)
 }

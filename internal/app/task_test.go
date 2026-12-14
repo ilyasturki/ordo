@@ -91,10 +91,10 @@ func TestReverseCategories_KeepsSelectedCategory(t *testing.T) {
 	m.reverseCategories()
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, selection.FocusCategory, pos.Kind)
+	assert.Equal(t, selection.FocusSeparator, pos.Kind)
 	// c1 is now the last category; selection tracks it rather than the header slot.
-	assert.Equal(t, 1, pos.CategoryIndex)
-	assert.Equal(t, "c1", m.project.Categories()[pos.CategoryIndex].ID)
+	assert.Equal(t, 1, catOf(m.project, pos))
+	assert.Equal(t, "c1", m.project.Categories()[catOf(m.project, pos)].ID)
 }
 
 func TestReverseCategories_KeepsSelectedTask(t *testing.T) {
@@ -104,9 +104,9 @@ func TestReverseCategories_KeepsSelectedTask(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusTask, pos.Kind)
-	assert.Equal(t, 1, pos.CategoryIndex)
-	assert.Equal(t, 0, pos.TaskIndex)
-	assert.Equal(t, "t1", m.project.Categories()[pos.CategoryIndex].Tasks[pos.TaskIndex].ID)
+	assert.Equal(t, 1, catOf(m.project, pos))
+	assert.Equal(t, 0, taskOf(m.project, pos))
+	assert.Equal(t, "t1", m.project.Categories()[catOf(m.project, pos)].Tasks[taskOf(m.project, pos)].ID)
 }
 
 func TestReverseCategories_RecordsHistory(t *testing.T) {
@@ -150,8 +150,8 @@ func TestMoveTaskDown_SwapsWithinCategory(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusTask, pos.Kind)
-	assert.Equal(t, 0, pos.CategoryIndex)
-	assert.Equal(t, 1, pos.TaskIndex)
+	assert.Equal(t, 0, catOf(m.project, pos))
+	assert.Equal(t, 1, taskOf(m.project, pos))
 }
 
 func TestMoveTaskDown_CrossesIntoNextCategory(t *testing.T) {
@@ -164,8 +164,8 @@ func TestMoveTaskDown_CrossesIntoNextCategory(t *testing.T) {
 	assert.Equal(t, "t3", m.project.Categories()[1].Tasks[0].ID)
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, 1, pos.CategoryIndex)
-	assert.Equal(t, 0, pos.TaskIndex)
+	assert.Equal(t, 1, catOf(m.project, pos))
+	assert.Equal(t, 0, taskOf(m.project, pos))
 }
 
 func TestMoveTaskUp_SwapsWithinCategory(t *testing.T) {
@@ -193,7 +193,7 @@ func TestMoveTaskDown_FollowsTaskPastDescriptionRow(t *testing.T) {
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
 	require.True(t, m.ui.Selection.SelectByPredicate(func(pp selection.Position) bool {
-		return pp.Kind == selection.FocusTask && pp.CategoryIndex == 0 && pp.TaskIndex == 0
+		return pp.Kind == selection.FocusTask && pp.Row == rowAt(m.project, 0, 0)
 	}), "focus t1 (no description)")
 
 	m.moveSelectedRow(1)
@@ -204,8 +204,8 @@ func TestMoveTaskDown_FollowsTaskPastDescriptionRow(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusTask, pos.Kind)
-	assert.Equal(t, 0, pos.CategoryIndex)
-	assert.Equal(t, 1, pos.TaskIndex)
+	assert.Equal(t, 0, catOf(m.project, pos))
+	assert.Equal(t, 1, taskOf(m.project, pos))
 }
 
 func TestMoveTaskUp_FollowsTaskPastDescriptionRow(t *testing.T) {
@@ -215,7 +215,7 @@ func TestMoveTaskUp_FollowsTaskPastDescriptionRow(t *testing.T) {
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
 	require.True(t, m.ui.Selection.SelectByPredicate(func(pp selection.Position) bool {
-		return pp.Kind == selection.FocusTask && pp.CategoryIndex == 0 && pp.TaskIndex == 1
+		return pp.Kind == selection.FocusTask && pp.Row == rowAt(m.project, 0, 1)
 	}), "focus t2 (no description), below t1's description row")
 
 	m.moveSelectedRow(-1)
@@ -226,8 +226,8 @@ func TestMoveTaskUp_FollowsTaskPastDescriptionRow(t *testing.T) {
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusTask, pos.Kind)
-	assert.Equal(t, 0, pos.CategoryIndex)
-	assert.Equal(t, 0, pos.TaskIndex)
+	assert.Equal(t, 0, catOf(m.project, pos))
+	assert.Equal(t, 0, taskOf(m.project, pos))
 }
 
 func TestMoveCategoryDown_SwapsCategories(t *testing.T) {
@@ -239,8 +239,8 @@ func TestMoveCategoryDown_SwapsCategories(t *testing.T) {
 	// Selection follows the moved category
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, selection.FocusCategory, pos.Kind)
-	assert.Equal(t, 1, pos.CategoryIndex)
+	assert.Equal(t, selection.FocusSeparator, pos.Kind)
+	assert.Equal(t, 1, catOf(m.project, pos))
 }
 
 func TestMoveCategoryDown_NoopAtEnd(t *testing.T) {
@@ -276,12 +276,20 @@ func TestCutSelectedTask_PopulatesClipboardAndSetsStatus(t *testing.T) {
 	assert.Equal(t, "Cut: Alpha, p moves it here, esc cancels", m.ui.Screen.StatusMsg)
 }
 
-func TestCutSelectedTask_RejectsCategory(t *testing.T) {
+func TestCutSelectedTask_RejectsTheProjectRow(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	m.ui.Selection.MoveTo(1) // Cat A header
+	m.ui.Selection.MoveTo(0)
 	m.cutSelectedTask()
 	assert.Empty(t, m.ui.Clipboard.Tasks)
 	assert.Equal(t, "Can only cut tasks, separators and notes", m.ui.Screen.StatusMsg)
+}
+
+func TestCutSelectedTask_TakesATopLevelNoteWithItsRows(t *testing.T) {
+	m := newTestModel(t, sampleProject())
+	m.ui.Selection.MoveTo(1) // Cat A header
+	m.cutSelectedTask()
+	assert.Equal(t, []string{"c1", "t1", "t2", "t3"}, m.ui.Clipboard.TaskIDs)
+	assert.True(t, m.ui.Clipboard.IsCut)
 }
 
 func TestPasteTask_AfterCut_MovesTaskToTarget(t *testing.T) {
@@ -290,7 +298,7 @@ func TestPasteTask_AfterCut_MovesTaskToTarget(t *testing.T) {
 	m.cutSelectedTask()
 	// Move to t4 in Cat B
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusTask && p.CategoryIndex == 1 && p.TaskIndex == 0
+		return p.Kind == selection.FocusTask && p.Row == rowAt(m.project, 1, 0)
 	})
 	m.pasteInternal()
 
@@ -312,7 +320,7 @@ func TestPasteTask_AfterCopy_KeepsOriginal(t *testing.T) {
 	m.ui.Clipboard = ClipboardState{Tasks: []domain.Task{src}, TaskIDs: []string{src.ID}}
 	// Paste onto t4 in Cat B
 	m.ui.Selection.SelectByPredicate(func(p selection.Position) bool {
-		return p.Kind == selection.FocusTask && p.CategoryIndex == 1 && p.TaskIndex == 0
+		return p.Kind == selection.FocusTask && p.Row == rowAt(m.project, 1, 0)
 	})
 	m.pasteInternal()
 
@@ -353,7 +361,7 @@ func TestRemoveTaskByID_NonexistentIsNoop(t *testing.T) {
 
 func TestDeleteTask_RemovesAndCopiesToClipboard(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	pos := selection.Position{Kind: selection.FocusTask, CategoryIndex: 0, TaskIndex: 0}
+	pos := posAt(m.project, selection.FocusTask, 0, 0)
 	m.ui.Selection.MoveTo(2)
 	m.deleteTask(pos, false)
 	assert.Len(t, m.project.Categories()[0].Tasks, 2)
@@ -370,7 +378,7 @@ func TestEditOrFocusDescription_TaskWithDescription_JumpsToDescriptionRow(t *tes
 	m.rebuildPositions()
 	// Select t1 (Alpha) — index after expansion still places task before its description.
 	m.ui.Selection.SelectByPredicate(func(pp selection.Position) bool {
-		return pp.Kind == selection.FocusTask && pp.CategoryIndex == 0 && pp.TaskIndex == 0
+		return pp.Kind == selection.FocusTask && pp.Row == rowAt(m.project, 0, 0)
 	})
 
 	cmd := m.editOrFocusDescription()
@@ -379,8 +387,8 @@ func TestEditOrFocusDescription_TaskWithDescription_JumpsToDescriptionRow(t *tes
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusDescription, pos.Kind, "selection should land on description row")
-	assert.Equal(t, 0, pos.CategoryIndex)
-	assert.Equal(t, 0, pos.TaskIndex)
+	assert.Equal(t, 0, catOf(m.project, pos))
+	assert.Equal(t, 0, taskOf(m.project, pos))
 }
 
 func TestEditOrFocusDescription_TaskWithoutDescription_OpensEditor(t *testing.T) {
@@ -403,16 +411,16 @@ func TestClearDescription_FocusDescription_ClearsAndReselectsTask(t *testing.T) 
 	m.ui.Screen.ExpandDescriptions = true
 	m.rebuildPositions()
 	m.ui.Selection.SelectByPredicate(func(pp selection.Position) bool {
-		return pp.Kind == selection.FocusDescription && pp.CategoryIndex == 0 && pp.TaskIndex == 0
+		return pp.Kind == selection.FocusDescription && pp.Row == rowAt(m.project, 0, 0)
 	})
 
-	m.clearDescription(selection.Position{Kind: selection.FocusDescription, CategoryIndex: 0, TaskIndex: 0})
+	m.clearDescription(posAt(m.project, selection.FocusDescription, 0, 0))
 
 	assert.Equal(t, "", m.project.Categories()[0].Tasks[0].Description)
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
 	assert.Equal(t, selection.FocusTask, pos.Kind, "selection should snap back to parent task")
-	assert.Equal(t, "t1", m.project.Categories()[0].Tasks[pos.TaskIndex].ID)
+	assert.Equal(t, "t1", m.project.Categories()[0].Tasks[taskOf(m.project, pos)].ID)
 	assert.Equal(t, "Description cleared", m.ui.Screen.StatusMsg)
 }
 
@@ -420,14 +428,14 @@ func TestRebuildPositions_ExpandedDescriptions_AddsRowOnlyForNonEmptyDesc(t *tes
 	p := sampleProject()
 	p.Categories()[0].Tasks[0].Description = "Some details"
 
-	positions := rebuildPositions(p.Categories(), nil, nil, true, "")
+	positions := rebuildPositions(p.Tasks, nil, nil, true, "")
 
 	descCount := 0
 	for _, pos := range positions {
 		if pos.Kind == selection.FocusDescription {
 			descCount++
-			assert.Equal(t, 0, pos.CategoryIndex)
-			assert.Equal(t, 0, pos.TaskIndex, "only t1 has a description")
+			assert.Equal(t, 0, catOf(p, pos))
+			assert.Equal(t, 0, taskOf(p, pos), "only t1 has a description")
 		}
 	}
 	assert.Equal(t, 1, descCount)
@@ -435,9 +443,9 @@ func TestRebuildPositions_ExpandedDescriptions_AddsRowOnlyForNonEmptyDesc(t *tes
 
 func TestDeleteCategory_RemovesEntireCategory(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	pos := selection.Position{Kind: selection.FocusCategory, CategoryIndex: 0}
+	pos := posAt(m.project, selection.FocusSeparator, 0, -1)
 	m.ui.Selection.MoveTo(1)
-	m.deleteCategory(pos)
+	m.deleteTask(pos, false)
 	require.Len(t, m.project.Categories(), 1)
 	assert.Equal(t, "c2", m.project.Categories()[0].ID)
 }

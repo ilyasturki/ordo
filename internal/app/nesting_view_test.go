@@ -70,7 +70,6 @@ func newDeepModel(t *testing.T) *model {
 func rowIDs(m *model) []string {
 	kinds := map[selection.FocusKind]string{
 		selection.FocusProject:     "project",
-		selection.FocusCategory:    "category",
 		selection.FocusTask:        "task",
 		selection.FocusSeparator:   "separator",
 		selection.FocusDescription: "description",
@@ -93,10 +92,10 @@ func newNestedModel(t *testing.T) *model {
 func TestNestedRowsShowInOrder(t *testing.T) {
 	m := newNestedModel(t)
 	assert.Equal(t, []string{
-		"project:", "category:v2", "task:loose",
-		"category:ui", "task:timer", "task:pick", "task:sound", "task:sets",
-		"category:api", "task:auth",
-		"category:v1", "task:old",
+		"project:", "separator:v2", "task:loose",
+		"separator:ui", "task:timer", "task:pick", "task:sound", "task:sets",
+		"separator:api", "task:auth",
+		"separator:v1", "task:old",
 	}, rowIDs(m))
 }
 
@@ -107,10 +106,10 @@ func TestFoldingNestedItems(t *testing.T) {
 		m.ui.Fold.Toggle("ui")
 		m.rebuildPositions()
 		assert.Equal(t, []string{
-			"project:", "category:v2", "task:loose", "category:ui",
-			"category:api", "task:auth", "category:v1", "task:old",
+			"project:", "separator:v2", "task:loose", "separator:ui",
+			"separator:api", "task:auth", "separator:v1", "task:old",
 		}, rowIDs(m))
-		assert.Equal(t, "category:ui", cursorItem(t, m), "the cursor climbs to the nearest shown ancestor")
+		assert.Equal(t, "separator:ui", cursorItem(t, m), "the cursor climbs to the nearest shown ancestor")
 	})
 	t.Run("tab on a subtask folds its parent", func(t *testing.T) {
 		m := newNestedModel(t)
@@ -130,8 +129,8 @@ func TestFoldingNestedItems(t *testing.T) {
 		selectRow(t, m, selection.FocusTask, "sets")
 		m.toggleFold()
 		assert.True(t, m.ui.Fold.IsFolded("ui"))
-		assert.Equal(t, "category:ui", cursorItem(t, m))
-		assert.Contains(t, rowIDs(m), "category:api")
+		assert.Equal(t, "separator:ui", cursorItem(t, m))
+		assert.Contains(t, rowIDs(m), "separator:api")
 	})
 	t.Run("fold state is saved by ID", func(t *testing.T) {
 		m := newTestModel(t, nestedProject())
@@ -155,7 +154,7 @@ func TestFoldingNestedItems(t *testing.T) {
 		m.toggleFold()
 		assert.True(t, m.ui.Fold.IsFolded("epic"))
 		assert.Equal(t, []string{
-			"project:", "category:c", "separator:area", "task:epic",
+			"project:", "separator:c", "separator:area", "task:epic",
 			"separator:memo", "task:chore", "task:solo",
 		}, rowIDs(m))
 
@@ -177,7 +176,7 @@ func TestFoldingNestedItems(t *testing.T) {
 		m.ui.Fold.Toggle("story")
 		m.ui.Fold.Toggle("area")
 		m.rebuildPositions()
-		assert.Equal(t, []string{"project:", "category:c", "separator:area", "task:solo"}, rowIDs(m))
+		assert.Equal(t, []string{"project:", "separator:c", "separator:area", "task:solo"}, rowIDs(m))
 	})
 	t.Run("the cursor climbs to the nearest shown row above it", func(t *testing.T) {
 		m := newDeepModel(t)
@@ -192,7 +191,7 @@ func TestFoldingNestedItems(t *testing.T) {
 		m.toggleFold()
 		assert.True(t, m.ui.Fold.IsFolded("area"))
 		assert.Equal(t, "separator:area", cursorItem(t, m))
-		assert.Equal(t, []string{"project:", "category:c", "separator:area", "task:solo"}, rowIDs(m))
+		assert.Equal(t, []string{"project:", "separator:c", "separator:area", "task:solo"}, rowIDs(m))
 
 		m.toggleFold()
 		assert.False(t, m.ui.Fold.IsFolded("area"), "the note it left the cursor on opens it again")
@@ -224,7 +223,7 @@ func TestStatusFilterKeepsNotesAndJudgesTheirRows(t *testing.T) {
 		m.ui.Filter.statuses[domain.StatusCompleted] = true
 		m.rebuildPositions()
 		assert.Equal(t, []string{
-			"project:", "category:c", "separator:area", "task:epic", "task:story", "task:leaf",
+			"project:", "separator:c", "separator:area", "task:epic", "task:story", "task:leaf",
 			"separator:memo", "hidden:c",
 		}, rowIDs(m), "the notes stay, the open tasks beside them go")
 		lines := screen(m)
@@ -235,7 +234,7 @@ func TestStatusFilterKeepsNotesAndJudgesTheirRows(t *testing.T) {
 		m := newDeepModel(t)
 		m.ui.Filter.statuses[domain.StatusInProgress] = true
 		m.rebuildPositions()
-		assert.Equal(t, []string{"project:", "category:c", "separator:area", "separator:memo", "hidden:c"}, rowIDs(m))
+		assert.Equal(t, []string{"project:", "separator:c", "separator:area", "separator:memo", "hidden:c"}, rowIDs(m))
 	})
 }
 
@@ -246,7 +245,7 @@ func TestTagFilterHidesANoteWithoutTheTag(t *testing.T) {
 	withStubStateManager(m)
 	m.ui.Filter.tags[domain.TagGreen] = true
 	m.rebuildPositions()
-	assert.Equal(t, []string{"project:", "category:c", "separator:area", "task:chore", "hidden:c"}, rowIDs(m),
+	assert.Equal(t, []string{"project:", "separator:c", "separator:area", "task:chore", "hidden:c"}, rowIDs(m),
 		"memo has no tag; area has none either, and stays as the row chore sits under")
 
 	m.project.Categories()[0].Tasks[5].TagColor = domain.TagGreen
@@ -325,7 +324,7 @@ func TestEachLevelIndentsOneStepMore(t *testing.T) {
 	}
 	assert.Equal(t, column(lineWith(t, lines, "Twig"), "["), column(lineWith(t, lines, "Leaf"), "["), "siblings share a column")
 	assert.Equal(t, column(lineWith(t, lines, "Area"), "Area")+levelWidth("icons"), column(lineWith(t, lines, "Memo"), "Memo"), "a note under a note sits a level in")
-	assert.Equal(t, rowLead+3*levelWidth("icons"), taskIndent(m.project.Categories()[0], 3, "icons"))
+	assert.Equal(t, rowLead+3*levelWidth("icons"), taskIndent(m.project.Tasks, rowAt(m.project, 0, 3), "icons"))
 }
 
 func TestAParentShowsItsGlyphAndCountOpenOrFolded(t *testing.T) {
@@ -350,10 +349,10 @@ func TestCategoryJumpsStopAtEveryHeader(t *testing.T) {
 		m.jumpToNextCategory()
 		visited = append(visited, cursorItem(t, m))
 	}
-	assert.Equal(t, []string{"category:ui", "category:api", "category:v1", "category:v1"}, visited)
+	assert.Equal(t, []string{"separator:ui", "separator:api", "separator:v1", "separator:v1"}, visited)
 	m.jumpToPrevCategory()
 	m.jumpToPrevCategory()
-	assert.Equal(t, "category:ui", cursorItem(t, m))
+	assert.Equal(t, "separator:ui", cursorItem(t, m))
 	m.jumpToLast()
 	assert.Equal(t, "task:old", cursorItem(t, m))
 }
@@ -405,7 +404,7 @@ func TestGuidesJoinEachRowToItsParent(t *testing.T) {
 		"    [ ] Solo",
 	}, screen(m)[2:11])
 
-	area, memo := m.renderNoteLine(0, 0, rowGuide{}, false, true, false, false, false), m.renderNoteLine(0, 5, rowGuide{}, false, true, false, false, false)
+	area, memo := m.renderNoteLine(rowAt(m.project, 0, 0), rowGuide{}, false, true, false, false, false), m.renderNoteLine(rowAt(m.project, 0, 5), rowGuide{}, false, true, false, false, false)
 	assert.Contains(t, area, ui.CategoryStyle.Render("Area"), "a note that holds rows reads bold")
 	assert.NotContains(t, memo, ui.CategoryStyle.Render("Memo"))
 

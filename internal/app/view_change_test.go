@@ -70,7 +70,7 @@ func TestAFoldOverTheCursorLandsItOnTheHeader(t *testing.T) {
 	setFolds(t, other, m.project.ID, "c1")
 	tick(t, m)
 
-	assert.Equal(t, "category:c1", cursorItem(t, m))
+	assert.Equal(t, "separator:c1", cursorItem(t, m))
 }
 
 func TestAFilterFromElsewhereAppliesAndEndsAPeek(t *testing.T) {
@@ -110,7 +110,7 @@ func TestAViewChangeWaitsForADialogToClose(t *testing.T) {
 
 func TestOwnFoldAndFilterAreNoOutsideChange(t *testing.T) {
 	m, _ := viewModel(t)
-	selectRow(t, m, selection.FocusCategory, "c1")
+	selectRow(t, m, selection.FocusSeparator, "c1")
 	m.toggleFold()
 	tick(t, m)
 	assert.Empty(t, m.ui.Screen.StatusMsg)
@@ -125,7 +125,7 @@ func TestAFoldToggleKeepsAFilterSetElsewhere(t *testing.T) {
 	m, other := viewModel(t)
 	setFilter(t, other, m.project.ID, data.Filter{Statuses: []string{domain.StatusTodo}})
 
-	selectRow(t, m, selection.FocusCategory, "c1")
+	selectRow(t, m, selection.FocusSeparator, "c1")
 	m.toggleFold()
 
 	view, ok := other.View(m.project.ID)

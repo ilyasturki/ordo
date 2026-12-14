@@ -427,7 +427,7 @@ func startLongDescriptionEdit(t *testing.T, description string) *perfRun {
 	p.Categories()[0].Tasks[0].Description = description
 	p = importPerfProject(t, dataDir, p)
 	r := startPerf(t, dataDir, p.ID, t.TempDir())
-	r.m.startDescriptionInlineEdit(0, 0)
+	r.m.startDescriptionInlineEdit(rowAt(r.m.project, 0, 0))
 	require.True(t, r.m.ui.Modes.IsDescriptionEdit())
 	r.view()
 	return r

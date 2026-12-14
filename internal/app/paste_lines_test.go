@@ -223,7 +223,7 @@ func TestPasteLinesInEdit_CreatesOneTaskPerLine(t *testing.T) {
 	assert.True(t, m.ui.Modes.IsNormal())
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, "Second", m.project.Categories()[0].Tasks[pos.TaskIndex].Title)
+	assert.Equal(t, "Second", m.project.Tasks[pos.Row].Title)
 	assert.Equal(t, "Added 2 tasks", m.ui.Screen.StatusMsg)
 }
 
@@ -247,7 +247,7 @@ func TestPasteLinesInEdit_MixedPasteConvertsPendingRowToSeparator(t *testing.T) 
 	assert.Equal(t, "Added 2 tasks, 2 separators", m.ui.Screen.StatusMsg)
 	pos, ok := m.selectedPosition()
 	require.True(t, ok)
-	assert.Equal(t, "Ship it", m.project.Categories()[0].Tasks[pos.TaskIndex].Title,
+	assert.Equal(t, "Ship it", m.project.Tasks[pos.Row].Title,
 		"the cursor lands on the last row even when it is a separator")
 }
 

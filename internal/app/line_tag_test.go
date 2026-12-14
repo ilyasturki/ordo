@@ -124,7 +124,7 @@ func TestTaggedLinesDrawTheDot(t *testing.T) {
 	assert.True(t, strings.HasPrefix(ansi.Strip(m.renderSeparatorLine(bare, 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle)), "  ━━ "+ui.TagGlyph+" ━"))
 	assert.NotContains(t, ansi.Strip(m.renderSeparatorLine(bare, 0, 0, true, true, false, false, false, 60, "", ui.HeaderStyle)), "mid")
 
-	note := ansi.Strip(m.renderNoteLine(0, 2, rowGuide{}, false, true, false, false, false))
+	note := ansi.Strip(m.renderNoteLine(rowAt(m.project, 0, 2), rowGuide{}, false, true, false, false, false))
 	assert.Equal(t, "     -  "+ui.TagGlyph+" ask Sam", note)
 
 	require.True(t, m.selectRow("n1"))
