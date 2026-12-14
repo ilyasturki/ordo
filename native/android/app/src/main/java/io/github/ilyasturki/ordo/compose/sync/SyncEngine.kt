@@ -181,7 +181,7 @@ class SyncEngine(
         val views = withOldFilters(store.views(), prefs)
         viewEdits = views.unsent
         fun load(meta: StoredProject, cached: String) = runCatching {
-            val raw = if (Project.holdsSubCategories(cached)) settled(meta.id, cached) else cached
+            val raw = if (Project.holdsCategories(cached)) settled(meta.id, cached) else cached
             Entry(meta.id, meta.name, meta.stamp, raw, Project.parse(raw), meta.error)
         }.getOrNull()
         // The project on screen is parsed and shown first: the others follow in the same lane turn, so no round sees a partial list.

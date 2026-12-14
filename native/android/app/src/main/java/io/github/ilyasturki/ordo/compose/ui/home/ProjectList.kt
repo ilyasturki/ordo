@@ -260,7 +260,7 @@ fun ProjectList(
                     is Header -> CategoryHeader(
                         line,
                         onLongClick = onCategories,
-                        onFold = if (searching) null else ({ fold(line.category.id, line.folded) }),
+                        onFold = if (searching || line.category.loose) null else ({ fold(line.category.id, line.folded) }),
                     ) { onHeader(line.category) }
                     is Hidden -> HiddenLine(line) {
                         onUi(if (line.peeking) ui.copy(peek = null) else ui.copy(peek = line.cat))
@@ -526,7 +526,9 @@ internal fun dropPlace(order: List<Line>, line: Movable, lifted: List<Line>, dep
     val land = if (up) to else from
     val last = parent?.let { p -> index(p).takeIf { it >= 0 }?.let { land >= Board.blockEnd(tasks, it) } } == true
     val unfold = if (parent != null && parent === above && above.row.folded) parent.row.task.id else ""
-    return Drop(id, header.category.id, if (last) "" else tasks.getOrNull(land)?.id.orEmpty(), parent?.row?.task?.id.orEmpty(), unfold)
+    val beforeId = if (last) "" else tasks.getOrNull(land)?.id.orEmpty()
+    // A run of loose tasks ends where the next note starts, not at the end of the project.
+    return Drop(id, header.category.id, if (beforeId == "" && parent == null) header.category.next else beforeId, parent?.row?.task?.id.orEmpty(), unfold)
 }
 
 // A row and the rows it sat under, held through a drop so a parent the filter showed for it stays in place.

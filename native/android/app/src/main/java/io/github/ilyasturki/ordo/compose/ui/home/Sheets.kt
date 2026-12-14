@@ -278,7 +278,7 @@ fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> 
         }
         if (leaving) left = true else title = ""
         val shown = if (text.length > 40) text.take(39) + "…" else text
-        val a = engine.edit(pid, Ops.insert(cat, after, text), quiet = !leaving, said = "Added “$shown”")
+        val a = engine.edit(pid, Ops.insert(cat, after.ifEmpty { categories.firstOrNull { it.id == cat }?.last.orEmpty() }, text), quiet = !leaving, said = "Added “$shown”")
         if (!a.applied) {
             left = false
             title = text

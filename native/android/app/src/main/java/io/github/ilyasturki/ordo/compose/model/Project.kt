@@ -28,6 +28,7 @@ data class Task(
     val description: String = "",
     val kind: String = "",
     @SerialName("tag_color") val tagColor: String = "",
+    val pinned: Boolean = false,
 ) {
     val separator: Boolean get() = kind == "separator"
     val note: Boolean get() = kind == "note"
@@ -35,26 +36,56 @@ data class Task(
     val finished: Boolean get() = status == Status.COMPLETED || status == Status.CANCELLED
 }
 
-@Serializable
+// A group of the list: a top-level note and the rows under it, or the run of top-level tasks between two
+// notes, which has no header. A direct row of a note has no parentId here, as in a file before schema 6.
+// last and next are the ids of the run's last top-level row and of the top-level row after the group, for a run.
 data class Category(
+    val id: String,
+    val name: String,
+    val pinned: Boolean = false,
+    val tasks: List<Task> = emptyList(),
+    val loose: Boolean = false,
+    val last: String = "",
+    val next: String = "",
+) {
+    companion object {
+        const val LOOSE = "loose-"
+        const val LOOSE_NAME = "Untitled"
+    }
+}
+
+// The project file's rows, schema 6; a copy cached before it holds categories.
+@Serializable
+private data class ProjectFile(
+    val id: String,
+    val name: String = "",
+    @SerialName("updated_at") val updatedAt: String = "",
+    val tasks: List<Task> = emptyList(),
+    val categories: List<LegacyCategory> = emptyList(),
+    val group: String = "",
+    val pinned: Boolean = false,
+)
+
+@Serializable
+private data class LegacyCategory(
     val id: String,
     val name: String = "",
     val pinned: Boolean = false,
     val tasks: List<Task> = emptyList(),
 )
 
-@Serializable
 data class Project(
     val id: String,
     val name: String = "",
-    @SerialName("updated_at") val updatedAt: String = "",
+    val updatedAt: String = "",
     val categories: List<Category> = emptyList(),
     val group: String = "",
     val pinned: Boolean = false,
+    val tops: List<Task> = emptyList(),
 ) {
     // The order category.reverse carries: the pinned run and the unpinned run each flipped.
     fun reversedCategories(): List<String> =
-        categories.partition { it.pinned }.let { (pinned, rest) -> pinned.reversed() + rest.reversed() }.map { it.id }
+        categories.filter { !it.loose }.partition { it.pinned }.let { (pinned, rest) -> pinned.reversed() + rest.reversed() }.map { it.id }
 
     fun category(id: String): Category? = categories.firstOrNull { it.id == id }
 
@@ -66,12 +97,51 @@ data class Project(
         return null
     }
 
-    companion object {
-        fun parse(raw: String): Project = json.decodeFromString(serializer(), raw)
+    // The group a top-level row heads or sits in.
+    fun groupOf(topId: String): Category? =
+        category(topId) ?: categories.firstOrNull { c -> c.loose && c.tasks.any { it.id == topId } }
 
-        // A copy saved before sub-categories went names a category's parent: the core turns each into a note.
-        fun holdsSubCategories(raw: String): Boolean = "\"parent_id\"" in raw &&
-            json.parseToJsonElement(raw).jsonObject["categories"]?.jsonArray.orEmpty().any { (it.jsonObject["parent_id"] as? JsonPrimitive)?.content.orEmpty() != "" }
+    val rowCount: Int get() = categories.sumOf { c -> c.tasks.count { !it.line } }
+
+    companion object {
+        fun parse(raw: String): Project {
+            val f = json.decodeFromString(ProjectFile.serializer(), raw)
+            if (f.tasks.isEmpty() && f.categories.isNotEmpty()) {
+                val cats = f.categories.map { Category(it.id, it.name, it.pinned, it.tasks) }
+                return Project(f.id, f.name, f.updatedAt, cats, f.group, f.pinned, f.categories.map { Task(it.id, title = it.name, kind = "note", pinned = it.pinned) })
+            }
+            return Project(f.id, f.name, f.updatedAt, groups(f.tasks), f.group, f.pinned, f.tasks.filter { it.parentId == "" })
+        }
+
+        // The rows are in tree order: a top-level row is followed by the rows under it.
+        fun groups(rows: List<Task>): List<Category> {
+            val spans = ArrayList<IntArray>()
+            var i = 0
+            while (i < rows.size) {
+                var end = i + 1
+                while (end < rows.size && rows[end].parentId != "") end++
+                val run = spans.lastOrNull()?.takeIf { !rows[i].note && !rows[it[0]].note }
+                if (run != null) {
+                    run[1] = end
+                    run[2] = i
+                } else {
+                    spans += intArrayOf(i, end, i)
+                }
+                i = end
+            }
+            return spans.mapIndexed { k, (from, to, lastTop) ->
+                val head = rows[from]
+                if (head.note) {
+                    val under = rows.subList(from + 1, to).map { if (it.parentId == head.id) it.copy(parentId = "") else it }
+                    Category(head.id, head.title, head.pinned, under)
+                } else {
+                    Category(Category.LOOSE + head.id, Category.LOOSE_NAME, tasks = rows.subList(from, to), loose = true, last = rows[lastTop].id, next = spans.getOrNull(k + 1)?.let { rows[it[0]].id }.orEmpty())
+                }
+            }
+        }
+
+        // A copy saved before schema 6 groups its rows into categories: the core turns it into rows.
+        fun holdsCategories(raw: String): Boolean = "\"categories\"" in raw
     }
 }
 

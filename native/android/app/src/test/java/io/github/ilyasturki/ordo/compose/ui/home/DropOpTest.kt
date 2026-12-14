@@ -251,6 +251,30 @@ class DropOpTest {
         assertEquals(Ops.place("h", "fix", "e"), dropOp(up, up.block("h"), lines))
     }
 
+    // Loose [t1, t2], note n [x], loose [t3].
+    private val loose = Project.parse(
+        """{"schema":6,"id":"l","name":"L","tasks":[""" +
+            """{"id":"t1","title":"t1","status":"todo"},{"id":"t2","title":"t2","status":"todo"},""" +
+            """{"id":"n","title":"N","status":"","kind":"note"},{"id":"x","title":"x","status":"todo","parent_id":"n"},""" +
+            """{"id":"t3","title":"t3","status":"todo"}]}""",
+    )
+
+    @Test
+    fun aDropInALooseRunEndsBeforeTheNextNoteNotAtTheEndOfTheProject() {
+        val lines = Board.lines(loose, Filter.NONE)
+        assertEquals(listOf("c:loose-t1", "t:t1", "t:t2", "c:n", "t:x", "c:loose-t3", "t:t3"), lines.filter { it !is NoTasks }.map { it.key })
+        for ((name, drag, want) in listOf(
+            Triple("down past the last loose task", Pair("t1", row("t2")), Ops.place("t1", "loose-t1", "n")),
+            Triple("a note's row up into the run", Pair("x", header("n")), Ops.place("x", "loose-t1", "n")),
+            Triple("a loose task into a note", Pair("t2", header("n")), Ops.place("t2", "n", "x")),
+            Triple("the last run's end is the project's end", Pair("x", row("t3")), Ops.place("x", "loose-t3", "")),
+        )) {
+            val lifted = Board.lift(lines, row(drag.first))
+            val order = lifted.drag(drag.first, drag.second)
+            assertEquals(name, want, dropOp(order, lifted.block(drag.first), lifted))
+        }
+    }
+
     // Tree [r (n — (x (y)), m), s, t (u)], Other [o].
     private val tree = Project(
         id = "t",

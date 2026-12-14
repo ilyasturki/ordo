@@ -474,8 +474,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
     when (val c = confirm) {
         null -> {}
         is Confirm.DeleteProject -> entry(c.pid)?.let { e ->
-            val n = e.project.categories.sumOf { cat -> cat.tasks.count { !it.line } }
-            ConfirmDialog("Delete project “${e.name}”?", "Its ${e.project.categories.size} categories and $n tasks go too. This can't be undone.", "Delete", { confirm = null }) {
+            ConfirmDialog("Delete project “${e.name}”?", "Its ${e.project.rowCount} tasks go too. This can't be undone.", "Delete", { confirm = null }) {
                 val wasCurrent = current?.id == e.id
                 scope.launch {
                     if (engine.edit(e.id, Ops.projectDelete()).applied && wasCurrent) {
@@ -550,8 +549,8 @@ private fun HomeMenu(
                 Item(if (current.project.pinned) "Unpin project" else "Pin project", Icons.Pin) { onPin(current) }
                 Item("Workspace", Icons.Group) { onGroup(current.id) }
                 Item("New category", Icons.NewFolder) { onNewCategory(current.id) }
-                Item("Categories", Icons.Categories) { onCategories(current.id) }
-                if (current.project.categories.size > 1) Item("Reverse category order", Icons.Reverse) { onReverse(current) }
+                Item("Top-level rows", Icons.Categories) { onCategories(current.id) }
+                if (current.project.reversedCategories().size > 1) Item("Reverse category order", Icons.Reverse) { onReverse(current) }
                 Item("Delete project", Icons.Delete, danger = true) { onDelete(current.id) }
                 HorizontalDivider()
             }

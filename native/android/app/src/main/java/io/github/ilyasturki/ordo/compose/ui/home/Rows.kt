@@ -60,6 +60,10 @@ import io.github.ilyasturki.ordo.compose.ui.rememberDescribed
 // The chevron is a target of its own: a tap or a long press anywhere else on the header is the header's, and a drag never starts from either.
 @Composable
 fun CategoryHeader(header: Header, onLongClick: () -> Unit, onFold: (() -> Unit)?, onClick: () -> Unit) {
+    if (header.category.loose) {
+        Spacer(Modifier.fillMaxWidth().height(16.dp))
+        return
+    }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier

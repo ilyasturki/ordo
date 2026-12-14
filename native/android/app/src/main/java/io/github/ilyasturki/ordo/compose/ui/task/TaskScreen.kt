@@ -427,7 +427,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                             Text(cat.name, style = MaterialTheme.typography.titleMedium)
                             Icon(Icons.ExpandMore, null, Modifier.size(20.dp))
                         }
-                        Picker(menu == "move", { menu = "" }, project.categories.filter { it.id != cat.id }, { it.name }, { c -> edit(Ops.move(tid, c.id), quiet = false) })
+                        Picker(menu == "move", { menu = "" }, project.categories.filter { it.id != cat.id && !it.loose }, { it.name }, { c -> edit(Ops.move(tid, c.id), quiet = false) })
                     }
                 },
                 actions = {
@@ -779,7 +779,7 @@ private fun Subtasks(pid: String, cat: String, task: Task, under: List<Row>, ope
         AddUnder(pid, "Add a subtask", { Icon(Icons.Subtask, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }) { Ops.add(cat, it, parent = task.id) }
         AddUnder(pid, "Add a note", {
             Box(Modifier.size(width = 10.dp, height = 2.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
-        }) { Ops.noteUnder(cat, task.id, it) }
+        }) { Ops.noteUnder(task.id, it) }
     }
 }
 

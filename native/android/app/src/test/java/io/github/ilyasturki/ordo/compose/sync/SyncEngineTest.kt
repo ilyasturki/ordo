@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -151,9 +152,9 @@ class SyncEngineTest {
     @Test
     fun aPinReachesTheServerFirstAmongItsSiblings() = test {
         val e = paired(engine())
-        val a = e.edit(PID, Ops.categoryPin(DOCUMENTATION, true))
+        val a = e.edit(PID, Ops.pin(DOCUMENTATION, true))
         assertTrue(a.applied)
-        assertEquals("Pinned “Documentation”", a.msg)
+        assertEquals("Pinned", a.msg)
         assertEquals(DOCUMENTATION, e.state.value.project(PID)!!.project.categories.first().id)
         assertEquals(Round.OK, e.sync())
         val first = Project.parse(server.project(PID)).categories.first()
@@ -325,6 +326,25 @@ class SyncEngineTest {
     }
 
     @Test
+    fun aCategoryAddQueuedByAnOlderAppReplaysAsATopLevelNote() = test {
+        val e = paired(engine())
+        server.stop()
+        assertTrue(e.edit(PID, Ops.categoryAdd("TEST Old"), quiet = true).applied)
+        assertEquals("category.add", Store(dir).queue().single().op["action"]?.jsonPrimitive?.content)
+        val again = engine()
+        again.boot()
+        server.start()
+        assertEquals(Round.OK, again.sync())
+        assertEquals(0, again.state.value.pending)
+        for (p in listOf(again.state.value.project(PID)!!.project, Project.parse(server.project(PID)))) {
+            val note = p.categories.last()
+            assertEquals("TEST Old", note.name)
+            assertTrue(p.tops.last().note)
+            assertEquals(note.id, p.tops.last().id)
+        }
+    }
+
+    @Test
     fun troubleWaitsForRepeatedFailuresWithEditsWaiting() = test {
         val e = paired(engine())
         server.stop()
@@ -467,7 +487,7 @@ class SyncEngineTest {
         val before = names(e.state.value.project(PID)!!.project)
         val snacks = Collections.synchronizedList(mutableListOf<Snack>())
         val collecting = launch { e.snacks.collect { snacks += it } }
-        assertTrue(e.edit(PID, Ops.categoryPlace(DOCUMENTATION, FEATURE)).applied)
+        assertTrue(e.edit(PID, Ops.topPlace(DOCUMENTATION, FEATURE)).applied)
         val moved = listOf("Documentation", "Feature", "Fix", "Ergonomy", "Research")
         assertEquals(moved, names(e.state.value.project(PID)!!.project))
         assertEquals(Round.OK, e.sync())
@@ -476,7 +496,7 @@ class SyncEngineTest {
             while (snacks.none { it.action == "Undo" }) kotlinx.coroutines.delay(20)
             snacks.first { it.action == "Undo" }
         }
-        assertEquals("Moved “Documentation”", undo.message)
+        assertEquals("Moved", undo.message)
         undo.run!!()
         assertEquals(before, names(e.state.value.project(PID)!!.project))
         assertEquals(Round.OK, e.sync())
@@ -488,7 +508,7 @@ class SyncEngineTest {
     fun aDraggedCategoryLandsOnAFileChangedSince() = test {
         val e = paired(engine())
         val names = { p: Project -> p.categories.map { it.name } }
-        assertTrue(e.edit(PID, Ops.categoryPlace(DOCUMENTATION, FEATURE)).applied)
+        assertTrue(e.edit(PID, Ops.topPlace(DOCUMENTATION, FEATURE)).applied)
         server.ordo("category", "delete", FEATURE, "-p", PID, "--force")
         assertEquals(Round.OK, e.sync())
         val landed = listOf("Fix", "Ergonomy", "Research", "Documentation")

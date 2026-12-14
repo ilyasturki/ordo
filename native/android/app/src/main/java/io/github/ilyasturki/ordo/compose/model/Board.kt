@@ -80,7 +80,7 @@ object Board {
     fun lines(project: Project, filter: Filter, peek: String? = null, held: Set<String> = emptySet(), folds: Set<String> = emptySet()): List<Line> {
         val out = ArrayList<Line>()
         for (cat in project.categories) {
-            if (cat.id in folds) {
+            if (cat.id in folds && !cat.loose) {
                 out += foldedHeader(cat)
                 continue
             }

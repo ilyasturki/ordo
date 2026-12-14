@@ -68,27 +68,31 @@ object Ops {
     fun description(id: String, text: String, base: String) =
         op("task.description", "ids" to listOf(id), "text" to text, "base" to base)
     fun attach(id: String, lines: List<String>) = op("task.attach", "ids" to listOf(id), "lines" to lines)
+    // A run of loose top-level tasks has no row to sit under: its ops name none and land at the top level.
+    private fun under(cat: String) = if (cat.startsWith(Category.LOOSE)) "" else cat
+
+    // cat, not parent, names the note: a note gone from the file refuses the edit instead of leaving the row top-level.
     fun add(cat: String, title: String, parent: String = "") =
-        op("task.add", "cat" to cat, "title" to title, "parent" to parent)
+        op("task.add", "cat" to under(cat), "title" to title, "parent" to parent)
     fun insert(cat: String, after: String, title: String) =
-        op("task.insert", "cat" to cat, "ids" to (if (after == "") emptyList() else listOf(after)), "title" to title)
+        op("task.insert", "cat" to under(cat), "ids" to (if (after == "") emptyList() else listOf(after)), "title" to title)
     fun separator(cat: String, after: String, label: String) =
-        op("separator.add", "cat" to cat, "ids" to (if (after == "") emptyList() else listOf(after)), "title" to label)
+        op("separator.add", "cat" to under(cat), "ids" to (if (after == "") emptyList() else listOf(after)), "title" to label)
     fun note(cat: String, after: String, text: String) =
-        op("note.add", "cat" to cat, "ids" to (if (after == "") emptyList() else listOf(after)), "title" to text)
-    fun noteUnder(cat: String, parent: String, text: String) = op("note.add", "cat" to cat, "parent" to parent, "title" to text)
+        op("note.add", "cat" to under(cat), "ids" to (if (after == "") emptyList() else listOf(after)), "title" to text)
+    fun noteUnder(parent: String, text: String) = op("note.add", "parent" to parent, "title" to text)
     fun delete(id: String) = op("task.delete", "ids" to listOf(id))
-    fun move(id: String, cat: String) = op("task.move", "ids" to listOf(id), "cat" to cat)
+    fun move(id: String, cat: String) = op("task.move", "ids" to listOf(id), "cat" to under(cat))
     fun place(id: String, cat: String, before: String, parent: String = "") =
-        op("task.place", "ids" to listOf(id), "cat" to cat, "parent" to parent, "before" to before)
+        op("task.place", "ids" to listOf(id), "cat" to under(cat), "parent" to parent, "before" to before)
     fun categoryAdd(title: String) = op("category.add", "title" to title)
     fun versionNext(cat: String) = op("version.next", "cat" to cat)
     fun categoryRename(cat: String, title: String) = op("category.rename", "cat" to cat, "title" to title)
     fun categoryRenames(ids: List<String>, lines: List<String>) = op("category.renames", "ids" to ids, "lines" to lines)
-    fun categoryPlace(cat: String, before: String) = op("category.place", "cat" to cat, "before" to before)
-    fun categoryPin(cat: String, pinned: Boolean) = op("category.pin", "cat" to cat, "value" to pinned.toString())
     fun categoryReverse(ids: List<String>) = op("category.reverse", "ids" to ids)
     fun categoryDelete(cat: String) = op("category.delete", "cat" to cat)
+    fun pin(id: String, pinned: Boolean) = op("row.pin", "ids" to listOf(id), "value" to pinned.toString())
+    fun topPlace(id: String, before: String) = op("task.place", "ids" to listOf(id), "before" to before)
     fun projectCreate(title: String) = op("project.create", "title" to title)
     fun projectRename(title: String) = op("project.rename", "title" to title)
     fun projectDelete() = op("project.delete")

@@ -19,7 +19,7 @@ interface CoreApi {
 }
 
 class GoCore : CoreApi {
-    private val core = Ordocore.new_()
+    private val core = Ordocore.new_().also { check(it.setShape(6)) }
 
     override fun open(raw: String): String = core.open(raw)
     override fun perform(pid: String, op: String): String = core.perform(pid, op)

@@ -51,6 +51,7 @@ import io.github.ilyasturki.ordo.compose.model.Clash
 import io.github.ilyasturki.ordo.compose.model.ClashRename
 import io.github.ilyasturki.ordo.compose.model.Filter
 import io.github.ilyasturki.ordo.compose.model.Ops
+import io.github.ilyasturki.ordo.compose.model.Task
 import io.github.ilyasturki.ordo.compose.model.hasVersion
 import io.github.ilyasturki.ordo.compose.sync.Entry
 import io.github.ilyasturki.ordo.compose.ui.Icons
@@ -140,7 +141,7 @@ fun CategorySheets(
     }
     when (sheet) {
         is CategorySheet.Menu -> {
-            val cat = entry.project.category(sheet.cat) ?: return
+            val cat = entry.project.category(sheet.cat) ?: return TopTaskSheet(entry, sheet.cat, dismiss, onSheet)
             NameSheet(cat.name, "Category name", "Rename", onDismiss = dismiss, onDone = { name, quiet ->
                 name == cat.name || named(name, quiet) { Ops.categoryRename(cat.id, it) }
             }) { leave ->
@@ -169,7 +170,7 @@ fun CategorySheets(
                     leave {
                         onSheet(null)
                         feedback.commit()
-                        scope.launch { engine.edit(pid, Ops.categoryPin(cat.id, !cat.pinned)) }
+                        scope.launch { engine.edit(pid, Ops.pin(cat.id, !cat.pinned)) }
                     }
                 }
                 SheetAction(Icons.Delete, "Delete category", danger = true) { onSheet(CategorySheet.Delete(cat.id)) }
@@ -185,7 +186,7 @@ fun CategorySheets(
             addLine(sheet.cat, quiet) { Ops.note(sheet.cat, it, text) }
         })
         is CategorySheet.Delete -> {
-            val cat = entry.project.category(sheet.cat) ?: return
+            val cat = entry.project.category(sheet.cat) ?: return TopTaskDelete(entry, sheet.cat, dismiss)
             ConfirmDialog("Delete category “${cat.name}”?", deletedWith(cat), "Delete", dismiss) {
                 scope.launch { engine.edit(pid, Ops.categoryDelete(cat.id)) }
             }
@@ -196,6 +197,37 @@ fun CategorySheets(
             clash = null
             pick.complete(it)
         }
+    }
+}
+
+// A top-level task has no category menu: it renames, pins and deletes.
+@Composable
+private fun TopTaskSheet(entry: Entry, id: String, dismiss: () -> Unit, onSheet: (CategorySheet?) -> Unit) {
+    val engine = LocalEngine.current
+    val scope = LocalAppScope.current
+    val feedback = rememberFeedback()
+    val task = entry.project.tops.firstOrNull { it.id == id } ?: return
+    NameSheet(task.title, "Task title", "Rename", onDismiss = dismiss, onDone = { name, quiet ->
+        name == task.title || engine.edit(entry.id, Ops.title(id, name, task.title), quiet = quiet).applied
+    }) { leave ->
+        SheetAction(Icons.Pin, if (task.pinned) "Unpin" else "Pin") {
+            leave {
+                onSheet(null)
+                feedback.commit()
+                scope.launch { engine.edit(entry.id, Ops.pin(id, !task.pinned)) }
+            }
+        }
+        SheetAction(Icons.Delete, "Delete task", danger = true) { onSheet(CategorySheet.Delete(id)) }
+    }
+}
+
+@Composable
+private fun TopTaskDelete(entry: Entry, id: String, dismiss: () -> Unit) {
+    val engine = LocalEngine.current
+    val scope = LocalAppScope.current
+    val task = entry.project.tops.firstOrNull { it.id == id } ?: return
+    ConfirmDialog("Delete task “${task.title}”?", "", "Delete", dismiss) {
+        scope.launch { engine.edit(entry.id, Ops.delete(id)) }
     }
 }
 
@@ -213,13 +245,14 @@ fun CategoriesScreen(pid: String, back: () -> Unit) {
     val jump = LocalJump.current
     val feedback = rememberFeedback()
     val filter = (state.views[pid]?.filter ?: Filter.NONE).pruned(entry.project)
-    val go = { cat: Category ->
-        if (filter.categoryVisible(cat)) {
-            jump.value = Jump(pid, cat.id)
+    val go = { top: Task ->
+        val group = entry.project.groupOf(top.id)
+        if (group != null && filter.categoryVisible(group)) {
+            jump.value = Jump(pid, group.id)
             back()
         } else {
             feedback.reject()
-            engine.say("“${cat.name}” is hidden by the filter")
+            engine.say("“${top.title}” is hidden by the filter")
         }
     }
 
@@ -230,15 +263,15 @@ fun CategoriesScreen(pid: String, back: () -> Unit) {
             TopAppBar(
                 scrollBehavior = bar,
                 navigationIcon = { IconButton(onClick = back) { Icon(Icons.Back, "Back") } },
-                title = { Text("${entry.name} categories", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text("${entry.name} top-level rows", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { sheet = CategorySheet.New }) { Icon(Icons.Add, "New category") }
         },
     ) { pad ->
-        if (entry.project.categories.isEmpty()) {
-            EmptyState("No categories yet", Modifier.padding(pad))
+        if (entry.project.tops.isEmpty()) {
+            EmptyState("Nothing at the top level yet", Modifier.padding(pad))
         } else {
             CategoryList(entry, pad, onGo = go, onMenu = { sheet = CategorySheet.Menu(it) })
         }
@@ -251,20 +284,20 @@ fun CategoriesScreen(pid: String, back: () -> Unit) {
 }
 
 @Composable
-private fun CategoryList(entry: Entry, pad: PaddingValues, onGo: (Category) -> Unit, onMenu: (String) -> Unit) {
+private fun CategoryList(entry: Entry, pad: PaddingValues, onGo: (Task) -> Unit, onMenu: (String) -> Unit) {
     val engine = LocalEngine.current
     val appScope = LocalAppScope.current
     val scope = rememberCoroutineScope()
     val feedback = rememberFeedback()
     val pid = entry.id
-    val tops = entry.project.categories
-    var dragOrder by remember { mutableStateOf<List<Category>?>(null) }
+    val tops = entry.project.tops
+    var dragOrder by remember { mutableStateOf<List<Task>?>(null) }
     // A drop's order stays on screen until its edit lands, and the next lift builds on it.
-    var landing by remember { mutableStateOf<List<Category>?>(null) }
+    var landing by remember { mutableStateOf<List<Task>?>(null) }
     val shown = dragOrder ?: landing ?: tops
     val onScreen by rememberUpdatedState(shown)
     // A handle's gesture keeps the callbacks it started with: what they compare goes through state.
-    var lifted by remember { mutableStateOf(emptyList<Category>()) }
+    var lifted by remember { mutableStateOf(emptyList<Task>()) }
     // A lifted row's release also reaches the row as a tap: that one goes nowhere.
     var lifting by remember { mutableStateOf(false) }
     var droppedAt by remember { mutableLongStateOf(0L) }
@@ -280,7 +313,7 @@ private fun CategoryList(entry: Entry, pad: PaddingValues, onGo: (Category) -> U
     }
     // The edit lands even if the page closes on the drop; only what follows it dies with the page.
     fun place(cat: String, before: String, done: (Boolean) -> Unit) {
-        val answer = appScope.async { engine.edit(pid, Ops.categoryPlace(cat, before)) }
+        val answer = appScope.async { engine.edit(pid, Ops.topPlace(cat, before)) }
         scope.launch {
             val a = answer.await()
             if (a.applied) feedback.commit() else if (a.status != "unchanged") feedback.reject()
@@ -324,7 +357,7 @@ private fun CategoryList(entry: Entry, pad: PaddingValues, onGo: (Category) -> U
                 }
                 Lifted(dragging) {
                     CategoryLine(
-                        top.name,
+                        top.title,
                         top.pinned,
                         rowDrag = Modifier.longPressDraggableHandle(onDragStarted = { lift() }, onDragStopped = stopped),
                         handleDrag = Modifier.draggableHandle(onDragStarted = { lift() }, onDragStopped = stopped),
