@@ -21,8 +21,13 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 - In a description, `~~text~~` is struck through, in the TUI, on the web and on the phone: the editor crosses the words out and dims the tildes, and the rendered description hides them
 
+### Changed
+
+- On the phone, a task opens with its description rendered, with no markers, struck words crossed out and links that open. A tap on it brings the editor with the cursor at the end of the line you touched, and leaving the field shows the rendering again, as on the web. A task with no description still opens on the field
+
 ### Fixed
 
+- On the phone, a key in a description of 3000 lines re-styles it in about 17 ms instead of 70 ms, as only the lines around the edit are read again
 - In the TUI, typing in a description of a few thousand lines no longer takes seconds a key: a key in 1000 lines goes from about 560 ms to 28 ms, and in 3000 lines from 1.7 s to 85 ms
 - On the web, typing in a description of a few thousand lines no longer freezes the editor: styling 3000 lines goes from 2.3 s to under 70 ms
 
