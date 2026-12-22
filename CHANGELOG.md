@@ -4,21 +4,25 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-22
+
 ### Added
 
-- `gy` also offers the row's ID and its top-level note's ID, and `gi` shows the ID
 - `gj` lists every top-level note, with its status and count, to jump to one: type to filter, `enter` puts it at the top of the screen
+- `gy` also offers the row's ID and its top-level note's ID, and `gi` shows the ID
 - `ordo category add` takes `--before`, `--after`, `--first` and `--last`, and says where the category landed, in `--json` too
 
 ### Changed
 
-- On screen, what was called a category is now a top-level note, as on the phone: in the terminal's messages, the filter and the options, and on the web. The command line, config keys and project files keep "category"
-
-- The shortcuts help (`?`) is one sheet with every shortcut and row mark, in columns that fill the terminal; on a smaller one it splits into named pages you turn with `tab` and `shift+tab`. The short list and its `a` toggle are gone
-- In the help, just type to search (or `/`): matches light up where they are, each page shows how many it holds, the arrows go from one to the next, `enter` runs it and `esc` clears before closing
 - In the terminal, the list starts at the left edge: no more empty cursor columns, the selected row is a full-width highlight, and titles, notes and headers line up on one column
 - After a title come its priority arrow, tag dot and fold count (`▸`/`▾`), then the start of its description. Open headers draw a rule to the right edge, separators are a faint dotted line, folded top-level notes stack with no blank line, and the shortcut bar loses its dots
 - With `NO_COLOR` or a terminal without colour, a `>` marks the selected row
+- The shortcuts help (`?`) is one sheet with every shortcut and row mark, in columns that fill the terminal; on a smaller one it splits into named pages you turn with `tab` and `shift+tab`. The short list and its `a` toggle are gone
+- In the help, just type to search (or `/`): matches light up where they are, each page shows how many it holds, the arrows go from one to the next, `enter` runs it and `esc` clears before closing
+- `h` lowers and `l` raises the priority again, in the list, on the board and on a visual selection, and on the web; `ctrl+x`/`ctrl+a` still work. On the board, `←`/`→` change column and `H`/`L` carry the row
+- `A` adds the new top-level note beside the cursor: above it from a note's title, below it from a row inside, and never in the middle of the top-level tasks
+- `ordo category add` places the category by its name instead of always last: a numbered one (`v1.4.0`, `dispatch 5`, `dispatch 3.5`) beside its series, any other above the first numbered one
+- On screen, what was called a category is now a top-level note, as on the phone: in the terminal's messages, the filter and the options, and on the web. The command line, config keys and project files keep "category"
 - On the web and the phone, a long title wraps and grows as you type, up to five lines, in the add sheet, the name sheets and the subtask and note fields; Enter saves it, and a title holds no line break
 
 ### Fixed
@@ -26,17 +30,9 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - On the phone, opening the ☰ menu no longer flashes a strip at the left edge of the screen
 - On the phone, the task page's ⋮, image and value menus no longer drop the keyboard when opened over it
 - On the phone, a sheet no longer closes by itself as its keyboard rises: the + right after creating a project opens it
-- `A` adds the new top-level note beside the cursor: above it from a note's title, below it from a row inside, and never in the middle of the top-level tasks
-- `h` lowers and `l` raises the priority again, in the list, on the board and on a visual selection, and on the web; `ctrl+x`/`ctrl+a` still work. On the board, `←`/`→` change column and `H`/`L` carry the row
-- `ordo category add` places the category by its name instead of always last: a numbered one (`v1.4.0`, `dispatch 5`) beside its series, any other above the first numbered one
-- `ordo category add` and `ordo category show` count only the categories `ordo categories` lists, not the loose top-level tasks
-- A numbered series keeps its name when the number has a dot: `dispatch 3.5` lands among the dispatches, not beside the versions
-- Filtering `gj`, the move pickers and the project picker, an exact name is selected first: typing `dispatch 2` no longer lands on `dispatch 29`
-- The shortcuts help keeps `esc` on a narrow terminal, names every section of a page, cuts its list of pages on a whole number and offers only keys that work there
-- No slivers of rows show beside a dialog, and a question asked over the project picker stands alone
+- In the move and project pickers, an exact name is selected first: typing `dispatch 2` no longer lands on `dispatch 29`
 - A nested row that wraps keeps its tree guide while you edit it, and a nested separator draws it
 - In a visual selection, priority arrows and tag dots stay readable instead of showing as colour blocks
-- The README's task command example uses a free key: with `gn`, ordo refused to start
 
 ## [0.18.1] - 2026-12-14
 
@@ -875,7 +871,8 @@ phasionary is now ordo. The binary, the Go module, the `ORDO_*` variables and th
 
 First tagged release: a TUI and CLI over one JSON file per project, with categories, priorities, statuses, time estimates, a project picker, markdown import and export, and a Nix flake.
 
-[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.18.1...HEAD
+[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/ilyasturki/ordo/compare/v0.18.1...v0.19.0
 [0.18.1]: https://github.com/ilyasturki/ordo/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/ilyasturki/ordo/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/ilyasturki/ordo/compare/v0.17.0...v0.17.1
