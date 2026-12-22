@@ -1,7 +1,14 @@
 package io.github.ilyasturki.ordo.compose.ui.task
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.serialization.json.JsonObject
 import io.github.ilyasturki.ordo.compose.ui.TITLE_LINES
+import io.github.ilyasturki.ordo.compose.ui.home.SheetMenus
 import io.github.ilyasturki.ordo.compose.ui.home.TaskRow
 import io.github.ilyasturki.ordo.compose.model.Row
 import androidx.compose.ui.text.style.TextOverflow
@@ -295,6 +302,13 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
     var followCursor by rememberSaveable(tid) { mutableStateOf(true) }
     var editing by rememberSaveable(tid) { mutableStateOf("") }
     var menu by remember { mutableStateOf("") }
+    // A focusable menu takes the window's focus, and the keyboard with it: one opened over the keyboard isn't.
+    val imeUp = WindowInsets.isImeVisible
+    val overKeyboard = remember(menu) { imeUp }
+    val menus = remember { SheetMenus() }
+    SideEffect { menus.shown(overKeyboard && menu != "") }
+    BackHandler(overKeyboard && menu != "") { menu = "" }
+    val menuProperties = PopupProperties(focusable = !overKeyboard)
     val focus = LocalFocusManager.current
     val scroll = rememberScrollState()
     val anchor = remember { DetailsAnchor() }
@@ -449,7 +463,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
 
     val bar = TopAppBarDefaults.pinnedScrollBehavior()
     SnackScaffold(
-        modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
+        modifier = Modifier.nestedScroll(bar.nestedScrollConnection).swallowTapsUnder(menus) { menu = "" },
         topBar = {
             TopAppBar(
                 scrollBehavior = bar,
@@ -460,7 +474,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                             Text(cat.name, style = MaterialTheme.typography.titleMedium)
                             Icon(Icons.ExpandMore, null, Modifier.size(20.dp))
                         }
-                        Picker(menu == "move", { menu = "" }, project.categories.filter { it.id != cat.id && !it.loose }, { it.name }, { c -> edit(Ops.move(tid, c.id), quiet = false) })
+                        Picker(menu == "move", { menu = "" }, project.categories.filter { it.id != cat.id && !it.loose }, { it.name }, { c -> edit(Ops.move(tid, c.id), quiet = false) }, properties = menuProperties)
                     }
                 },
                 actions = {
@@ -470,11 +484,12 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                             { menu = if (it) "image" else "" },
                             onPick = { pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                             onCamera = ::openCamera,
+                            properties = menuProperties,
                         )
                     }
                     Box {
                         IconButton(onClick = { menu = "more" }) { Icon(Icons.More, "More") }
-                        DropdownMenu(expanded = menu == "more", onDismissRequest = { menu = "" }) {
+                        DropdownMenu(expanded = menu == "more", onDismissRequest = { menu = "" }, properties = menuProperties) {
                             if (!task.separator) {
                                 DropdownMenuItem(
                                     text = { Text(if (task.note) "Turn into task" else "Turn into note") },
@@ -731,7 +746,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                     Thumbnails(refs, onOpen = { open(ViewerKey(pid, tid, it)) }, onRemove = ::removeImage)
                 }
             }
-            Properties(task, menu, { menu = it }, ::edit)
+            Properties(task, menu, { menu = it }, menuProperties, ::edit)
             if (!task.separator) {
                 Subtasks(pid, cat.id, task, under, open)
             }
@@ -742,6 +757,20 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
     }
 }
 
+// The tap that closes a menu left unfocusable lands on the page too: it ends here.
+private fun Modifier.swallowTapsUnder(menus: SheetMenus, close: () -> Unit) = pointerInput(menus) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (!menus.open && menus.closedAt < down.uptimeMillis) return@awaitEachGesture
+        close()
+        down.consume()
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            event.changes.forEach { it.consume() }
+        } while (event.changes.any { it.pressed })
+    }
+}
+
 // The fields that are set as chips, then one small button for each of the others; a separator or a note has its tag alone.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -749,6 +778,7 @@ private fun Properties(
     task: Task,
     menu: String,
     setMenu: (String) -> Unit,
+    properties: PopupProperties,
     edit: (kotlinx.serialization.json.JsonObject, Boolean) -> Unit,
 ) {
     val id = task.id
@@ -759,9 +789,9 @@ private fun Properties(
         Box {
             chip { setMenu(key) }
             when (key) {
-                "status" -> Picker(menu == key, { setMenu("") }, Status.all, Status::label, { edit(Ops.status(id, it), false) }, leading = { Icon(Icons.status(it), null) })
-                "priority" -> Picker(menu == key, { setMenu("") }, Priority.all, Priority::label, { edit(Ops.priority(id, it), true) }, leading = { Icon(Icons.priority(it), null) })
-                "tag" -> Picker(menu == key, { setMenu("") }, Tags.all + "", Tags::label, { edit(Ops.tag(id, it), true) }, leading = { if (it != "") TagDot(it) })
+                "status" -> Picker(menu == key, { setMenu("") }, Status.all, Status::label, { edit(Ops.status(id, it), false) }, leading = { Icon(Icons.status(it), null) }, properties = properties)
+                "priority" -> Picker(menu == key, { setMenu("") }, Priority.all, Priority::label, { edit(Ops.priority(id, it), true) }, leading = { Icon(Icons.priority(it), null) }, properties = properties)
+                "tag" -> Picker(menu == key, { setMenu("") }, Tags.all + "", Tags::label, { edit(Ops.tag(id, it), true) }, leading = { if (it != "") TagDot(it) }, properties = properties)
             }
         }
     }
@@ -784,10 +814,10 @@ private fun Properties(
 }
 
 @Composable
-private fun ImageButton(open: Boolean, setOpen: (Boolean) -> Unit, onPick: () -> Unit, onCamera: () -> Unit) {
+private fun ImageButton(open: Boolean, setOpen: (Boolean) -> Unit, onPick: () -> Unit, onCamera: () -> Unit, properties: PopupProperties) {
     Box {
         IconButton(onClick = { setOpen(true) }) { Icon(Icons.AddPhoto, "Add an image") }
-        DropdownMenu(expanded = open, onDismissRequest = { setOpen(false) }) {
+        DropdownMenu(expanded = open, onDismissRequest = { setOpen(false) }, properties = properties) {
             DropdownMenuItem(
                 text = { Text("Choose a photo") },
                 leadingIcon = { Icon(Icons.Image, null) },

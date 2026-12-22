@@ -1,6 +1,9 @@
 package io.github.ilyasturki.ordo.compose
 
+import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -306,6 +309,48 @@ class SheetTest : AppFixture() {
         compose.waitUntil(20_000) {
             runCatching { compose.onAllNodes(hasContentDescription("More")).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
         }
+    }
+
+    // A tap as a finger makes it, which a popup's own window hears too.
+    private fun tap(node: SemanticsNodeInteraction) {
+        val n = node.fetchSemanticsNode()
+        val at = n.positionOnScreen + Offset(n.size.width / 2f, n.size.height / 2f)
+        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val down = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at.x, at.y, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            ui.injectInputEvent(event, true)
+            event.recycle()
+        }
+    }
+
+    @Test
+    fun theTaskPageMenusLeaveTheKeyboardUp() {
+        openTask("Tap a row to focus it")
+        val fields = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size
+        val other = compose.onAllNodes(hasSetTextAction())[fields - 2]
+        val under = compose.onAllNodes(hasSetTextAction()).onLast()
+        under.performClick()
+        compose.waitUntil(30_000) { pageHasFocus() && keyboardIsUp() }
+        for ((button, item) in listOf("More" to "Delete", "Add an image" to "Take a photo")) {
+            tap(compose.onNodeWithContentDescription(button))
+            menuItem(item).assertExists()
+            Thread.sleep(1_000)
+            assertTrue("the keyboard stays up under $button", keyboardIsUp())
+            under.assertIsFocused()
+            compose.onNodeWithContentDescription("Mark done").assertDoesNotExist()
+            // The tap outside closes the menu and nothing else: the row above doesn't take the cursor.
+            tap(other)
+            compose.waitUntilDoesNotExist(isPopup(), 20_000)
+            Thread.sleep(1_000)
+            under.assertIsFocused()
+            assertTrue("the keyboard stays up after $button", keyboardIsUp())
+        }
+        tap(compose.onNodeWithContentDescription("More"))
+        menuItem("Turn into note").performClick()
+        compose.waitUntil(20_000) { task("Tap a row to focus it")?.note == true }
+        assertTrue("the keyboard stays up after a pick", keyboardIsUp())
     }
 
     @Test

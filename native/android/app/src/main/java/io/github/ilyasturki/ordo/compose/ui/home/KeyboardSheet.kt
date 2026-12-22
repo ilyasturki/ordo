@@ -99,7 +99,7 @@ typealias Finish = (commit: suspend () -> Boolean) -> Unit
 // True once the sheet is on its way out: a menu it opened closes rather than outlive it.
 val LocalSheetLeaving = compositionLocalOf { false }
 
-// A menu that keeps the keyboard doesn't take the window's touches: a tap outside it also lands on the scrim, which lets it only close the menu.
+// A menu that keeps the keyboard doesn't take the window's touches: a tap outside it also lands on what is under, which lets it only close the menu.
 class SheetMenus {
     var open = false
         private set

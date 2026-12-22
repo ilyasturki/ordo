@@ -17,6 +17,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - On the phone, opening the ☰ menu no longer flashes a strip at the left edge of the screen
+- On the phone, the task page's ⋮, image and value menus no longer drop the keyboard when opened over it
 
 ## [0.18.1] - 2026-12-14
 
