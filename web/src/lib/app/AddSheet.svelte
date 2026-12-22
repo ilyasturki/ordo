@@ -7,6 +7,7 @@
 	import Chip from './Chip.svelte';
 	import Icon from './Icon.svelte';
 	import IconButton from './IconButton.svelte';
+	import LineField from './LineField.svelte';
 	import Menu from './Menu.svelte';
 	import MenuItem from './MenuItem.svelte';
 	import Sheet from './Sheet.svelte';
@@ -29,7 +30,7 @@
 	let priority = $state('');
 	let tag = $state('');
 	let menu = $state('');
-	let field: HTMLInputElement | undefined = $state();
+	let field: HTMLTextAreaElement | undefined = $state();
 	let anchors: Record<string, HTMLElement | undefined> = $state({});
 
 	const category = $derived(project.categories.find((c) => c.id === cat));
@@ -77,15 +78,7 @@
 			void save();
 		}}
 	>
-		<input
-			bind:this={field}
-			bind:value={title}
-			placeholder="New task"
-			aria-label="New task"
-			enterkeyhint="done"
-			autocapitalize="sentences"
-			class="text-title-medium w-full bg-transparent px-4 py-3 outline-none placeholder:text-on-surface-variant"
-		/>
+		<LineField bind:el={field} bind:value={title} placeholder="New task" aria-label="New task" class="text-title-medium w-full px-4" />
 		{#if hidden}
 			<p class="text-body-small px-4 text-error">Clear the filter to add a task here</p>
 		{/if}

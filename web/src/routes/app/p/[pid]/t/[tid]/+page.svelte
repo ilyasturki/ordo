@@ -10,6 +10,8 @@
 	import TagDot from '#lib/app/TagDot.svelte';
 	import Thumbnail from '#lib/app/Thumbnail.svelte';
 	import { autosize } from '#lib/app/autosize.ts';
+	import { finishes, oneLine } from '#lib/app/line.ts';
+	import LineField from '#lib/app/LineField.svelte';
 	import DescriptionEditor from '#lib/app/DescriptionEditor.svelte';
 	import Markdown from '#lib/app/Markdown.svelte';
 	import { priorityIcon, statusIcon } from '#lib/app/icons.ts';
@@ -143,7 +145,7 @@
 
 	// Esc keeps what was typed, as Enter does, and hands the keys back to the list.
 	function fieldKey(e: KeyboardEvent, enterSaves: boolean) {
-		if (e.key === 'Escape' || (enterSaves && e.key === 'Enter' && !e.shiftKey)) {
+		if (e.key === 'Escape' || (enterSaves && finishes(e))) {
 			e.preventDefault();
 			e.stopPropagation();
 			(e.currentTarget as HTMLElement).blur();
@@ -315,7 +317,8 @@
 					editingTitle = false;
 					void saveTitle();
 				}}
-				oninput={() => (title = title.replace(/\n/g, ' '))}
+				enterkeyhint="done"
+				oninput={(e) => (title = oneLine(e.currentTarget))}
 				onkeydown={(e) => fieldKey(e, true)}
 				class={[
 					'text-headline-small block w-full resize-none overflow-hidden bg-transparent px-4 py-2 outline-none placeholder:text-on-surface-variant',
@@ -442,8 +445,8 @@
 					{/each}
 					{#each ['task', 'note'] as const as kind (kind)}
 						{@const label = kind === 'note' ? 'Add a note' : 'Add a subtask'}
-						<li class="flex items-center pr-4 pl-1">
-							<span class="grid size-12 place-items-center text-on-surface-variant wide:size-10"><Icon name={kind === 'note' ? 'note' : 'subtask'} /></span>
+						<li class="flex items-start pr-4 pl-1">
+							<span class="grid size-12 shrink-0 place-items-center text-on-surface-variant wide:mt-1 wide:size-10"><Icon name={kind === 'note' ? 'note' : 'subtask'} /></span>
 							<form
 								class="min-w-0 flex-1"
 								onsubmit={(e) => {
@@ -451,11 +454,10 @@
 									addUnder(kind);
 								}}
 							>
-								<input
+								<LineField
 									bind:value={adding[kind]}
 									placeholder={label}
 									aria-label={label}
-									enterkeyhint="done"
 									onblur={() => addUnder(kind)}
 									onkeydown={(e) => {
 										if (e.key === 'Escape') {
@@ -463,7 +465,7 @@
 											e.currentTarget.blur();
 										}
 									}}
-									class="text-body-large w-full bg-transparent py-3 pl-1 outline-none placeholder:text-on-surface-variant"
+									class="text-body-large w-full pl-1"
 								/>
 							</form>
 						</li>

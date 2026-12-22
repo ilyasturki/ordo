@@ -11,6 +11,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the terminal, the list starts at the left edge: no more empty cursor columns, the selected row is a full-width highlight, and titles, notes and headers line up on one column
 - After a title come its priority arrow, tag dot and fold count (`▸`/`▾`), then the start of its description. Open headers draw a rule to the right edge, separators are a faint dotted line, folded top-level notes stack with no blank line, and the shortcut bar loses its dots
 - With `NO_COLOR` or a terminal without colour, a `>` marks the selected row
+- On the web, a long title wraps and grows as you type, up to five lines, in the add sheet, the name sheets and the subtask and note fields; Enter saves it, and a title holds no line break
 
 ## [0.18.1] - 2026-12-14
 

@@ -4,7 +4,7 @@ import type { Action } from 'svelte/action';
 export const autosize: Action<HTMLTextAreaElement, string> = (el) => {
 	const fit = () => {
 		el.style.height = 'auto';
-		el.style.height = `${el.scrollHeight}px`;
+		el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
 	};
 	fit();
 	el.addEventListener('input', fit);
