@@ -180,7 +180,7 @@ Config lives at `~/.config/ordo/config.json`. The options screen (`,`) edits the
 | `priority_color` | `full`, `icon`, `none` | `full` | Color the whole title, the priority arrow alone, or nothing |
 | `show_shortcut_bar` | `true`, `false` | `true` | The key hints along the bottom of the screen |
 | `expand_descriptions_by_default` | `true`, `false` | `false` | Whether descriptions start expanded; `zd` toggles them |
-| `show_category_counts` | `true`, `false` | `false` | Done / total after each top-level category name |
+| `show_category_counts` | `true`, `false` | `false` | Done / total after each top-level note |
 | `copy_via` | `osc52`, `wl-copy` | `osc52` | How copies reach the system clipboard: the terminal's OSC 52, or `wl-copy` (`pbcopy` on macOS) |
 | `task_commands` | list | none | Keys that run a program on the focused task, below |
 
@@ -193,14 +193,14 @@ Config lives at `~/.config/ordo/config.json`. The options screen (`,`) edits the
 ```json
 {
   "task_commands": [
-    { "key": "gn", "label": "notify", "prompt": "message", "run": ["notify-send", "--app-name=ordo"] }
+    { "key": "gr", "label": "notify", "prompt": "message", "run": ["notify-send", "--app-name=ordo"] }
   ]
 }
 ```
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `key` | yes | One character (`w`), or `g` or `z` followed by one (`gn`). A key a built-in shortcut already uses is refused at launch. |
+| `key` | yes | One character (`w`), or `g` or `z` followed by one (`gr`). A key a built-in shortcut already uses is refused at launch. |
 | `label` | yes | Name shown in `?` and the shortcut bar. |
 | `prompt` | no | Asks for one line first; Enter on an empty line cancels. |
 | `run` | yes | Program and arguments, run directly, never through a shell. |
