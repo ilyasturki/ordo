@@ -20,7 +20,7 @@ Screenshot "/tmp/ordo-vt/vhs-out/311_board_light.png"
 Sleep 300ms
 Type "j"
 Sleep 200ms
-Type "l"
+Right
 Sleep 300ms
 Screenshot "/tmp/ordo-vt/vhs-out/311_next_column.png"
 Sleep 300ms

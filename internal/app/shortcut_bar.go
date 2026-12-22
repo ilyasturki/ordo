@@ -19,6 +19,7 @@ var normalShortcuts = []ui.Hint{
 	{Key: "m", Label: "move"},
 	{Key: "f", Label: "filter"},
 	{Key: "/", Label: "search"},
+	{Key: "gj", Label: "jump"},
 	{Key: "v", Label: "visual"},
 	{Key: "B", Label: "board"},
 	{Key: "-/_", Label: "note/separator"},

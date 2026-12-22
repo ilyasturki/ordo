@@ -12,14 +12,14 @@ Enter
 Sleep 800ms
 Show
 
-# ctrl+a raises the priority of the row, ctrl+x lowers it; on a visual range every task moves one step.
+# l (or ctrl+a) raises the priority of the row, h (or ctrl+x) lowers it; on a visual range every task moves one step.
 Type "j"
 Sleep 200ms
-Ctrl+A
+Type "l"
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/341_raised.png"
 Sleep 300ms
-Ctrl+X
+Type "h"
 Sleep 200ms
 Ctrl+X
 Sleep 400ms
@@ -27,7 +27,7 @@ Screenshot "/tmp/ordo-vt/vhs-out/341_lowered.png"
 Sleep 300ms
 Type "vjj"
 Sleep 200ms
-Ctrl+A
+Type "l"
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/341_range_raised.png"
 Sleep 300ms

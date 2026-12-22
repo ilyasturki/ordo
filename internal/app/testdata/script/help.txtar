@@ -15,28 +15,28 @@ type "cycle status"
 keys enter
 saved run
 -- frame open --
- Shortcuts   / type to search                                     115 shortcuts
+ Shortcuts   / type to search                                     116 shortcuts
   Navigation   Organize   Editing   Visual   Marks
  ──────────────────────────────────────────────────────────────────────────────
  Navigation                              Navigation, continued
- j/k      move up / down                 /        search
- ctrl+d/u half page (board: a band)      n/N      next / previous match
- ctrl+f/b full page down / up
- gg       first item                     Tasks
- G        last item                      a            add task
- }/{      next / prev top-level row      A            add a top-level note:
- B        board view / list view                      above from a title, else
- ←/→      board: prev / next column                   below
- tab/za   fold / unfold                  -/o          add note
- zc       fold every top-level row       gA           add note, enter adds
- zo       unfold everything                           inside
- zz       center on screen               _            add separator
- zt       scroll to top                  c            task ↔ note
- zb       scroll to bottom               enter        edit
- zd       show / hide descriptions       ⇧enter       edit description
- ze       expand row in full             gs           swap title/description
- z+/z-    more / fewer rows for long     e            edit in your $EDITOR
-          text                           space/⇧space cycle status fwd / back
+ j/k      move up / down                 gj       jump to a top-level note
+ ctrl+d/u half page (board: a band)      /        search
+ ctrl+f/b full page down / up            n/N      next / previous match
+ gg       first item
+ G        last item                      Tasks
+ }/{      next / prev top-level row      a            add task
+ B        board view / list view         A            add a top-level note:
+ ←/→      board: prev / next column                   above from a title, else
+ tab/za   fold / unfold                               below
+ zc       fold every top-level row       -/o          add note
+ zo       unfold everything              gA           add note, enter adds
+ zz       center on screen                            inside
+ zt       scroll to top                  _            add separator
+ zb       scroll to bottom               c            task ↔ note
+ zd       show / hide descriptions       enter        edit
+ ze       expand row in full             ⇧enter       edit description
+ z+/z-    more / fewer rows for long     gs           swap title/description
+          text                           e            edit in your $EDITOR
 
  tab next page  ·  type or / search  ·  esc close
 -- frame search --
@@ -44,6 +44,8 @@ saved run
   Navigation, Tasks   Organize, Copy  3   Editing   Visual, Filter  1   Marks
  ──────────────────────────────────────────────────────────────────────────────
  While editing text, continued           In visual mode (v), continued
+ ctrl+l        desc.: dialog / full      c     tasks ↔ notes
+               page                      y/Y   copy / copy as markdown
  tab           complete picked path      x     cut (p moves it, esc cancels)
  ↑↓ ctrl+p/n   pick a path               d     delete (asks first)
  esc           close paths, again:       m/M   move under row / project
@@ -60,8 +62,6 @@ saved run
  g/G   top / bottom (no g+/g-)           enter        pick highlighted row
  o     swap which end moves              letter/digit pick the marked row
  space cycle status of every row         esc/q        cancel
- c     tasks ↔ notes                     y/n          answer yes / no
- y/Y   copy / copy as markdown           s            delete: keep rows under
 
  tab next page  ·  ↑/↓ next match  ·  enter run  ·  esc clear
 -- saved run --

@@ -84,6 +84,8 @@ var normalBindings = []keyBinding{
 		action: func(m *model) tea.Cmd { m.stepLineCap(1); return nil }},
 	{keys: []string{"-"}, prefix: 'z', section: sectionNavigation,
 		action: func(m *model) tea.Cmd { m.stepLineCap(-1); return nil }},
+	{keys: []string{"j"}, prefix: 'g', display: "gj", desc: "jump to a top-level note", section: sectionNavigation,
+		action: void((*model).openJumpPicker)},
 	{keys: []string{"/"}, desc: "search", section: sectionNavigation,
 		action: func(m *model) tea.Cmd { return m.startSearch() }},
 	{keys: []string{"n"}, display: "n / N", desc: "next / previous match", section: sectionNavigation,

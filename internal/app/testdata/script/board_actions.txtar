@@ -55,7 +55,7 @@ saved move undone
 
 
                                                                                                               3 per band
-? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  gj jump  v visual
 -- saved status cycled --
 # Inbox
   [ ] Alpha
@@ -122,7 +122,7 @@ saved move undone
 
 
                                                                                                               3 per band
-? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  gj jump  v visual
 -- saved row deleted --
 # Inbox
   [ ] Alpha
@@ -174,7 +174,7 @@ saved move undone
 
 
                                                                                                               3 per band
-? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  gj jump  v visual
 -- saved pasted --
 # Inbox
   [x] Beta edited !critical ¶ a description

@@ -12,12 +12,12 @@ Enter
 Sleep 800ms
 Show
 
-# On the board h/l change column, H/L carry the row; the arrows still work.
+# On the board the arrows change column and H/L carry the row.
 Type "B"
 Sleep 500ms
 Type "j"
 Sleep 200ms
-Type "l"
+Right
 Sleep 300ms
 Screenshot "/tmp/ordo-vt/vhs-out/340_next_column.png"
 Sleep 300ms

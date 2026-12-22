@@ -12,14 +12,14 @@ Enter
 Sleep 800ms
 Show
 
-# B turns the list into columns; h/l walk them and L carries the row to the next one.
+# B turns the list into columns; ←/→ walk them and L carries the row to the next one.
 Type "B"
 Sleep 500ms
 Screenshot "/tmp/ordo-vt/vhs-out/310_board.png"
 Sleep 300ms
 Type "j"
 Sleep 200ms
-Type "l"
+Right
 Sleep 300ms
 Screenshot "/tmp/ordo-vt/vhs-out/310_next_column.png"
 Sleep 300ms

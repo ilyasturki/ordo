@@ -20,6 +20,9 @@ type moveTarget struct {
 	noteID     string
 	label      string
 	path       string
+	// status and progress show on a jump's rows.
+	status   string
+	progress string
 }
 
 func (t moveTarget) key() string { return t.categoryID + "/" + t.noteID }
@@ -38,6 +41,46 @@ type MovePickerState struct {
 	last string
 	// dest is the other project the rows go to, when M opened the picker.
 	dest struct{ id, name string }
+	// jump is the gj dialog: the list of top-level rows to go to, filtering from the start.
+	jump bool
+}
+
+func (m *model) openJumpPicker() {
+	tasks := m.project.Tasks
+	at := -1
+	if pos, ok := m.selectedPosition(); ok && pos.Kind != selection.FocusProject && pos.Row >= 0 {
+		at = domain.RootIndex(tasks, pos.Row)
+	}
+	var targets []moveTarget
+	selected := 0
+	for i := range tasks {
+		if !headed(tasks, i) {
+			continue
+		}
+		h := headerOf(blockAt(tasks, i), nil, false, true)
+		if i <= at {
+			selected = len(targets)
+		}
+		targets = append(targets, moveTarget{categoryID: tasks[i].ID, label: h.name, path: h.name, status: h.status, progress: h.progress})
+	}
+	if len(targets) == 0 {
+		m.ui.Screen.StatusMsg = "No top-level note to go to"
+		return
+	}
+	p := MovePickerState{all: targets, targets: targets, selected: selected, title: "Go to", jump: true, last: m.ui.MovePicker.last}
+	p.startFiltering()
+	m.ui.MovePicker = p
+	m.ui.MovePicker.ensureVisible(m.movePickerRows())
+	m.ui.Modes.ToMovePicker()
+}
+
+func (m *model) jumpTo(id string) {
+	i := m.rowIndex(id)
+	if i < 0 || !m.selectItem(rowFocus(m.project.Tasks[i]), id) {
+		m.ui.Screen.StatusMsg = "That row is hidden by the filter"
+		return
+	}
+	m.topOnSelected()
 }
 
 func (m *model) startMove() {
@@ -241,15 +284,35 @@ func (m model) moveChoice() ui.Choice {
 		if p.query != "" {
 			opt.Label, opt.Match = t.path, p.query
 		}
+		if p.jump {
+			opt.Detail, opt.Lead, opt.LeadWidth = t.progress, m.statusLead(t.status), 4
+		}
 		c.Options = append(c.Options, opt)
 	}
 	return c
+}
+
+func (m model) statusLead(status string) func(bool) string {
+	return func(selected bool) string {
+		mark := "    "
+		if status != "" {
+			mark = "[" + statusIcon(status) + "] "
+		}
+		if selected {
+			return ui.GetSelectedStatusStyle(status, m.ui.Screen.WindowFocused).Render(mark)
+		}
+		return ui.StatusStyle(status).Render(mark)
+	}
 }
 
 func (m model) handleMovePickerFilterKey(msg tea.KeyPressMsg) (model, tea.Cmd) {
 	p := &m.ui.MovePicker
 	switch msg.String() {
 	case "esc":
+		if p.jump {
+			m.ui.Modes.ToNormal()
+			return m, nil
+		}
 		p.cancelFiltering()
 	case "enter":
 		m.pickMoveTarget()
@@ -277,6 +340,10 @@ func (m *model) pickMoveTarget() {
 		return
 	}
 	m.ui.Modes.ToNormal()
+	if p.jump {
+		m.jumpTo(p.targets[p.selected].categoryID)
+		return
+	}
 	if p.dest.id != "" {
 		m.moveAway(p.targets[p.selected])
 		return

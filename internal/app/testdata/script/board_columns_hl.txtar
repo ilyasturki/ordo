@@ -53,7 +53,7 @@ keys esc
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  gj jump  v visual
 -- frame left is back on the rank it had --
   ■ Wide   board · Backlog · column 1/7
 
@@ -74,7 +74,7 @@ keys esc
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  gj jump  v visual
 -- saved l raises on the board --
 # Backlog
   [ ] Sketch the board
@@ -209,7 +209,7 @@ keys esc
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  gj jump  v visual
 -- saved one undo --
 # Backlog
   [ ] Sketch the board
@@ -268,7 +268,7 @@ keys esc
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  gj jump  v visual
 -- saved two undos --
 # Backlog
   [ ] Sketch the board

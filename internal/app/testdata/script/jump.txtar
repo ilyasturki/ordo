@@ -1,0 +1,129 @@
+gj lists every top-level note and headed top-level task with its status and count, the one under
+the cursor selected; typing filters, enter puts that row at the top of the screen, esc cancels.
+-- seed internal/app/testdata/script/board_wide.json --
+-- script --
+size 80 14
+keys G
+keys g j
+frame the dialog, on the cursor's note
+keys esc
+frame esc leaves the cursor
+keys g j
+type "do"
+frame filtered
+keys enter
+frame at the top of the screen
+keys g j
+type "zzz"
+keys enter
+frame no match keeps the dialog
+keys esc
+keys g j up ctrl+p ctrl+n down enter
+frame arrows and ctrl move
+keys B g j
+type "rev"
+keys enter
+frame on the board
+-- frame the dialog, on the cursor's note --
+↑  more above
+  ╭──────────────────────────────────────────────────────────────────────────╮
+▼━│                                                                          │━
+[ │  Go to                                                                   │
+[x│                                                                          │
+  │  /                                                                       │
+▼━│    ↑ 4 more                                                              │━
+[ │    [/] Docs                                                       1/2    │
+[/│    [/] Bugs                                                       0/2    │
+  │    [x] Done                                                       2/2    │
+▼━│                                                                          │━
+[x╰──────────────────────────────────────────────────────────────────────────╯
+[x]>Help screen
+-- frame esc leaves the cursor --
+↑  more above
+
+▼━━ Docs [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] README key table
+[x] Changelog bullets
+
+▼━━ Bugs [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Cursor jumps on resize
+[/] Status line clipped ▲
+
+▼━━ Done [x] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[x] Persist the choice
+[x]>Help screen
+? help  a add  A top note  m move  f filter  / search  gj jump  v visual
+-- frame filtered --
+↑  more above
+
+▼━╭──────────────────────────────────────────────────────────────────────────╮━
+[ │                                                                          │
+[x│  Go to                                                                   │
+  │                                                                          │
+▼━│  /do                                                          3 matches  │━
+[ │    [/] Doing                                                      0/2    │
+[/│    [/] Docs                                                       1/2    │
+  │    [x] Done                                                       2/2    │
+▼━│                                                                          │━
+[x╰──────────────────────────────────────────────────────────────────────────╯
+[x]>Help screen
+-- frame at the top of the screen --
+↑  more above
+▼━━>Doing [/]
+[/] Render the grid
+[/] Carry rows across ▲
+
+▼━━ Review ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Check the golden frames
+
+▼━━ Long column [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Row number 1
+[ ] Row number 2
+[x] Row number 3
+↓  more below
+? help  a add  A top note  m move  f filter  / search  gj jump  v visual
+-- frame no match keeps the dialog --
+↑  more above
+▼━━>Doing [/]
+[/] Render the grid
+[/╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+▼━│  Go to                                                                   │━
+[ │                                                                          │
+  │  /zzz                                                        no matches  │
+▼━│                                                                          │━
+[ ╰──────────────────────────────────────────────────────────────────────────╯
+[ ] Row number 2
+[x] Row number 3
+[ ] Row number 4
+↓  more below
+-- frame arrows and ctrl move --
+↑  more above
+▼━━>Review
+[ ] Check the golden frames
+
+▼━━ Long column [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Row number 1
+[ ] Row number 2
+[x] Row number 3
+[ ] Row number 4
+[ ] Row number 5
+[x] Row number 6
+[ ] Row number 7
+↓  more below
+? help  a add  A top note  m move  f filter  / search  gj jump  v visual
+-- frame on the board --
+  ■ Wide   board · Review · column 3/7
+
+  ▼  >Review                             ▼   Long column [/]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
+  [ ] Check the golden frames            [ ] Row number 1
+                                         [ ] Row number 2
+                                         [x] Row number 3
+                                         [ ] Row number 4
+                                         [ ] Row number 5
+                                         [x] Row number 6
+                                         ▼  10 more
+
+  band 2 of 4   ▲ Backlog · Doing   ▼ Docs · Bugs · Done              2 per band
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter

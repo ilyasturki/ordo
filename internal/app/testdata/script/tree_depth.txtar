@@ -63,7 +63,7 @@ saved back as seeded
 
 
 
-? help  a add  A top note  gn next version  m move  f filter  / search  v visual
+? help  a add  A top note  gn next version  m move  f filter  / search  gj jump
 -- saved fold moved up with its rows --
 # v0.16.0
   [~] Row tree in the TUI

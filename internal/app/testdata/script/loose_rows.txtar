@@ -47,7 +47,7 @@ saved a top-level note
 
 
 
-? help  a add  A top note  m move  f filter  / search  v visual  B board
+? help  a add  A top note  m move  f filter  / search  gj jump  v visual
 -- frame work card --
 ■   Loose
 
@@ -72,7 +72,7 @@ saved a top-level note
 
 
 
-? help  a add  A top note  m move  f filter  / search  v visual  B board
+? help  a add  A top note  m move  f filter  / search  gj jump  v visual
 -- saved a on the project row --
 [ ] Water plants
 [ ] Buy milk
@@ -119,7 +119,7 @@ saved a top-level note
 
 
 
-? help  a add  A top note  m move  f filter  / search  v visual  B board
+? help  a add  A top note  m move  f filter  / search  gj jump  v visual
 -- saved a top-level note --
 # Errands
 [ ] Buy milk
