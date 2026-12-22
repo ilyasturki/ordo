@@ -9,6 +9,7 @@ import (
 	"github.com/ilyasturki/ordo/internal/app/components"
 	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/attachments"
+	"github.com/ilyasturki/ordo/internal/domain"
 )
 
 // uuidPattern matches both the app's own NewID format and standard UUIDs.
@@ -84,6 +85,7 @@ func (m *model) buildYankItems(pos selection.Position) []components.YankItem {
 	case selection.FocusProject:
 		set.add(m.project.Name)
 		addEntities(m.project.Name)
+		return append(set.items, idItem("project ID", m.project.ID))
 	case selection.FocusTask, selection.FocusDescription, selection.FocusSeparator:
 		task := m.project.Tasks[pos.Row]
 		set.add(task.Title)
@@ -95,8 +97,38 @@ func (m *model) buildYankItems(pos selection.Position) []components.YankItem {
 		}
 		// A hash's digits are no number worth copying.
 		addEntities(attachments.Strip(task.Title), attachments.Strip(task.Description))
+		return append(set.items, m.idItems(pos.Row)...)
 	}
 	return set.items
+}
+
+// idItems are the row's own ID and, inside a card, the ID of the top-level row heading it.
+func (m *model) idItems(row int) []components.YankItem {
+	tasks := m.project.Tasks
+	items := []components.YankItem{idItem(rowKind(tasks, row)+" ID", tasks[row].ID)}
+	if root := domain.RootIndex(tasks, row); root != row && headed(tasks, root) {
+		items = append(items, idItem(rowKind(tasks, root)+" ID", tasks[root].ID))
+	}
+	return items
+}
+
+func rowKind(tasks []domain.Task, i int) string {
+	t := tasks[i]
+	kind := "task"
+	switch {
+	case t.IsNote():
+		kind = "note"
+	case t.IsSeparator():
+		return "separator"
+	}
+	if headed(tasks, i) {
+		return "top-level " + kind
+	}
+	return kind
+}
+
+func idItem(name, id string) components.YankItem {
+	return components.YankItem{Label: name + "  " + id, Value: id}
 }
 
 // yankPartForSelected opens the yank picker for the focused item. With a single

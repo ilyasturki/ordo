@@ -65,12 +65,12 @@ func TestExtractEntities(t *testing.T) {
 func TestBuildYankItemsSeparatorOffersItsLabel(t *testing.T) {
 	m := newTestModel(t, separatorProject())
 	pos := posAt(m.project, selection.FocusSeparator, 0, 1)
-	if got := entityValues(m.buildYankItems(pos)); !reflect.DeepEqual(got, []string{"mid"}) {
-		t.Errorf("labelled separator = %#v, want the plain label", got)
+	if got := entityValues(m.buildYankItems(pos)); !reflect.DeepEqual(got, []string{"mid", "s1", "c1"}) {
+		t.Errorf("labelled separator = %#v, want the label and the IDs", got)
 	}
 	m.project.Categories()[0].Tasks[1].Title = ""
-	if got := m.buildYankItems(pos); len(got) != 0 {
-		t.Errorf("bare separator = %#v, want nothing", got)
+	if got := entityValues(m.buildYankItems(pos)); !reflect.DeepEqual(got, []string{"s1", "c1"}) {
+		t.Errorf("bare separator = %#v, want the IDs alone", got)
 	}
 }
 
@@ -102,6 +102,8 @@ func TestBuildYankItemsTask(t *testing.T) {
 		"details at https://example.com/issue",
 		"550e8400-e29b-41d4-a716-446655440000",
 		"https://example.com/issue",
+		"t1",
+		"c1",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("buildYankItems values = %#v, want %#v", got, want)

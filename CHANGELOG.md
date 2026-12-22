@@ -6,6 +6,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- `gy` also offers the row's ID and its top-level note's ID, and `gi` shows the ID
 - `gj` lists every top-level note, with its status and count, to jump to one: type to filter, `enter` puts it at the top of the screen
 - `ordo category add` takes `--before`, `--after`, `--first` and `--last`, and says where the category landed, in `--json` too
 

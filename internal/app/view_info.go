@@ -95,6 +95,7 @@ func (m model) taskInfoLines(row int) []string {
 	}
 
 	lines = append(lines,
+		fmt.Sprintf("ID:       %s", task.ID),
 		fmt.Sprintf("Status:   %s", formatStatusLabel(task.Status)),
 		fmt.Sprintf("Priority: %s", formatPriorityLabel(task.Priority)),
 		fmt.Sprintf("Tag:      %s", formatTagInfo(task)),
@@ -181,6 +182,7 @@ func (m model) noteInfoLines(row int) []string {
 		}
 		lines = append(lines, line)
 	}
+	lines = append(lines, fmt.Sprintf("ID:       %s", note.ID))
 	if parent := domain.ParentIndex(tasks, row); parent >= 0 {
 		lines = append(lines, fmt.Sprintf("Parent:   %s", m.infoValue(tasks[parent].Title)))
 	}
@@ -213,6 +215,7 @@ func (m model) separatorInfoLines(row int) []string {
 		ui.DialogTitleStyle.Render("Separator Info"),
 		"",
 		fmt.Sprintf("Label:    %s", label),
+		fmt.Sprintf("ID:       %s", sep.ID),
 	}
 	if parent := domain.ParentIndex(tasks, row); parent >= 0 {
 		lines = append(lines, fmt.Sprintf("Parent:   %s", m.infoValue(tasks[parent].Title)))
@@ -231,6 +234,7 @@ func (m model) projectInfoLines() []string {
 		ui.DialogTitleStyle.Render("Project Info"),
 		"",
 		fmt.Sprintf("Name:       %s", m.project.Name),
+		fmt.Sprintf("ID:         %s", m.project.ID),
 		fmt.Sprintf("Created:    %s", FormatDateWithRelative(m.project.CreatedAt)),
 		fmt.Sprintf("Updated:    %s", FormatDateWithRelative(m.project.UpdatedAt)),
 		"",

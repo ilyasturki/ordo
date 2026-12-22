@@ -1,0 +1,116 @@
+gy offers the row's own ID and, inside a card, its top-level note's, after the parts it had; a row
+whose only part is its title now opens the picker, y still copies that title at once. gi shows the ID.
+-- seed internal/app/testdata/script/board.json --
+-- script --
+keys j g y
+frame a task's parts
+keys j j enter
+status "Copied top-level note ID  inbox"
+keys g y j enter
+status "Copied task ID  beta"
+keys y
+status "Copied!"
+keys k g y
+frame the first task's parts
+keys esc g i
+frame the first task's details
+keys esc j g i
+frame task details
+keys esc g g g y
+frame project parts
+-- frame a task's parts --
+  ■ Board
+
+  ▼ Inbox [/]
+    [ ] Alpha
+>   [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Yank                                                                    │
+  │                                                                          │
+  │    1  Beta                                                               │
+  │    2  task ID  beta                                                      │
+  │    3  top-level note ID  inbox                                           │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+    [x] Golf
+-- frame the first task's parts --
+  ■ Board
+
+  ▼ Inbox [/]
+>   [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Yank                                                                    │
+  │                                                                          │
+  │    1  Alpha                                                              │
+  │    2  task ID  alpha                                                     │
+  │    3  top-level note ID  inbox                                           │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+    [x] Golf
+-- frame the first task's details --
+  ■ Board
+
+  ▼ Inbox [/]
+> ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Task Info                                                               │
+  │                                                                          │
+  │  Title:    Alpha                                                         │
+  │  ID:       alpha                                                         │
+  │  Status:   Todo                                                          │
+  │  Priority: Medium                                                        │
+  │  Tag:      None                                                          │
+  │  Parent:   Inbox                                                         │
+  │                                                                          │
+  │  Created:                                                                │
+  │  Updated:                                                                │
+  │                                                                          │
+  │  esc/q close                                                             │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+-- frame task details --
+  ■ Board
+
+  ▼ Inbox [/]
+  ╭──────────────────────────────────────────────────────────────────────────╮
+> │                                                                          │
+  │  Task Info                                                               │
+  │                                                                          │
+  │  Title:    Beta                                                          │
+  │  ID:       beta                                                          │
+  │  Status:   In Progress                                                   │
+  │  Priority: High                                                          │
+  │  Tag:      None                                                          │
+  │  Parent:   Inbox                                                         │
+  │                                                                          │
+  │  Created:                                                                │
+  │  Updated:                                                                │
+  │                                                                          │
+  │  esc/q close                                                             │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+-- frame project parts --
+> ■ Board
+
+  ▼ Inbox [/]
+    [ ] Alpha
+    [/] ▲ Beta
+    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    [x] Gamma
+     -  A note
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Yank                                                                    │
+  │                                                                          │
+  │    1  Board                                                              │
+  │    2  project ID  board                                                  │
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+    [x] Golf
