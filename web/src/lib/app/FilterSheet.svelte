@@ -93,7 +93,7 @@
 					)}
 				{/each}
 			{/snippet}
-			{@render section('Category', categoryChips)}
+			{@render section('Top-level note', categoryChips)}
 		{/if}
 
 		{#if separators.length}

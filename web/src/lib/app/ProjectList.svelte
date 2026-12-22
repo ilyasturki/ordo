@@ -86,13 +86,13 @@
 
 {#if project.categories.length === 0}
 	<div class="flex flex-col items-center gap-4 px-6 py-24 text-center">
-		<p class="text-body-large text-on-surface-variant">No categories yet</p>
+		<p class="text-body-large text-on-surface-variant">No top-level notes yet</p>
 		<button
 			type="button"
 			class="text-label-large h-10 cursor-pointer rounded-full bg-secondary-container px-6 text-on-secondary-container hover:shadow-sm"
 			onclick={() => (ui.sheet = { kind: 'newCategory', pid })}
 		>
-			New category
+			New top-level note
 		</button>
 		<p class="text-body-medium hidden text-on-surface-variant wide:block"><kbd>A</kbd> adds one, <kbd>?</kbd> shows the keys</p>
 	</div>

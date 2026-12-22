@@ -26,7 +26,7 @@
 	<meta property="og:image" content="{site}landing/social-preview.png" />
 	<meta property="og:image:width" content="1280" />
 	<meta property="og:image:height" content="640" />
-	<meta property="og:image:alt" content="Ordo in a terminal: a project's tasks grouped under version categories" />
+	<meta property="og:image:alt" content="Ordo in a terminal: a project's tasks grouped under top-level notes named after versions" />
 	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
@@ -60,7 +60,7 @@
 	<section class="wrap" aria-labelledby="versions">
 		<div class="split">
 			<div class="copy">
-				<h2 id="versions">Name a category after a version</h2>
+				<h2 id="versions">Name a top-level note after a version</h2>
 				<p>
 					Call it <strong>v1.3.0</strong>, or <strong>v1.3.0 - polish</strong>. <kbd>g+</kbd> adds one to the patch,
 					<kbd>gm</kbd> bumps the minor and <kbd>gM</kbd> the major. Only the digits change, so the label stays.

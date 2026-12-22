@@ -132,9 +132,9 @@ test('a note keeps its description from the task it was, and takes another and a
 test('a task moves to another category, up and down, and deletes with an Undo', async ({ page, app }, info) => {
 	await withFerry(page, app());
 	await taskLink(page, 'Page long output').click();
-	await pane(page).getByRole('button', { name: 'In next, move to another category' }).click();
+	await pane(page).getByRole('button', { name: 'In next, move to another top-level note' }).click();
 	await page.getByRole('menuitem', { name: 'v1.3.0', exact: true }).click();
-	await expect(pane(page).getByRole('button', { name: 'In v1.3.0, move to another category' })).toBeVisible();
+	await expect(pane(page).getByRole('button', { name: 'In v1.3.0, move to another top-level note' })).toBeVisible();
 
 	const list = page.getByRole('list', { name: 'ferry' });
 	await pane(page).getByRole('button', { name: 'More' }).click();

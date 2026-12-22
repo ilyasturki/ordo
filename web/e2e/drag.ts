@@ -23,7 +23,7 @@ export const row = (page: Page, title: string) =>
 		.locator('[data-key^="t:"]')
 		.filter({ has: page.getByRole('link', { name: new RegExp('^' + title) }) });
 
-export const header = (page: Page, name: string) => list(page).getByRole('button', { name: `${name}, category menu` });
+export const header = (page: Page, name: string) => list(page).getByRole('button', { name: `${name}, top-level note menu` });
 
 /** A hidden section's line, by what it reads. */
 export const section = (page: Page, text: string) => list(page).getByRole('button', { name: text, exact: true });

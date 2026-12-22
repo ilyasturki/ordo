@@ -145,8 +145,8 @@ test('one undo takes a drop back, and the keys still move rows', async ({ page, 
 test('a category drags among the others', async ({ page, app }, info) => {
 	await withDrag(page, app());
 	await page.getByRole('button', { name: 'More options' }).click();
-	await page.getByRole('menuitem', { name: 'Categories' }).click();
-	const page_ = page.getByRole('article', { name: 'Categories' });
+	await page.getByRole('menuitem', { name: 'Top-level rows' }).click();
+	const page_ = page.getByRole('article', { name: 'Top-level rows' });
 	const shapes = await box(page_.getByRole('button', { name: 'Shapes', exact: true }));
 	const empty = await box(page_.getByRole('button', { name: 'Empty', exact: true }));
 	await hand(info)(page, { x: shapes.x + 20, from: middle(shapes), to: middle(empty) });

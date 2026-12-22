@@ -68,17 +68,17 @@
 </script>
 
 {#if project}
-	<article aria-label="Categories" class="flex min-h-dvh flex-col bg-surface wide:h-full wide:min-h-0 wide:overflow-y-auto wide:rounded-xl wide:bg-surface-container-low">
+	<article aria-label="Top-level rows" class="flex min-h-dvh flex-col bg-surface wide:h-full wide:min-h-0 wide:overflow-y-auto wide:rounded-xl wide:bg-surface-container-low">
 		<header bind:this={bar} class="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-1 bg-inherit px-1 wide:h-14 wide:px-2">
 			<IconButton icon="back" label="Back" tone="plain" class="wide:hidden" onclick={back} />
-			<h1 class="text-title-large min-w-0 flex-1 truncate px-3">{project.name} categories</h1>
-			<IconButton icon="add" label="New category" onclick={() => (ui.sheet = { kind: 'newCategory', pid })} />
+			<h1 class="text-title-large min-w-0 flex-1 truncate px-3">{project.name} top-level rows</h1>
+			<IconButton icon="add" label="New top-level note" onclick={() => (ui.sheet = { kind: 'newCategory', pid })} />
 			<IconButton icon="close" label="Close" class="max-wide:hidden" onclick={back} />
 		</header>
 		<div
 			{@attach drag.surface}
 			role="list"
-			aria-label="Categories"
+			aria-label="Top-level rows"
 			class={['px-2 pb-24 select-none [-webkit-touch-callout:none]', drag.key && 'cursor-grabbing [&_*]:cursor-grabbing']}
 		>
 			{#each cats as cat, at (cat.id)}
@@ -98,7 +98,7 @@
 					</div>
 				</div>
 			{:else}
-				<p class="text-body-large px-4 py-16 text-center text-on-surface-variant">No categories yet</p>
+				<p class="text-body-large px-4 py-16 text-center text-on-surface-variant">No top-level notes yet</p>
 			{/each}
 		</div>
 	</article>

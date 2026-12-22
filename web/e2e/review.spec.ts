@@ -48,7 +48,7 @@ test('an empty project names itself in the bar', async ({ page, app }) => {
 	await page.goto(app());
 	await empty(page);
 	await createProject(page, 'Garden');
-	await expect(page.getByText('No categories yet')).toBeVisible();
+	await expect(page.getByText('No top-level notes yet')).toBeVisible();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Garden');
 });
 
@@ -67,9 +67,9 @@ test('the screen shows what a quiet change did, so no snackbar says it again', a
 test('a snackbar with an Undo goes away on its own after about four seconds', async ({ page, app }) => {
 	await withFerry(page, app());
 	await page.getByRole('button', { name: 'More options' }).click();
-	await page.getByRole('menuitem', { name: 'Reverse category order' }).click();
+	await page.getByRole('menuitem', { name: 'Reverse top-level order' }).click();
 	const snack = page.getByRole('status');
-	await expect(snack).toContainText('Reversed the categories');
+	await expect(snack).toContainText('Reversed the top-level order');
 	const shown = Date.now();
 	await expect(snack).toBeHidden({ timeout: 6_000 });
 	expect(Date.now() - shown).toBeLessThan(5_500);
@@ -91,12 +91,12 @@ test('the filter switch says whether the filter is on', async ({ page, app }, in
 
 test('the category and project sheets open on the plain name with a Rename row', async ({ page, app }) => {
 	await withFerry(page, app());
-	await page.getByRole('button', { name: 'v1.3.0, category menu' }).click();
+	await page.getByRole('button', { name: 'v1.3.0, top-level note menu' }).click();
 	const sheet = page.getByRole('dialog');
 	await expect(sheet.getByRole('heading', { name: 'v1.3.0' })).toBeVisible();
 	await expect(sheet.getByRole('textbox')).toHaveCount(0);
 	await sheet.getByRole('button', { name: 'Rename' }).click();
-	const field = sheet.getByRole('textbox', { name: 'Category name' });
+	const field = sheet.getByRole('textbox', { name: 'Top-level note name' });
 	await expect(field).toBeFocused();
 	await expect(field).toHaveValue('v1.3.0');
 	expect(await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 6]);

@@ -227,7 +227,7 @@
 				<button
 					type="button"
 					class="text-title-medium flex h-10 min-w-0 cursor-pointer items-center gap-0.5 rounded-full pr-2 pl-3 text-primary outline-primary hover:bg-primary/8 focus-visible:outline-2"
-					aria-label={`In ${cat.name}, move to another category`}
+					aria-label={`In ${cat.name}, move to another top-level note`}
 					onclick={() => (menu = menu === 'move' ? '' : 'move')}
 				>
 					<span class="truncate">{cat.name}</span>
@@ -247,7 +247,7 @@
 			{#each noteGroups(project).filter((c) => c.id !== cat.id) as c (c.id)}
 				<MenuItem label={c.name} onclick={() => edit({ action: 'task.move', ids: [tid], cat: c.id }, false)} />
 			{:else}
-				<p class="text-body-medium px-3 py-2 text-on-surface-variant">No other category</p>
+				<p class="text-body-medium px-3 py-2 text-on-surface-variant">No other top-level note</p>
 			{/each}
 		</Menu>
 		<Menu open={menu === 'more'} onclose={() => (menu = '')} anchor={more} align="end" label="Task">
@@ -279,7 +279,7 @@
 					onclick={() => edit({ action: 'row.pin', ids: [tid], value: String(!task.pinned) }, false)}
 				/>
 			{/if}
-			<MenuItem icon="move" label="Move to a category" keys="m" onclick={() => (ui.sheet = { kind: 'move', pid, tid })} />
+			<MenuItem icon="move" label="Move to a top-level note" keys="m" onclick={() => (ui.sheet = { kind: 'move', pid, tid })} />
 			<MenuItem icon="delete" label="Delete" keys="d" onclick={() => edit({ action: 'task.delete', ids: [tid] }, false)} />
 		</Menu>
 

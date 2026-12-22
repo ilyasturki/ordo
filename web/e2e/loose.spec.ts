@@ -17,7 +17,7 @@ async function withLoose(page: Page, url: string) {
 
 test('a loose run after a note reads as its own group, apart from the note above', async ({ page, app }, info) => {
 	await withLoose(page, app());
-	await expect(list(page).getByRole('button', { name: 'TEST Group, category menu' })).toBeVisible();
+	await expect(list(page).getByRole('button', { name: 'TEST Group, top-level note menu' })).toBeVisible();
 	await expect(list(page).getByRole('heading')).toHaveCount(1);
 
 	const inside = (await line(page, 'TEST inside group').boundingBox())!;

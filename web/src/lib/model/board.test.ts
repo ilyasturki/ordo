@@ -404,10 +404,10 @@ describe('deleted with', () => {
 		expect(deletedWith(cat('a', 'A', [task('t'), note]))).toBe('Its 1 task goes too.');
 		expect(deletedWith(cat('a', 'A', [task('t'), task('u')]))).toBe('Its 2 tasks go too.');
 		expect(projectDeletedWith(project([]))).toBe('');
-		expect(projectDeletedWith(project([cat('a', 'A')]))).toBe('Its 1 category goes too.');
-		expect(projectDeletedWith(project([cat('a', 'A'), cat('b', 'B')]))).toBe('Its 2 categories go too.');
-		expect(projectDeletedWith(project([cat('a', 'A', [task('t')])]))).toBe('Its 1 category and 1 task go too.');
-		expect(projectDeletedWith(project([cat('a', 'A', [task('t'), note]), cat('b', 'B', [task('u')])]))).toBe('Its 2 categories and 2 tasks go too.');
+		expect(projectDeletedWith(project([cat('a', 'A')]))).toBe('Its 1 top-level note goes too.');
+		expect(projectDeletedWith(project([cat('a', 'A'), cat('b', 'B')]))).toBe('Its 2 top-level notes go too.');
+		expect(projectDeletedWith(project([cat('a', 'A', [task('t')])]))).toBe('Its 1 top-level note and 1 task go too.');
+		expect(projectDeletedWith(project([cat('a', 'A', [task('t'), note]), cat('b', 'B', [task('u')])]))).toBe('Its 2 top-level notes and 2 tasks go too.');
 	});
 });
 

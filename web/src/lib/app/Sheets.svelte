@@ -43,10 +43,10 @@
 		if (mine.action === 'category.rename' && pick.renames.length > 1) {
 			const all = pick.renames.map((r) => ({ id: r.cat ?? mine.cat!, to: r.to }));
 			const op: Op = { action: 'category.renames', ids: all.map((r) => r.id), lines: all.map((r) => r.to) };
-			return local.performAll(pid, [op], `Renamed ${all.length} categories`);
+			return local.performAll(pid, [op], `Renamed ${all.length} top-level notes`);
 		}
 		const ops = pick.renames.map((r): Op => (r.cat && r.cat !== mine.cat ? { action: 'category.rename', cat: r.cat, title: r.to } : edit(r.to)));
-		return local.performAll(pid, ops, ops.length > 1 ? `Renamed ${ops.length} categories` : '');
+		return local.performAll(pid, ops, ops.length > 1 ? `Renamed ${ops.length} top-level notes` : '');
 	}
 
 	function applied(a: Answer): boolean {
@@ -115,7 +115,7 @@
 				}}
 			/>
 			<SheetAction icon="group" label="Group" onclick={() => (ui.sheet = { kind: 'group', pid })} />
-			<SheetAction icon="newFolder" label="New category" onclick={() => (ui.sheet = { kind: 'newCategory', pid })} />
+			<SheetAction icon="newFolder" label="New top-level note" onclick={() => (ui.sheet = { kind: 'newCategory', pid })} />
 			<SheetAction icon="delete" label="Delete project" danger onclick={() => (ui.sheet = { kind: 'deleteProject', pid })} />
 		{/snippet}
 	</NameSheet>
@@ -165,9 +165,9 @@
 	{@const cat = findCategory(p, sheet.cat)!}
 	<NameSheet
 		open
-		label="Category"
+		label="Top-level note"
 		initial={cat.name}
-		placeholder="Category name"
+		placeholder="Top-level note name"
 		action="Rename"
 		plain
 		paused={!!clash}
@@ -195,15 +195,15 @@
 					close();
 				}}
 			/>
-			<SheetAction icon="delete" label="Delete category" danger onclick={() => (ui.sheet = { kind: 'deleteCategory', pid, cat: cat.id })} />
+			<SheetAction icon="delete" label="Delete top-level note" danger onclick={() => (ui.sheet = { kind: 'deleteCategory', pid, cat: cat.id })} />
 		{/snippet}
 	</NameSheet>
 {:else if sheet?.kind === 'newCategory' && local.project(sheet.pid)}
 	{@const pid = sheet.pid}
 	<NameSheet
 		open
-		label="New category"
-		placeholder="New category"
+		label="New top-level note"
+		placeholder="New top-level note"
 		action="Add"
 		paused={!!clash}
 		onclose={close}
@@ -248,7 +248,7 @@
 					{c.name}
 				</button>
 			{:else}
-				<p class="text-body-medium px-6 py-3 text-on-surface-variant">No other category</p>
+				<p class="text-body-medium px-6 py-3 text-on-surface-variant">No other top-level note</p>
 			{/each}
 		</div>
 	</Sheet>
@@ -256,7 +256,7 @@
 	{@const p = local.project(sheet.pid)!}
 	{@const pid = sheet.pid}
 	{@const cat = findCategory(p, sheet.cat)!}
-	<Dialog open title={`Delete category “${cat.name}”?`} onclose={close}>
+	<Dialog open title={`Delete top-level note “${cat.name}”?`} onclose={close}>
 		{deletedWith(cat)}
 		{#snippet actions()}
 			<TextButton onclick={close}>Cancel</TextButton>
@@ -294,7 +294,7 @@
 {#if clash}
 	{@const c = clash}
 	<Dialog open title={`“${c.taken}” is taken`} onclose={() => c.pick(undefined)}>
-		Another category here has that name.
+		Another top-level note has that name.
 		{#snippet actions()}
 			<div class="flex flex-col items-end gap-1">
 				{#each c.options as o (o.label)}

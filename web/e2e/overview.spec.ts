@@ -54,12 +54,12 @@ test('a card stops at eight rows and says how many more, and its header and +n r
 	await expect(reading.getByRole('button', { name: '+4' })).toBeVisible();
 	await reading.getByRole('button', { name: '+4' }).click();
 	await expect(page).not.toHaveURL(/vue=/);
-	await expect(page.getByRole('button', { name: 'Reading, category menu' })).toBeInViewport();
+	await expect(page.getByRole('button', { name: 'Reading, top-level note menu' })).toBeInViewport();
 
 	await overview(page);
 	await card(page, 'Work').getByRole('button', { name: 'Work, show in the list' }).click();
 	await expect(list(page)).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Work, category menu' })).toBeInViewport();
+	await expect(page.getByRole('button', { name: 'Work, top-level note menu' })).toBeInViewport();
 });
 
 test('a row opens the side panel, the overview stays in the address, and closing returns to it', async ({ page, app }, info) => {

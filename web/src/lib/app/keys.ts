@@ -26,7 +26,7 @@ export const keyHelp: [string, [string, string][]][] = [
 			['a', 'add a task below'],
 			['- / o', 'add a note'],
 			['_', 'add a separator'],
-			['A', 'add a category'],
+			['A', 'add a top-level note'],
 			['space / x', 'cycle status'],
 			['h / l', 'priority down / up (ctrl+x / ctrl+a too)'],
 			['t', 'next colour'],
@@ -39,7 +39,7 @@ export const keyHelp: [string, [string, string][]][] = [
 		[
 			['J / K', 'move down / up'],
 			['> / <', 'nest under the row above / un-nest'],
-			['m', 'move to a category'],
+			['m', 'move to a top-level note'],
 			['H / L', 'overview: move to the card before / after']
 		]
 	],

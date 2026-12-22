@@ -174,7 +174,7 @@ describe('workspaces and order', () => {
 				{ action: 'category.rename', cat: ids[1], title: 'Sprint 3' },
 				{ action: 'category.rename', cat: ids[0], title: 'Sprint 2' }
 			],
-			'Renamed 2 categories'
+			'Renamed 2 top-level notes'
 		);
 		expect(ok).toBe(true);
 		const titles = () => local.project(pid)!.categories.map((c) => c.name);

@@ -152,35 +152,35 @@ test('the add sheet adds a task with its priority and colour, and Esc keeps what
 
 test('a category menu adds notes and separators, pins and deletes with an Undo', async ({ page, app }, info) => {
 	await withFerry(page, app());
-	await page.getByRole('button', { name: 'next, category menu' }).click();
+	await page.getByRole('button', { name: 'next, top-level note menu' }).click();
 	await page.getByRole('button', { name: 'Add a note' }).click();
 	await page.getByRole('textbox', { name: 'Note' }).fill('Ask on the forum first');
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('list', { name: 'ferry' }).getByText('Ask on the forum first')).toBeVisible();
 
-	await page.getByRole('button', { name: 'next, category menu' }).click();
+	await page.getByRole('button', { name: 'next, top-level note menu' }).click();
 	await page.getByRole('button', { name: 'Add a separator' }).click();
 	await page.getByRole('textbox', { name: 'Separator label' }).fill('Later');
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('link', { name: 'Later' })).toBeVisible();
 
-	await page.getByRole('button', { name: 'next, category menu' }).click();
+	await page.getByRole('button', { name: 'next, top-level note menu' }).click();
 	await page.getByRole('button', { name: 'Pin' }).click();
-	await expect(page.getByRole('button', { name: 'next, category menu' }).locator('svg')).toHaveCount(1);
+	await expect(page.getByRole('button', { name: 'next, top-level note menu' }).locator('svg')).toHaveCount(1);
 
 	await shoot(page, 'menu-adds', info.project.name);
 
-	await page.getByRole('button', { name: 'v1.2.1, category menu' }).click();
+	await page.getByRole('button', { name: 'v1.2.1, top-level note menu' }).click();
 	await expect(page.getByRole('button', { name: 'New sub-category' })).toHaveCount(0);
 	await page.getByRole('button', { name: 'Add next version' }).click();
-	await expect(page.getByRole('button', { name: 'v1.4.0, category menu' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'v1.4.0, top-level note menu' })).toBeVisible();
 
-	await page.getByRole('button', { name: 'next, category menu' }).click();
-	await page.getByRole('button', { name: 'Delete category' }).click();
-	const confirm = page.getByRole('dialog', { name: 'Delete category “next”?' });
+	await page.getByRole('button', { name: 'next, top-level note menu' }).click();
+	await page.getByRole('button', { name: 'Delete top-level note' }).click();
+	const confirm = page.getByRole('dialog', { name: 'Delete top-level note “next”?' });
 	await expect(confirm).toContainText('Its 2 tasks go too.');
 	await confirm.getByRole('button', { name: 'Delete' }).click();
-	await expect(page.getByRole('button', { name: 'next, category menu' })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'next, top-level note menu' })).toBeHidden();
 	await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
 	await expect(taskLink(page, 'Shell completions')).toBeVisible();
 });

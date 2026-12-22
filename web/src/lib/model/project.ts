@@ -238,7 +238,7 @@ export function deletedWith(cat: Category): string {
 
 export function projectDeletedWith(p: Project): string {
 	const tasks = p.categories.reduce((n, c) => n + taskCount(c), 0);
-	return goesToo([noteGroups(p).length, 'category', 'categories'], [tasks, 'task', 'tasks']);
+	return goesToo([noteGroups(p).length, 'top-level note', 'top-level notes'], [tasks, 'task', 'tasks']);
 }
 
 export type ClashOption = { label: string; renames: ClashRename[] };

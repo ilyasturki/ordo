@@ -84,9 +84,9 @@ test('a, -, _ and A add below the cursor; x and space cycle; d deletes; u and ct
 	await expect(taskLink(page, 'Shell completions')).toBeVisible();
 
 	await page.keyboard.press('A');
-	await page.getByRole('textbox', { name: 'New category' }).fill('Ideas');
+	await page.getByRole('textbox', { name: 'New top-level note' }).fill('Ideas');
 	await page.keyboard.press('Enter');
-	await expect(page.getByRole('button', { name: 'Ideas, category menu' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Ideas, top-level note menu' })).toBeVisible();
 });
 
 test('J and K move, > and < nest, h and l, or ctrl+x and ctrl+a, change the priority, m moves to a category', async ({ page, app }) => {
@@ -123,7 +123,7 @@ test('J and K move, > and < nest, h and l, or ctrl+x and ctrl+a, change the prio
 	await page.keyboard.press('m');
 	await page.getByRole('dialog', { name: 'Move to' }).getByRole('button', { name: 'FUTURE' }).click();
 	await closed(page);
-	await expect(page.getByRole('button', { name: 'next, category menu' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'next, top-level note menu' })).toBeVisible();
 	await expect.poll(async () => (await titles(page))[0]).toMatch(/^Shell completions/);
 });
 

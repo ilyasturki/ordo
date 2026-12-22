@@ -11,12 +11,12 @@ test('a project is created, renamed, grouped and deleted in the browser', async 
 	await page.getByRole('textbox', { name: 'New project' }).fill('Garden');
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL(new RegExp(`${app('/p')}/[0-9a-f-]+$`));
-	await expect(page.getByText('No categories yet')).toBeVisible();
+	await expect(page.getByText('No top-level notes yet')).toBeVisible();
 
-	await page.getByRole('button', { name: 'New category' }).click();
-	await page.getByRole('textbox', { name: 'New category' }).fill('Beds');
+	await page.getByRole('button', { name: 'New top-level note' }).click();
+	await page.getByRole('textbox', { name: 'New top-level note' }).fill('Beds');
 	await page.keyboard.press('Enter');
-	await expect(page.getByRole('button', { name: 'Beds, category menu' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Beds, top-level note menu' })).toBeVisible();
 
 	await page.getByRole('navigation', { name: 'Projects' }).filter({ visible: true }).getByRole('link', { name: 'Garden' }).click();
 	await expect(page.getByRole('dialog').getByRole('heading', { name: 'Garden' })).toBeVisible();
@@ -35,22 +35,22 @@ test('a project is created, renamed, grouped and deleted in the browser', async 
 	await expect(page.getByRole('status')).toHaveCount(0);
 
 	await page.getByRole('button', { name: 'More options' }).click();
-	await page.getByRole('menuitem', { name: 'New category' }).click();
-	await page.getByRole('textbox', { name: 'New category' }).fill('beds');
+	await page.getByRole('menuitem', { name: 'New top-level note' }).click();
+	await page.getByRole('textbox', { name: 'New top-level note' }).fill('beds');
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('dialog', { name: '“Beds” is taken' })).toBeVisible();
 	await page.getByRole('button', { name: 'Name it “beds (2)”' }).click();
-	await expect(page.getByRole('button', { name: 'beds (2), category menu' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'beds (2), top-level note menu' })).toBeVisible();
 
 	await page.reload();
-	await expect(page.getByRole('button', { name: 'beds (2), category menu' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'beds (2), top-level note menu' })).toBeVisible();
 	if (!phone(info)) await expect(page.getByRole('button', { name: 'Workspace: Home' })).toBeVisible();
 	await shoot(page, 'project', info.project.name);
 
 	await page.getByRole('button', { name: 'More options' }).click();
 	await page.getByRole('menuitem', { name: 'Delete project' }).click();
 	const confirm = page.getByRole('dialog', { name: 'Delete project “Allotment”?' });
-	await expect(confirm).toContainText('Its 2 categories go too.');
+	await expect(confirm).toContainText('Its 2 top-level notes go too.');
 	await confirm.getByRole('button', { name: 'Delete' }).click();
 	await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
 	await expect(page).toHaveURL(app());
@@ -61,19 +61,19 @@ test('a taken name ending in a number offers the next free number up and down', 
 	await page.getByRole('button', { name: 'New project' }).click();
 	await page.getByRole('textbox', { name: 'New project' }).fill('Sprints');
 	await page.keyboard.press('Enter');
-	await page.getByRole('button', { name: 'New category' }).click();
-	await page.getByRole('textbox', { name: 'New category' }).fill('Sprint 3');
+	await page.getByRole('button', { name: 'New top-level note' }).click();
+	await page.getByRole('textbox', { name: 'New top-level note' }).fill('Sprint 3');
 	await page.keyboard.press('Enter');
 	for (const name of ['Sprint 4', 'Sprint 4']) {
 		await page.getByRole('button', { name: 'More options' }).click();
-		await page.getByRole('menuitem', { name: 'New category' }).click();
-		await page.getByRole('textbox', { name: 'New category' }).fill(name);
+		await page.getByRole('menuitem', { name: 'New top-level note' }).click();
+		await page.getByRole('textbox', { name: 'New top-level note' }).fill(name);
 		await page.keyboard.press('Enter');
 	}
 	const dialog = page.getByRole('dialog', { name: '“Sprint 4” is taken' });
 	await expect(dialog.getByRole('button', { name: 'Down to “Sprint 2”' })).toBeVisible();
 	await dialog.getByRole('button', { name: 'Up to “Sprint 5”' }).click();
-	await expect(page.getByRole('button', { name: 'Sprint 5, category menu' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Sprint 5, top-level note menu' })).toBeVisible();
 });
 
 test('projects switch from the tabs on a phone and the side list on a wide screen', async ({ page, app }, info) => {
@@ -82,7 +82,7 @@ test('projects switch from the tabs on a phone and the side list on a wide scree
 	await nav.getByRole('button', { name: 'New project' }).click();
 	await page.getByRole('textbox', { name: 'New project' }).fill('Homelab');
 	await page.keyboard.press('Enter');
-	await expect(page.getByText('No categories yet')).toBeVisible();
+	await expect(page.getByText('No top-level notes yet')).toBeVisible();
 	await expect(nav.getByRole('link', { name: 'Homelab' })).toHaveAttribute('aria-current', 'page');
 
 	await nav.getByRole('link', { name: 'ferry' }).click();

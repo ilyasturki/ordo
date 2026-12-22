@@ -20,7 +20,7 @@
 	<button
 		type="button"
 		{onclick}
-		aria-label={`${header.category.name}, category menu`}
+		aria-label={`${header.category.name}, top-level note menu`}
 		class="text-title-small flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg py-2 pl-3 text-left text-primary outline-primary focus-visible:outline-2"
 	>
 		<h2 class="min-w-0 break-words">

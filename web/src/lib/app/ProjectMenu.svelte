@@ -22,10 +22,10 @@
 
 <IconButton bind:el={anchor} icon="more" label="More options" onclick={() => (open = !open)} aria-haspopup="menu" aria-expanded={open} />
 <Menu bind:open {anchor} align="end" label="Project">
-	<MenuItem icon="newFolder" label="New category" keys="A" onclick={() => (ui.sheet = { kind: 'newCategory', pid })} />
-	<MenuItem icon="categories" label="Categories" onclick={() => void goto(app(`/p/${pid}/categories`))} />
+	<MenuItem icon="newFolder" label="New top-level note" keys="A" onclick={() => (ui.sheet = { kind: 'newCategory', pid })} />
+	<MenuItem icon="categories" label="Top-level rows" onclick={() => void goto(app(`/p/${pid}/categories`))} />
 	{#if noteGroups(local.project(pid)!).length > 1}
-		<MenuItem icon="reverse" label="Reverse category order" onclick={() => void reverse()} />
+		<MenuItem icon="reverse" label="Reverse top-level order" onclick={() => void reverse()} />
 	{/if}
 	<MenuItem icon="download" label="Export project" onclick={() => exportProject(local, pid)} />
 	<MenuItem icon="upload" label="Import a project" onclick={() => importProject(local)} />

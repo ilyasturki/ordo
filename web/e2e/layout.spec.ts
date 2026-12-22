@@ -38,9 +38,9 @@ test('the bar names the category in sight, where the + adds', async ({ page, app
 	await withFerry(page, app());
 	const bar = page.getByRole('heading', { level: 1 });
 	await expect(bar).toContainText('v1.3.0');
-	await page.getByRole('button', { name: 'v1.2.0, category menu' }).scrollIntoViewIfNeeded();
-	await page.getByRole('button', { name: 'FUTURE, category menu' }).scrollIntoViewIfNeeded();
+	await page.getByRole('button', { name: 'v1.2.0, top-level note menu' }).scrollIntoViewIfNeeded();
+	await page.getByRole('button', { name: 'FUTURE, top-level note menu' }).scrollIntoViewIfNeeded();
 	await expect(bar).toContainText('FUTURE');
 	await page.getByRole('button', { name: 'Add a task' }).click();
-	await expect(page.getByRole('dialog', { name: 'New task' }).getByRole('button', { name: 'Category: FUTURE' })).toBeVisible();
+	await expect(page.getByRole('dialog', { name: 'New task' }).getByRole('button', { name: 'Top-level note: FUTURE' })).toBeVisible();
 });

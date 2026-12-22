@@ -46,13 +46,13 @@ test('a project stored with categories opens, edits and is kept as rows', async 
 	await page.goto(app(`/p/${id}`));
 	await expect(page.getByRole('list', { name: 'ferry' })).toBeVisible();
 	await expect(row(page, 'Shell completions for fish')).toBeVisible();
-	await expect(page.getByRole('button', { name: 'next, category menu' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'next, top-level note menu' })).toBeVisible();
 	await shoot(page, 'migrated', info.project.name);
 	await expect.poll(() => keptSchema(page)).toBeGreaterThanOrEqual(6);
 
 	await row(page, 'Shell completions for fish').getByRole('button').first().click();
 	await page.reload();
 	await expect(row(page, 'Shell completions for fish')).toBeVisible();
-	await expect(page.getByRole('button', { name: 'v1.3.0, category menu' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'v1.3.0, top-level note menu' })).toBeVisible();
 	expect(await keptSchema(page)).toBeGreaterThanOrEqual(6);
 });

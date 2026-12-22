@@ -54,14 +54,14 @@ test('the add sheet’s title grows and Enter saves it', async ({ page, app }, i
 test('a name sheet’s field grows and Enter submits it', async ({ page, app }, info) => {
 	await withFerry(page, app());
 	await page.getByRole('button', { name: 'More options' }).click();
-	await page.getByRole('menuitem', { name: 'New category' }).click();
-	const field = page.getByRole('textbox', { name: 'New category' });
+	await page.getByRole('menuitem', { name: 'New top-level note' }).click();
+	const field = page.getByRole('textbox', { name: 'New top-level note' });
 	await behaves(field);
 	await field.fill(long);
 	await shoot(page, 'title-name', info.project.name);
 	await field.press('Enter');
 	await expect(field).toBeHidden();
-	await expect(page.getByRole('button', { name: `${long}, category menu` })).toBeAttached();
+	await expect(page.getByRole('button', { name: `${long}, top-level note menu` })).toBeAttached();
 });
 
 test('the task page’s one-line fields grow and Enter submits them', async ({ page, app }, info) => {

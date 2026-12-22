@@ -96,7 +96,7 @@
 		<div class="flex items-center gap-1 px-2">
 			<div class="flex min-w-0 flex-1 items-center">
 				<span bind:this={anchors.cat} class="ml-2 inline-flex min-w-0">
-					<Chip label={category?.name ?? 'Category'} trailing="expandMore" name="Category" onclick={() => (menu = menu === 'cat' ? '' : 'cat')} />
+					<Chip label={category?.name ?? 'Top-level note'} trailing="expandMore" name="Top-level note" onclick={() => (menu = menu === 'cat' ? '' : 'cat')} />
 				</span>
 				{#if details === undefined}
 					<IconButton icon="notes" label="Description" onclick={() => (details = '')} />
@@ -124,7 +124,7 @@
 			</button>
 		</div>
 	</form>
-	<Menu open={menu === 'cat'} onclose={() => (menu = '')} anchor={anchors.cat} label="Category">
+	<Menu open={menu === 'cat'} onclose={() => (menu = '')} anchor={anchors.cat} label="Top-level note">
 		{#each project.categories as c (c.id)}
 			<MenuItem
 				label={c.name}
