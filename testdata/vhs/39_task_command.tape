@@ -6,9 +6,9 @@ Set FontSize 16
 Env ORDO_DATA_PATH "/tmp/ordo-vt/data"
 Env ORDO_CONFIG_PATH "/tmp/ordo-vt/cfg"
 
-# Two harmless commands: gn echoes the prompt's answer back, gf always fails.
+# Two harmless commands: gw echoes the prompt's answer back, gk always fails.
 Hide
-Type `printf '%s' '{"show_shortcut_bar": true, "task_commands": [{"key": "gn", "label": "echo", "prompt": "when", "run": ["printenv", "ORDO_INPUT"]}, {"key": "gf", "label": "fail", "run": ["false"]}]}' > /tmp/ordo-vt/cfg/config.json`
+Type `printf '%s' '{"show_shortcut_bar": true, "task_commands": [{"key": "gw", "label": "echo", "prompt": "when", "run": ["printenv", "ORDO_INPUT"]}, {"key": "gk", "label": "fail", "run": ["false"]}]}' > /tmp/ordo-vt/cfg/config.json`
 Enter
 Type "clear && ./ordo -p Default"
 Enter
@@ -18,7 +18,7 @@ Show
 Sleep 400ms
 Screenshot "/tmp/ordo-vt/vhs-out/39_task_command_bar.png"
 
-Type "gn"
+Type "gw"
 Sleep 400ms
 Type "next friday 14:30"
 Sleep 400ms
@@ -28,7 +28,7 @@ Enter
 Sleep 600ms
 Screenshot "/tmp/ordo-vt/vhs-out/39_task_command_result.png"
 
-Type "gf"
+Type "gk"
 Sleep 600ms
 Screenshot "/tmp/ordo-vt/vhs-out/39_task_command_failure.png"
 
