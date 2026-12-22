@@ -432,7 +432,7 @@ func layoutSeparator(prefix, label, dot string, width int) separatorLayout {
 // the content column, a labeled one reading "┄┄┄ label ┄┄┄". When selected the
 // whole row takes the selection band; in visual mode the visual cursor or range
 // band. hidden, the tasks of its section the filter hides, reads after the label.
-func (m model) renderSeparatorLine(sep domain.Task, hidden, indent int, selected, focused, visualMode, isCursor, cut bool, width int, searchQuery string, searchMatch lipgloss.Style) string {
+func (m model) renderSeparatorLine(sep domain.Task, guide rowGuide, hidden, indent int, selected, focused, visualMode, isCursor, cut bool, width int, searchQuery string, searchMatch lipgloss.Style) string {
 	prefix := strings.Repeat(" ", indent)
 	avail := 0
 	if width > 0 {
@@ -448,6 +448,8 @@ func (m model) renderSeparatorLine(sep domain.Task, hidden, indent int, selected
 		dotGlyph = ui.TagGlyph
 	}
 	layout := layoutSeparator(prefix, label, dotGlyph, sepContentWidth(avail))
+	lead := guideText(guide.lead, indent)
+	head := strings.TrimPrefix(layout.left, prefix)
 	ownLabel, count := layout.label, ""
 	if strings.HasPrefix(layout.label, title) {
 		ownLabel, count = title, layout.label[len(title):]
@@ -466,7 +468,7 @@ func (m model) renderSeparatorLine(sep domain.Task, hidden, indent int, selected
 			style = ui.ApplyCut(style)
 			cutBadge = style.Render(ui.CutMark)
 		}
-		line := style.Render(layout.left+layout.label) + lineTagSegment(sep, layout.dot, style, true, visualMode && !isCursor, cut) + style.Render(layout.right) + cutBadge
+		line := style.Render(lead+head+layout.label) + lineTagSegment(sep, layout.dot, style, true, visualMode && !isCursor, cut) + style.Render(layout.right) + cutBadge
 		if width > 0 {
 			line = ui.PadToStyle(line, width, style)
 		}
@@ -482,7 +484,7 @@ func (m model) renderSeparatorLine(sep domain.Task, hidden, indent int, selected
 		cutBadge = ui.CutBadgeStyle.Render(ui.CutMark)
 	}
 	styledLabel := ui.HighlightMatches(ownLabel, searchQuery, labelStyle, searchMatch) + ui.MutedStyle.Render(count)
-	return ruleStyle.Render(layout.left) + styledLabel + lineTagSegment(sep, layout.dot, ruleStyle, false, false, cut) + ruleStyle.Render(layout.right) + cutBadge
+	return fainted(lead) + ruleStyle.Render(head) + styledLabel + lineTagSegment(sep, layout.dot, ruleStyle, false, false, cut) + ruleStyle.Render(layout.right) + cutBadge
 }
 
 // lineTagSegment draws a separator's " ●", its blank in gap and the dot as a task's mark.
@@ -505,8 +507,8 @@ func lineTagSegment(row domain.Task, seg string, gap lipgloss.Style, selected, i
 
 // renderEditSeparatorLine draws the inline editor for a separator's label,
 // entered with Enter. An empty value shows a placeholder rather than a rule.
-func (m model) renderEditSeparatorLine(sep domain.Task, indent int) string {
-	prefix := strings.Repeat(" ", indent) + ui.SeparatorStyle.Render(separatorLead) + " "
+func (m model) renderEditSeparatorLine(sep domain.Task, indent int, guide rowGuide) string {
+	prefix := fainted(guideText(guide.lead, indent)) + ui.SeparatorStyle.Render(separatorLead) + " "
 	overhead := textColumn + indent
 	cursorStyle := ui.GetCursorStyle(m.ui.Screen.WindowFocused)
 

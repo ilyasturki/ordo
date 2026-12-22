@@ -115,14 +115,14 @@ func TestTaggedLinesDrawTheDot(t *testing.T) {
 	m := newTestModel(t, p)
 	m.ui.Screen.Width = 60
 
-	sep := ansi.Strip(m.renderSeparatorLine(p.Categories()[0].Tasks[1], 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle))
+	sep := ansi.Strip(m.renderSeparatorLine(p.Categories()[0].Tasks[1], rowGuide{}, 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle))
 	assert.True(t, strings.HasPrefix(sep, "┄┄┄ mid "+ui.TagGlyph+" ┄"), sep)
 	assert.Equal(t, sepContentCap, ansi.StringWidth(sep), "the dot takes room from the rule")
 
 	bare := p.Categories()[0].Tasks[1]
 	bare.Title = ""
-	assert.True(t, strings.HasPrefix(ansi.Strip(m.renderSeparatorLine(bare, 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle)), "┄┄┄ "+ui.TagGlyph+" ┄"))
-	assert.NotContains(t, ansi.Strip(m.renderSeparatorLine(bare, 0, 0, true, true, false, false, false, 60, "", ui.HeaderStyle)), "mid")
+	assert.True(t, strings.HasPrefix(ansi.Strip(m.renderSeparatorLine(bare, rowGuide{}, 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle)), "┄┄┄ "+ui.TagGlyph+" ┄"))
+	assert.NotContains(t, ansi.Strip(m.renderSeparatorLine(bare, rowGuide{}, 0, 0, true, true, false, false, false, 60, "", ui.HeaderStyle)), "mid")
 
 	note := ansi.Strip(m.renderNoteLine(rowAt(m.project, 0, 2), rowGuide{}, false, true, false, false, false))
 	assert.Equal(t, " -  ask Sam "+ui.TagGlyph, note)
@@ -138,7 +138,7 @@ func TestTaggedSeparatorCutShortKeepsItsEllipsisWhole(t *testing.T) {
 	m := newTestModel(t, p)
 	for width := 8; width <= 40; width++ {
 		for _, selected := range []bool{false, true} {
-			sep := ansi.Strip(m.renderSeparatorLine(p.Categories()[0].Tasks[1], 0, 0, selected, true, false, false, false, width, "", ui.HeaderStyle))
+			sep := ansi.Strip(m.renderSeparatorLine(p.Categories()[0].Tasks[1], rowGuide{}, 0, 0, selected, true, false, false, false, width, "", ui.HeaderStyle))
 			assert.True(t, utf8.ValidString(sep), "width %d: %q", width, sep)
 		}
 	}

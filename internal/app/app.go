@@ -1022,10 +1022,10 @@ func (m model) drawLayoutItem(item LayoutItem) string {
 			return m.renderNoteLine(item.Row, item.Guide, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep))
 		}
 		if m.editorOpen() && isCursor {
-			return m.renderEditSeparatorLine(sep, indent)
+			return m.renderEditSeparatorLine(sep, indent, item.Guide)
 		}
 		blk := blockOf(m.project.Tasks, item.Row)
-		return m.renderSeparatorLine(sep, sectionHidden(blk, &m.ui.Filter, blk.index(item.Row)), indent, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep), m.contentWidth(), m.searchQuery(), m.searchMatchStyle(isCursor))
+		return m.renderSeparatorLine(sep, item.Guide, sectionHidden(blk, &m.ui.Filter, blk.index(item.Row)), indent, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep), m.contentWidth(), m.searchQuery(), m.searchMatchStyle(isCursor))
 
 	case LayoutDescription:
 		task := m.project.Tasks[item.Row]

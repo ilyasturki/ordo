@@ -34,7 +34,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - Filtering `gj`, the move pickers and the project picker, an exact name is selected first: typing `dispatch 2` no longer lands on `dispatch 29`
 - The shortcuts help keeps `esc` on a narrow terminal, names every section of a page, cuts its list of pages on a whole number and offers only keys that work there
 - No slivers of rows show beside a dialog, and a question asked over the project picker stands alone
-- A nested row that wraps keeps its tree guide while you edit it
+- A nested row that wraps keeps its tree guide while you edit it, and a nested separator draws it
 - In a visual selection, priority arrows and tag dots stay readable instead of showing as colour blocks
 - The README's task command example uses a free key: with `gn`, ordo refused to start
 
