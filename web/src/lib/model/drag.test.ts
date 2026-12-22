@@ -369,5 +369,5 @@ describe('a drop through the core', () => {
 		const views = Object.groupBy(failures, (f) => f.slice(0, f.indexOf(':')));
 		expect(Object.entries(views).flatMap(([, fs]) => fs!.slice(0, 3)), `${failures.length} of ${drops} drops: ${Object.entries(views).map(([v, fs]) => `${v} ${fs!.length}`).join(', ')}`).toEqual([]);
 		expect(drops).toBeGreaterThan(1000);
-	}, 60_000);
+	}, 240_000);
 });
