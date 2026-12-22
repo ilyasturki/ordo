@@ -77,9 +77,12 @@ import io.github.ilyasturki.ordo.compose.ui.FormatBar
 import io.github.ilyasturki.ordo.compose.ui.Icons
 import io.github.ilyasturki.ordo.compose.ui.LocalAppScope
 import io.github.ilyasturki.ordo.compose.ui.LocalEngine
+import io.github.ilyasturki.ordo.compose.ui.TITLE_LINES
 import io.github.ilyasturki.ordo.compose.ui.markdownChange
 import io.github.ilyasturki.ordo.compose.ui.markdownKeys
 import io.github.ilyasturki.ordo.compose.ui.marks
+import io.github.ilyasturki.ordo.compose.ui.onEnter
+import io.github.ilyasturki.ordo.compose.ui.oneLine
 import io.github.ilyasturki.ordo.compose.ui.rememberFeedback
 import io.github.ilyasturki.ordo.compose.ui.rememberMarkdownTransformation
 import kotlinx.coroutines.Dispatchers
@@ -121,19 +124,19 @@ fun NameSheet(
     KeyboardSheet(onLeave = ::saveOnLeave, onGone = onDismiss) { finish ->
         val done = { finish { (blankAllowed || text.text.isNotBlank()) && onDone(text.text.trim(), true) } }
         Column(Modifier.padding(top = 12.dp, bottom = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.Bottom) {
                 TextField(
                     text,
-                    { text = it },
-                    modifier = Modifier.weight(1f).focusRequester(focus),
+                    { text = it.copy(text = it.text.oneLine()) },
+                    modifier = Modifier.weight(1f).focusRequester(focus).onEnter { done() },
                     placeholder = { Text(placeholder) },
-                    singleLine = true,
+                    maxLines = TITLE_LINES,
                     textStyle = MaterialTheme.typography.titleMedium,
                     colors = plainFieldColors(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { done() }),
                 )
-                TextButton(onClick = done, enabled = blankAllowed || text.text.isNotBlank(), modifier = Modifier.padding(end = 8.dp)) { Text(action) }
+                TextButton(onClick = done, enabled = blankAllowed || text.text.isNotBlank(), modifier = Modifier.padding(end = 8.dp, bottom = 8.dp)) { Text(action) }
             }
             extra(leave)
         }
@@ -301,10 +304,10 @@ fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> 
         Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
             TextField(
                 title,
-                { title = it.replace("\n", " ") },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                { title = it.oneLine() },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).onEnter(save),
                 placeholder = { Text("New task") },
-                singleLine = true,
+                maxLines = TITLE_LINES,
                 textStyle = MaterialTheme.typography.titleMedium,
                 colors = plainFieldColors(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),

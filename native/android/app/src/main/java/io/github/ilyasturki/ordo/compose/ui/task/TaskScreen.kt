@@ -1,6 +1,7 @@
 package io.github.ilyasturki.ordo.compose.ui.task
 
 import kotlinx.serialization.json.JsonObject
+import io.github.ilyasturki.ordo.compose.ui.TITLE_LINES
 import io.github.ilyasturki.ordo.compose.ui.home.TaskRow
 import io.github.ilyasturki.ordo.compose.model.Row
 import androidx.compose.ui.text.style.TextOverflow
@@ -138,6 +139,8 @@ import io.github.ilyasturki.ordo.compose.ui.home.plainFieldColors
 import io.github.ilyasturki.ordo.compose.ui.highlight
 import io.github.ilyasturki.ordo.compose.ui.markdownChange
 import io.github.ilyasturki.ordo.compose.ui.markdownKeys
+import io.github.ilyasturki.ordo.compose.ui.onEnter
+import io.github.ilyasturki.ordo.compose.ui.oneLine
 import io.github.ilyasturki.ordo.compose.ui.rememberEditorStyles
 import io.github.ilyasturki.ordo.compose.ui.rememberFeedback
 import io.github.ilyasturki.ordo.compose.ui.rememberMarkdownTransformation
@@ -292,6 +295,7 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
     var followCursor by rememberSaveable(tid) { mutableStateOf(true) }
     var editing by rememberSaveable(tid) { mutableStateOf("") }
     var menu by remember { mutableStateOf("") }
+    val focus = LocalFocusManager.current
     val scroll = rememberScrollState()
     val anchor = remember { DetailsAnchor() }
 
@@ -621,11 +625,12 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                 title,
                 {
                     if (it.text != title.text || it.selection != title.selection) followCursor = true
-                    title = it.copy(text = it.text.replace("\n", " "))
+                    title = it.copy(text = it.text.oneLine())
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(titleFocus)
+                    .onEnter { focus.clearFocus() }
                     .letGoWithKeyboard()
                     .onFocusChanged {
                         val was = editingTitle
@@ -871,14 +876,14 @@ private fun AddUnder(pid: String, hint: String, icon: @Composable () -> Unit, op
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { add(quiet = false) }
-    Row(Modifier.padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.Top) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { icon() }
         val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
         // A TextField's own 16dp inset would put this text past the subtasks' titles.
         BasicTextField(
             text,
-            { text = it.replace("\n", " ") },
-            modifier = Modifier.weight(1f).padding(vertical = 12.dp).letGoWithKeyboard().onFocusChanged { if (!it.isFocused) add(quiet = false) },
+            { text = it.oneLine() },
+            modifier = Modifier.weight(1f).padding(vertical = 12.dp).onEnter { add(quiet = true) }.letGoWithKeyboard().onFocusChanged { if (!it.isFocused) add(quiet = false) },
             textStyle = style,
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             decorationBox = { field ->
@@ -887,7 +892,7 @@ private fun AddUnder(pid: String, hint: String, icon: @Composable () -> Unit, op
                     field()
                 }
             },
-            singleLine = true,
+            maxLines = TITLE_LINES,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { add(quiet = true) }),
         )
