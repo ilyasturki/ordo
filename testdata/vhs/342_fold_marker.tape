@@ -12,7 +12,7 @@ Enter
 Sleep 800ms
 Show
 
-# A parent task shows its fold glyph left of the checkbox and its count at the end; a nested one draws it over the end of its branch.
+# A parent task shows its fold glyph and count after the title, at any level.
 Type "/"
 Sleep 200ms
 Type "Fold the parents"

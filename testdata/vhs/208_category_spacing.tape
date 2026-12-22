@@ -23,7 +23,7 @@ Type "gg"
 Sleep 400ms
 Show
 
-# Folded or open, every category header has one blank line above it and none under it.
+# Folded top-level notes stack with no blank line between them; an open one has a blank line above it.
 Screenshot "/tmp/ordo-vt/vhs-out/208_mixed.png"
 Sleep 300ms
 

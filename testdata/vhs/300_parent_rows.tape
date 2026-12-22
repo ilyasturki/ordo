@@ -12,7 +12,7 @@ Enter
 Sleep 800ms
 Show
 
-# A parent shows ▼ or ▶ and its count, open or folded; a priority mark moves its title, never its children.
+# A parent shows ▼ or ▶ and its count after the title, open or folded; a priority mark follows the title and moves no row.
 Type "/"
 Sleep 200ms
 Type "Show the level"

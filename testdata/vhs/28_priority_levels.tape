@@ -1,7 +1,7 @@
 # Exercises the five priority levels and their ctrl+a/ctrl+x keybindings: critical ⇈,
 # high ▲, medium (no mark, the missing field), low ▼, trivial ⇊. The extreme
-# icons are single-cell arrows so every priority row's title aligns identically
-# with the ▲/▼ rows. Verifies icons, colors, level order, stepping through
+# icons are single-cell arrows after the title, like
+# the ▲/▼ ones. Verifies icons, colors, level order, stepping through
 # medium, and the labels in the info panel and the priority filter.
 Output "/tmp/ordo-vt/vhs-out/28_priority_levels.gif"
 Set Shell "bash"
@@ -26,7 +26,7 @@ Screenshot "/tmp/ordo-vt/vhs-out/28_critical.png"
 # Move down to "Add fold/unfold animations" (low ▼) and press ctrl+x once to drop
 # it below low to the new bottom level: trivial ⇊. The list now shows every
 # level at once — critical ⇈, high ▲, medium (plain), low ▼, trivial ⇊ —
-# all single-cell icons so every title aligns at the same column.
+# all single-cell icons after the title.
 Type "jjjj"
 Sleep 300ms
 Ctrl+X
