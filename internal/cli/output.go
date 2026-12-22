@@ -476,9 +476,8 @@ func writeCategoryDetail(w io.Writer, project domain.Project, i int) error {
 		UpdatedAt: cat.UpdatedAt,
 		TaskCount: cat.TaskCount(),
 		NoteCount: noteCount(cat),
-		Position:  i + 1,
-		Count:     len(project.Categories()),
 	}
+	detail.Position, detail.Count = listedPlace(project.Categories(), i)
 	detail.Above, detail.Below = neighbours(project.Categories(), i)
 
 	if getOutputFormat() == FormatJSON {

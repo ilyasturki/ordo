@@ -410,9 +410,24 @@ func neighbours(cats []domain.Category, i int) (above, below string) {
 	return above, below
 }
 
+// listedPlace is category i's place, from 1, among those `ordo categories` lists.
+func listedPlace(cats []domain.Category, i int) (position, count int) {
+	for j, c := range cats {
+		if c.Loose {
+			continue
+		}
+		count++
+		if j <= i {
+			position++
+		}
+	}
+	return position, count
+}
+
 // placeText says where category i sits: "2 of 9, above dispatch 4".
 func placeText(cats []domain.Category, i int) string {
-	text := fmt.Sprintf("%d of %d", i+1, len(cats))
+	position, count := listedPlace(cats, i)
+	text := fmt.Sprintf("%d of %d", position, count)
 	if above, below := neighbours(cats, i); above != "" {
 		text += ", above " + above
 	} else if below != "" {

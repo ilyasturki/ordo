@@ -5,6 +5,32 @@ import (
 	"testing"
 )
 
+func TestCategoryPlaceCountsOnlyListedCategories(t *testing.T) {
+	dir := initDefault(t)
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := runCLI(t, dir, append(args, "--project", "Default")...)
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+		return out
+	}
+	for _, title := range []string{"loose one", "loose two"} {
+		run("task", "add", title, "-C", "Fix")
+		run("task", "move", title, "--top")
+	}
+	if n := len(loadDefault(t, dir).Categories()); n < 3 {
+		t.Fatalf("no loose rows: %d categories", n)
+	}
+	if out := run("category", "add", "Home", "--last"); !strings.Contains(out, "3 of 3, below Fix") {
+		t.Fatalf("want the three listed categories counted:\n%s", out)
+	}
+	out := run("category", "add", "Work", "--last", "-j")
+	if !strings.Contains(out, `"position": 4`) || !strings.Contains(out, `"count": 4`) {
+		t.Fatalf("want position 4 of 4:\n%s", out)
+	}
+}
+
 func TestCategoryAddPlacesAndSaysWhere(t *testing.T) {
 	dir := initDefault(t)
 	order := func() string {
