@@ -1,0 +1,101 @@
+A adds a top-level note beside the cursor: above from a note's title, below from a row inside
+it, at the top from the project row, and never inside a run of top-level tasks.
+-- seed internal/app/testdata/script/loose.json --
+-- script --
+keys g g j j j
+keys A
+type "From a title"
+keys enter
+saved title
+keys u
+keys g g j j j j A
+type "From a row inside"
+keys enter
+saved row inside
+keys u
+keys g g j A
+type "Above the run"
+keys enter
+saved first loose task
+keys u
+keys g g j j A
+type "Below the run"
+keys enter
+saved second loose task
+keys u
+keys g g j j j tab A
+type "Above a fold"
+keys enter
+saved folded title
+keys u tab
+keys B
+keys left left left left right g g A
+type "Above the card"
+keys enter
+saved board card title
+-- saved title --
+[ ] Buy milk
+[~] Call Sam
+# From a title
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+-- saved row inside --
+[ ] Buy milk
+[~] Call Sam
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+# From a row inside
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+-- saved first loose task --
+# Above the run
+[ ] Buy milk
+[~] Call Sam
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+-- saved second loose task --
+[ ] Buy milk
+[~] Call Sam
+# Below the run
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+-- saved folded title --
+[ ] Buy milk
+[~] Call Sam
+# Above a fold
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+-- saved board card title --
+[ ] Buy milk
+[~] Call Sam
+# Above the card
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor

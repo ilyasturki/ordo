@@ -18,6 +18,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 - On the phone, opening the ☰ menu no longer flashes a strip at the left edge of the screen
 - On the phone, the task page's ⋮, image and value menus no longer drop the keyboard when opened over it
+- `A` adds the new top-level note beside the cursor: above it from a note's title, below it from a row inside, and never in the middle of the top-level tasks
 
 ## [0.18.1] - 2026-12-14
 

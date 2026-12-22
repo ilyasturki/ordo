@@ -64,7 +64,7 @@ func pressKey(m *model, code rune) {
 
 func TestAddCategory_PasteIgnoredUnderMergeOfferAndClearsError(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	m.ui.Selection.MoveTo(1) // Cat A
+	m.ui.Selection.MoveTo(2) // a row of Cat A
 	m.startAddingCategory()
 	typeText(m, "cat b")
 	pressKey(m, tea.KeyEnter)
@@ -81,7 +81,7 @@ func TestAddCategory_PasteIgnoredUnderMergeOfferAndClearsError(t *testing.T) {
 
 func TestAddCategory_DuplicateKeepsTheEditorAndOffersMerge(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	m.ui.Selection.MoveTo(1) // Cat A
+	m.ui.Selection.MoveTo(2) // a row of Cat A
 	m.startAddingCategory()
 	typeText(m, " cat b")
 	pressKey(m, tea.KeyEnter)
@@ -108,7 +108,7 @@ func TestAddCategory_DuplicateKeepsTheEditorAndOffersMerge(t *testing.T) {
 
 func TestAddCategory_MergeDropsTheNewRowAndJumpsToTheExisting(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	m.ui.Selection.MoveTo(1)
+	m.ui.Selection.MoveTo(2) // a row of Cat A
 	m.startAddingCategory()
 	typeText(m, "CAT B")
 	pressKey(m, tea.KeyEnter)

@@ -14,7 +14,7 @@ import (
 
 func addCategoryNamed(t *testing.T, m *model, name string) {
 	t.Helper()
-	m.ui.Selection.MoveTo(1) // Cat A
+	m.ui.Selection.MoveTo(2) // a row of Cat A
 	m.startAddingCategory()
 	typeText(m, name)
 	pressKey(m, tea.KeyEnter)

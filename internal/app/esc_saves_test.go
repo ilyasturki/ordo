@@ -100,7 +100,7 @@ func TestEscInSeparatorLabel_Saves(t *testing.T) {
 
 func TestEscInCategoryName_SavesANewOne(t *testing.T) {
 	m := newTestModel(t, sampleProject())
-	m.ui.Selection.MoveTo(1)
+	m.ui.Selection.MoveTo(2) // a row of Cat A
 	m.startAddingCategory()
 	typeText(m, "Someday")
 

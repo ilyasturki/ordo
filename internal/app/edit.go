@@ -225,7 +225,7 @@ func (m *model) holdNewRow(id string) {
 	}
 }
 
-// startAddingCategory puts a note after the focused row's top-level block, the heading of a new card.
+// startAddingCategory puts a note beside the focused row's top-level block, the heading of a new card.
 func (m *model) startAddingCategory() {
 	position, ok := m.selectedPosition()
 	if !ok {
@@ -238,7 +238,7 @@ func (m *model) startAddingCategory() {
 	tasks := m.project.Tasks
 	at := 0
 	if position.Kind != selection.FocusProject {
-		at = domain.BlockEnd(tasks, domain.RootIndex(tasks, position.Row))
+		at = newHeadingPlace(tasks, position)
 	}
 	m.recordHistory()
 	m.project.InsertRows(at, note)
@@ -248,6 +248,30 @@ func (m *model) startAddingCategory() {
 	m.ui.Modes.ToEdit()
 	m.ui.Edit = newEditState("", true, note.ID, selection.FocusSeparator)
 	m.ensureVisible()
+}
+
+// newHeadingPlace is above the card from its title, below it from a row inside; a run of loose
+// rows is never split: above it from its first row, below it from the others.
+func newHeadingPlace(tasks []domain.Task, pos selection.Position) int {
+	root := domain.RootIndex(tasks, pos.Row)
+	onHead := pos.Row == root && pos.Kind != selection.FocusDescription && pos.Kind != selection.FocusHidden
+	if headed(tasks, root) {
+		if onHead {
+			return root
+		}
+		return domain.BlockEnd(tasks, root)
+	}
+	start, end := root, domain.BlockEnd(tasks, root)
+	for start > 0 && !headed(tasks, domain.RootIndex(tasks, start-1)) {
+		start = domain.RootIndex(tasks, start-1)
+	}
+	for end < len(tasks) && !headed(tasks, end) {
+		end = domain.BlockEnd(tasks, end)
+	}
+	if onHead && root == start {
+		return start
+	}
+	return end
 }
 
 func (m *model) handleEditKey(msg tea.KeyPressMsg) tea.Cmd {

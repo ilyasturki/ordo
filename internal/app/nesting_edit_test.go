@@ -497,7 +497,7 @@ func TestReverseOfOneCategoryIsANoop(t *testing.T) {
 	assert.Equal(t, []string{"timer", "pick<timer", "sound<timer", "sets"}, shapeOf(m.project.Categories()[0]))
 }
 
-func TestAOnAVersionAddsAnEmptyCategoryAfterIt(t *testing.T) {
+func TestAOnAVersionAddsAnEmptyCategoryBesideIt(t *testing.T) {
 	oldestFirst := domain.Project{ID: "p1", Tasks: domain.Rows([]domain.Category{
 		{ID: "v1", Name: "v0.0.1", Tasks: []domain.Task{{ID: "t1", Title: "Old", Status: domain.StatusTodo}}},
 		{ID: "v2", Name: "v0.1.0 - app polish", Tasks: []domain.Task{{ID: "t2", Title: "Polish", Status: domain.StatusTodo}}},
@@ -517,9 +517,9 @@ func TestAOnAVersionAddsAnEmptyCategoryAfterIt(t *testing.T) {
 		id      string
 		want    []string
 	}{
-		{"oldest-first, on a version", oldestFirst, selection.FocusSeparator, "v1", []string{"v1", "new", "v2", "mk", "v3"}},
+		{"oldest-first, on a version", oldestFirst, selection.FocusSeparator, "v1", []string{"new", "v1", "v2", "mk", "v3"}},
 		{"oldest-first, on a task", oldestFirst, selection.FocusTask, "t2", []string{"v1", "v2", "new", "mk", "v3"}},
-		{"newest-first, on a version", newestFirst, selection.FocusSeparator, "v2", []string{"nx", "v3", "v2", "new", "v1"}},
+		{"newest-first, on a version", newestFirst, selection.FocusSeparator, "v2", []string{"nx", "v3", "new", "v2", "v1"}},
 		{"newest-first, on a task", newestFirst, selection.FocusTask, "t1", []string{"nx", "v3", "v2", "v1", "new"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

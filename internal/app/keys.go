@@ -93,7 +93,7 @@ var normalBindings = []keyBinding{
 
 	{keys: []string{"a"}, desc: "add task", section: sectionTasks,
 		action: void((*model).startAddingTask)},
-	{keys: []string{"A"}, desc: "add a top-level note", section: sectionTasks,
+	{keys: []string{"A"}, desc: "add a top-level note: above from a title, else below", section: sectionTasks,
 		action: void((*model).startAddingCategory)},
 	{keys: []string{"-", "o"}, display: "- / o", desc: "add note", section: sectionTasks,
 		action: void((*model).startAddingNote)},

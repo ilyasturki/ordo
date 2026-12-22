@@ -142,7 +142,7 @@ func TestEscSavesAnOrdinaryNewCategoryToo(t *testing.T) {
 
 	pressKey(m, tea.KeyEscape)
 
-	assert.Equal(t, []string{"v1.3.0", "draft"}, categoryNames(m))
+	assert.Equal(t, []string{"draft", "v1.3.0"}, categoryNames(m))
 }
 
 func TestTheShortcutBarOffersGNOnAVersionOnly(t *testing.T) {
