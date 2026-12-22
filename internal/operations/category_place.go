@@ -13,12 +13,24 @@ import (
 // A number standing as its own word: "dispatch 5", not "i18n" or "3D".
 var seriesNumber = regexp.MustCompile(`(?:^|[\s#])(\d+)(?:$|[\s:,;()\-–—])`)
 
+var seriesDotted = regexp.MustCompile(`(?:^|[\s#])(\d+(?:\.\d+){1,2})(?:$|[\s:,;()\-–—])`)
+
 type numbered struct {
 	series string
 	at     [3]int
 }
 
-func numberOf(name string) (numbered, bool) {
+// numberOf reads name's place in a series; series holds those named by whole numbers, which a dotted one joins.
+func numberOf(name string, series map[string]bool) (numbered, bool) {
+	if m := seriesDotted.FindStringSubmatchIndex(name); m != nil {
+		if s := seriesName(name[:m[2]]); series[s] {
+			var at [3]int
+			for i, part := range strings.Split(name[m[2]:m[3]], ".") {
+				at[i], _ = strconv.Atoi(part)
+			}
+			return numbered{series: s, at: at}, true
+		}
+	}
 	if v, ok := domain.VersionNumbers(name); ok {
 		return numbered{series: "v", at: v}, true
 	}
@@ -30,15 +42,29 @@ func numberOf(name string) (numbered, bool) {
 	if err != nil {
 		return numbered{}, false
 	}
-	word := strings.ToLower(strings.TrimRight(name[:m[2]], " #"))
-	return numbered{series: "w:" + strings.ReplaceAll(word, "é", "e"), at: [3]int{n}}, true
+	return numbered{series: seriesName(name[:m[2]]), at: [3]int{n}}, true
+}
+
+func seriesName(prefix string) string {
+	word := strings.ToLower(strings.TrimRight(prefix, " #"))
+	return "w:" + strings.ReplaceAll(word, "é", "e")
+}
+
+func wholeSeries(cats []domain.Category) map[string]bool {
+	series := map[string]bool{}
+	for _, c := range cats {
+		if n, ok := numberOf(c.Name, nil); ok && n.series != "v" && n.series != "w:" {
+			series[n.series] = true
+		}
+	}
+	return series
 }
 
 // NewCategoryPlace is the category a new one named name lands above, empty for last. A numbered
 // name goes by its number among its series, in the direction the series runs, newest on top when
 // that can't be told; any other, and the first of a series, above the first numbered category.
 func NewCategoryPlace(all []domain.Category, name string) string {
-	want, isNumbered := numberOf(name)
+	want, isNumbered := numberOf(name, wholeSeries(all))
 	return seriesPlace(all, want, isNumbered)
 }
 
@@ -49,11 +75,12 @@ func newestVersionPlace(all []domain.Category) string {
 
 func seriesPlace(all []domain.Category, want numbered, isNumbered bool) string {
 	cats := slices.DeleteFunc(slices.Clone(all), func(c domain.Category) bool { return c.Loose || c.Pinned })
+	series := wholeSeries(cats)
 	first := -1
 	var members []int
 	var at [][3]int
 	for i, c := range cats {
-		n, ok := numberOf(c.Name)
+		n, ok := numberOf(c.Name, series)
 		if !ok {
 			continue
 		}
