@@ -158,7 +158,7 @@ func TestPlaceRowsDeletedOrIntoACategoryDeletedElsewhere(t *testing.T) {
 	}
 	before := operations.Clone(*p)
 	_, err := operations.Apply(p, place("c", "c2", "e"))
-	if msg, _ := operations.Explain(err); operations.VerdictOf(err) != operations.Refused || msg != "That category is gone" {
+	if msg, _ := operations.Explain(err); operations.VerdictOf(err) != operations.Refused || msg != "That top-level note is gone" {
 		t.Fatalf("into a category deleted elsewhere: %v", err)
 	}
 	if !reflect.DeepEqual(before, *p) {

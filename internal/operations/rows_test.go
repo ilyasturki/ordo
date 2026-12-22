@@ -88,7 +88,7 @@ func wantRefusal(t *testing.T, err error, msg string) {
 func TestTaskRunRefusesScatteredSelections(t *testing.T) {
 	p := outline(t, "cat:a", "x", "y", "z", "cat:b", "w")
 	_, _, _, err := TaskRun(p, []string{"x", "w"})
-	wantRefusal(t, err, "Can't: selection spans multiple categories")
+	wantRefusal(t, err, "Can't: selection spans multiple top-level notes")
 	_, _, _, err = TaskRun(p, []string{"x", "z"})
 	wantRefusal(t, err, "Can't: selection isn't contiguous (rows hidden by filter)")
 	if _, _, _, err := TaskRun(p, []string{"ghost"}); !errors.Is(err, domain.ErrTaskNotFound) {
@@ -288,7 +288,7 @@ func TestShiftTasksCrossesIntoTheNextCategory(t *testing.T) {
 	wantLayout(t, p, "cat:a", "y", "cat:b", "x")
 	wantRefusal(t, ShiftTasks(p, []string{"y"}, -1, AllShown), "Already at the top")
 	wantRefusal(t, ShiftTasks(p, []string{"y"}, 1, hiding{folded: map[string]bool{"b": true}}),
-		"Can't move into a folded category")
+		"Can't move into a folded top-level note")
 }
 
 func TestShiftTasksKeepsASubtaskInsideItsParent(t *testing.T) {

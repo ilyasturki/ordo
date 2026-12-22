@@ -218,6 +218,9 @@ type rowMark struct {
 
 func (m rowMark) width() int { return ansi.StringWidth(m.gap + m.glyph) }
 
+// In a visual range a mark's hue would fill its cell as a solid block on the band.
+func (r *TaskLineRenderer) inBand() bool { return r.visualMode && !r.isCursor }
+
 // mark takes the band style on a selected row, and style elsewhere.
 func (r *TaskLineRenderer) mark(gap, glyph string, style lipgloss.Style, selected bool) rowMark {
 	if selected {
@@ -234,6 +237,9 @@ func (r *TaskLineRenderer) tagMark(row domain.Task, finished, selected bool) []r
 	style, _ := ui.TagDotStyle(row.TagColor, finished)
 	if selected {
 		style, _ = ui.TagBlockStyle(row.TagColor)
+		if r.inBand() {
+			style = r.selectedStyle()
+		}
 	}
 	return []rowMark{{gap: " ", glyph: ui.TagGlyph, style: r.muteFilteredOut(r.maybeCut(style))}}
 }
@@ -250,7 +256,7 @@ func (r *TaskLineRenderer) priorityMark(task domain.Task, finished, selected boo
 	style = r.muteFilteredOut(r.maybeCut(style))
 	if selected {
 		block, ok := ui.PriorityIconBlockStyle(task.Priority, r.priorityColor)
-		if !ok {
+		if !ok || r.inBand() {
 			block = r.selectedStyle()
 		}
 		style = r.maybeCut(block)

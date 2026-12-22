@@ -44,13 +44,13 @@ func Explain(err error) (msg string, ok bool) {
 	case errors.Is(err, domain.ErrTaskNotFound):
 		return "That task is gone", true
 	case errors.Is(err, domain.ErrCategoryNotFound):
-		return "That category is gone", true
+		return "That top-level note is gone", true
 	case errors.Is(err, ErrTitleRequired):
 		return "A task needs a title", true
 	case errors.Is(err, ErrNameRequired):
-		return "A category needs a name", true
+		return "A top-level note needs a name", true
 	case errors.Is(err, domain.ErrDuplicateCategoryName):
-		return "A category with that name already exists", true
+		return "Another top-level note has that name", true
 	case errors.Is(err, domain.ErrSeparatorNest):
 		return "A separator doesn't nest", true
 	}

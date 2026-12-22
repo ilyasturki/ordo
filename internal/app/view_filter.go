@@ -85,7 +85,7 @@ func (m model) filterHubView() string {
 		if count > 0 {
 			summary = fmt.Sprintf("[%d active]", count)
 		}
-		line := fmt.Sprintf("%s%-10s %s", marker, label, summary)
+		line := fmt.Sprintf("%s%-14s %s", marker, label, summary)
 		if kind == selected {
 			line = ui.SelectedStyle.Render(line)
 		}
@@ -98,7 +98,7 @@ func (m model) filterHubView() string {
 		case FilterHubPriority:
 			row(kind, "Priority", f.PriorityCount())
 		case FilterHubCategory:
-			row(kind, "Category", f.CategoryCount())
+			row(kind, "Top-level note", f.CategoryCount())
 		case FilterHubSection:
 			row(kind, "Section", f.SectionCount())
 		case FilterHubTag:
@@ -140,7 +140,7 @@ func (m model) filterOwnLine(selected bool) string {
 func (m model) filterClearLine(selected bool) string {
 	label, has := "Clear all filters", m.ui.Filter.HasValues()
 	if scope := m.ui.Filter.Scope(); scope != "" {
-		label, has = "Clear this category's filter", m.ui.Filter.OwnCount(scope) > 0
+		label, has = "Clear this top-level note's filter", m.ui.Filter.OwnCount(scope) > 0
 	}
 	switch {
 	case selected:
@@ -181,7 +181,7 @@ func (m model) filterPriorityView() string {
 }
 
 func (m model) filterCategoryView() string {
-	lines := []string{ui.DialogTitleStyle.Render("Filter · Category"), ""}
+	lines := []string{ui.DialogTitleStyle.Render("Filter · Top-level note"), ""}
 	cards := filterCards(m.project.Tasks)
 	if len(cards) == 0 {
 		lines = append(lines, ui.MutedStyle.Render("  (no titled rows)"))

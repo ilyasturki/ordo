@@ -210,10 +210,10 @@ func TestRefusedCategoryAndRestoreOps(t *testing.T) {
 		op  operations.Op
 		msg string
 	}{
-		{operations.Op{Action: "category.add", New: "k1", Title: " fix "}, "A category with that name already exists"},
-		{operations.Op{Action: "category.add", New: "k1", Title: " "}, "A category needs a name"},
+		{operations.Op{Action: "category.add", New: "k1", Title: " fix "}, "Another top-level note has that name"},
+		{operations.Op{Action: "category.add", New: "k1", Title: " "}, "A top-level note needs a name"},
 		{operations.Op{Action: "category.add", New: "../k", Title: "Docs"}, ""},
-		{operations.Op{Action: "category.rename", Cat: "c1", Title: "FIX"}, "A category with that name already exists"},
+		{operations.Op{Action: "category.rename", Cat: "c1", Title: "FIX"}, "Another top-level note has that name"},
 		{operations.Op{Action: "task.restore", Cat: "c1", Rows: []domain.Task{{ID: "r1", Title: "a\x1bb", Status: domain.StatusTodo}}}, ""},
 		{operations.Op{Action: "task.restore", Cat: "c1", Rows: []domain.Task{{ID: "r1", Title: "x", Status: "done"}}}, ""},
 		{operations.Op{Action: "task.restore", Cat: "c1", Rows: []domain.Task{{ID: "r1", Title: " ", Status: domain.StatusTodo}}}, "A task needs a title"},

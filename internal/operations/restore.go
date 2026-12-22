@@ -9,7 +9,7 @@ import (
 
 var (
 	errBadRows       = refuse("Can't restore those rows")
-	errBadCategories = refuse("Can't restore that category")
+	errBadCategories = refuse("Can't restore that top-level note")
 )
 
 // restoreRows puts back rows a delete removed, as they were. A row the project holds again stays

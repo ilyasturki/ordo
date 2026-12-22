@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/ilyasturki/ordo/internal/domain"
+	"github.com/ilyasturki/ordo/internal/ui"
 )
 
 func TestNewTaskLineRenderer(t *testing.T) {
@@ -196,4 +197,13 @@ func TestTaskLineRenderer_DescriptionPreview(t *testing.T) {
 		assert.True(t, strings.HasSuffix(strings.TrimRight(got, " "), "▣ 1"), got)
 		assert.NotContains(t, got, "mock")
 	})
+}
+
+func TestTaskLineRenderer_MarksOnAVisualRangeTakeTheBandStyle(t *testing.T) {
+	task := domain.Task{Title: "Pack", Status: domain.StatusTodo, Priority: domain.PriorityHigh, TagColor: domain.TagGreen}
+	r := NewTaskLineRenderer(60, "text", "full", true).WithVisualMode(true)
+	band := r.selectedStyle()
+	line := r.Render(task, true)
+	assert.Contains(t, line, band.Render(ui.PriorityIcon(task.Priority)))
+	assert.Contains(t, line, band.Render(ui.TagGlyph))
 }

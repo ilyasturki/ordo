@@ -83,7 +83,7 @@ func TaskRun(p *domain.Project, ids []string) (catIdx, lo, hi int, err error) {
 			return 0, 0, 0, err
 		}
 		if catIdx >= 0 && ci != catIdx {
-			return 0, 0, 0, refuse("Can't: selection spans multiple categories")
+			return 0, 0, 0, refuse("Can't: selection spans multiple top-level notes")
 		}
 		catIdx = ci
 		idxs = append(idxs, ti)
@@ -383,7 +383,7 @@ func shiftTasksAcross(p *domain.Project, v View, catIdx, lo, hi, dir int) error 
 	}
 	src, dst := cats[catIdx], cats[dstIdx]
 	if v.Folded(dst.ID) {
-		return refuse("Can't move into a folded category")
+		return refuse("Can't move into a folded top-level note")
 	}
 	if !v.CategoryVisible(dst) {
 		return refuse("Can't move: the filter would hide it there")

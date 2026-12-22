@@ -70,8 +70,8 @@ var optionSpecs = []optionSpec{
 		},
 	},
 	{
-		name:    "Category Counts",
-		detail:  "done / total after each top-level category name",
+		name:    "Top-Level Counts",
+		detail:  "done / total after each top-level note",
 		values:  onOff,
 		current: func(cfg config.Config) string { return onOffKey(cfg.ShowCategoryCounts) },
 		apply: func(m *model, key string) {

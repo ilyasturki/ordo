@@ -36,7 +36,7 @@ saved undone
 
 
 
-J/K move  m/M move to  y copy  Y markdown  x cut  d delete  c task/note
+J/K move  m/M move to  y copy  Y markdown  x cut  d delete  esc exit
 -- frame confirm --
 ■   Board
 
@@ -45,13 +45,13 @@ J/K move  m/M move to  y copy  Y markdown  x cut  d delete  c task/note
 [/]>Beta ▲
 ┄┄┄>┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
 [x]>Gamma
- -╭──────────────────────────────────────────────────────────────────────────╮
-[ │                                                                          │
- └│  Delete 3 rows?                                                          │
+  ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
-▼━│    Delete                                                                │━
-[ │    Cancel                                                                │
-[x│                                                                          │
+  │  Delete 3 rows?                                                          │
+  │                                                                          │
+  │    Delete                                                                │
+  │    Cancel                                                                │
+  │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
 ▼━━ Done [x] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [x] Golf

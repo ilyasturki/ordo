@@ -25,7 +25,7 @@ func countsProject() domain.Project {
 
 func setCategoryCounts(t *testing.T, m *model, on string) {
 	t.Helper()
-	i := slices.IndexFunc(optionSpecs, func(s optionSpec) bool { return s.name == "Category Counts" })
+	i := slices.IndexFunc(optionSpecs, func(s optionSpec) bool { return s.name == "Top-Level Counts" })
 	require.GreaterOrEqual(t, i, 0)
 	optionSpecs[i].apply(m, on)
 }

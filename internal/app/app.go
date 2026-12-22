@@ -833,9 +833,6 @@ func (m model) renderView() string {
 	}
 	switch m.ui.Modes.Current() {
 	case modes.ModeConfirmDelete:
-		if m.isConfirmingProjectDelete() {
-			return modal.Render(modal.Render(content, m.projectPickerView()), m.confirmDeleteView())
-		}
 		if m.ui.ConfirmDelete.Kind == ConfirmDeleteVisualRange && rangeFirst >= 0 {
 			dialog := m.confirmDeleteView()
 			return modal.RenderAt(content, dialog, clearOfRange(rangeFirst, rangeLast, strings.Count(dialog, "\n")+1, m.ui.Screen.Height))
@@ -844,8 +841,9 @@ func (m model) renderView() string {
 	case modes.ModeOptions:
 		return modal.Render(content, m.optionsView())
 	case modes.ModeProjectPicker:
+		// One dialog at a time: a second over the picker would leave pieces of it showing.
 		if m.ui.Picker.choosingGroup {
-			return modal.Render(modal.Render(content, m.projectPickerView()), m.groupChoiceView())
+			return modal.Render(content, m.groupChoiceView())
 		}
 		return modal.Render(content, m.projectPickerView())
 	case modes.ModeFilter:
@@ -871,9 +869,6 @@ func (m model) renderView() string {
 	case modes.ModeMovePicker:
 		return modal.Render(content, m.movePickerView())
 	case modes.ModeConfirmLeave:
-		if m.ui.ConfirmLeave.Kind != leaveQuit {
-			return modal.Render(modal.Render(content, m.projectPickerView()), m.confirmLeaveView())
-		}
 		return modal.Render(content, m.confirmLeaveView())
 	case modes.ModeConflict:
 		return modal.Render(content, m.conflictView())
@@ -1013,7 +1008,7 @@ func (m model) drawLayoutItem(item LayoutItem) string {
 	case LayoutTask:
 		task := m.project.Tasks[item.Row]
 		if m.editorOpen() && isCursor {
-			return m.renderEditTaskLine(task, m.rowIndent(item.Row), item.Guide.lead)
+			return m.renderEditTaskLine(task, m.rowIndent(item.Row), item.Guide)
 		}
 		return m.renderTaskLine(item.Row, item.Guide, isSelected, m.contentWidth(), focused, inVisualRange, isCursor, m.taskRowCut(task))
 
@@ -1022,7 +1017,7 @@ func (m model) drawLayoutItem(item LayoutItem) string {
 		sep := m.project.Tasks[item.Row]
 		if sep.IsNote() {
 			if m.editorOpen() && isCursor {
-				return m.renderEditNoteLine(sep, indent, item.Guide.lead)
+				return m.renderEditNoteLine(sep, indent, item.Guide)
 			}
 			return m.renderNoteLine(item.Row, item.Guide, isSelected, focused, visualMode, isCursor, m.taskRowCut(sep))
 		}

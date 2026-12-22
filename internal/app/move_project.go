@@ -138,7 +138,7 @@ func (m *model) moveAway(target moveTarget) {
 		msg, ok := operations.Explain(err)
 		switch {
 		case errors.Is(err, domain.ErrCategoryNotFound):
-			msg, ok = "That category is gone", true
+			msg, ok = "That top-level note is gone", true
 		case !ok:
 			msg = err.Error()
 		}

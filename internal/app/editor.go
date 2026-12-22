@@ -271,7 +271,7 @@ func (m *model) applyTaskEdit(content string) {
 		return
 	}
 	if task.IsNote() && task.ParentID == "" && title != task.Title && domain.NoteNameConflict(m.project.Tasks, title, task.ID) >= 0 {
-		m.ui.Screen.StatusMsg = "A category with that name already exists"
+		m.ui.Screen.StatusMsg = "Another top-level note has that name"
 		return
 	}
 

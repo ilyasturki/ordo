@@ -129,7 +129,7 @@ func (m *model) resolveClash(choice clashChoice) {
 			steps = names.ShiftDown
 		}
 		err = operations.ApplyRenames(&m.project, steps)
-		m.ui.Screen.StatusMsg = fmt.Sprintf("Renamed %d categories", len(steps))
+		m.ui.Screen.StatusMsg = fmt.Sprintf("Renamed %d top-level notes", len(steps))
 	case clashRenameOther:
 		if _, err = operations.RenameCategory(&m.project, taken.ID, names.Other); err == nil {
 			_, err = operations.RenameCategory(&m.project, edited.ID, typed)

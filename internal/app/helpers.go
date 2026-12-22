@@ -230,8 +230,8 @@ func (m *model) openEditRows() (editLayout, bool) {
 	return m.editRows(m.editOverhead(pos)), true
 }
 
-func renderEditRows(el editLayout, overhead int, prefix string, textStyle, cursorStyle lipgloss.Style) string {
-	indent := strings.Repeat(" ", overhead)
+func renderEditRows(el editLayout, overhead int, guide, prefix string, textStyle, cursorStyle lipgloss.Style) string {
+	indent := fainted(guideText(guide, overhead))
 
 	lines := make([]string, len(el.rows))
 	for i, span := range el.rows {

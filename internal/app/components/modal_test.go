@@ -64,3 +64,19 @@ func TestPlaceOverlay(t *testing.T) {
 		assert.Contains(t, lines[2], "ABC")
 	})
 }
+
+func TestModal_LeavesNoStubOfARowBesideIt(t *testing.T) {
+	bg := strings.Join([]string{"ab", "[ ] a row the dialog cuts", "ends here   ", "[x] touching the edge"}, "\n")
+	box := "|box|\n|box|\n|box|\n|box|"
+	for name, out := range map[string]string{
+		"centred": NewModal(31, 4).Render(bg, box),
+		"at":      NewModal(31, 4).RenderAt(bg, box, 0),
+	} {
+		assert.Equalf(t, []string{
+			"ab           |box|",
+			"             |box|",
+			"ends here    |box|",
+			"             |box|",
+		}, strings.Split(out, "\n"), name)
+	}
+}

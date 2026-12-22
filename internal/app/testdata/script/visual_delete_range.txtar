@@ -35,7 +35,7 @@ frame above
 
 
 
-J/K move  m/M move to  y copy  Y markdown  x cut  d delete  c task/note
+J/K move  m/M move to  y copy  Y markdown  x cut  d delete  esc exit
 -- frame below --
 ■   Board
 
@@ -48,12 +48,12 @@ J/K move  m/M move to  y copy  Y markdown  x cut  d delete  c task/note
 [ ]>Delta  ▾ 1/1
  └─ [x]>Delta child
   ╭──────────────────────────────────────────────────────────────────────────╮
-▼━│                                                                          │━
-[ │  Delete 3 rows?                                                          │
-[x│                                                                          │
+  │                                                                          │
+  │  Delete 3 rows?                                                          │
+  │                                                                          │
   │    Delete                                                                │
-▼━│    Cancel                                                                │━
-[x│                                                                          │
+  │    Cancel                                                                │
+  │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
 -- frame above --
 ■   Board
@@ -61,14 +61,14 @@ J/K move  m/M move to  y copy  Y markdown  x cut  d delete  c task/note
 ▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [ ] Alpha
 [/] Beta ▲
-┄┄╭──────────────────────────────────────────────────────────────────────────╮
-[x│                                                                          │
- -│  Delete 3 rows?                                                          │
-[ │                                                                          │
- └│    Delete                                                                │
+  ╭──────────────────────────────────────────────────────────────────────────╮
+  │                                                                          │
+  │  Delete 3 rows?                                                          │
+  │                                                                          │
+  │    Delete                                                                │
   │    Cancel                                                                │
-▼━│                                                                          │━
-[ ╰──────────────────────────────────────────────────────────────────────────╯
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
 [x]>Foxtrot
 
 ▼━━>Done [x]

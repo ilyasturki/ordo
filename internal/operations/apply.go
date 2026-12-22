@@ -574,10 +574,10 @@ func moveRows(p *domain.Project, op Op) (Outcome, error) {
 	}
 	scope, under, ok := resolveParent(p, op.Cat, op.Parent)
 	if !ok {
-		return Outcome{}, refuse("That category is gone")
+		return Outcome{}, refuse("That top-level note is gone")
 	}
 	if _, _, _, err := scopeRange(p, scope); err != nil {
-		return Outcome{}, refuse("That category is gone")
+		return Outcome{}, refuse("That top-level note is gone")
 	}
 	if i, err := RowIndex(p, op.IDs[0]); err == nil && len(op.IDs) == 1 && under == "" && p.Tasks[i].ParentID != "" {
 		if p.Tasks[domain.RootIndex(p.Tasks, i)].ID == scope {
@@ -612,11 +612,11 @@ func placeRows(p *domain.Project, op Op) (Outcome, error) {
 	scope, under, ok := resolveParent(p, op.Cat, op.Parent)
 	if !ok && op.Cat != "" {
 		if _, _, _, err := scopeRange(p, op.Cat); err != nil {
-			return Outcome{}, refuse("That category is gone")
+			return Outcome{}, refuse("That top-level note is gone")
 		}
 	}
 	if _, _, _, err := scopeRange(p, scope); err != nil {
-		return Outcome{}, refuse("That category is gone")
+		return Outcome{}, refuse("That top-level note is gone")
 	}
 	if op.Parent != "" && holds(p, op.IDs, op.Parent) {
 		return Outcome{}, errNestUnderItself
@@ -750,7 +750,7 @@ func renameCategories(p *domain.Project, op Op) (Outcome, error) {
 	if err := ApplyRenames(p, steps); err != nil {
 		return Outcome{}, err
 	}
-	return Outcome{Msg: fmt.Sprintf("Renamed %d categories", len(steps))}, nil
+	return Outcome{Msg: fmt.Sprintf("Renamed %d top-level notes", len(steps))}, nil
 }
 
 func placeCategory(p *domain.Project, op Op) (Outcome, error) {
@@ -765,7 +765,7 @@ func reverseCategories(p *domain.Project, op Op) (Outcome, error) {
 	if err := OrderCategories(p, op.IDs); err != nil {
 		return Outcome{}, err
 	}
-	return Outcome{Msg: "Reversed the categories"}, nil
+	return Outcome{Msg: "Reversed the top-level order"}, nil
 }
 
 func pinCategory(p *domain.Project, op Op) (Outcome, error) {

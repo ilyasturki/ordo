@@ -19,18 +19,18 @@ saved theirs
 ▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [ ]>Typed
 [/] Beta ▲
-┄┄╭──────────────────────────────────────────────────────────────────────────╮
-[x│                                                                          │
- -│  Changed on disk: 1 conflict                                             │
-[ │                                                                          │
- └│  Web title, title                                                        │
+  ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
-▼━│    mine    Typed                                                         │━
-[ │    theirs  Web title                                                     │
-[x│                                                                          │
+  │  Changed on disk: 1 conflict                                             │
+  │                                                                          │
+  │  Web title, title                                                        │
+  │                                                                          │
+  │    mine    Typed                                                         │
+  │    theirs  Web title                                                     │
+  │                                                                          │
   │    Mine                                                                  │
-▼━│    Theirs                                                                │━
-[x│    Both                                   theirs, then mine as a copy    │
+  │    Theirs                                                                │
+  │    Both                                   theirs, then mine as a copy    │
   │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
 -- saved mine --

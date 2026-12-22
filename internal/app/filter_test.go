@@ -108,7 +108,7 @@ func TestEnterOnHiddenRowShowsItsCategorysTasks(t *testing.T) {
 			assert.Contains(t, lineWith(t, lines, "Beta"), "Beta (filtered out)")
 			assert.Contains(t, lineWith(t, lines, "Gamma"), "Gamma (filtered out)")
 			assert.NotContains(t, lineWith(t, lines, "Alpha"), "filtered out")
-			assert.Equal(t, "Hidden again by esc, or on leaving the category", m.ui.Screen.StatusMsg)
+			assert.Equal(t, "Hidden again by esc, or on leaving the top-level note", m.ui.Screen.StatusMsg)
 			assert.Equal(t, data.Filter{Statuses: []string{"todo"}}, stub.filters["p1"], "the saved filter stays")
 			assert.True(t, m.ui.Filter.IsStatusEnabled(domain.StatusTodo))
 			assert.Equal(t, domain.StatusInProgress, taskStatus(m, "t2"), "no task changed")

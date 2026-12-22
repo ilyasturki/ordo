@@ -512,7 +512,7 @@ func (m *model) finishCategoryEditing(position selection.Position, name string) 
 	}
 	if i := domain.NoteNameConflict(m.project.Tasks, name, edited.ID); i >= 0 {
 		target := m.project.Tasks[i]
-		m.ui.Edit.err = fmt.Sprintf("A category named %q already exists", target.Title)
+		m.ui.Edit.err = fmt.Sprintf("A top-level note named %q already exists", target.Title)
 		m.ui.Edit.clash, m.ui.Edit.clashPick = target.ID, 0
 		return false
 	}

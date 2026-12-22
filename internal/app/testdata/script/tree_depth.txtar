@@ -138,15 +138,15 @@ saved back as seeded
 [x] Fix the version counter
 ┄┄┄ later ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
 [ ] Export as CSV
-[ ╭──────────────────────────────────────────────────────────────────────────╮
- ├│                                                                          │
- └│  Delete task "Migrate the sub-categories" and the 3 rows under it?       │
+  ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
-▼━│    Delete                                                                │━
-[x│    Keep its rows                                                         │
+  │  Delete task "Migrate the sub-categories" and the 3 rows under it?       │
+  │                                                                          │
+  │    Delete                                                                │
+  │    Keep its rows                                                         │
   │    Cancel                                                                │
-▼━│                                                                          │━
- -╰──────────────────────────────────────────────────────────────────────────╯
+  │                                                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
  ├─  -  Export expected by Friday
  ├─  -  Budget approved
  └─ [ ] Follow up on the API

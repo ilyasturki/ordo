@@ -236,12 +236,12 @@ func TestRefusedCategoryRestores(t *testing.T) {
 		cats []domain.Category
 		msg  string
 	}{
-		{"a sibling has the name", []domain.Category{{ID: "c9", Name: " FIX "}}, "A category with that name already exists"},
-		{"no name", []domain.Category{{ID: "c9", Name: " "}}, "A category needs a name"},
-		{"a bad id", []domain.Category{{ID: "c/9", Name: "Nine"}}, "Can't restore that category"},
+		{"a sibling has the name", []domain.Category{{ID: "c9", Name: " FIX "}}, "Another top-level note has that name"},
+		{"no name", []domain.Category{{ID: "c9", Name: " "}}, "A top-level note needs a name"},
+		{"a bad id", []domain.Category{{ID: "c/9", Name: "Nine"}}, "Can't restore that top-level note"},
 		{"two categories", []domain.Category{{ID: "c9", Name: "Nine"}, {ID: "c8", Name: "Eight"}}, "Sub-categories are gone: nest rows under a note instead"},
 		{"a sub-category", []domain.Category{{ID: "c9", Name: "Nine", LegacyParentID: "c1"}}, "Sub-categories are gone: nest rows under a note instead"},
-		{"a row twice", []domain.Category{{ID: "c9", Name: "Nine", Tasks: []domain.Task{task, task}}}, "Can't restore that category"},
+		{"a row twice", []domain.Category{{ID: "c9", Name: "Nine", Tasks: []domain.Task{task, task}}}, "Can't restore that top-level note"},
 		{"a row without a title", []domain.Category{{ID: "c9", Name: "Nine", Tasks: []domain.Task{{ID: "r1", Title: " ", Status: domain.StatusTodo}}}}, "A task needs a title"},
 		{"a control character", []domain.Category{{ID: "c9", Name: "a\x1bb"}}, ""},
 	} {

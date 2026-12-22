@@ -32,11 +32,11 @@ saved-other card under Trip
 [ ] Draft the report
 [x] Review the plan
   ╭──────────────────────────────────────────────────────────────────────────╮
-[ │                                                                          │
-[x│  Move to Harbor                                                          │
   │                                                                          │
-▼━│    1  Top level                                                          │━
-[ │    2  Trip                                                               │
+  │  Move to Harbor                                                          │
+  │                                                                          │
+  │    1  Top level                                                          │
+  │    2  Trip                                                               │
   │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
 -- saved-other loose to the top level --

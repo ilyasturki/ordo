@@ -72,7 +72,7 @@ func (m *model) startPeek(pos selection.Position, start func()) {
 		return (p.Kind == selection.FocusTask || p.Kind == selection.FocusSeparator) && p.Row > pos.Row && p.Row < end && !shown[p.ID]
 	})
 	m.ensureVisible()
-	m.ui.Screen.StatusMsg = "Hidden again by esc, or on leaving the category"
+	m.ui.Screen.StatusMsg = "Hidden again by esc, or on leaving the top-level note"
 }
 
 // hidePeek leaves the cursor where it is, or on the line the peek came from when its own row goes with it.

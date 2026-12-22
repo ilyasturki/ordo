@@ -37,13 +37,29 @@ func (m *Modal) RenderAt(background, overlay string, top int) string {
 		return overlay
 	}
 	bgPlaced := lipgloss.Place(m.width, m.height, lipgloss.Left, lipgloss.Top, background)
-	return OverlayAt(bgPlaced, overlay, max(0, (m.width-lipgloss.Width(overlay))/2), top)
+	x := max(0, (m.width-lipgloss.Width(overlay))/2)
+	return OverlayAt(clearCutRows(bgPlaced, overlay, x, top), overlay, x, top)
+}
+
+// clearCutRows blanks each row a dialog would cut, so no stub of one shows beside it.
+// A row whose text ends before the dialog's left edge stays.
+func clearCutRows(bg, fg string, x, y int) string {
+	lines := strings.Split(bg, "\n")
+	for i := y; i < min(y+strings.Count(fg, "\n")+1, len(lines)); i++ {
+		text := ansi.StringWidth(strings.TrimRight(ansi.Strip(lines[i]), " "))
+		if text >= x {
+			text = 0
+		}
+		lines[i] = ansi.Truncate(lines[i], text, "")
+	}
+	return strings.Join(lines, "\n")
 }
 
 func placeOverlay(bg, fg string, width, height int) string {
 	fgW := lipgloss.Width(fg)
 	fgH := strings.Count(fg, "\n") + 1
-	return OverlayAt(bg, fg, max(0, (width-fgW)/2), max(0, (height-fgH)/2))
+	x, y := max(0, (width-fgW)/2), max(0, (height-fgH)/2)
+	return OverlayAt(clearCutRows(bg, fg, x, y), fg, x, y)
 }
 
 func OverlayAt(bg, fg string, startX, startY int) string {

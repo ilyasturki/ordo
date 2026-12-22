@@ -116,7 +116,7 @@ func withStatus(line, statusText string, width int) string {
 func (m model) renderEditProjectLine() string {
 	prefix := ui.HeaderStyle.Render("■   ")
 	cursorStyle := ui.GetCursorStyle(m.ui.Screen.WindowFocused)
-	return m.withEditError(renderEditRows(m.editRows(projectPrefixWidth), projectPrefixWidth, prefix, ui.HeaderStyle, cursorStyle), projectPrefixWidth)
+	return m.withEditError(renderEditRows(m.editRows(projectPrefixWidth), projectPrefixWidth, "", prefix, ui.HeaderStyle, cursorStyle), projectPrefixWidth)
 }
 
 // withEditError adds the editor's error as one row under the edited text.
@@ -337,11 +337,11 @@ func (m model) renderEditCategoryLine(indent int, bare bool) string {
 	prefix := strings.Repeat(" ", indent) + ui.HeaderStyle.Render(glyph) + ui.MutedStyle.Render(fill)
 	cursorStyle := ui.GetCursorStyle(m.ui.Screen.WindowFocused)
 	if m.ui.Edit.isAdding && m.ui.Edit.input.Value() == "" {
-		placeholder := ui.MutedStyle.Render("Enter category name...")
+		placeholder := ui.MutedStyle.Render("Enter top-level note...")
 		styledText := cursorStyle.Render(" ") + placeholder
 		return prefixLine(styledText, m.contentWidth(), textColumn+indent, prefix)
 	}
-	return m.withEditError(renderEditRows(m.editRows(textColumn+indent), textColumn+indent, prefix, ui.CategoryStyle, cursorStyle), textColumn+indent)
+	return m.withEditError(renderEditRows(m.editRows(textColumn+indent), textColumn+indent, "", prefix, ui.CategoryStyle, cursorStyle), textColumn+indent)
 }
 
 // withEditMarks hangs marks behind an editor's last row where they fit, never adding a row the layout didn't count.
@@ -353,7 +353,7 @@ func (m model) withEditMarks(rows, marks string) string {
 	return rows + marks
 }
 
-func (m model) renderEditTaskLine(task domain.Task, indent int, lead string) string {
+func (m model) renderEditTaskLine(task domain.Task, indent int, guide rowGuide) string {
 	cfg := m.deps.CfgManager.Get()
 	box := "[" + statusLabel(task.Status, cfg.StatusDisplay) + "]"
 	if cfg.StatusDisplay == config.StatusDisplayIcons {
@@ -361,7 +361,7 @@ func (m model) renderEditTaskLine(task domain.Task, indent int, lead string) str
 	} else {
 		box = "[" + ui.StatusStyle(task.Status).Render(statusLabel(task.Status, cfg.StatusDisplay)) + "]"
 	}
-	prefix := fainted(guideText(lead, indent)) + box + " "
+	prefix := fainted(guideText(guide.lead, indent)) + box + " "
 	titleStyle := ui.PriorityStyle(task.Priority, cfg.PriorityColor)
 	marks := components.NewTaskLineRenderer(0, cfg.StatusDisplay, cfg.PriorityColor, true).EditMarks(task)
 	overhead := titleColumn(cfg.StatusDisplay, indent)
@@ -371,7 +371,7 @@ func (m model) renderEditTaskLine(task domain.Task, indent int, lead string) str
 		styledText := cursorStyle.Render(" ") + placeholder
 		return prefixLine(styledText, m.contentWidth(), overhead, prefix)
 	}
-	return m.withEditMarks(renderEditRows(m.editRows(overhead), overhead, prefix, titleStyle, cursorStyle), marks)
+	return m.withEditMarks(renderEditRows(m.editRows(overhead), overhead, guide.rest, prefix, titleStyle, cursorStyle), marks)
 }
 
 // separatorRule is the faint dotted glyph the divider is built from.
@@ -466,7 +466,7 @@ func (m model) renderSeparatorLine(sep domain.Task, hidden, indent int, selected
 			style = ui.ApplyCut(style)
 			cutBadge = style.Render(ui.CutMark)
 		}
-		line := style.Render(layout.left+layout.label) + lineTagSegment(sep, layout.dot, style, true, cut) + style.Render(layout.right) + cutBadge
+		line := style.Render(layout.left+layout.label) + lineTagSegment(sep, layout.dot, style, true, visualMode && !isCursor, cut) + style.Render(layout.right) + cutBadge
 		if width > 0 {
 			line = ui.PadToStyle(line, width, style)
 		}
@@ -482,17 +482,20 @@ func (m model) renderSeparatorLine(sep domain.Task, hidden, indent int, selected
 		cutBadge = ui.CutBadgeStyle.Render(ui.CutMark)
 	}
 	styledLabel := ui.HighlightMatches(ownLabel, searchQuery, labelStyle, searchMatch) + ui.MutedStyle.Render(count)
-	return ruleStyle.Render(layout.left) + styledLabel + lineTagSegment(sep, layout.dot, ruleStyle, false, cut) + ruleStyle.Render(layout.right) + cutBadge
+	return ruleStyle.Render(layout.left) + styledLabel + lineTagSegment(sep, layout.dot, ruleStyle, false, false, cut) + ruleStyle.Render(layout.right) + cutBadge
 }
 
 // lineTagSegment draws a separator's " ●", its blank in gap and the dot as a task's mark.
-func lineTagSegment(row domain.Task, seg string, gap lipgloss.Style, selected, cut bool) string {
+func lineTagSegment(row domain.Task, seg string, gap lipgloss.Style, selected, inBand, cut bool) string {
 	if seg == "" {
 		return ""
 	}
 	style, _ := ui.TagDotStyle(row.TagColor, false)
 	if selected {
 		style, _ = ui.TagBlockStyle(row.TagColor)
+	}
+	if inBand {
+		style = gap
 	}
 	if cut {
 		style = ui.ApplyCut(style)
@@ -513,7 +516,7 @@ func (m model) renderEditSeparatorLine(sep domain.Task, indent int) string {
 		return prefixLine(styledText, m.contentWidth(), overhead, prefix)
 	}
 	dot := components.NewTaskLineRenderer(0, "", "", true).EditMarks(domain.Task{TagColor: sep.TagColor})
-	return m.withEditMarks(renderEditRows(m.editRows(overhead), overhead, prefix, ui.HeaderStyle, cursorStyle), dot)
+	return m.withEditMarks(renderEditRows(m.editRows(overhead), overhead, "", prefix, ui.HeaderStyle, cursorStyle), dot)
 }
 
 // noteLead puts a note's dash under a task's status glyph and ends where a task's title starts.
@@ -572,9 +575,9 @@ func (m model) renderNoteLine(row int, guide rowGuide, selected, focused, visual
 	return renderer.RenderNote(note, style, first, rest, selected)
 }
 
-func (m model) renderEditNoteLine(note domain.Task, indent int, lead string) string {
+func (m model) renderEditNoteLine(note domain.Task, indent int, guide rowGuide) string {
 	statusDisplay := m.deps.CfgManager.Get().StatusDisplay
-	prefix := noteLead(fainted(guideText(lead, indent)), indent, statusDisplay)
+	prefix := noteLead(fainted(guideText(guide.lead, indent)), indent, statusDisplay)
 	overhead := titleColumn(statusDisplay, indent)
 	cursorStyle := ui.GetCursorStyle(m.ui.Screen.WindowFocused)
 	if m.ui.Edit.input.Value() == "" {
@@ -582,7 +585,7 @@ func (m model) renderEditNoteLine(note domain.Task, indent int, lead string) str
 		return prefixLine(cursorStyle.Render(" ")+placeholder, m.contentWidth(), overhead, prefix)
 	}
 	dot := components.NewTaskLineRenderer(0, "", "", true).EditMarks(domain.Task{TagColor: note.TagColor})
-	return m.withEditMarks(renderEditRows(m.editRows(overhead), overhead, prefix, lipgloss.NewStyle(), cursorStyle), dot)
+	return m.withEditMarks(renderEditRows(m.editRows(overhead), overhead, guide.rest, prefix, lipgloss.NewStyle(), cursorStyle), dot)
 }
 
 func (m model) statusText() string {
