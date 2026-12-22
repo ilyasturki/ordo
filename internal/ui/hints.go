@@ -50,26 +50,25 @@ func hintsToWidth(hints []Hint, width int, separator string) string {
 	if len(hints) == 0 {
 		return ""
 	}
-	styled := make([]string, len(hints))
-	for i, h := range hints {
-		styled[i] = formatHint(h)
-	}
 	sep := ShortcutSepStyle.Render(separator)
-	if width <= 0 {
-		return strings.Join(styled, sep)
+	keep, tail := hints, []Hint(nil)
+	// The way out is the last hint to go.
+	if last := len(hints) - 1; strings.Contains(hints[last].Key, "esc") {
+		keep, tail = hints[:last], hints[last:]
 	}
-
-	plain := make([]string, len(hints))
-	for i, h := range hints {
-		plain[i] = h.Key + " " + h.Label
-	}
-
-	for n := len(plain); n > 0; n-- {
-		if ansi.StringWidth(strings.Join(plain[:n], separator)) <= width {
-			return strings.Join(styled[:n], sep)
+	for n := len(keep); n >= 0; n-- {
+		shown := append(keep[:n:n], tail...)
+		styled := make([]string, len(shown))
+		plain := make([]string, len(shown))
+		for i, h := range shown {
+			styled[i] = formatHint(h)
+			plain[i] = h.Key + " " + h.Label
+		}
+		if len(shown) > 0 && (width <= 0 || ansi.StringWidth(strings.Join(plain, separator)) <= width) {
+			return strings.Join(styled, sep)
 		}
 	}
-	return ansi.Truncate(styled[0], width, "")
+	return ansi.Truncate(formatHint(append(tail, hints...)[0]), width, "")
 }
 
 func formatHint(h Hint) string {

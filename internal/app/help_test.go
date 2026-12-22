@@ -2,6 +2,9 @@ package app
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -100,7 +103,7 @@ func TestHelpSheet_IsOnePageWhenEverythingFits(t *testing.T) {
 	m = helpModel(t, 80, 24)
 	assert.Greater(t, len(m.helpSheet().pages), 1)
 	view := ansi.Strip(m.helpView())
-	assert.Contains(t, view, "Navigation   Organize")
+	assert.Contains(t, view, "Navigation, Tasks   Organize, …")
 	assert.Contains(t, view, "tab next page")
 }
 
@@ -113,6 +116,15 @@ func TestHelpSheet_ShortWordingsNameRealRows(t *testing.T) {
 	}
 	for full := range helpShortDescs {
 		assert.Truef(t, descs[full], "no row says %q", full)
+	}
+	keys := map[string]bool{}
+	for _, s := range builtinHelpSections {
+		for _, e := range s.entries {
+			keys[e.keys] = true
+		}
+	}
+	for full := range helpKeyNotation {
+		assert.Truef(t, keys[full], "no row is keyed %q", full)
 	}
 }
 
@@ -240,5 +252,70 @@ func TestHelpSearch_FindsTheRowMarks(t *testing.T) {
 			}
 		}
 		assert.True(t, found, "%q should find %q", query, keys)
+	}
+}
+
+func helpLines(m *model) []string {
+	return strings.Split(ansi.Strip(m.helpView()), "\n")
+}
+
+func TestHelpFooter_EscIsTheLastHintToGo(t *testing.T) {
+	for width := 40; width <= 90; width++ {
+		m := helpModel(t, width, 24)
+		lines := helpLines(m)
+		assert.Containsf(t, lines[len(lines)-1], "esc close", "%d columns", width)
+		searchHelp(t, m, "a")
+		lines = helpLines(m)
+		assert.Containsf(t, lines[len(lines)-1], "esc clear", "%d columns", width)
+	}
+}
+
+func TestHelpFooter_OffersOnlyWhatWorks(t *testing.T) {
+	m := helpModel(t, 100, 30)
+	footer := func(query string) string {
+		searchHelp(t, m, query)
+		lines := helpLines(m)
+		return lines[len(lines)-1]
+	}
+	assert.Equal(t, " tab next page  ·  esc clear", footer("zzzz"), "nothing found")
+	assert.NotContains(t, footer("extend the selection"), "enter run", "a match that only works in visual mode")
+	assert.Contains(t, footer("cycle status"), "enter run")
+}
+
+func TestHelpTabs_ListOnlyWholePageNumbers(t *testing.T) {
+	for _, size := range [][2]int{{70, 15}, {46, 20}} {
+		m := helpModel(t, size[0], size[1])
+		searchHelp(t, m, "a")
+		row := strings.TrimRight(helpLines(m)[1], " ")
+		require.Contains(t, row, "matches on", "%v", size)
+		assert.Regexpf(t, `matches on (\d+, )*(\d+|…)$`, row, "%v", size)
+		sheet := m.helpSheet()
+		for _, n := range regexp.MustCompile(`\d+`).FindAllString(row[strings.Index(row, "matches on"):], -1) {
+			page, err := strconv.Atoi(n)
+			require.NoError(t, err)
+			assert.Truef(t, slices.ContainsFunc(sheet.matches("a"), func(i int) bool { return sheet.pageOf[i] == page-1 }), "%v: page %d has no match", size, page)
+		}
+	}
+}
+
+func TestHelpTabs_NameWhatIsOnThePage(t *testing.T) {
+	commands := []taskCommand{{TaskCommand: config.TaskCommand{Key: "gw", Label: "work on it"}}}
+	for _, size := range [][2]int{{80, 24}, {120, 40}} {
+		m := helpModel(t, size[0], size[1])
+		m.deps.setTaskCommands(commands)
+		sheet := m.helpSheet()
+		for p, page := range sheet.pages {
+			m.ui.Help.Page = p
+			row := helpLines(m)[1]
+			for _, col := range page {
+				for _, l := range col {
+					name := l.title
+					if short, ok := helpShortTitles[name]; ok {
+						name = short
+					}
+					assert.Containsf(t, row, name, "%v page %d", size, p+1)
+				}
+			}
+		}
 	}
 }

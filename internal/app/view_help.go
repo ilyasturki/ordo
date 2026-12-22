@@ -269,11 +269,9 @@ var helpShortDescs = map[string]string{
 }
 
 var helpKeyNotation = map[string]string{
-	"h / l  or  ← / →":       "h/l ←/→",
 	"L / H  or  ⇧→ / ⇧←":     "L/H ⇧→/⇧←",
 	"ctrl+d / ctrl+u":        "ctrl+d/u",
 	"ctrl+f / ctrl+b":        "ctrl+f/b",
-	"ctrl+a / ctrl+x":        "ctrl+a/x",
 	"ctrl+a / ctrl+e":        "ctrl+a/e",
 	"alt+< / alt+>":          "alt+</>",
 	"ctrl+← / ctrl+→":        "ctrl+←/→",
@@ -581,7 +579,7 @@ func (m model) helpView() string {
 		}
 		rows = append(rows, strings.TrimRight(row, " "))
 	}
-	rows = append(rows, "", " "+ui.RenderHintsToWidth(m.helpHints(len(sheet.pages)), screen-1))
+	rows = append(rows, "", " "+m.helpFooter(sheet, len(found), current))
 
 	rows = rows[:min(len(rows), m.ui.Screen.Height)]
 	for i := range rows {
@@ -652,42 +650,46 @@ func (m model) helpTitleRow(found int) string {
 	return ui.SplitRow(ansi.Truncate(left, max(room, 0), ""), ui.MutedStyle.Render(right), screen)
 }
 
-// helpTabs names each page after the sections that start on it, as many as fit,
-// and counts its matches.
+// helpTabs names each page after every section on it and counts its matches. A row too
+// narrow for that cuts the other pages' names short, the current page's never.
 func helpTabs(sheet helpSheet, current int, query string, screen int) string {
 	if len(sheet.pages) < 2 {
 		return ""
 	}
 	names := make([][]string, len(sheet.pages))
 	counts := make([]int, len(sheet.pages))
+	lead := make([]string, len(sheet.pages)) // the section with most rows on the page
+	most := 0
 	for p, page := range sheet.pages {
-		var starts, all []string
+		rows := map[string]int{}
 		for _, col := range page {
+			name := ""
 			for _, l := range col {
-				if l.title == "" {
-					continue
+				switch {
+				case l.title != "":
+					name = l.title
+					if short, ok := helpShortTitles[name]; ok {
+						name = short
+					}
+					if !slices.Contains(names[p], name) {
+						names[p] = append(names[p], name)
+					}
+				case l.entry >= 0:
+					rows[name]++
+					if rows[name] > rows[lead[p]] {
+						lead[p] = name
+					}
 				}
-				name := l.title
-				if short, ok := helpShortTitles[name]; ok {
-					name = short
-				}
-				if !l.continued {
-					starts = append(starts, name)
-				}
-				all = append(all, name)
 			}
 		}
-		if len(starts) == 0 {
-			starts = slices.Compact(all)
-		}
-		names[p] = starts
+		most = max(most, len(names[p]))
 	}
 	for _, i := range sheet.matches(query) {
 		counts[sheet.pageOf[i]]++
 	}
 
 	selected := lipgloss.NewStyle().Bold(true).Reverse(true)
-	for limit := 3; limit > 0; limit-- {
+	for limit := most; limit > 0; limit-- {
 		row := " "
 		for p := range sheet.pages {
 			style := lipgloss.NewStyle()
@@ -700,7 +702,13 @@ func helpTabs(sheet helpSheet, current int, query string, screen int) string {
 			if p > 0 {
 				row += " "
 			}
-			row += style.Render(" " + strings.Join(names[p][:min(limit, len(names[p]))], ", ") + " ")
+			shown := names[p]
+			// A name cut short still says what most of the page is.
+			if p != current && len(shown) > limit {
+				rest := slices.DeleteFunc(slices.Clone(shown), func(n string) bool { return n == lead[p] })
+				shown = append(append([]string{lead[p]}, rest[:limit-1]...), ui.Ellipsis)
+			}
+			row += style.Render(" " + strings.Join(shown, ", ") + " ")
 			if counts[p] > 0 {
 				row += ui.SearchMatchStyle.Render(fmt.Sprintf(" %d ", counts[p]))
 			}
@@ -721,19 +729,32 @@ func helpTabs(sheet helpSheet, current int, query string, screen int) string {
 			on = append(on, fmt.Sprint(p+1))
 		}
 	}
-	matched := ""
-	if len(on) > 0 {
-		matched = ui.MutedStyle.Render("   matches on " + strings.Join(on, ", "))
-	}
 	page := " " + selected.Render(fmt.Sprintf(" page %d/%d ", current+1, len(sheet.pages)))
-	if row := page + " " + strings.Join(names[current], ", ") + matched; ansi.StringWidth(row) <= screen {
-		return row
+	// matched lists the pages with a match, whole numbers only, in the columns left.
+	matched := func(room int) string {
+		for n := len(on); n > 0; n-- {
+			text := "   matches on " + strings.Join(on[:n], ", ")
+			if n < len(on) {
+				text += ", " + ui.Ellipsis
+			}
+			if ansi.StringWidth(text) <= room {
+				return ui.MutedStyle.Render(text)
+			}
+		}
+		return ""
 	}
-	return page + matched
+	room := screen - ansi.StringWidth(page)
+	if row := " " + strings.Join(names[current], ", "); ansi.StringWidth(page+row) <= screen {
+		return page + row + matched(room-ansi.StringWidth(row))
+	}
+	if tail := matched(room); tail != "" {
+		return page + tail
+	}
+	return page + " " + ansi.Truncate(strings.Join(names[current], ", "), max(room-1, 0), ui.Ellipsis)
 }
 
-func (m model) helpHints(pages int) []ui.Hint {
-	narrow := m.ui.Screen.Width < 60
+// helpHints offers only what works now: found is the matches, current the one enter would run, -1 for none.
+func (m model) helpHints(pages int, narrow bool, found int, current int, runnable bool) []ui.Hint {
 	var hints []ui.Hint
 	if pages > 1 {
 		label := "next page"
@@ -742,18 +763,33 @@ func (m model) helpHints(pages int) []ui.Hint {
 		}
 		hints = append(hints, ui.Hint{Key: "tab", Label: label})
 	}
-	if m.helpQuery() != "" {
+	// A single match the cursor is already on leaves nowhere to step.
+	if found > 1 || found == 1 && current < 0 {
 		label := "next match"
 		if narrow {
 			label = "match"
 		}
 		hints = append(hints, ui.Hint{Key: "↑/↓", Label: label})
-		if !narrow {
-			hints = append(hints, ui.Hint{Key: "enter", Label: "run"})
-		}
+	}
+	if current >= 0 && runnable {
+		hints = append(hints, ui.Hint{Key: "enter", Label: "run"})
 	}
 	if m.ui.Help.Searching {
 		return append(hints, ui.Hint{Key: "esc", Label: "clear"})
 	}
-	return append(hints, ui.Hint{Key: "type or /", Label: "search"}, ui.Hint{Key: "esc", Label: "close"})
+	key := "type or /"
+	if narrow {
+		key = "/"
+	}
+	return append(hints, ui.Hint{Key: key, Label: "search"}, ui.Hint{Key: "esc", Label: "close"})
+}
+
+func (m model) helpFooter(sheet helpSheet, found int, current int) string {
+	room := m.ui.Screen.Width - 1
+	runnable := current >= 0 && sheet.entries[current].runnable
+	full := m.helpHints(len(sheet.pages), false, found, current, runnable)
+	if ansi.StringWidth(ui.RenderHints(full)) <= room {
+		return ui.RenderHints(full)
+	}
+	return ui.RenderHintsToWidth(m.helpHints(len(sheet.pages), true, found, current, runnable), room)
 }

@@ -1,0 +1,26 @@
+{
+  "id": "fix-minor",
+  "name": "Minor",
+  "categories": [
+    {
+      "id": "c-trip",
+      "name": "Trip to Lisbon",
+      "tasks": [
+        {"id": "pack", "title": "Pack the bags", "status": "todo"},
+        {"id": "docs", "parent_id": "pack", "title": "Print the boarding passes and the hotel booking before leaving", "status": "todo", "priority": "high", "tag_color": "green"},
+        {"id": "keys", "parent_id": "pack", "title": "Leave the spare keys with the neighbour downstairs", "status": "todo", "priority": "critical", "tag_color": "blue"},
+        {"id": "plug", "parent_id": "pack", "title": "Plug adapter", "status": "todo", "priority": "low", "tag_color": "magenta"},
+        {"id": "cash", "title": "Change some cash at the station", "status": "in_progress", "priority": "trivial", "tag_color": "cyan"},
+        {"id": "seat", "title": "Pick the seats", "status": "completed"}
+      ]
+    },
+    {
+      "id": "c-home",
+      "name": "Home",
+      "tasks": [
+        {"id": "bin", "title": "Take the bins out", "status": "todo", "priority": "high"},
+        {"id": "plants", "title": "Water the plants", "status": "todo"}
+      ]
+    }
+  ]
+}

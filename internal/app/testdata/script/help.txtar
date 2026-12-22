@@ -16,7 +16,7 @@ keys enter
 saved run
 -- frame open --
  Shortcuts   / type to search                                     116 shortcuts
-  Navigation   Organize   Editing   Visual   Marks
+  Navigation, Tasks   Organize, …   Editing   Visual, …   Marks
  ──────────────────────────────────────────────────────────────────────────────
  Navigation                              Navigation, continued
  j/k      move up / down                 gj       jump to a top-level note
@@ -41,7 +41,7 @@ saved run
  tab next page  ·  type or / search  ·  esc close
 -- frame search --
  Shortcuts   / copy                                                     4 found
-  Navigation, Tasks   Organize, Copy  3   Editing   Visual, Filter  1   Marks
+  Navigation, …   Organize, …  3   Editing   Visual, Filter, Dialog  1   Marks
  ──────────────────────────────────────────────────────────────────────────────
  In visual mode (v)                      While a filter is on (f)
  j/k   extend the selection              F           filter off / on
@@ -63,7 +63,7 @@ saved run
 
 
 
- tab next page  ·  ↑/↓ next match  ·  enter run  ·  esc clear
+ tab next page  ·  ↑/↓ next match  ·  esc clear
 -- saved run --
 # Feature
   [x] Build the main dashboard !high ¶ Top-level overview screen. /  / Shows status counts, recent activity, and the current focus task. Pulls from the existing project store; no new data sources. /  / Open questions: / - refresh cadence / - empty-state copy / - how much history to keep
