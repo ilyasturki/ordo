@@ -24,44 +24,44 @@ saved run
  ctrl+f/b full page down / up
  gg       first item                     Tasks
  G        last item                      a            add task
- }/{      next / prev top-level row      A            add a top-level note
- B        board view / list view         -/o          add note
- h/l ←/→  board: prev / next column      gA           add note, enter adds
- tab/za   fold / unfold                               inside
- zc       fold every top-level row       _            add separator
- zo       unfold everything              c            task ↔ note
- zz       center on screen               enter        edit
- zt       scroll to top                  ⇧enter       edit description
- zb       scroll to bottom               gs           swap title/description
- zd       show / hide descriptions       e            edit in your $EDITOR
- ze       expand row in full             space/⇧space cycle status fwd / back
- z+/z-    more / fewer rows for long     ctrl+a/x     priority up / down
-          text                           t/T          tag: free, cycle / pick
+ }/{      next / prev top-level row      A            add a top-level note:
+ B        board view / list view                      above from a title, else
+ ←/→      board: prev / next column                   below
+ tab/za   fold / unfold                  -/o          add note
+ zc       fold every top-level row       gA           add note, enter adds
+ zo       unfold everything                           inside
+ zz       center on screen               _            add separator
+ zt       scroll to top                  c            task ↔ note
+ zb       scroll to bottom               enter        edit
+ zd       show / hide descriptions       ⇧enter       edit description
+ ze       expand row in full             gs           swap title/description
+ z+/z-    more / fewer rows for long     e            edit in your $EDITOR
+          text                           space/⇧space cycle status fwd / back
 
  tab next page  ·  type or / search  ·  esc close
 -- frame search --
  Shortcuts   / copy                                                     4 found
   Navigation, Tasks   Organize, Copy  3   Editing   Visual, Filter  1   Marks
  ──────────────────────────────────────────────────────────────────────────────
+ While editing text, continued           In visual mode (v), continued
+ tab           complete picked path      x     cut (p moves it, esc cancels)
+ ↑↓ ctrl+p/n   pick a path               d     delete (asks first)
+ esc           close paths, again:       m/M   move under row / project
+               save                      esc   leave visual mode
+
  In visual mode (v)                      While a filter is on (f)
- j/k      extend the selection           F           filter off / on
- J/K      move selection down / up       enter/space on a “N hidden” row: peek
- >/<      nest / un-nest selection       esc         hide what that row shows
- L/H      nest; board: move column       j/k         move off a row to hide it
- ctrl+a/x priority up / down, all
- g/G      top / bottom (no g+/g-)        In a dialog
- o        swap which end moves           ↑↓ j/k       move
- space    cycle status of every row      enter        pick highlighted row
- c        tasks ↔ notes                  letter/digit pick the marked row
- y/Y      copy / copy as markdown        esc/q        cancel
- x        cut (p moves it, esc           y/n          answer yes / no
-          cancels)                       s            delete: keep rows under
- d        delete (asks first)            m            projects: set group
- m/M      move under row / project       p            projects: pin / unpin
- esc      leave visual mode
-
-
-
+ j/k   extend the selection              F           filter off / on
+ J/K   move selection down / up          enter/space on a “N hidden” row: peek
+ >/<   nest / un-nest selection          esc         hide what that row shows
+ L/H   nest; board: move column          j/k         move off a row to hide it
+ h/l   priority down / up on every
+       selected task (ctrl+x / ctrl+a    In a dialog
+       too)                              ↑↓ j/k       move
+ g/G   top / bottom (no g+/g-)           enter        pick highlighted row
+ o     swap which end moves              letter/digit pick the marked row
+ space cycle status of every row         esc/q        cancel
+ c     tasks ↔ notes                     y/n          answer yes / no
+ y/Y   copy / copy as markdown           s            delete: keep rows under
 
  tab next page  ·  ↑/↓ next match  ·  enter run  ·  esc clear
 -- saved run --

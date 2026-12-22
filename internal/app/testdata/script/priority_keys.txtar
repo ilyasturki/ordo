@@ -1,35 +1,25 @@
-ctrl+a raises and ctrl+x lowers the priority of the cursor row and of every task in a visual
-selection in one undo step; h and l do nothing in the list.
+l raises and h lowers the priority of the cursor row and of every task in a visual selection in
+one undo step; ctrl+a and ctrl+x still do the same.
 -- seed internal/app/testdata/script/board.json --
 -- script --
 keys j
-keys l h
-saved h and l leave the priority
-keys ctrl+a
+keys l
+saved l raises
+keys h h
+saved h lowers
+keys u u u
+keys g g j j v j l
+frame range selected
+saved a range goes up with l
+keys h
+saved and down with h
+keys esc u u
+saved two undos take the range back
+keys g g j j ctrl+a
 saved ctrl+a raises
 keys ctrl+x ctrl+x
 saved ctrl+x lowers
-keys u u u
-keys g g j j v j ctrl+a
-frame range selected
-saved a range goes up one step
-keys esc u
-saved one undo takes the range back
--- saved h and l leave the priority --
-# Inbox
-  [ ] Alpha
-  [~] Beta !high
-  ---
-  [x] Gamma
-  - A note
-  [ ] Delta
-    [x] Delta child
-# Later
-  [ ] Echo
-  [x] Foxtrot
-# Done
-  [x] Golf
--- saved ctrl+a raises --
+-- saved l raises --
 # Inbox
   [ ] Alpha
   [~] Beta !critical
@@ -43,7 +33,7 @@ saved one undo takes the range back
   [x] Foxtrot
 # Done
   [x] Golf
--- saved ctrl+x lowers --
+-- saved h lowers --
 # Inbox
   [ ] Alpha
   [~] Beta
@@ -82,7 +72,7 @@ saved one undo takes the range back
 
 
 J/K move  m/M move to  y copy  Y markdown  x cut  d delete  c task/note
--- saved a range goes up one step --
+-- saved a range goes up with l --
 # Inbox
   [ ] Alpha !high
   [~] Beta !critical
@@ -96,9 +86,51 @@ J/K move  m/M move to  y copy  Y markdown  x cut  d delete  c task/note
   [x] Foxtrot
 # Done
   [x] Golf
--- saved one undo takes the range back --
+-- saved and down with h --
 # Inbox
   [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved two undos take the range back --
+# Inbox
+  [ ] Alpha
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved ctrl+a raises --
+# Inbox
+  [ ] Alpha !high
+  [~] Beta !high
+  ---
+  [x] Gamma
+  - A note
+  [ ] Delta
+    [x] Delta child
+# Later
+  [ ] Echo
+  [x] Foxtrot
+# Done
+  [x] Golf
+-- saved ctrl+x lowers --
+# Inbox
+  [ ] Alpha !low
   [~] Beta !high
   ---
   [x] Gamma

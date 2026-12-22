@@ -28,7 +28,7 @@ export const keyHelp: [string, [string, string][]][] = [
 			['_', 'add a separator'],
 			['A', 'add a category'],
 			['space / x', 'cycle status'],
-			['ctrl+a / ctrl+x', 'priority up / down'],
+			['h / l', 'priority down / up (ctrl+x / ctrl+a too)'],
 			['t', 'next colour'],
 			['c', 'task ↔ note'],
 			['d', 'delete']
@@ -148,10 +148,12 @@ function run(key: string, ctx: KeyContext): boolean {
 			if (!task || isLine(task.task)) return false;
 			edit({ action: 'status.cycle', ids: [task.task.id], reverse: key === 'shift+space' }, key === 'shift+space' || nextStatus(task.task.status) !== 'completed');
 			return true;
+		case 'h':
+		case 'l':
 		case 'ctrl+a':
 		case 'ctrl+x': {
 			if (!task || isLine(task.task)) return false;
-			const at = priorities.indexOf(priorityOf(task.task)) + (key === 'ctrl+a' ? -1 : 1);
+			const at = priorities.indexOf(priorityOf(task.task)) + (key === 'l' || key === 'ctrl+a' ? -1 : 1);
 			if (at < 0 || at >= priorities.length) return true;
 			edit({ action: 'priority.set', ids: [task.task.id], value: priorities[at] });
 			return true;

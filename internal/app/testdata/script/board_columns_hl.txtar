@@ -1,14 +1,19 @@
-In the board h/l change column like ←/→ and H/L carry the row, with its children, like ⇧←/⇧→;
-the arrows keep working and one undo takes a carry back.
+On the board the arrows change column and H/L carry the row, with its children, like ⇧←/⇧→;
+h/l change the priority there as in the list, and one undo takes a carry back.
 -- seed internal/app/testdata/script/board_wide.json --
 -- script --
 size 120 20
 keys B j j j
+keys right
+frame right is the next column
+keys left
+frame left is back on the rank it had
+keys left
 keys l
-frame l is the next column
-keys h
-frame h is back on the rank it had
-keys h
+saved l raises on the board
+keys u h
+saved h lowers on the board
+keys u
 keys L
 status "Carried 2 rows to Doing"
 saved L carried with its child
@@ -23,12 +28,12 @@ status "Carried 2 rows to Review"
 keys u u
 saved two undos
 keys v l
-frame visual l on the board
-keys esc
+frame visual l raises on the board
+keys esc u
 keys v right
 frame visual right on the board
 keys esc
--- frame l is the next column --
+-- frame right is the next column --
   ■ Wide   board · Doing · column 2/7
 
   ▼   Backlog [/]                        ▼   Doing [/]                          ▼   Review
@@ -48,8 +53,8 @@ keys esc
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  B list  h/l column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
--- frame h is back on the rank it had --
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
+-- frame left is back on the rank it had --
   ■ Wide   board · Backlog · column 1/7
 
   ▼   Backlog [/]                        ▼   Doing [/]                          ▼   Review
@@ -69,7 +74,83 @@ keys esc
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  B list  h/l column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
+-- saved l raises on the board --
+# Backlog
+  [ ] Sketch the board
+  [ ] Write the key table
+  [~] Pick a column width !high
+  [ ] Think about narrow screens !high
+    [ ] Fall back to the list
+# Doing
+  [~] Render the grid
+  [~] Carry rows across !high
+# Review
+  [ ] Check the golden frames
+# Long column
+  [ ] Row number 1
+  [ ] Row number 2
+  [x] Row number 3
+  [ ] Row number 4
+  [ ] Row number 5
+  [x] Row number 6
+  [ ] Row number 7
+  [ ] Row number 8
+  [x] Row number 9
+  [ ] Row number 10
+  [ ] Row number 11
+  [x] Row number 12
+  [ ] Row number 13
+  [ ] Row number 14
+  [x] Row number 15
+  [ ] Row number 16
+# Docs
+  [ ] README key table
+  [x] Changelog bullets
+# Bugs
+  [ ] Cursor jumps on resize
+  [~] Status line clipped !high
+# Done
+  [x] Persist the choice
+  [x] Help screen
+-- saved h lowers on the board --
+# Backlog
+  [ ] Sketch the board
+  [ ] Write the key table
+  [~] Pick a column width !high
+  [ ] Think about narrow screens !low
+    [ ] Fall back to the list
+# Doing
+  [~] Render the grid
+  [~] Carry rows across !high
+# Review
+  [ ] Check the golden frames
+# Long column
+  [ ] Row number 1
+  [ ] Row number 2
+  [x] Row number 3
+  [ ] Row number 4
+  [ ] Row number 5
+  [x] Row number 6
+  [ ] Row number 7
+  [ ] Row number 8
+  [x] Row number 9
+  [ ] Row number 10
+  [ ] Row number 11
+  [x] Row number 12
+  [ ] Row number 13
+  [ ] Row number 14
+  [x] Row number 15
+  [ ] Row number 16
+# Docs
+  [ ] README key table
+  [x] Changelog bullets
+# Bugs
+  [ ] Cursor jumps on resize
+  [~] Status line clipped !high
+# Done
+  [x] Persist the choice
+  [x] Help screen
 -- saved L carried with its child --
 # Backlog
   [ ] Sketch the board
@@ -128,7 +209,7 @@ keys esc
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  B list  h/l column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
 -- saved one undo --
 # Backlog
   [ ] Sketch the board
@@ -187,7 +268,7 @@ keys esc
 
 
   band 1 of 3   ▼ Long column · Docs · Bugs · Done                                                            3 per band
-? help  B list  h/l column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
 -- saved two undos --
 # Backlog
   [ ] Sketch the board
@@ -226,7 +307,7 @@ keys esc
 # Done
   [x] Persist the choice
   [x] Help screen
--- frame visual l on the board --
+-- frame visual l raises on the board --
   ■ Wide   board · Backlog · column 1/7                                                     -- VISUAL -- 1 task selected
 
   ▼   Backlog [/]                        ▼   Doing [/]                          ▼   Review
@@ -234,9 +315,9 @@ keys esc
   [ ] Sketch the board                   [/] Render the grid                    [ ] Check the golden frames
   [ ] Write the key table                [/] Carry rows across ▲
   [/] Pick a column width ▲
-  [ ]>Think about narrow screens  ▾ 0/1
+  [ ]>Think about narrow
+   │  screens ▲  ▾ 0/1
    └─ [ ] Fall back to the list
-
 
 
 

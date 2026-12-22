@@ -627,10 +627,10 @@ func (m model) handleVisualKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "M":
 		m.visualMoveAway()
 		return m, nil
-	case "ctrl+a":
+	case "l", "ctrl+a":
 		m.visualPriority(true)
 		return m, nil
-	case "ctrl+x":
+	case "h", "ctrl+x":
 		m.visualPriority(false)
 		return m, nil
 	}

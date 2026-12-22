@@ -6,7 +6,7 @@ top level in an untitled one.
 size 120 14
 keys B
 frame columns
-keys l
+keys right
 keys L
 status "Put the cursor on a row to carry it"
 keys down L
@@ -15,7 +15,7 @@ saved work row to the second untitled column
 keys u H
 status "Carried 1 row to the untitled column"
 saved work row to the first untitled column
-keys u h
+keys u left
 keys L
 status "Carried 1 row to Work"
 saved loose row under Work
@@ -35,7 +35,7 @@ saved back
 
 
   band 1 of 2   ▼ Home                                                                                        3 per band
-? help  B list  h/l column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
 -- saved work row to the second untitled column --
 [ ] Buy milk
 [~] Call Sam

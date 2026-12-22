@@ -77,7 +77,7 @@ var helpModeSections = []helpSection{
 			{keys: "J / K", desc: "move the selection down / up"},
 			{keys: "> / <", desc: "nest / un-nest the selection one level"},
 			{keys: "L / H", desc: "list: nest / un-nest like > / <; board: carry the selection under the next / previous column's row (the untitled column is the top level)"},
-			{keys: "ctrl+a / ctrl+x", desc: "priority up / down on every selected task"},
+			{keys: "h / l", desc: "priority down / up on every selected task (ctrl+x / ctrl+a too)"},
 			{keys: "g / G", desc: "jump to the top / bottom (the version bump g+ / g- is not here)"},
 			{keys: "o", desc: "swap which end moves"},
 			{keys: "space", desc: "cycle status of every row"},

@@ -89,7 +89,7 @@ test('a, -, _ and A add below the cursor; x and space cycle; d deletes; u and ct
 	await expect(page.getByRole('button', { name: 'Ideas, category menu' })).toBeVisible();
 });
 
-test('J and K move, > and < nest, ctrl+a and ctrl+x change the priority, m moves to a category', async ({ page, app }) => {
+test('J and K move, > and < nest, h and l, or ctrl+x and ctrl+a, change the priority, m moves to a category', async ({ page, app }) => {
 	await withFerry(page, app());
 	await page.keyboard.press('j');
 	await page.keyboard.press('j');
@@ -111,6 +111,13 @@ test('J and K move, > and < nest, ctrl+a and ctrl+x change the priority, m moves
 	await expect(cursor(page).getByText('High')).toBeVisible();
 	await page.keyboard.press('Control+x');
 	await page.keyboard.press('Control+x');
+	await expect(cursor(page).getByText('Low')).toBeVisible();
+
+	await page.keyboard.press('l');
+	await page.keyboard.press('l');
+	await expect(cursor(page).getByText('High')).toBeVisible();
+	await page.keyboard.press('h');
+	await page.keyboard.press('h');
 	await expect(cursor(page).getByText('Low')).toBeVisible();
 
 	await page.keyboard.press('m');

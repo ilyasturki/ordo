@@ -190,7 +190,7 @@ func TestLayoutSweep_CursorStaysOnScreen(t *testing.T) {
 		keys("z", "b"), keys("z", "z"), keys("z", "t"),
 		keys("ctrl+d", "ctrl+d", "ctrl+d", "ctrl+u", "ctrl+u", "ctrl+u"),
 		keys("{", "}", "}", "{"),
-		keys("ctrl+a", "ctrl+a"), keys("ctrl+x", "ctrl+x"), keys("l", "h"), keys(" ", " "), keys("t"),
+		keys("ctrl+a", "ctrl+a"), keys("ctrl+x", "ctrl+x"), keys("l", "h", "right", "left"), keys(" ", " "), keys("t"),
 		keys("m", "enter"), keys("m", "G", "enter"), keys("v", "j", "m", "enter"), keys("g", "+"), keys("g", "m"),
 		keys("T", "esc"), keys("E", "esc"), keys("g", "i", "esc"),
 	}
