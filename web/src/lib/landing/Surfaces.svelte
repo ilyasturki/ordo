@@ -7,31 +7,30 @@
 		<figure class="s-term">
 			<div class="mock term tty" aria-hidden="true">
 				<div class="bar"><i></i><i></i><i></i></div>
-				<pre>  <b>■ ferry</b>
+				<pre><b>■   ferry</b>
 
-  <b>▼ next</b> <span class="t-yellow">[ ]</span>
-<span class="t-sel">&gt; [ ] Shell completions for fish</span>
-  [ ] <span class="t-cyan">▼ Page long output in ferry diff</span>
+<b>▼</b><span class="t-dim"><i class="rule" style="width: 2ch"></i> </span><b>next</b> <i class="rule" style="width: 40ch"></i>
+<span class="t-sel">[ ] Shell completions for fish                    </span>
+[ ] <span class="t-cyan">Page long output in ferry diff ▼</span>
 
-  <b>▼ v1.3.0</b> <span class="t-blue">[/]</span>
-  <span class="t-blue">[/]</span> <span class="t-mag">●</span> <span class="t-red">▲ Encrypt secrets with age</span> <span class="t-dim">1/3</span>
-    <span class="t-dim">[x] Generate a key on first run</span>
-    <span class="t-blue">[/]</span> Decrypt on apply
-    [ ] Rotate keys without re-cloning
-  [ ] <span class="t-cyan">●</span> <span class="t-red"><svg class="g" viewBox="0 0 10 14"><path d="M3 13V3M1 5l2-2.5L5 5M7 13V3M5 5l2-2.5L9 5" /></svg> Crash on a symlink loop in the source tree</span>
-  [ ] <span class="t-blue">●</span> Per-host overrides <span class="t-dim">¶</span>
-  [ ] <span class="t-cyan">▼ Dry-run flag for apply</span>
+<b>▼</b><span class="t-dim"><i class="rule" style="width: 2ch"></i> </span><b>v1.3.0</b> <b class="t-blue">[/]</b> <i class="rule" style="width: 34ch"></i>
+<b class="t-blue">[/]</b> <b class="t-red">Encrypt secrets with age ▲</b> <span class="t-mag">●</span>  <span class="t-dim"><span class="c">▾</span> 1/3</span>
+ <span class="t-dim">├─</span> <span class="t-dim">[x] Generate a key on first run</span>
+ <span class="t-dim">├─</span> <b class="t-blue">[/]</b> Decrypt on apply
+ <span class="t-dim">└─</span> [ ] Rotate keys without re-cloning
+[ ] <span class="t-red">Crash on a symlink loop in the source tree <svg class="g" viewBox="0 0 10 14"><path d="M3 13V3M1 5l2-2.5L5 5M7 13V3M5 5l2-2.5L9 5" /></svg></span> <span class="t-cyan">●</span>
+[ ] Per-host overrides <span class="t-blue">●</span>  <span class="t-dim">¶ A host picks its own…</span>
+[ ] <span class="t-cyan">Dry-run flag for apply ▼</span>
+ -  <b>docs</b>  <span class="t-dim"><span class="c">▾</span> 0/2</span>
+ <span class="t-dim">├─</span> [ ] Man page for ferry apply <span class="t-green">●</span>
+ <span class="t-dim">└─</span> [ ] <span class="t-cyan">Migration guide from v1.2 <svg class="g" viewBox="0 0 10 14"><path d="M3 1v10M1 9l2 2.5L5 9M7 1v10M5 9l2 2.5L9 9" /></svg></span> <span class="t-green">●</span>
 
-    <b>▼ docs</b> <span class="t-yellow">[ ]</span>
-    [ ] <span class="t-green">●</span> Man page for ferry apply
-    [ ] <span class="t-green">●</span> <span class="t-cyan"><svg class="g" viewBox="0 0 10 14"><path d="M3 1v10M1 9l2 2.5L5 9M7 1v10M5 9l2 2.5L9 9" /></svg> Migration guide from v1.2</span>
-
-  <b>▶ v1.2.1</b> <span class="t-dim">[x]</span>
-  <b>▶ v1.2.0</b> <span class="t-dim">[x]</span>
-  <b>▶ v1.1.0</b> <span class="t-dim">[x]</span>
-  <b>▶ v1.0.1</b> <span class="t-dim">[x]</span>
-  <b>▶ v1.0.0</b> <span class="t-dim">[x]</span></pre>
-				<div class="foot"><b>?</b> help  <b>a</b> add  <b>m</b> move  <b>f</b> filter  <b>/</b> search</div>
+<span class="t-dim">▶</span>   v1.2.1 <span class="t-dim">[x]</span>
+<span class="t-dim">▶</span>   v1.2.0 <span class="t-dim">[x]</span>
+<span class="t-dim">▶</span>   v1.1.0 <span class="t-dim">[x]</span>
+<span class="t-dim">▶</span>   v1.0.1 <span class="t-dim">[x]</span>
+<span class="t-dim">▶</span>   v1.0.0 <span class="t-dim">[x]</span></pre>
+				<div class="foot"><b>?</b> help  <b>a</b> add  <b>A</b> top note  <b>m</b> move  <b>f</b> filter</div>
 			</div>
 			<figcaption>Terminal</figcaption>
 		</figure>
@@ -199,16 +198,26 @@
 	}
 	.term pre {
 		margin: 0;
-		padding: 10px 8px 0;
+		padding: 10px 10px 0;
 		font: inherit;
 		white-space: pre;
 		flex: 1;
 	}
 	.term .foot {
-		padding: 6px 14px 12px 10px;
+		padding: 6px 10px 12px;
 		color: var(--t-dim);
 		white-space: pre;
 		overflow: hidden;
+	}
+	.rule {
+		display: inline-block;
+		height: 2px;
+		vertical-align: middle;
+		background: var(--t-dim);
+	}
+	.c {
+		display: inline-block;
+		width: 1ch;
 	}
 	.g {
 		display: inline-block;
