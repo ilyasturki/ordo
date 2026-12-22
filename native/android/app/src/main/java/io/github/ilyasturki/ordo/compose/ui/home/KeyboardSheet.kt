@@ -290,7 +290,8 @@ fun KeyboardSheet(onLeave: suspend () -> Boolean, onGone: () -> Unit, content: @
         snapshotFlow {
             when {
                 target.getBottom(density) > 0 -> Keyboard.UP
-                ime.getBottom(density) > 0 -> Keyboard.FALLING
+                // A rising keyboard can report its inset before its source and target: only a falling one has a source.
+                source.getBottom(density) > 0 && ime.getBottom(density) > 0 -> Keyboard.FALLING
                 else -> Keyboard.DOWN
             }
         }.distinctUntilChanged().collect { now ->
