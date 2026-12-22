@@ -16,9 +16,9 @@ frame page
 keys esc
 frame list
 -- frame dialog --
-  ■ P
+■   P
 
-  ▼ Inbox [ ]
+▼━━ Inbox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    ╭─ Edit Description · Ship the dashboard ────────────────────────────────╮
    │ # Plan                                                                 │
    │                                                                        │
@@ -63,16 +63,14 @@ frame list
 ────────────────────────────────────────────────────────────────────────────────
   enter/esc save  ·  shift+enter newline  ·  ctrl+o format     9:25 · 35 words
 -- frame list --
-  ■ P
+■   P
 
-  ▼ Inbox [ ]
-    [ ] Ship the dashboard                                                 ☑ 1/2
-        ▎ Plan
-        ▎ ship now, later with go and docs
-        ▎ ☑ design
-        ▎ … +5 more lines · gi full view
-
-
+▼━━ Inbox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Ship the dashboard                                                     ☑ 1/2
+   >▎ Plan
+    ▎ ship now, later with go and docs
+    ▎ ☑ design
+    ▎ … +5 more lines · gi full view
 
 
 
@@ -86,4 +84,6 @@ frame list
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+
+
+? help  a add  A top note  m move  f filter  / search  v visual  B board

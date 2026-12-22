@@ -8,6 +8,9 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 - The shortcuts help (`?`) is one sheet with every shortcut and row mark, in columns that fill the terminal; on a smaller one it splits into named pages you turn with `tab` and `shift+tab`. The short list and its `a` toggle are gone
 - In the help, just type to search (or `/`): matches light up where they are, each page shows how many it holds, the arrows go from one to the next, `enter` runs it and `esc` clears before closing
+- In the terminal, the list starts at the left edge: no more empty cursor columns, the selected row is a full-width highlight, and titles, notes and headers line up on one column
+- After a title come its priority arrow, tag dot and fold count (`▸`/`▾`), then the start of its description. Open headers draw a rule to the right edge, separators are a faint dotted line, folded top-level notes stack with no blank line, and the shortcut bar loses its dots
+- With `NO_COLOR` or a terminal without colour, a `>` marks the selected row
 
 ## [0.18.1] - 2026-12-14
 

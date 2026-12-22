@@ -142,7 +142,7 @@ func TestNestKeys(t *testing.T) {
 		}
 		ui := catByID(t, m, "ui")
 		assert.Equal(t, 3, domain.Depth(ui.Tasks, 3))
-		assert.Equal(t, rowLead+3*levelWidth("icons"), taskIndent(m.project.Tasks, ui.Index+1+3, "icons"))
+		assert.Equal(t, 3*levelWidth("icons"), taskIndent(m.project.Tasks, ui.Index+1+3, "icons"))
 		assert.Equal(t, "task:sets", cursorItem(t, m))
 
 		for _, want := range []string{"sets<pick", "sets<timer", "sets"} {
@@ -163,7 +163,7 @@ func TestNestKeys(t *testing.T) {
 		selectRow(t, m, selection.FocusTask, "chore")
 		m.nestSelected(true)
 		assert.Equal(t, "memo", m.project.Categories()[0].Tasks[6].ParentID)
-		assert.Equal(t, rowLead+2*levelWidth("icons"), taskIndent(m.project.Tasks, rowAt(m.project, 0, 6), "icons"))
+		assert.Equal(t, 2*levelWidth("icons"), taskIndent(m.project.Tasks, rowAt(m.project, 0, 6), "icons"))
 	})
 	t.Run("> and < move a note like a task", func(t *testing.T) {
 		m := newDeepModel(t)

@@ -106,7 +106,7 @@ func TestTheBoardShortcutBarOffersTheListBackAndTheCarry(t *testing.T) {
 
 	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "B board")
 	m, _ = pressKeys(m, "B")
-	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "? help  ·  B list  ·  h/l column  ·  H/L carry")
+	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "? help  B list  h/l column  H/L carry")
 }
 
 func TestBoardWidthMessageFitsBesideTheMoreAboveRow(t *testing.T) {
@@ -119,5 +119,5 @@ func TestBoardWidthMessageFitsBesideTheMoreAboveRow(t *testing.T) {
 
 	m, _ = pressKeys(m, "B")
 
-	assert.Contains(t, ansi.Strip(m.View().Content), "↑ more above"+strings.Repeat(" ", 14)+"Board needs 60 columns")
+	assert.Contains(t, ansi.Strip(m.View().Content), "↑  more above"+strings.Repeat(" ", 15)+"Board needs 60 columns")
 }

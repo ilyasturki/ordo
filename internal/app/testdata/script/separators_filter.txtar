@@ -19,44 +19,44 @@ frame on first separator
 keys d
 saved after d
 -- frame unfiltered --
-  ■ Board
+■   Board
 
-  ▼ Inbox [/]
->   [ ] Alpha
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    ━━ Later ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    [ ] Beta
-    [x] Gamma
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ]>Alpha
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+┄┄┄ Later ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[ ] Beta
+[x] Gamma
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter
+? help  a add  A top note  m move  f filter  / search
 -- frame filtered --
-  ■ Board [filtered]
+■   Board [filtered]
 
-  ▼ Inbox [/]
->   [ ] Alpha
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    ━━ Later · 1 hidden ━━━━━━━━━━━━━━━━━━━━━━━━
-    [ ] Beta
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ]>Alpha
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+┄┄┄ Later · 1 hidden ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[ ] Beta
     (1 hidden by the filter)
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filtered
+? help  a add  A top note  m move  f filtered  F off
 -- frame on first separator --
-  ■ Board [filtered]
+■   Board [filtered]
 
-  ▼ Inbox [/]
-    [ ] Alpha
->   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    ━━ Later · 1 hidden ━━━━━━━━━━━━━━━━━━━━━━━━
-    [ ] Beta
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Alpha
+┄┄┄>┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+┄┄┄ Later · 1 hidden ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[ ] Beta
     (1 hidden by the filter)
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filtered
+? help  a add  A top note  m move  f filtered  F off
 -- saved after d --
 # Inbox
   [ ] Alpha

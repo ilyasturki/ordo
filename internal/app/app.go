@@ -14,6 +14,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/ilyasturki/ordo/internal/app/components"
 	"github.com/ilyasturki/ordo/internal/app/modes"
@@ -168,6 +169,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case tea.ColorProfileMsg:
+		m.ui.Screen.Plain = msg.Profile <= colorprofile.ASCII
+		return m, nil
+
 	case tea.WindowSizeMsg:
 		m.ui.Screen.Width = msg.Width
 		m.ui.Screen.Height = msg.Height
@@ -951,6 +956,34 @@ func (m model) isConfirmingProjectDelete() bool {
 }
 
 func (m model) renderLayoutItem(item LayoutItem) string {
+	out := m.drawLayoutItem(item)
+	if m.ui.Screen.Plain && item.PositionIndex >= 0 &&
+		(item.PositionIndex == m.selected() || m.inDeleteRange(item) || m.isInVisualRange(item.PositionIndex)) {
+		out = markSelected(out, m.markColumn(item))
+	}
+	return out
+}
+
+// markColumn is the blank before a row's text, where a terminal without colour marks the selection.
+func (m model) markColumn(item LayoutItem) int {
+	statusDisplay := m.deps.CfgManager.Get().StatusDisplay
+	switch item.Kind {
+	case LayoutTask:
+		return titleColumn(statusDisplay, m.rowIndent(item.Row)) - 1
+	case LayoutSeparator:
+		if m.project.Tasks[item.Row].IsNote() {
+			return titleColumn(statusDisplay, m.rowIndent(item.Row)) - 1
+		}
+		return m.rowIndent(item.Row) + textColumn - 1
+	case LayoutDescription:
+		if !headed(m.project.Tasks, item.Row) {
+			return titleColumn(statusDisplay, m.rowIndent(item.Row)) - 1
+		}
+	}
+	return textColumn - 1
+}
+
+func (m model) drawLayoutItem(item LayoutItem) string {
 	isCursor := item.PositionIndex >= 0 && item.PositionIndex == m.selected()
 	inDelete := m.inDeleteRange(item)
 	inVisualRange := inDelete || item.PositionIndex >= 0 && m.isInVisualRange(item.PositionIndex)
@@ -970,7 +1003,7 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 
 	case LayoutCategory:
 		if m.editorOpen() && isCursor {
-			return m.renderEditCategoryLine(0)
+			return m.renderEditCategoryLine(0, false)
 		}
 		blk := blockAt(m.project.Tasks, item.Row)
 		header := headerOf(blk, &m.ui.Fold, m.taskRowCut(blk.head), m.deps.CfgManager.Get().ShowCategoryCounts)
@@ -1005,21 +1038,17 @@ func (m model) renderLayoutItem(item LayoutItem) string {
 		return m.renderTaskDescription(item.Row, item.Guide, rows, isSelected, m.contentWidth(), focused, visualMode, isCursor, m.taskRowCut(task))
 
 	case LayoutEmptyCategory:
-		return ui.MutedStyle.Render(placeholderIndent(0) + "(no tasks)")
+		return ui.MutedStyle.Render(strings.Repeat(" ", textColumn) + "(no tasks)")
 
 	case LayoutHidden:
 		blk := blockAt(m.project.Tasks, item.Row)
-		return renderHiddenLine(hiddenByFilter(blk, &m.ui.Filter), m.ui.Filter.peeksRows(blk.head.ID), rowLead, isSelected, focused, m.contentWidth())
+		return renderHiddenLine(hiddenByFilter(blk, &m.ui.Filter), m.ui.Filter.peeksRows(blk.head.ID), isSelected, focused, m.contentWidth())
 
 	case LayoutSpacing:
 		return strings.Repeat("\n", item.Height-1)
 	}
 
 	return ""
-}
-
-func placeholderIndent(indent int) string {
-	return strings.Repeat(" ", prefixWidth+categoryFoldWidth+indent)
 }
 
 // renderLayoutItemWindow draws the item's rows from top on; maxRows <= 0 means

@@ -304,7 +304,7 @@ func TestNestedRowsIndent(t *testing.T) {
 	selectRow(t, m, selection.FocusProject, "")
 	lines := screen(m)
 
-	assert.Equal(t, column(lineWith(t, lines, "v0.2.0"), "▼"), column(lineWith(t, lines, "▼ ui"), "▼"), "every category header sits at the margin")
+	assert.Equal(t, column(lineWith(t, lines, "v0.2.0"), "▼"), column(lineWith(t, lines, "━ ui"), "▼"), "every category header sits at the margin")
 
 	loose := column(lineWith(t, lines, "Loose"), "[")
 	timer := column(lineWith(t, lines, "Rest timer"), "[")
@@ -324,7 +324,7 @@ func TestEachLevelIndentsOneStepMore(t *testing.T) {
 	}
 	assert.Equal(t, column(lineWith(t, lines, "Twig"), "["), column(lineWith(t, lines, "Leaf"), "["), "siblings share a column")
 	assert.Equal(t, column(lineWith(t, lines, "Area"), "Area")+levelWidth("icons"), column(lineWith(t, lines, "Memo"), "Memo"), "a note under a note sits a level in")
-	assert.Equal(t, rowLead+3*levelWidth("icons"), taskIndent(m.project.Tasks, rowAt(m.project, 0, 3), "icons"))
+	assert.Equal(t, 3*levelWidth("icons"), taskIndent(m.project.Tasks, rowAt(m.project, 0, 3), "icons"))
 }
 
 func TestAParentShowsItsGlyphAndCountOpenOrFolded(t *testing.T) {
@@ -332,13 +332,13 @@ func TestAParentShowsItsGlyphAndCountOpenOrFolded(t *testing.T) {
 	m.deps.CfgManager.(*stubConfigReader).cfg.ShowCategoryCounts = true
 	selectRow(t, m, selection.FocusProject, "")
 	lines := screen(m)
-	assert.Contains(t, lineWith(t, lines, "Rest timer"), "▼ [ ] Rest timer  1/2", "an open parent shows its glyph before its checkbox and its count after")
-	assert.Contains(t, lineWith(t, lines, "▼ ui"), "2/4", "a category counts its tasks at every depth")
+	assert.Contains(t, lineWith(t, lines, "Rest timer"), "[ ] Rest timer  ▾ 1/2", "an open parent shows its glyph and count after its title")
+	assert.Contains(t, lineWith(t, lines, "━ ui"), "2/4", "a category counts its tasks at every depth")
 	assert.NotContains(t, lineWith(t, lines, "Fix sets"), "/")
 
 	m.ui.Fold.Toggle("timer")
 	m.rebuildPositions()
-	assert.Contains(t, lineWith(t, screen(m), "Rest timer"), foldedMark+" [ ] Rest timer  1/2")
+	assert.Contains(t, lineWith(t, screen(m), "Rest timer"), "[ ] Rest timer  ▸ 1/2")
 }
 
 func TestCategoryJumpsStopAtEveryHeader(t *testing.T) {
@@ -389,20 +389,29 @@ func TestExpandDescriptionsKeepsTheCursorOnASubtask(t *testing.T) {
 	assert.Equal(t, "task:sound", cursorItem(t, m))
 }
 
+// unruled drops the blanks and header rules that run to the right edge.
+func unruled(lines []string) []string {
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = strings.TrimRight(l, " ━")
+	}
+	return out
+}
+
 func TestGuidesJoinEachRowToItsParent(t *testing.T) {
 	m := newDeepModel(t)
 	selectRow(t, m, selection.FocusProject, "")
 	assert.Equal(t, []string{
-		"  ▼ Cat [/]",
-		"     ▼  Area 1/5",
-		"     ├▼ [ ] Epic  1/3",
-		"     │   └▼ [ ] Story  1/2",
-		"     │       ├─ [x] Leaf",
-		"     │       └─ [ ] Twig",
-		"     ├─  -  Memo",
-		"     └─ [ ] Chore",
-		"    [ ] Solo",
-	}, screen(m)[2:11])
+		"▼━━ Cat [/]",
+		" -  Area  ▾ 1/5",
+		" ├─ [ ] Epic  ▾ 1/3",
+		" │   └─ [ ] Story  ▾ 1/2",
+		" │       ├─ [x] Leaf",
+		" │       └─ [ ] Twig",
+		" ├─  -  Memo",
+		" └─ [ ] Chore",
+		"[ ] Solo",
+	}, unruled(screen(m)[2:11]))
 
 	area, memo := m.renderNoteLine(rowAt(m.project, 0, 0), rowGuide{}, false, true, false, false, false), m.renderNoteLine(rowAt(m.project, 0, 5), rowGuide{}, false, true, false, false, false)
 	assert.Contains(t, area, ui.CategoryStyle.Render("Area"), "a note that holds rows reads bold")
@@ -412,20 +421,20 @@ func TestGuidesJoinEachRowToItsParent(t *testing.T) {
 		m.ui.Filter.statuses[domain.StatusCompleted] = true
 		m.rebuildPositions()
 		assert.Equal(t, []string{
-			"  ▼ Cat [/]",
-			"     ▼  Area 1/5",
-			"     ├▼ [ ] Epic  1/3",
-			"     │   └▼ [ ] Story  1/2",
-			"     │       └─ [x] Leaf",
-			"     └─  -  Memo",
+			"▼━━ Cat [/]",
+			" -  Area  ▾ 1/5",
+			" ├─ [ ] Epic  ▾ 1/3",
+			" │   └─ [ ] Story  ▾ 1/2",
+			" │       └─ [x] Leaf",
+			" └─  -  Memo",
 			"    (3 hidden by the filter)",
-		}, screen(m)[2:9])
+		}, unruled(screen(m)[2:9]))
 	})
 	t.Run("a description carries its row's guides", func(t *testing.T) {
 		m := newDeepModel(t)
 		m.project.Categories()[0].Tasks[2].Description = "why"
 		m.ui.Screen.ExpandDescriptions = true
 		m.rebuildPositions()
-		assert.Equal(t, "     │       │  ▎ why", strings.TrimRight(lineWith(t, screen(m), "why"), " "))
+		assert.Equal(t, " │       │  ▎ why", strings.TrimRight(lineWith(t, screen(m), "why"), " "))
 	})
 }

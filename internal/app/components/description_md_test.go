@@ -91,7 +91,7 @@ func TestChip_CountsCheckboxesAndImagesOfACollapsedRow(t *testing.T) {
 func TestPreview_ReadsTheFirstLineWithoutMarkers(t *testing.T) {
 	task := domain.Task{Title: "Build", Status: domain.StatusTodo, Description: "\n## **Dashboard** v1\nmore"}
 	got := ansi.Strip(NewTaskLineRenderer(70, "text", "full", true).Render(task, false))
-	assert.Contains(t, got, "Build ¶ Dashboard v1")
+	assert.Contains(t, got, "Build  ¶ Dashboard v1")
 }
 
 func TestRenderDescription_StrikesTextThroughWithoutItsMarkers(t *testing.T) {

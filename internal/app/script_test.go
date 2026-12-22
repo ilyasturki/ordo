@@ -14,6 +14,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ilyasturki/ordo/internal/config"
@@ -163,6 +164,8 @@ func (r *scriptRun) launch(w, h int) {
 	r.closeFn = closeSession
 	r.m = m
 	r.send(tea.WindowSizeMsg{Width: w, Height: h})
+	// Frames are stripped of styles, so the cursor shows as it does without colour.
+	r.send(tea.ColorProfileMsg{Profile: colorprofile.ASCII})
 }
 
 func (r *scriptRun) exec(n int, line string, args []string) {

@@ -34,9 +34,9 @@ frame back to the dialog
 keys esc
 frame list
 -- frame dialog --
-  ■ P
+■   P
 
-  ▼ Inbox [ ]
+▼━━ Inbox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    ╭─ Add Description · Dashboard v1 ───────────────────────────────────────╮
    │ # Plan                                                                 │
    │                                                                        │
@@ -160,9 +160,9 @@ frame list
 ────────────────────────────────────────────────────────────────────────────────
   enter/esc save  ·  shift+enter newline  ·  ctrl+o format      4:12 · 9 words
 -- frame back to the dialog --
-  ■ P
+■   P
 
-  ▼ Inbox [ ]
+▼━━ Inbox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    ╭─ Edit Description · Dashboard v1 ──────────────────────────────────────╮
    │ ## Plan                                                                │
    │                                                                        │
@@ -182,20 +182,18 @@ frame list
    │                                                                        │
    ╰─ enter save  ·  shift+enter newline  ·  ctrl+o format  ·  ctrl+l page ─╯
 -- frame list --
-  ■ P
+■   P
 
-  ▼ Inbox [ ]
-    [ ] Dashboard v1                                                       ☑ 1/2
-        ▎ Plan
-        ▎ ☐ one
-        ▎   ☑ two
-    [ ] Other                                                              ☑ 1/2
-        ▎ Plan
-        ▎ ship now with go and docs
-        ▎ ☑ design
-        ▎ … +3 more lines
-
-
+▼━━ Inbox ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Dashboard v1                                                           ☑ 1/2
+   >▎ Plan
+    ▎ ☐ one
+    ▎   ☑ two
+[ ] Other                                                                  ☑ 1/2
+    ▎ Plan
+    ▎ ship now with go and docs
+    ▎ ☑ design
+    ▎ … +3 more lines
 
 
 
@@ -205,4 +203,6 @@ frame list
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+
+
+? help  a add  A top note  m move  f filter  / search  v visual  B board

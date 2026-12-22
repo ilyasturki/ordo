@@ -23,20 +23,20 @@ keys u M enter
 keys 2
 saved-other card under Trip
 -- frame target picker --
-  ■ Loose
+■   Loose
 
->   [ ] Buy milk
-    [/] Call Sam
+[ ]>Buy milk
+[/] Call Sam
 
-  ▼ Work [/]
-    [ ] Draft the report
-    [x] Review the plan
+▼━━ Work [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Draft the report
+[x] Review the plan
   ╭──────────────────────────────────────────────────────────────────────────╮
+[ │                                                                          │
+[x│  Move to Harbor                                                          │
   │                                                                          │
-  │  Move to Harbor                                                          │
-  │                                                                          │
-  │    1  Top level                                                          │
-  │    2  Trip                                                               │
+▼━│    1  Top level                                                          │━
+[ │    2  Trip                                                               │
   │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
 -- saved-other loose to the top level --

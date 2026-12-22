@@ -123,7 +123,7 @@ func TestASeparatorCountsWhatItsSectionHides(t *testing.T) {
 	assert.Equal(t, 0, sectionHidden(cat, &m.ui.Filter, 7), "an empty section")
 	assert.Equal(t, 1, hiddenByFilter(cat, &m.ui.Filter))
 	lines := screen(m)
-	assert.Contains(t, ansi.Strip(lineWith(t, lines, "done ones")), "━━ done ones · 1 hidden ━")
+	assert.Contains(t, ansi.Strip(lineWith(t, lines, "done ones")), "┄┄┄ done ones · 1 hidden ┄")
 	assert.NotContains(t, lineWith(t, lines, "later"), "hidden")
 }
 

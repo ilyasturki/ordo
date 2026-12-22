@@ -1,8 +1,8 @@
 package app
 
 const (
-	scrollMoreAbove = "  ↑ more above"
-	scrollMoreBelow = "  ↓ more below"
+	scrollMoreAbove = "↑  more above"
+	scrollMoreBelow = "↓  more below"
 )
 
 type Viewport struct {

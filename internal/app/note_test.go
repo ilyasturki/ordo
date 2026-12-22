@@ -123,8 +123,8 @@ func TestDeleteNoteAtOnce(t *testing.T) {
 
 func TestNoteRendersADashUnderTheStatusGlyph(t *testing.T) {
 	for display, lead := range map[string]string{
-		config.StatusDisplayIcons: "     -  ",
-		config.StatusDisplayText:  "         -      ",
+		config.StatusDisplayIcons: " -  ",
+		config.StatusDisplayText:  "     -      ",
 	} {
 		t.Run(display, func(t *testing.T) {
 			p := noteProject()
@@ -154,8 +154,8 @@ func TestNoteRendersADashUnderTheStatusGlyph(t *testing.T) {
 
 			require.True(t, m.selectRow("n1"))
 			m, _ = pressKeys(m, "enter")
-			editor := strings.Split(ansi.Strip(m.renderEditNoteLine(m.project.Categories()[0].Tasks[2], rowLead, "")), "\n")[0]
-			assert.Equal(t, ">"+lead[1:]+"word", editor[:len(lead)+4], "the editor keeps the dash and the column")
+			editor := strings.Split(ansi.Strip(m.renderEditNoteLine(m.project.Categories()[0].Tasks[2], 0, "")), "\n")[0]
+			assert.Equal(t, lead+"word", editor[:len(lead)+4], "the editor keeps the dash and the column")
 		})
 	}
 }
@@ -234,7 +234,7 @@ func TestANotesDescriptionShowsLikeATasks(t *testing.T) {
 	m.invalidateLayout()
 
 	row := lineWith(t, screen(m), "ask Sam before merging")
-	assert.Contains(t, row, "ask Sam before merging ¶ said Sam", "the ¶ mark and the first line follow the note")
+	assert.Contains(t, row, "ask Sam before merging  ¶ said Sam", "the ¶ mark and the first line follow the note")
 
 	m = pressAll(m, "z", "d")
 	lines := screen(m)

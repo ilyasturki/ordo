@@ -87,7 +87,6 @@ func (m model) taskRowCut(t domain.Task) bool {
 }
 
 const (
-	prefixWidth     = 2
 	footerHeight    = 0 // No bottom status area: status text sits on the project line, or on "↑ more above" once that scrolls off.
 	blankAfterProj  = 1
 	blankBetweenCat = 1

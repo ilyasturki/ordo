@@ -275,15 +275,19 @@ func (m *model) ensureBoardVisible() {
 
 func (m model) renderBoardHeader(col boardColumn, cell boardCell, selected, inRange, isCursor bool) string {
 	if col.head < 0 {
-		return strings.Repeat(" ", prefixWidth+categoryFoldWidth) + ui.MutedStyle.Render(looseTitle)
+		return strings.Repeat(" ", textColumn) + ui.MutedStyle.Render(looseTitle)
 	}
 	head := m.project.Tasks[col.head]
 	if m.editorOpen() && isCursor {
-		return firstLine(m.renderEditCategoryLine(0))
+		return firstLine(m.renderEditCategoryLine(0, true))
 	}
 	header := headerOf(blockAt(m.project.Tasks, col.head), &m.ui.Fold, m.taskRowCut(head), m.deps.CfgManager.Get().ShowCategoryCounts)
 	header.filtered = m.ui.Filter.HasOwn(head.ID)
+	header.bare = true
 	line := renderCategoryLine(header, selected, cell.w, 1, m.ui.Screen.WindowFocused, inRange, isCursor, m.searchQuery(), m.searchMatchStyle(isCursor))
+	if selected && m.ui.Screen.Plain {
+		line = markSelected(line, textColumn-1)
+	}
 	return firstLine(line)
 }
 
@@ -364,7 +368,7 @@ func (m model) boardCellLines(g boardGrid, cell boardCell, bodies map[int]*board
 			for len(rows) < h {
 				rows = append(rows, "")
 			}
-			rows = append(rows, ui.MutedStyle.Render(fmt.Sprintf("  ▼ %d more", more)))
+			rows = append(rows, ui.MutedStyle.Render(fmt.Sprintf("▼  %d more", more)))
 		}
 	}
 	for len(rows) < g.body {

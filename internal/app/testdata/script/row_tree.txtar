@@ -27,48 +27,48 @@ saved undone
 # Done
   [x] Golf
 -- frame three levels --
-  ■ Board
+■   Board
 
-  ▼ Inbox [/]
-    [ ] Alpha
-    [/] ▲ Beta
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    [x] Gamma
-     ▼  A note 1/2
->    └▼ [ ] Delta  1/1
-         └─ [x] Delta child
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Alpha
+[/] Beta ▲
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[x] Gamma
+ -  A note  ▾ 1/2
+ └─ [ ]>Delta  ▾ 1/1
+     └─ [x] Delta child
 
-  ▼ Later [/]
-    [ ] Echo
-    [x] Foxtrot
+▼━━ Later [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Echo
+[x] Foxtrot
 
-  ▼ Done [x]
-    [x] Golf
-
-
+▼━━ Done [x] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[x] Golf
 
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+
+
+? help  a add  A top note  m move  f filter  / search  v visual  B board
 -- frame asks --
-  ■ Board
+■   Board
 
-  ▼ Inbox [/]
-    [ ] Alpha
-    [/] ▲ Beta
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    [x] Gamma
-> ╭──────────────────────────────────────────────────────────────────────────╮
-  │                                                                          │
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Alpha
+[/] Beta ▲
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[x] Gamma
+ -╭──────────────────────────────────────────────────────────────────────────╮
+ └│                                                                          │
   │  Delete note "A note" and the 2 rows under it?                           │
   │                                                                          │
-  │    Delete                                                                │
-  │    Keep its rows                                                         │
-  │    Cancel                                                                │
+▼━│    Delete                                                                │━
+[ │    Keep its rows                                                         │
+[x│    Cancel                                                                │
   │                                                                          │
-  ╰──────────────────────────────────────────────────────────────────────────╯
-    [x] Golf
+▼━╰──────────────────────────────────────────────────────────────────────────╯━
+[x] Golf
 -- saved delta back out --
 # Inbox
   [ ] Alpha

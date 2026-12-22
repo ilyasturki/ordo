@@ -63,10 +63,12 @@ type Screen struct {
 	Height int
 	// TopRow counts the layout's rows, not its items: an edited title wraps to
 	// as many rows as it takes, so an item can outgrow the screen.
-	TopRow             int
-	StatusMsg          string
-	PendingKey         rune
-	WindowFocused      bool
+	TopRow        int
+	StatusMsg     string
+	PendingKey    rune
+	WindowFocused bool
+	// Plain is a terminal without colour, whose selection also gets a ">".
+	Plain              bool
 	ExpandDescriptions bool
 	// DescriptionFullPage is the description editor drawn over the whole screen instead of a dialog; it lasts the session.
 	DescriptionFullPage bool

@@ -34,7 +34,7 @@ func TestCategoryCountsAreOffByDefault(t *testing.T) {
 	m := newTestModel(t, countsProject())
 	withStubStateManager(m)
 	lines := screen(m)
-	for _, name := range []string{"v0.2.0", "▼ ui", "▼ api", "v0.1.0", "inbox"} {
+	for _, name := range []string{"v0.2.0", "━ ui", "━ api", "v0.1.0", "inbox"} {
 		assert.NotRegexp(t, `\d+/\d+`, lineWith(t, lines, name), "no count on %s", name)
 	}
 	m.ui.Fold.Toggle("timer")
@@ -48,8 +48,8 @@ func TestCategoryCountsOnEveryCategoryWithTasks(t *testing.T) {
 	setCategoryCounts(t, m, "on")
 	lines := screen(m)
 
-	assert.Contains(t, lineWith(t, lines, "v0.2.0"), "[ ] 0/1")
-	assert.Contains(t, lineWith(t, lines, "▼ ui"), "[/] 2/4", "nested rows count like the others")
+	assert.Contains(t, lineWith(t, lines, "v0.2.0"), "v0.2.0 0/1")
+	assert.Contains(t, lineWith(t, lines, "━ ui"), "[/] 2/4", "nested rows count like the others")
 	assert.Contains(t, lineWith(t, lines, "v0.1.0"), "1/1")
 	assert.Contains(t, lineWith(t, lines, "inbox"), "[/] 1/2", "a plain category counts too, cancelled as done")
 	assert.NotRegexp(t, `\d+/\d+`, lineWith(t, lines, "empty"), "a category without tasks has nothing to count")
@@ -60,8 +60,8 @@ func TestCategoryCountsOnEveryCategoryWithTasks(t *testing.T) {
 }
 
 func TestCategoryCountsOptionReflowsHeaders(t *testing.T) {
-	// 30 columns leave 22 for the name beside " [ ]", and 18 once " 0/1" joins them.
-	name := strings.Repeat("x", 22)
+	// 30 columns leave 26 for the name, and 22 once " 0/1" joins it.
+	name := strings.Repeat("x", 24)
 	m := newTestModel(t, domain.Project{ID: "p1", Name: "P", Tasks: domain.Rows([]domain.Category{
 		{ID: "c", Name: name, Tasks: []domain.Task{{ID: "t", Title: "t", Status: domain.StatusTodo}}},
 	})})

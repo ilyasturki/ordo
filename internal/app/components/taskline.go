@@ -33,6 +33,7 @@ type TaskLineRenderer struct {
 	lead                string
 	rest                string
 	progress            string
+	folded              bool
 	imageMissing        func(target string) bool
 }
 
@@ -65,6 +66,11 @@ func (r *TaskLineRenderer) WithRowLimits(title, description int) *TaskLineRender
 
 func (r *TaskLineRenderer) WithNesting(indent int, progress string) *TaskLineRenderer {
 	r.indent, r.progress = strings.Repeat(" ", indent), progress
+	return r
+}
+
+func (r *TaskLineRenderer) WithFolded(v bool) *TaskLineRenderer {
+	r.folded = v
 	return r
 }
 
@@ -168,41 +174,309 @@ func (r *TaskLineRenderer) selectedStyle() lipgloss.Style {
 }
 
 func (r *TaskLineRenderer) Render(task domain.Task, selected bool) string {
-	prefix := "  " + r.guided(r.lead, len(r.indent), false)
-	if selected {
-		prefix = "> " + r.guided(r.lead, len(r.indent), true)
+	box := "[" + r.statusLabel(task.Status) + "]"
+	finished := task.Status == domain.StatusCompleted || task.Status == domain.StatusCancelled
+	titleStyle := ui.TaskTitleStyle(task.Priority, task.Status, r.priorityColor)
+	if r.progress != "" {
+		titleStyle = titleStyle.Bold(true)
 	}
-	priorityIcon := ui.PriorityIcon(task.Priority)
+	titleStyle = r.muteFilteredOut(r.maybeCut(titleStyle))
 
+	column := r.textColumn()
+	lead := r.guided(r.lead, len(r.indent), selected)
+	rest := r.guided(r.rest, column, selected)
+	var first string
 	if selected {
-		return r.padToWidth(r.renderSelected(task, prefix, priorityIcon))
+		sel := r.selectedStyle()
+		titleStyle = sel
+		first = sel.Render(lead + box + " ")
+		rest = sel.Render(rest)
+	} else {
+		first = lead + r.styleStatusBox(task.Status) + " "
 	}
-	return r.renderUnselected(task, prefix, priorityIcon)
+	return r.renderRow(task.Title, task.Description, r.taskMarks(task, finished, selected), titleStyle, first, rest, selected)
 }
 
-// padToWidth extends each rendered line to the full row width using the
-// active selection style, so a visual-mode highlight reads as a solid band
-// rather than stopping at the end of the text. Only active when the row
-// participates in the visual range (r.visualMode); normal-mode selection
-// keeps its current "text-width" highlight.
-func (r *TaskLineRenderer) padToWidth(rendered string) string {
-	if r.width <= 0 || !r.visualMode {
-		return rendered
+// textColumn is where a task's title and a note's text start: past the guides and the status box.
+func (r *TaskLineRenderer) textColumn() int {
+	return len(r.indent) + ansi.StringWidth("["+r.statusLabel("")+"] ")
+}
+
+func (r *TaskLineRenderer) styleStatusBox(status string) string {
+	label := r.statusLabel(status)
+	if r.statusDisplay == "icons" {
+		return r.muteFilteredOut(ui.StatusBoxStyle(status)).Render("[" + label + "]")
 	}
-	style := r.selectedStyle()
-	lines := strings.Split(rendered, "\n")
-	for i, l := range lines {
-		lines[i] = ui.PadToStyle(l, r.width, style)
+	return "[" + r.muteFilteredOut(ui.StatusStyle(status)).Render(label) + "]"
+}
+
+// rowMark is one mark hung behind a title: the gap before it and its glyph.
+type rowMark struct {
+	gap, glyph string
+	style      lipgloss.Style
+}
+
+func (m rowMark) width() int { return ansi.StringWidth(m.gap + m.glyph) }
+
+// mark takes the band style on a selected row, and style elsewhere.
+func (r *TaskLineRenderer) mark(gap, glyph string, style lipgloss.Style, selected bool) rowMark {
+	if selected {
+		style = r.selectedStyle()
 	}
-	return strings.Join(lines, "\n")
+	return rowMark{gap: gap, glyph: glyph, style: style}
+}
+
+func (r *TaskLineRenderer) tagMark(row domain.Task, finished, selected bool) []rowMark {
+	if !ui.TagDotVisible(row.TagColor) {
+		return nil
+	}
+	// A highlighted row keeps the hue, as a reverse color block in the band.
+	style, _ := ui.TagDotStyle(row.TagColor, finished)
+	if selected {
+		style, _ = ui.TagBlockStyle(row.TagColor)
+	}
+	return []rowMark{{gap: " ", glyph: ui.TagGlyph, style: r.muteFilteredOut(r.maybeCut(style))}}
+}
+
+func (r *TaskLineRenderer) priorityMark(task domain.Task, finished, selected bool) []rowMark {
+	icon := ui.PriorityIcon(task.Priority)
+	if icon == "" {
+		return nil
+	}
+	style := ui.PriorityIconStyle(task.Priority, r.priorityColor)
+	if finished {
+		style = style.Faint(true)
+	}
+	style = r.muteFilteredOut(r.maybeCut(style))
+	if selected {
+		block, ok := ui.PriorityIconBlockStyle(task.Priority, r.priorityColor)
+		if !ok {
+			block = r.selectedStyle()
+		}
+		style = r.maybeCut(block)
+	}
+	return []rowMark{{gap: " ", glyph: icon, style: style}}
+}
+
+// EditMarks are the priority and tag marks a title editor shows behind its text, unstyled by any band.
+func (r *TaskLineRenderer) EditMarks(row domain.Task) string {
+	return renderMarks(append(r.priorityMark(row, false, false), r.tagMark(row, false, false)...), lipgloss.NewStyle())
+}
+
+func (r *TaskLineRenderer) foldMarks(selected bool) []rowMark {
+	if r.progress == "" {
+		return nil
+	}
+	glyph := "▾ "
+	if r.folded {
+		glyph = "▸ "
+	}
+	return []rowMark{r.mark("  ", glyph+r.progress, ui.MutedStyle, selected)}
+}
+
+// trailingMarks are those a task and a note share, ¶ last so its preview can follow it.
+func (r *TaskLineRenderer) trailingMarks(row domain.Task, filteredOut string, selected bool) []rowMark {
+	var marks []rowMark
+	if r.cut {
+		marks = append(marks, r.mark(" ", strings.TrimSpace(ui.CutMark), ui.CutBadgeStyle, selected))
+	}
+	if badge := r.imageBadgeText(row); badge != "" {
+		marks = append(marks, r.mark(" ", strings.TrimSpace(badge), r.maybeCut(ui.MutedStyle), selected))
+	}
+	if filteredOut != "" {
+		marks = append(marks, r.mark(" ", filteredOut, ui.MutedStyle, selected))
+	}
+	if r.descriptionBadgeText(row.Description) != "" {
+		marks = append(marks, r.mark(" ", descriptionMark, r.muteFilteredOut(r.maybeCut(ui.MutedStyle)), selected))
+	}
+	return marks
+}
+
+func (r *TaskLineRenderer) taskMarks(task domain.Task, finished, selected bool) []rowMark {
+	filteredOut := ""
+	if r.filteredOut {
+		filteredOut = "(filtered out)"
+	}
+	marks := append(r.priorityMark(task, finished, selected), r.tagMark(task, finished, selected)...)
+	marks = append(marks, r.foldMarks(selected)...)
+	return append(marks, r.trailingMarks(task, filteredOut, selected)...)
+}
+
+func (r *TaskLineRenderer) noteMarks(note domain.Task, selected bool) []rowMark {
+	marks := append(r.tagMark(note, false, selected), r.foldMarks(selected)...)
+	return append(marks, r.trailingMarks(note, "", selected)...)
+}
+
+func renderMarks(marks []rowMark, gap lipgloss.Style) string {
+	out := ""
+	for _, m := range marks {
+		if m.gap != "" {
+			out += gap.Render(m.gap)
+		}
+		out += m.style.Render(m.glyph)
+	}
+	return out
+}
+
+type rowLine struct {
+	text  string
+	marks []rowMark
+}
+
+// layoutRow wraps text and hangs marks behind it, the last word going down with them rather than leaving them alone.
+// The renderer and TitleRows both size from here, so their row counts agree.
+func (r *TaskLineRenderer) layoutRow(text, description string, marks []rowMark) []rowLine {
+	wrapped := []string{text}
+	available := 0
+	if r.width > 0 {
+		available = safeWidth(r.width, r.textColumn())
+		wrapped = ui.WrapClamped(text, available, r.maxTitleRows(text), ui.FirstMatchIndex(text, r.searchQuery))
+	}
+	chip := r.descriptionChipText(text, description)
+	chipWidth := 0
+	if chip != "" {
+		chipWidth = 1 + ansi.StringWidth(chip)
+	}
+	total := chipWidth
+	for _, m := range marks {
+		total += m.width()
+	}
+	if available > 0 && total > 0 {
+		last := wrapped[len(wrapped)-1]
+		if ansi.StringWidth(last)+total > available {
+			if i := strings.LastIndex(strings.TrimRight(last, " "), " "); i > 0 && strings.TrimSpace(last[:i]) != "" {
+				wrapped[len(wrapped)-1] = strings.TrimRight(last[:i], " ")
+				wrapped = append(wrapped, last[i+1:])
+			}
+		}
+	}
+	lines := make([]rowLine, len(wrapped))
+	for i, l := range wrapped {
+		lines[i] = rowLine{text: l}
+	}
+	used := ansi.StringWidth(wrapped[len(wrapped)-1])
+	for _, m := range marks {
+		if available > 0 && used > 0 && used+m.width() > available {
+			lines = append(lines, rowLine{})
+			m.gap, used = "", 0
+		}
+		lines[len(lines)-1].marks = append(lines[len(lines)-1].marks, m)
+		used += m.width()
+	}
+	if available > 0 && used > 0 && used+chipWidth > available {
+		lines = append(lines, rowLine{})
+	}
+	return lines
+}
+
+// renderRow draws text behind first, its further rows behind rest, the marks after the last word.
+func (r *TaskLineRenderer) renderRow(text, description string, marks []rowMark, style lipgloss.Style, first, rest string, selected bool) string {
+	lines := r.layoutRow(text, description, marks)
+	gapStyle := lipgloss.NewStyle()
+	if selected {
+		gapStyle = r.selectedStyle()
+	}
+	out := make([]string, len(lines))
+	for i, line := range lines {
+		rendered := rest
+		if i == 0 {
+			rendered = first
+		}
+		if line.text != "" {
+			rendered += r.highlightLine(line.text, style)
+		}
+		if i < len(lines)-1 {
+			out[i] = rendered + renderMarks(line.marks, gapStyle)
+			continue
+		}
+		chip := r.descriptionChipText(text, description)
+		shown := line.marks
+		preview := ""
+		if n := len(shown); n > 0 && shown[n-1].glyph == descriptionMark {
+			before := ansi.StringWidth(rendered + renderMarks(shown[:n-1], gapStyle))
+			if preview = r.descriptionPreview(description, before, chip, gapStyle, selected); preview != "" {
+				if shown[n-1].gap != "" {
+					shown[n-1].gap = "  "
+				}
+			}
+		}
+		out[i] = r.withChip(rendered+renderMarks(shown, gapStyle)+preview, chip, gapStyle)
+	}
+	if selected && r.width > 0 {
+		sel := r.selectedStyle()
+		for i, l := range out {
+			out[i] = ui.PadToStyle(l, r.width, sel)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// descriptionPreview is the first line of the description behind ¶, "" when too few columns are left of before.
+func (r *TaskLineRenderer) descriptionPreview(description string, before int, chip string, gap lipgloss.Style, selected bool) string {
+	if r.width <= 0 {
+		return ""
+	}
+	room := r.width - before - ansi.StringWidth("  "+descriptionMark+" ")
+	if chip != "" {
+		room -= ansi.StringWidth(chip) + 1
+	}
+	if room < descriptionPreviewMin {
+		return ""
+	}
+	text, flags := firstDescriptionText(description)
+	if text == "" {
+		return ""
+	}
+	text, flags = truncateEllipsis(text, flags, room)
+	if selected {
+		return gap.Render(" ") + r.highlightLine(text, r.selectedStyle())
+	}
+	return " " + r.renderMd(text, flags, r.maybeCut(ui.MutedStyle))
+}
+
+// withChip pushes chip flush right of line, or drops it when there is no room.
+func (r *TaskLineRenderer) withChip(line, chip string, gapStyle lipgloss.Style) string {
+	if chip == "" {
+		return line
+	}
+	gap := 1
+	if r.width > 0 {
+		gap = r.width - ansi.StringWidth(line) - ansi.StringWidth(chip)
+	}
+	if gap < 1 {
+		return line
+	}
+	if _, plain := gapStyle.GetForeground().(lipgloss.NoColor); plain && !gapStyle.GetReverse() {
+		return line + strings.Repeat(" ", gap) + r.maybeCut(ui.MutedStyle).Render(chip)
+	}
+	return line + gapStyle.Render(strings.Repeat(" ", gap)+chip)
+}
+
+func (r *TaskLineRenderer) maxTitleRows(title string) int {
+	return MaxRows(r.titleRows, title)
+}
+
+// TitleRows must match the rows Render draws.
+func (r *TaskLineRenderer) TitleRows(task domain.Task) int {
+	return len(r.layoutRow(task.Title, task.Description, r.taskMarks(task, false, false)))
+}
+
+// NoteRows must match the rows RenderNote draws.
+func (r *TaskLineRenderer) NoteRows(note domain.Task) int {
+	return len(r.layoutRow(note.Title, note.Description, r.noteMarks(note, false)))
+}
+
+// RenderNote draws a note's text behind first, which ends at the text column, and its further rows behind rest.
+func (r *TaskLineRenderer) RenderNote(note domain.Task, style lipgloss.Style, first, rest string, selected bool) string {
+	return r.renderRow(note.Title, note.Description, r.noteMarks(note, selected), style, first, rest, selected)
 }
 
 const descriptionBar = "▎ "
 
 const descriptionMark = "¶"
 
-// descriptionPreviewMin is the free columns a title row needs before its description preview shows.
-const descriptionPreviewMin = 12
+// descriptionPreviewMin is the columns a description preview needs to be worth showing.
+const descriptionPreviewMin = 10
 
 // DescriptionPreviewLines is how many description lines an unfocused row shows
 // before truncating to a "… +N more lines" tail row.
@@ -274,10 +548,7 @@ func (r *TaskLineRenderer) RenderDescription(task domain.Task, indent int, selec
 	if description == "" {
 		return ""
 	}
-	indentStr := strings.Repeat(" ", indent)
-	if indent >= 2 {
-		indentStr = "  " + r.guided(r.rest, indent-2, selected)
-	}
+	indentStr := r.guided(r.rest, indent, selected)
 	available := descriptionAvailable(r.width, indent)
 
 	textStyle := lipgloss.NewStyle()
@@ -384,165 +655,6 @@ func (r *TaskLineRenderer) styleDescriptionLine(indentStr string, line descripti
 	return indentStr + barStyle.Render(descriptionBar) + r.renderMd(line.text, line.flags, textStyle)
 }
 
-func (r *TaskLineRenderer) renderUnselected(task domain.Task, prefix, priorityIcon string) string {
-	status := r.formatStatus(task.Status, false)
-	finished := task.Status == domain.StatusCompleted || task.Status == domain.StatusCancelled
-	iconStyled := ""
-	if priorityIcon != "" {
-		iconStyle := ui.PriorityIconStyle(task.Priority, r.priorityColor)
-		if finished {
-			iconStyle = iconStyle.Faint(true)
-		}
-		iconStyle = r.muteFilteredOut(r.maybeCut(iconStyle))
-		iconStyled = iconStyle.Render(priorityIcon) + " "
-	}
-	tagStyled := r.tagSegment(task, finished, false)
-	leading := tagStyled + iconStyled
-	imageBadge := r.formatImageBadge(task, false)
-	cutBadge, _ := r.formatCutBadge(false)
-	suffix := cutBadge + r.formatProgressBadge(false) + imageBadge + r.formatFilteredOutBadge(false) + r.formatDescriptionBadge(task.Description, false)
-	titleStyle := ui.TaskTitleStyle(task.Priority, task.Status, r.priorityColor)
-	if r.progress != "" {
-		titleStyle = titleStyle.Bold(true)
-	}
-	titleStyle = r.muteFilteredOut(r.maybeCut(titleStyle))
-	prefixPart := fmt.Sprintf("%s[%s] ", prefix, status)
-
-	if r.width <= 0 {
-		return prefixPart + leading + r.highlightLine(task.Title, titleStyle) + suffix
-	}
-
-	indent := "  " + r.guided(r.rest, ansi.StringWidth(prefixPart)-2, false)
-	return r.wrapContentWithSuffix(task, prefixPart, leading, indent, titleStyle, suffix, false)
-}
-
-// tagSegment renders the leading tag mark and its trailing space, or "" when
-// untagged. On a highlighted row the mark becomes a reverse color block so it
-// joins the selection bar; finished dims it on unselected rows only.
-func (r *TaskLineRenderer) tagSegment(task domain.Task, finished, selected bool) string {
-	seg := ui.TagSegmentText(task.TagColor)
-	if seg == "" {
-		return ""
-	}
-	if selected {
-		style, _ := ui.TagBlockStyle(task.TagColor)
-		return r.maybeCut(style).Render(seg)
-	}
-	style, _ := ui.TagDotStyle(task.TagColor, finished)
-	return r.muteFilteredOut(r.maybeCut(style)).Render(seg)
-}
-
-func (r *TaskLineRenderer) renderSelected(task domain.Task, prefix, priorityIcon string) string {
-	statusText := r.statusLabel(task.Status)
-	selectedStyle := r.selectedStyle()
-	priorityStyle := selectedStyle
-	statusStyle := selectedStyle
-
-	iconStyled := ""
-	if priorityIcon != "" {
-		// Keep the priority color visible on the selection bar by rendering the
-		// icon as a reverse color block, the same treatment the tag dot gets in
-		// tagSegment; fall back to the plain selection style when icon color is
-		// off so the icon still sits in the band.
-		iconStyle, ok := ui.PriorityIconBlockStyle(task.Priority, r.priorityColor)
-		if !ok {
-			iconStyle = selectedStyle
-		}
-		iconStyled = r.maybeCut(iconStyle).Render(priorityIcon + " ")
-	}
-	finished := task.Status == domain.StatusCompleted || task.Status == domain.StatusCancelled
-	tagStyled := r.tagSegment(task, finished, true)
-	leading := tagStyled + iconStyled
-
-	imageBadge := r.formatImageBadge(task, true)
-	cutBadge, _ := r.formatCutBadge(true)
-	suffix := cutBadge + r.formatProgressBadge(true) + imageBadge + r.formatFilteredOutBadge(true) + r.formatDescriptionBadge(task.Description, true)
-
-	prefixPart := selectedStyle.Render(prefix+"[") +
-		statusStyle.Render(statusText) +
-		selectedStyle.Render("] ")
-
-	if r.width <= 0 {
-		return prefixPart + leading + r.highlightLine(task.Title, priorityStyle) + suffix
-	}
-
-	indent := r.selectedStyle().Render("  " + r.guided(r.rest, ansi.StringWidth(prefix+"["+statusText+"] ")-2, true))
-	return r.wrapContentWithSuffix(task, prefixPart, leading, indent, priorityStyle, suffix, true)
-}
-
-// titleWidth reserves the trailing badges on every row although only the last carries them.
-func (r *TaskLineRenderer) titleWidth(task domain.Task) int {
-	lead := "  " + r.indent + "[" + r.statusLabel(task.Status) + "] " + ui.TagSegmentText(task.TagColor)
-	if icon := ui.PriorityIcon(task.Priority); icon != "" {
-		lead += icon + " "
-	}
-	_, cutText := r.formatCutBadge(false)
-	badges := cutText + r.progressBadgeText() + r.imageBadgeText(task) + r.filteredOutBadgeText() + r.descriptionBadgeText(task.Description)
-	if chip := r.descriptionChipText(task.Title, task.Description); chip != "" {
-		badges += " " + chip
-	}
-	return safeWidth(r.width, ansi.StringWidth(lead+badges))
-}
-
-// TitleRows must match the rows Render draws.
-func (r *TaskLineRenderer) TitleRows(task domain.Task) int {
-	if r.width <= 0 {
-		return 1
-	}
-	return ui.CountClamped(task.Title, r.titleWidth(task), r.maxTitleRows(task.Title))
-}
-
-func (r *TaskLineRenderer) maxTitleRows(title string) int {
-	return MaxRows(r.titleRows, title)
-}
-
-// wrapContentWithSuffix lays the title out behind prefixPart, continuation rows
-// behind indent, with suffix on the last row.
-func (r *TaskLineRenderer) wrapContentWithSuffix(task domain.Task, prefixPart, leading, indent string, titleStyle lipgloss.Style, suffix string, selected bool) string {
-	wrapLines := r.clampTitle(task.Title, r.titleWidth(task))
-	last := len(wrapLines) - 1
-
-	result := make([]string, len(wrapLines))
-	for i, line := range wrapLines {
-		rendered := indent + r.highlightLine(line, titleStyle)
-		if i == 0 {
-			rendered = prefixPart + leading + r.highlightLine(line, titleStyle)
-		}
-		if i == last {
-			rendered += suffix
-			rendered += r.descriptionPreview(task.Description, rendered, r.descriptionChipText(task.Title, task.Description), selected)
-		}
-		result[i] = rendered
-	}
-	return strings.Join(result, "\n")
-}
-
-func (r *TaskLineRenderer) formatStatus(status string, selected bool) string {
-	label := r.statusLabel(status)
-	if selected {
-		return label
-	}
-	return r.muteFilteredOut(ui.StatusStyle(status)).Render(label)
-}
-
-func (r *TaskLineRenderer) filteredOutBadgeText() string {
-	if !r.filteredOut {
-		return ""
-	}
-	return " (filtered out)"
-}
-
-func (r *TaskLineRenderer) formatFilteredOutBadge(selected bool) string {
-	text := r.filteredOutBadgeText()
-	if text == "" {
-		return ""
-	}
-	if selected {
-		return r.selectedStyle().Render(text)
-	}
-	return ui.MutedStyle.Render(text)
-}
-
 func (r *TaskLineRenderer) statusLabel(status string) string {
 	if r.statusDisplay == "icons" {
 		return statusIcon(status)
@@ -572,81 +684,12 @@ func statusIcon(status string) string {
 	}
 }
 
-// clampTitle wraps a title into the rows a list row may occupy, with the window
-// aimed at the search match so a hit past the cap is still visible.
-func (r *TaskLineRenderer) clampTitle(title string, available int) []string {
-	return ui.WrapClamped(title, available, r.maxTitleRows(title), ui.FirstMatchIndex(title, r.searchQuery))
-}
-
 func safeWidth(totalWidth, overhead int) int {
 	available := totalWidth - overhead
 	if available < 1 {
 		return 1
 	}
 	return available
-}
-
-func (r *TaskLineRenderer) progressBadgeText() string {
-	if r.progress == "" {
-		return ""
-	}
-	return "  " + r.progress
-}
-
-func (r *TaskLineRenderer) formatProgressBadge(selected bool) string {
-	text := r.progressBadgeText()
-	if text == "" {
-		return ""
-	}
-	if selected {
-		return r.selectedStyle().Render(text)
-	}
-	return ui.MutedStyle.Render(text)
-}
-
-func (r *TaskLineRenderer) formatDescriptionBadge(description string, selected bool) string {
-	text := r.descriptionBadgeText(description)
-	if text == "" {
-		return ""
-	}
-	if selected {
-		return r.selectedStyle().Render(text)
-	}
-	return " " + r.muteFilteredOut(r.maybeCut(ui.DescriptionMarkStyle)).Render(descriptionMark)
-}
-
-// descriptionPreview is the first line of the description behind the title's last row, then chip flush right.
-func (r *TaskLineRenderer) descriptionPreview(description, rendered, chip string, selected bool) string {
-	chipWidth := ansi.StringWidth(chip)
-	reserved := 0
-	if chipWidth > 0 {
-		reserved = chipWidth + 1
-	}
-	left := r.width - ansi.StringWidth(rendered) - reserved
-	out := ""
-	if r.descriptionBadgeText(description) != "" && left >= descriptionPreviewMin {
-		text, flags := firstDescriptionText(description)
-		text, flags = truncateEllipsis(text, flags, left-1)
-		if selected {
-			out = r.selectedStyle().Render(" ") + r.highlightLine(text, r.selectedStyle())
-		} else {
-			out = " " + r.renderMd(text, flags, r.maybeCut(ui.MutedStyle))
-		}
-	}
-	if chipWidth == 0 {
-		return out
-	}
-	gap := 1
-	if r.width > 0 {
-		gap = r.width - ansi.StringWidth(rendered) - ansi.StringWidth(out) - chipWidth
-	}
-	if gap < 1 {
-		return out
-	}
-	if selected {
-		return out + r.selectedStyle().Render(strings.Repeat(" ", gap)+chip)
-	}
-	return out + strings.Repeat(" ", gap) + r.maybeCut(ui.MutedStyle).Render(chip)
 }
 
 // firstDescriptionText is the first line of text the description renders, markers gone.
@@ -682,21 +725,9 @@ func truncateEllipsis(text string, flags []mdFlag, width int) (string, []mdFlag)
 		return text, flags
 	}
 	cut, cutFlags := cutRunes(text, flags, width-1)
+	cut = strings.TrimRight(cut, " ")
+	cutFlags = cutFlags[:min(len(cutFlags), utf8.RuneCountInString(cut))]
 	return cut + ui.Ellipsis, append(append([]mdFlag{}, cutFlags...), 0)
-}
-
-func (r *TaskLineRenderer) formatImageBadge(task domain.Task, selected bool) string {
-	return r.styleImageBadge(r.imageBadgeText(task), selected)
-}
-
-func (r *TaskLineRenderer) styleImageBadge(text string, selected bool) string {
-	if text == "" {
-		return ""
-	}
-	if selected {
-		return r.selectedStyle().Render(text)
-	}
-	return r.maybeCut(ui.MutedStyle).Render(text)
 }
 
 // imageBadgeText is the badge after the title, which a collapsed description's chip takes over.
@@ -720,32 +751,9 @@ func imageBadgeText(task domain.Task) string {
 	}
 }
 
-// NoteBadgesText is the plain text of the badges a note's last row carries, which every row of its text leaves room for.
-func NoteBadgesText(note domain.Task, descriptionExpanded bool) string {
-	r := TaskLineRenderer{descriptionExpanded: descriptionExpanded}
-	return imageBadgeText(note) + r.descriptionBadgeText(note.Description)
-}
-
-// RenderNoteBadges draws a note's badges behind its last row, rendered, then its description's first line where room is left.
-func (r *TaskLineRenderer) RenderNoteBadges(note domain.Task, rendered string, selected bool) string {
-	suffix := r.styleImageBadge(imageBadgeText(note), selected) + r.formatDescriptionBadge(note.Description, selected)
-	return suffix + r.descriptionPreview(note.Description, rendered+suffix, "", selected)
-}
-
 func (r *TaskLineRenderer) descriptionBadgeText(description string) string {
 	if description == "" || r.descriptionExpanded {
 		return ""
 	}
 	return " " + descriptionMark
-}
-
-func (r *TaskLineRenderer) formatCutBadge(selected bool) (string, string) {
-	if !r.cut {
-		return "", ""
-	}
-	text := ui.CutMark
-	if selected {
-		return r.selectedStyle().Render(text), text
-	}
-	return ui.CutBadgeStyle.Render(text), text
 }

@@ -16,40 +16,40 @@ status "Unpinned “Harbor”"
 keys p esc u
 status "Undid change: back in Harbor"
 -- frame order by last change --
-  ■ Board
+■   Board
 
-  ▼ Inbox [/]
->   [ ] Alpha
-    [/] ▲ Beta
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  ╭──────────────────────────────────────────────────────────────────────────╮
-  │                                                                          │
-  │  Projects (2)                                                            │
-  │                                                                          │
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ]>Alpha
+[/] Beta ▲
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[x╭──────────────────────────────────────────────────────────────────────────╮
+ -│                                                                          │
+[ │  Projects (2)                                                            │
+ └│                                                                          │
   │    + New Project                                                         │
+▼━│                                                                          │━
+[ │  > Board (current, linked)                             4 open  1 ▸  6mo  │
+[x│    Harbor                                              0 open       6mo  │
   │                                                                          │
-  │  > Board (current, linked)                             4 open  1 ▸  6mo  │
-  │    Harbor                                              0 open       6mo  │
-  │                                                                          │
-  │  / search  ·  l unlink  ·  m group  ·  p pin  ·  d delete  ·  esc back   │
-  │                                                                          │
+▼━│  / search  ·  l unlink  ·  m group  ·  p pin  ·  d delete  ·  esc back   │━
+[x│                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
 -- frame pinned first --
-  ■ Board                                                        Pinned “Harbor”
+■   Board                                                        Pinned “Harbor”
 
-  ▼ Inbox [/]
->   [ ] Alpha
-    [/] ▲ Beta
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  ╭──────────────────────────────────────────────────────────────────────────╮
-  │                                                                          │
-  │  Projects (2)                                                            │
-  │                                                                          │
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ]>Alpha
+[/] Beta ▲
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[x╭──────────────────────────────────────────────────────────────────────────╮
+ -│                                                                          │
+[ │  Projects (2)                                                            │
+ └│                                                                          │
   │    + New Project                                                         │
+▼━│                                                                          │━
+[ │  > Harbor (pinned)                                     0 open       6mo  │
+[x│    Board (current, linked)                             4 open  1 ▸  6mo  │
   │                                                                          │
-  │  > Harbor (pinned)                                     0 open       6mo  │
-  │    Board (current, linked)                             4 open  1 ▸  6mo  │
-  │                                                                          │
-  │  / search  ·  l link  ·  m group  ·  p pin  ·  d delete  ·  esc back     │
-  │                                                                          │
+▼━│  / search  ·  l link  ·  m group  ·  p pin  ·  d delete  ·  esc back     │━
+[x│                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯

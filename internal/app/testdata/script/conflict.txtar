@@ -14,23 +14,23 @@ saved mine
 keys u
 saved theirs
 -- frame conflict --
-  ■ Board
+■   Board
 
-  ▼ Inbox [/]
->   [ ] Typed
-    [/] ▲ Beta
-  ╭──────────────────────────────────────────────────────────────────────────╮
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ]>Typed
+[/] Beta ▲
+┄┄╭──────────────────────────────────────────────────────────────────────────╮
+[x│                                                                          │
+ -│  Changed on disk: 1 conflict                                             │
+[ │                                                                          │
+ └│  Web title, title                                                        │
   │                                                                          │
-  │  Changed on disk: 1 conflict                                             │
-  │                                                                          │
-  │  Web title, title                                                        │
-  │                                                                          │
-  │    mine    Typed                                                         │
-  │    theirs  Web title                                                     │
-  │                                                                          │
+▼━│    mine    Typed                                                         │━
+[ │    theirs  Web title                                                     │
+[x│                                                                          │
   │    Mine                                                                  │
-  │    Theirs                                                                │
-  │    Both                                   theirs, then mine as a copy    │
+▼━│    Theirs                                                                │━
+[x│    Both                                   theirs, then mine as a copy    │
   │                                                                          │
   ╰──────────────────────────────────────────────────────────────────────────╯
 -- saved mine --

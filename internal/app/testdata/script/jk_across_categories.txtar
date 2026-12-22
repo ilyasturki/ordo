@@ -13,30 +13,30 @@ keys j J
 saved foxtrot down
 frame foxtrot down
 -- frame on echo --
-  ■ Board
+■   Board
 
-  ▼ Inbox [/]
-    [ ] Alpha
-    [/] ▲ Beta
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    [x] Gamma
-     -  A note
-  ▼ [ ] Delta  1/1
-     └─ [x] Delta child
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Alpha
+[/] Beta ▲
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[x] Gamma
+ -  A note
+[ ] Delta  ▾ 1/1
+ └─ [x] Delta child
 
-  ▼ Later [/]
->   [ ] Echo
-    [x] Foxtrot
+▼━━ Later [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ]>Echo
+[x] Foxtrot
 
-  ▼ Done [x]
-    [x] Golf
-
-
+▼━━ Done [x] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[x] Golf
 
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+
+
+? help  a add  A top note  m move  f filter  / search  v visual  B board
 -- saved echo up --
 # Inbox
   [ ] Alpha
@@ -52,30 +52,30 @@ frame foxtrot down
 # Done
   [x] Golf
 -- frame echo up --
-  ■ Board
+■   Board
 
-  ▼ Inbox [/]
-    [ ] Alpha
-    [/] ▲ Beta
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    [x] Gamma
-     -  A note
-  ▼ [ ] Delta  1/1
-     └─ [x] Delta child
->   [ ] Echo
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Alpha
+[/] Beta ▲
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[x] Gamma
+ -  A note
+[ ] Delta  ▾ 1/1
+ └─ [x] Delta child
+[ ]>Echo
 
-  ▼ Later [x]
-    [x] Foxtrot
+▼━━ Later [x] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[x] Foxtrot
 
-  ▼ Done [x]
-    [x] Golf
-
-
+▼━━ Done [x] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[x] Golf
 
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+
+
+? help  a add  A top note  m move  f filter  / search  v visual  B board
 -- saved echo back --
 # Inbox
   [ ] Alpha
@@ -105,27 +105,27 @@ frame foxtrot down
   [x] Foxtrot
   [x] Golf
 -- frame foxtrot down --
-  ■ Board
+■   Board
 
-  ▼ Inbox [/]
-    [ ] Alpha
-    [/] ▲ Beta
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    [x] Gamma
-     -  A note
-  ▼ [ ] Delta  1/1
-     └─ [x] Delta child
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Alpha
+[/] Beta ▲
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[x] Gamma
+ -  A note
+[ ] Delta  ▾ 1/1
+ └─ [x] Delta child
 
-  ▼ Later [ ]
-    [ ] Echo
+▼━━ Later ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Echo
 
-  ▼ Done [x]
->   [x] Foxtrot
-    [x] Golf
-
-
+▼━━ Done [x] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[x]>Foxtrot
+[x] Golf
 
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+
+
+? help  a add  A top note  m move  f filter  / search  v visual  B board

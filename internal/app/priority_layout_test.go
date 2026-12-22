@@ -3,19 +3,17 @@ package app
 import (
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/ilyasturki/ordo/internal/domain"
+	"github.com/ilyasturki/ordo/internal/ui"
 )
 
-// The critical/trivial icons must be single-cell like ▲/▼ so every priority
-// row's title starts at the same column. Guards against reintroducing an
-// ambiguous-width glyph (e.g. the ⏫/⏬ emoji, whose column advance the width
-// table counts as two), which would push critical/trivial titles a cell right.
-func TestTaskTitleColumn_ExtremesMatchNeighbors(t *testing.T) {
-	col := func(priority string) int {
-		return taskTitleColumn(domain.Task{Title: "x", Status: domain.StatusTodo, Priority: priority}, "", 0)
+// The priority icons must be single-cell: an ambiguous-width glyph (the ⏫/⏬ emoji)
+// would make the rows a title wraps to disagree with what the terminal draws.
+func TestPriorityIconsAreOneCell(t *testing.T) {
+	for _, priority := range []string{domain.PriorityCritical, domain.PriorityHigh, domain.PriorityLow, domain.PriorityTrivial} {
+		assert.Equal(t, 1, ansi.StringWidth(ui.PriorityIcon(priority)), priority)
 	}
-	assert.Equal(t, col(domain.PriorityHigh), col(domain.PriorityCritical), "critical must align like high")
-	assert.Equal(t, col(domain.PriorityLow), col(domain.PriorityTrivial), "trivial must align like low")
 }

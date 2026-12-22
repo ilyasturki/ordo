@@ -12,14 +12,11 @@ import (
 	"github.com/ilyasturki/ordo/internal/ui"
 )
 
-// rowLead puts a category's rows under its name, past the fold glyph.
-const rowLead = categoryFoldWidth
-
 func statusSlot(statusDisplay string) int {
 	return ansi.StringWidth("[" + statusLabel("", statusDisplay) + "]")
 }
 
-// levelWidth puts a child's guide under its parent's status glyph, then "├─ ".
+// levelWidth puts a child's guide under its parent's status glyph, then "├─ ", so its box starts under the parent's title.
 func levelWidth(statusDisplay string) int {
 	return statusSlot(statusDisplay)/2 + 3
 }
@@ -30,23 +27,7 @@ func rowDepth(tasks []domain.Task, i int) int {
 }
 
 func taskIndent(tasks []domain.Task, i int, statusDisplay string) int {
-	return rowLead + levelWidth(statusDisplay)*rowDepth(tasks, i)
-}
-
-const (
-	foldedMark = "▶"
-	openMark   = "▼"
-)
-
-// foldMark is the glyph of a row that holds rows: open or folded, "" for any other.
-func foldMark(tasks []domain.Task, i int, fold *FoldState) string {
-	if !domain.HasChildren(tasks, i) {
-		return ""
-	}
-	if fold != nil && fold.IsFolded(tasks[i].ID) {
-		return foldedMark
-	}
-	return openMark
+	return levelWidth(statusDisplay) * rowDepth(tasks, i)
 }
 
 // childCount is what a parent shows of the rows under it: done/total of its
@@ -70,7 +51,7 @@ type rowGuide struct {
 
 // treeGuides draws the guides of the rows positions shows, keyed by position
 // index, so a row the filter or a fold hides never leaves a dangling branch.
-func treeGuides(tasks []domain.Task, positions []selection.Position, statusDisplay string, fold *FoldState) map[int]rowGuide {
+func treeGuides(tasks []domain.Task, positions []selection.Position, statusDisplay string) map[int]rowGuide {
 	guides := make(map[int]rowGuide)
 	depths := domain.Depths(tasks)
 	for start := 1; start < len(positions); {
@@ -79,7 +60,7 @@ func treeGuides(tasks []domain.Task, positions []selection.Position, statusDispl
 		for end < len(positions) && rootRow(tasks, positions[end]) == root {
 			end++
 		}
-		blockGuides(tasks, depths, positions, start, end, statusDisplay, fold, guides)
+		blockGuides(tasks, depths, positions, start, end, statusDisplay, guides)
 		start = end
 	}
 	return guides
@@ -93,7 +74,7 @@ func rootRow(tasks []domain.Task, pos selection.Position) int {
 	return domain.RootIndex(tasks, pos.Row)
 }
 
-func blockGuides(tasks []domain.Task, depths []int, positions []selection.Position, from, to int, statusDisplay string, fold *FoldState, guides map[int]rowGuide) {
+func blockGuides(tasks []domain.Task, depths []int, positions []selection.Position, from, to int, statusDisplay string, guides map[int]rowGuide) {
 	var rows []int // position indexes of the rows shown, in order
 	for i := from; i < to; i++ {
 		pos := positions[i]
@@ -129,17 +110,7 @@ func blockGuides(tasks []domain.Task, depths []int, positions []selection.Positi
 			open = append(open, false)
 		}
 		open = append(open, hasNext[r])
-		mark := ""
-		if positions[at].Kind == selection.FocusTask && tasks[positions[at].Row].IsTask() {
-			mark = foldMark(tasks, positions[at].Row, fold)
-		}
 		var lead, rest strings.Builder
-		if d == 0 && mark != "" {
-			lead.WriteString(mark + strings.Repeat(" ", rowLead-1))
-		} else {
-			lead.WriteString(strings.Repeat(" ", rowLead))
-		}
-		rest.WriteString(strings.Repeat(" ", rowLead))
 		for j := 1; j <= d; j++ {
 			through := " "
 			if open[j] {
@@ -153,10 +124,7 @@ func blockGuides(tasks []domain.Task, depths []int, positions []selection.Positi
 				if hasNext[r] {
 					branch = "├"
 				}
-				if mark == "" {
-					mark = "─"
-				}
-				lead.WriteString(segment(branch + mark + " "))
+				lead.WriteString(segment(branch + "─ "))
 			}
 		}
 		if r+1 < len(rows) && depth(r+1) == d+1 {
@@ -191,6 +159,8 @@ type categoryHeader struct {
 	pinned   bool
 	// filtered marks a category whose own filter narrows its rows.
 	filtered bool
+	// bare drops the rule, on the board where a column has its own.
+	bare bool
 }
 
 // headerOf is the header of the card b heads: a note shows what its tasks add up to, a task its own status.

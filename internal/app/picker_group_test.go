@@ -54,11 +54,11 @@ func TestPickerHeadsEachGroupWithASeparator(t *testing.T) {
 
 	lines := strings.Split(pickerText(m), "\n")[4:]
 	require.Len(t, lines, 6)
-	assert.Contains(t, lines[0], "━━ Work ━")
+	assert.Contains(t, lines[0], "┄┄┄ Work ┄")
 	assert.Contains(t, lines[1], "Ferry")
-	assert.Contains(t, lines[2], "━━ Perso ━")
+	assert.Contains(t, lines[2], "┄┄┄ Perso ┄")
 	assert.Contains(t, lines[3], "Garden")
-	assert.Equal(t, strings.TrimSpace(lines[4]), strings.Repeat("━", len([]rune(strings.TrimSpace(lines[4])))), "the ungrouped take a bare rule")
+	assert.Equal(t, strings.TrimSpace(lines[4]), strings.Repeat("┄", len([]rune(strings.TrimSpace(lines[4])))), "the ungrouped take a bare rule")
 	assert.Contains(t, lines[5], "Loose")
 }
 
@@ -145,7 +145,7 @@ func TestGroupKeySetsAnotherProjectsGroupAndKeepsItsStamp(t *testing.T) {
 	assert.False(t, m.ui.Picker.grouping)
 	assert.Equal(t, "Group set to “Work”", m.ui.Screen.StatusMsg)
 	assert.Equal(t, beta.ID, m.ui.Picker.projects[m.ui.Picker.selected].ID, "the cursor follows the project")
-	assert.Contains(t, pickerText(m), "━━ Work ━")
+	assert.Contains(t, pickerText(m), "┄┄┄ Work ┄")
 }
 
 // The open project takes the file back, so its next save keeps the group.

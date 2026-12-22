@@ -10,20 +10,20 @@ frame peeked
 keys j j j j j j j j j
 frame left
 -- frame on hidden line --
-  ■ Board [filtered]
+■   Board [filtered]
 
-  ▼ Inbox [/]
-    [ ] Alpha
-    ━━ 2 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-     -  A note
-  ▼ [ ] Delta  1/1
->   (3 hidden by the filter)
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Alpha
+┄┄┄ 2 hidden ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+ -  A note
+[ ] Delta  ▾ 1/1
+   >(3 hidden by the filter)
 
-  ▼ Later [/]
-    [ ] Echo
+▼━━ Later [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Echo
     (1 hidden by the filter)
 
-  ▼ Done [x]
+▼━━ Done [x] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     (1 hidden by the filter)
 
 
@@ -33,47 +33,47 @@ frame left
 
 
 
-enter show 3  ·  ? help  ·  a add  ·  A top note  ·  m move  ·  f filtered
+enter show 3  ? help  a add  A top note  m move  f filtered  F off  / search
 -- frame peeked --
-  ■ Board [filtered]             Hidden again by esc, or on leaving the category
+■   Board [filtered]             Hidden again by esc, or on leaving the category
 
-  ▼ Inbox [/]
-    [ ] Alpha
->   [/] ▲ Beta (filtered out)
-    ━━ 2 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    [x] Gamma (filtered out)
-     -  A note
-  ▼ [ ] Delta  1/1
-     └─ [x] Delta child (filtered out)
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Alpha
+[/]>Beta ▲ (filtered out)
+┄┄┄ 2 hidden ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[x] Gamma (filtered out)
+ -  A note
+[ ] Delta  ▾ 1/1
+ └─ [x] Delta child (filtered out)
     (hide the 3 filtered out)
 
-  ▼ Later [/]
-    [ ] Echo
+▼━━ Later [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Echo
     (1 hidden by the filter)
 
-  ▼ Done [x]
+▼━━ Done [x] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     (1 hidden by the filter)
 
 
 
 
 
-esc hide 3  ·  ? help  ·  a add  ·  A top note  ·  m move  ·  f filtered
+esc hide 3  ? help  a add  A top note  m move  f filtered  F off  / search
 -- frame left --
-  ■ Board [filtered]
+■   Board [filtered]
 
-  ▼ Inbox [/]
-    [ ] Alpha
-    ━━ 2 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-     -  A note
-  ▼ [ ] Delta  1/1
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Alpha
+┄┄┄ 2 hidden ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+ -  A note
+[ ] Delta  ▾ 1/1
     (3 hidden by the filter)
 
-  ▼ Later [/]
-    [ ] Echo
->   (1 hidden by the filter)
+▼━━ Later [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Echo
+   >(1 hidden by the filter)
 
-  ▼ Done [x]
+▼━━ Done [x] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     (1 hidden by the filter)
 
 
@@ -83,4 +83,4 @@ esc hide 3  ·  ? help  ·  a add  ·  A top note  ·  m move  ·  f filtered
 
 
 
-enter show 1  ·  ? help  ·  a add  ·  A top note  ·  m move  ·  f filtered
+enter show 1  ? help  a add  A top note  m move  f filtered  F off  / search

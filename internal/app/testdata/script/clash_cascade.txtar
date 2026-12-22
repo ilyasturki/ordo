@@ -30,22 +30,22 @@ saved cascade down
 keys u
 saved undone again
 -- frame chooser --
-  ■ Releases
+■   Releases
 
-> v2
-  A category named "v2" already exists
+▼━━>v2
+    A category named "v2" already exists
     (no tasks)
 
-  ╭──────────────────────────────────────────────────────────────────────────╮
+▼━╭──────────────────────────────────────────────────────────────────────────╮━
   │                                                                          │
   │  “v2” is taken                                                           │
-  │                                                                          │
+▼━│                                                                          │━
   │    Shift up: v3 → v4, v2 → v3, then v1 → v2                              │
   │    Shift down: v2 → v1, then v1 → v2                                     │
-  │    Up to “v4”                                                            │
+▼━│    Up to “v4”                                                            │━
   │    Name this one “v2 (2)”                                                │
   │    Merge into “v2”                                                       │
-  │                                                                          │
+▼━│                                                                          │━
   ╰──────────────────────────────────────────────────────────────────────────╯
 -- saved cascade up --
 # v2

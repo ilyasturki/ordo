@@ -16,15 +16,15 @@ status ""
 -- frame two to a band at 80 --
   ■ Board   board · Inbox · column 1/3       Narrow terminal: 2 columns per band
 
-    ▼ Inbox [/]                            ▼ Later [/]
+  ▼   Inbox [/]                          ▼   Later [/]
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
-  >   [ ] Alpha                              [ ] Echo
-      [/] ▲ Beta                             [x] Foxtrot
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-      [x] Gamma
-       -  A note
-    ▼ [ ] Delta  1/1
-       └─ [x] Delta child
+  [ ]>Alpha                              [ ] Echo
+  [/] Beta ▲                             [x] Foxtrot
+  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+  [x] Gamma
+   -  A note
+  [ ] Delta  ▾ 1/1
+   └─ [x] Delta child
 
 
 
@@ -37,29 +37,29 @@ status ""
 
 
   band 1 of 2   ▼ Done                                                2 per band
-? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A top note
+? help  B list  h/l column  H/L carry  a add  A top note  m move  f filter
 -- frame the list under 60 --
-  ■ Board                            Board needs 60 columns
+■   Board                            Board needs 60 columns
 
-  ▼ Inbox [/]
->   [ ] Alpha
-    [/] ▲ Beta
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    [x] Gamma
-     -  A note
-  ▼ [ ] Delta  1/1
-     └─ [x] Delta child
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ]>Alpha
+[/] Beta ▲
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[x] Gamma
+ -  A note
+[ ] Delta  ▾ 1/1
+ └─ [x] Delta child
 
-  ▼ Later [/]
-    [ ] Echo
-    [x] Foxtrot
+▼━━ Later [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Echo
+[x] Foxtrot
 
-  ▼ Done [x]
-    [x] Golf
-
-
+▼━━ Done [x] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[x] Golf
 
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter
+
+
+? help  a add  A top note  m move  f filter  / search

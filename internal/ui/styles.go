@@ -12,12 +12,10 @@ var (
 	// render time — this tracks live light/dark theme changes, which
 	// lipgloss.AdaptiveColor cannot (background detection is cached once at
 	// startup via sync.Once and never re-queried).
-	HeaderStyle   = lipgloss.NewStyle().Bold(true)
-	MutedStyle    = lipgloss.NewStyle().Faint(true)
-	CategoryStyle = lipgloss.NewStyle().Bold(true)
-	// SeparatorStyle draws in-category divider rules at full foreground
-	// contrast (an empty style = the terminal's default foreground).
-	SeparatorStyle   = lipgloss.NewStyle()
+	HeaderStyle      = lipgloss.NewStyle().Bold(true)
+	MutedStyle       = lipgloss.NewStyle().Faint(true)
+	CategoryStyle    = lipgloss.NewStyle().Bold(true)
+	SeparatorStyle   = lipgloss.NewStyle().Faint(true)
 	SelectedStyle    = lipgloss.NewStyle().Bold(true).Reverse(true)
 	StatusLineStyle  = lipgloss.NewStyle().Faint(true)
 	HelpDialogStyle  = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).Padding(1, 2)
@@ -57,8 +55,7 @@ var (
 	// Description text mirrors its task title's color treatment (see
 	// TaskTitleStyle) with italic added; the faint left bar glyph gives it a
 	// markdown-blockquote look that keeps it distinct from the title row.
-	DescriptionBarStyle  = lipgloss.NewStyle().Faint(true)
-	DescriptionMarkStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("4")).Bold(true)
+	DescriptionBarStyle = lipgloss.NewStyle().Faint(true)
 
 	// Shortcut bar (lazygit-style footer): keys read brighter, labels read
 	// quieter so the eye can hop between them. Faint avoids any explicit
@@ -121,6 +118,18 @@ func StatusStyle(status string) lipgloss.Style {
 		return lipgloss.NewStyle().Foreground(lipgloss.Color("1"))
 	default:
 		return lipgloss.NewStyle().Foreground(lipgloss.Color("3"))
+	}
+}
+
+// StatusBoxStyle colours a whole one-glyph status box, a todo's not at all.
+func StatusBoxStyle(status string) lipgloss.Style {
+	switch status {
+	case "in_progress":
+		return lipgloss.NewStyle().Foreground(lipgloss.Color("4")).Bold(true)
+	case "completed", "cancelled":
+		return lipgloss.NewStyle().Faint(true)
+	default:
+		return lipgloss.NewStyle()
 	}
 }
 

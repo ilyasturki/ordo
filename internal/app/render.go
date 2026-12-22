@@ -14,28 +14,53 @@ import (
 	"github.com/ilyasturki/ordo/internal/ui"
 )
 
-func renderProjectLine(name string, selected, focused, filtered, visualMode bool, unsavedMark, statusText string, width int) string {
-	prefix := "  "
-	if selected {
-		prefix = "> "
-	}
-	line := fmt.Sprintf("%s■ %s", prefix, name)
-	if selected {
-		if visualMode {
-			line = ui.GetVisualSelectedStyle(focused).Render(line)
-		} else {
-			line = ui.GetSelectedStyle(focused).Render(line)
+const projectPrefixWidth = textColumn // "■   "
+
+// textColumn is where titles, header names and separator labels start: past a 4-cell mark.
+const textColumn = 4
+
+// titleColumn is where a row's title starts, and its description's bar with it.
+func titleColumn(statusDisplay string, indent int) int {
+	return indent + statusSlot(statusDisplay) + 1
+}
+
+// markSelected puts ">" over the blank at column of the first line, keeping the styles around it:
+// a terminal without colour may not show the band.
+func markSelected(rendered string, column int) string {
+	var state byte
+	at := 0
+	for i := 0; i < len(rendered) && rendered[i] != '\n'; {
+		_, width, n, next := ansi.DecodeSequence(rendered[i:], state, nil)
+		if width > 0 && at == column {
+			return rendered[:i] + ">" + rendered[i+n:]
 		}
-	} else {
-		line = ui.HeaderStyle.Render(line)
+		at, i, state = at+width, i+n, next
 	}
+	first, rest, more := strings.Cut(rendered, "\n")
+	first += strings.Repeat(" ", max(column-at, 0)) + ">"
+	if more {
+		return first + "\n" + rest
+	}
+	return first
+}
+
+func renderProjectLine(name string, selected, focused, filtered, visualMode bool, unsavedMark, statusText string, width int) string {
+	line := ui.HeaderStyle.Render("■   " + name)
 	if filtered {
 		line += " " + ui.FilterTagStyle.Render("[filtered]")
 	}
 	if visualMode {
 		line += " " + ui.VisualTagStyle.Render("[visual]")
 	}
-	return withStatus(withUnsavedMark(line, unsavedMark), statusText, width)
+	line = withStatus(withUnsavedMark(line, unsavedMark), statusText, width)
+	if !selected {
+		return line
+	}
+	style := ui.GetSelectedStyle(focused)
+	if visualMode {
+		style = ui.GetVisualSelectedStyle(focused)
+	}
+	return ui.PadToStyle(style.Render(ansi.Strip(line)), width, style)
 }
 
 func withUnsavedMark(line, mark string) string {
@@ -45,17 +70,22 @@ func withUnsavedMark(line, mark string) string {
 	return line + " " + ui.UnsavedTagStyle.Render(mark)
 }
 
-func renderHiddenLine(hidden int, peeking bool, indent int, selected, focused bool, width int) string {
+func renderHiddenLine(hidden int, peeking bool, selected, focused bool, width int) string {
 	text := fmt.Sprintf("(%d hidden by the filter)", hidden)
 	if peeking {
 		text = fmt.Sprintf("(hide the %d filtered out)", hidden)
 	}
-	line := ui.MutedStyle.Render("  " + strings.Repeat(" ", indent) + text)
+	text = strings.Repeat(" ", textColumn) + text
+	style := ui.MutedStyle
 	if selected {
-		line = ui.GetSelectedStyle(focused).Render("> " + strings.Repeat(" ", indent) + text)
+		style = ui.GetSelectedStyle(focused)
 	}
+	line := style.Render(text)
 	if width > 0 {
 		line = ansi.Truncate(line, width, "")
+		if selected {
+			line = ui.PadToStyle(line, width, style)
+		}
 	}
 	return line
 }
@@ -84,7 +114,7 @@ func withStatus(line, statusText string, width int) string {
 }
 
 func (m model) renderEditProjectLine() string {
-	prefix := "> " + ui.HeaderStyle.Render("■ ")
+	prefix := ui.HeaderStyle.Render("■   ")
 	cursorStyle := ui.GetCursorStyle(m.ui.Screen.WindowFocused)
 	return m.withEditError(renderEditRows(m.editRows(projectPrefixWidth), projectPrefixWidth, prefix, ui.HeaderStyle, cursorStyle), projectPrefixWidth)
 }
@@ -98,13 +128,24 @@ func (m model) withEditError(rows string, overhead int) string {
 	return rows + "\n" + strings.Repeat(" ", overhead) + ui.ErrorStyle.Render(msg)
 }
 
-func renderCategoryLine(h categoryHeader, selected bool, width, maxRows int, focused bool, visualMode bool, isCursor bool, searchQuery string, searchMatch lipgloss.Style) string {
-	name, aggregateStatus, cut := h.name, h.status, h.cut
-	prefix := "  "
-	if selected {
-		prefix = "> "
+// headerLead is a header's fold glyph and what fills the 4 cells up to its name.
+func headerLead(folded, bare bool) (string, string) {
+	switch {
+	case folded:
+		return "▶", "   "
+	case bare:
+		return "▼", "   "
 	}
+	return "▼", "━━ "
+}
+
+func renderCategoryLine(h categoryHeader, selected bool, width, maxRows int, focused bool, visualMode bool, isCursor bool, searchQuery string, searchMatch lipgloss.Style) string {
+	name, cut := h.name, h.cut
+	done := h.folded && h.status == domain.StatusCompleted
 	style := ui.CategoryStyle
+	if done {
+		style = lipgloss.NewStyle()
+	}
 	if selected {
 		switch {
 		case visualMode && isCursor:
@@ -118,118 +159,89 @@ func renderCategoryLine(h categoryHeader, selected bool, width, maxRows int, foc
 	if cut {
 		style = ui.ApplyCut(style)
 	}
-
-	foldIndicator := "▼ "
-	if h.folded {
-		foldIndicator = "▶ "
-	}
-
-	statusBadge := ""
-	statusBadgeText := ""
-	if aggregateStatus != "" {
-		statusBadgeText = " [" + statusIcon(aggregateStatus) + "]"
+	// badge takes the band on a selected row, and own elsewhere.
+	badge := func(text string, own lipgloss.Style) string {
 		switch {
-		case selected && visualMode && isCursor:
-			statusBadge = ui.GetVisualCursorStyle(focused).Render(statusBadgeText)
-		case selected && visualMode:
-			statusBadge = ui.GetVisualSelectedStyle(focused).Render(statusBadgeText)
+		case text == "":
+			return ""
 		case selected:
-			statusBadge = ui.GetSelectedStatusStyle(aggregateStatus, focused).Render(statusBadgeText)
-		default:
-			statusBadge = ui.StatusStyle(aggregateStatus).Render(statusBadgeText)
+			return style.Render(text)
 		}
+		return own.Render(text)
 	}
 
-	progressBadge := ""
-	if h.progress != "" {
-		text := " " + h.progress
-		switch {
-		case selected && visualMode && isCursor:
-			progressBadge = ui.GetVisualCursorStyle(focused).Render(text)
-		case selected && visualMode:
-			progressBadge = ui.GetVisualSelectedStyle(focused).Render(text)
-		case selected:
-			progressBadge = ui.GetSelectedStyle(focused).Render(text)
-		default:
-			progressBadge = ui.MutedStyle.Render(text)
-		}
+	glyph, fill := headerLead(h.folded, h.bare)
+	glyphStyle := ui.HeaderStyle
+	if done {
+		glyphStyle = ui.MutedStyle
+	}
+	lead := badge(glyph, glyphStyle)
+	if fill != "" {
+		lead += badge(fill, ui.MutedStyle)
 	}
 
-	cutBadge := ""
-	cutBadgeText := ""
-	if cut {
-		cutBadgeText = ui.CutMark
-		if selected {
-			cutBadge = style.Render(cutBadgeText)
-		} else {
-			cutBadge = ui.CutBadgeStyle.Render(cutBadgeText)
-		}
-	}
-
-	pinBadge := ""
+	suffix := ""
 	if h.pinned {
-		switch {
-		case selected && visualMode && isCursor:
-			pinBadge = ui.GetVisualCursorStyle(focused).Render(ui.PinMark)
-		case selected && visualMode:
-			pinBadge = ui.GetVisualSelectedStyle(focused).Render(ui.PinMark)
-		case selected:
-			pinBadge = ui.GetSelectedStyle(focused).Render(ui.PinMark)
-		default:
-			pinBadge = ui.MutedStyle.Render(ui.PinMark)
-		}
+		suffix += badge(ui.PinMark, ui.MutedStyle)
 	}
-
-	filterBadge := ""
+	if cut {
+		suffix += badge(ui.CutMark, ui.CutBadgeStyle)
+	}
+	if text := h.statusBadge(); text != "" {
+		suffix += badge(" ", lipgloss.NewStyle()) + badge(text, ui.StatusBoxStyle(h.status))
+	}
+	if h.progress != "" {
+		suffix += badge(" "+h.progress, ui.MutedStyle)
+	}
 	if h.filtered {
-		switch {
-		case selected && visualMode && isCursor:
-			filterBadge = ui.GetVisualCursorStyle(focused).Render(categoryFilterBadge)
-		case selected && visualMode:
-			filterBadge = ui.GetVisualSelectedStyle(focused).Render(categoryFilterBadge)
-		case selected:
-			filterBadge = ui.GetSelectedStyle(focused).Render(categoryFilterBadge)
-		default:
-			filterBadge = ui.FilterTagStyle.Render(categoryFilterBadge)
-		}
+		suffix += badge(categoryFilterBadge, ui.FilterTagStyle)
 	}
-
-	suffix := pinBadge + cutBadge + statusBadge + progressBadge + filterBadge
 
 	if width <= 0 {
-		return style.Render(prefix+foldIndicator) + ui.HighlightMatches(name, searchQuery, style, searchMatch) + suffix
+		return lead + ui.HighlightMatches(name, searchQuery, style, searchMatch) + suffix
 	}
 
 	available := categoryNameWidth(width, h)
 	lines := ui.WrapClamped(name, available, components.MaxRows(maxRows, name), ui.FirstMatchIndex(name, searchQuery))
-	indent := strings.Repeat(" ", prefixWidth+categoryFoldWidth)
 
 	var result []string
 	for i, line := range lines {
 		styledLine := ui.HighlightMatches(line, searchQuery, style, searchMatch)
 		if i == 0 {
-			result = append(result, style.Render(prefix+foldIndicator)+styledLine+suffix)
+			result = append(result, lead+styledLine+suffix)
 		} else {
-			result = append(result, style.Render(indent)+styledLine)
+			result = append(result, style.Render(strings.Repeat(" ", textColumn))+styledLine)
 		}
 	}
-	if selected && visualMode {
+	switch {
+	case selected:
 		for i, l := range result {
 			result[i] = ui.PadToStyle(l, width, style)
+		}
+	case !h.folded && !h.bare && len(result) == 1:
+		// A blank, the rule, and the last column left free.
+		if n := width - ansi.StringWidth(result[0]) - 2; n > 0 {
+			result[0] += " " + ui.MutedStyle.Render(strings.Repeat("━", n))
 		}
 	}
 	return strings.Join(result, "\n")
 }
 
-const categoryFoldWidth = 2 // "▼ "
+// statusBadge is the box behind a header's name; a todo shows none.
+func (h categoryHeader) statusBadge() string {
+	if h.status == "" || h.status == domain.StatusTodo {
+		return ""
+	}
+	return "[" + statusIcon(h.status) + "]"
+}
 
 // categoryNameWidth is shared by the renderer and the layout so both count the same rows.
 const categoryFilterBadge = " [filtered]"
 
 func categoryNameWidth(width int, h categoryHeader) int {
 	badges := 0
-	if h.status != "" {
-		badges += ansi.StringWidth(" [" + statusIcon(h.status) + "]")
+	if text := h.statusBadge(); text != "" {
+		badges += ansi.StringWidth(" " + text)
 	}
 	if h.progress != "" {
 		badges += ansi.StringWidth(" " + h.progress)
@@ -243,7 +255,7 @@ func categoryNameWidth(width int, h categoryHeader) int {
 	if h.filtered {
 		badges += ansi.StringWidth(categoryFilterBadge)
 	}
-	return safeWidth(width, prefixWidth+categoryFoldWidth+badges)
+	return safeWidth(width, textColumn+badges)
 }
 
 func (m model) renderTaskLine(row int, guide rowGuide, selected bool, width int, focused bool, visualMode bool, isCursor bool, cut bool) string {
@@ -253,6 +265,7 @@ func (m model) renderTaskLine(row int, guide rowGuide, selected bool, width int,
 	limits := m.rowLimits()
 	renderer := components.NewTaskLineRenderer(width, cfg.StatusDisplay, cfg.PriorityColor, focused).
 		WithNesting(taskIndent(tasks, row, cfg.StatusDisplay), childCount(tasks, row)).
+		WithFolded(m.ui.Fold.IsFolded(task.ID)).
 		WithGuides(guide.lead, guide.rest).
 		WithVisualMode(visualMode).
 		WithCursor(isCursor).
@@ -279,24 +292,11 @@ func (m model) renderTaskDescription(row int, guide rowGuide, descriptionRows in
 	if q := m.searchQuery(); q != "" {
 		renderer = renderer.WithSearch(q, m.searchMatchStyle(selected))
 	}
-	indent := taskTitleColumn(task, cfg.StatusDisplay, m.rowIndent(row))
+	indent := titleColumn(cfg.StatusDisplay, m.rowIndent(row))
 	if headed(m.project.Tasks, row) {
-		indent = categoryFoldWidth
+		indent = textColumn
 	}
 	return renderer.RenderDescription(task, indent, selected)
-}
-
-// taskTitleColumn is where the title starts, so the description's bar can sit flush with it.
-func taskTitleColumn(task domain.Task, statusDisplay string, indent int) int {
-	prefix := "  " + strings.Repeat(" ", indent)
-	dotText := ui.TagSegmentText(task.TagColor)
-	priorityIcon := ui.PriorityIcon(task.Priority)
-	iconText := ""
-	if priorityIcon != "" {
-		iconText = priorityIcon + " "
-	}
-	statusText := statusLabel(task.Status, statusDisplay)
-	return ansi.StringWidth(prefix + "[" + statusText + "] " + dotText + iconText)
 }
 
 func statusLabel(status, displayMode string) string {
@@ -328,60 +328,57 @@ func statusIcon(status string) string {
 	}
 }
 
-func formatStatus(status, displayMode string) string {
-	return ui.StatusStyle(status).Render(statusLabel(status, displayMode))
-}
-
-func (m model) renderEditCategoryLine(indent int) string {
-	prefix := "> " + strings.Repeat(" ", indent)
+func (m model) renderEditCategoryLine(indent int, bare bool) string {
+	folded := false
+	if pos, ok := m.selectedPosition(); ok && !m.ui.Edit.isAdding && pos.Row >= 0 && pos.Row < len(m.project.Tasks) {
+		folded = m.ui.Fold.IsFolded(m.project.Tasks[pos.Row].ID)
+	}
+	glyph, fill := headerLead(folded, bare)
+	prefix := strings.Repeat(" ", indent) + ui.HeaderStyle.Render(glyph) + ui.MutedStyle.Render(fill)
 	cursorStyle := ui.GetCursorStyle(m.ui.Screen.WindowFocused)
 	if m.ui.Edit.isAdding && m.ui.Edit.input.Value() == "" {
 		placeholder := ui.MutedStyle.Render("Enter category name...")
 		styledText := cursorStyle.Render(" ") + placeholder
-		return prefixLine(styledText, m.contentWidth(), prefixWidth+indent, prefix)
+		return prefixLine(styledText, m.contentWidth(), textColumn+indent, prefix)
 	}
-	return m.withEditError(renderEditRows(m.editRows(prefixWidth+indent), prefixWidth+indent, prefix, ui.CategoryStyle, cursorStyle), prefixWidth+indent)
+	return m.withEditError(renderEditRows(m.editRows(textColumn+indent), textColumn+indent, prefix, ui.CategoryStyle, cursorStyle), textColumn+indent)
+}
+
+// withEditMarks hangs marks behind an editor's last row where they fit, never adding a row the layout didn't count.
+func (m model) withEditMarks(rows, marks string) string {
+	last := rows[strings.LastIndex(rows, "\n")+1:]
+	if m.ui.Edit.err != "" || ansi.StringWidth(last)+ansi.StringWidth(marks) > m.contentWidth() {
+		return rows
+	}
+	return rows + marks
 }
 
 func (m model) renderEditTaskLine(task domain.Task, indent int, lead string) string {
-	prefix := "> " + fainted(guideText(lead, indent))
 	cfg := m.deps.CfgManager.Get()
-	statusText := formatStatus(task.Status, cfg.StatusDisplay)
+	box := "[" + statusLabel(task.Status, cfg.StatusDisplay) + "]"
+	if cfg.StatusDisplay == config.StatusDisplayIcons {
+		box = ui.StatusBoxStyle(task.Status).Render(box)
+	} else {
+		box = "[" + ui.StatusStyle(task.Status).Render(statusLabel(task.Status, cfg.StatusDisplay)) + "]"
+	}
+	prefix := fainted(guideText(lead, indent)) + box + " "
 	titleStyle := ui.PriorityStyle(task.Priority, cfg.PriorityColor)
-	iconStyle := ui.PriorityIconStyle(task.Priority, cfg.PriorityColor)
-	icon := ui.PriorityIcon(task.Priority)
-	iconPrefix := ""
-	if icon != "" {
-		iconPrefix = iconStyle.Render(icon) + " "
-	}
-	dotPrefix := ""
-	dotPlain := ui.TagSegmentText(task.TagColor)
-	if dotPlain != "" {
-		dotStyle, _ := ui.TagDotStyle(task.TagColor, task.Status == domain.StatusCompleted || task.Status == domain.StatusCancelled)
-		dotPrefix = dotStyle.Render(dotPlain)
-	}
-	prefixPart := fmt.Sprintf("%s[%s] %s%s", prefix, statusText, dotPrefix, iconPrefix)
-	overhead := taskTitleColumn(task, cfg.StatusDisplay, indent)
+	marks := components.NewTaskLineRenderer(0, cfg.StatusDisplay, cfg.PriorityColor, true).EditMarks(task)
+	overhead := titleColumn(cfg.StatusDisplay, indent)
 	cursorStyle := ui.GetCursorStyle(m.ui.Screen.WindowFocused)
 	if m.ui.Edit.isAdding && m.ui.Edit.input.Value() == "" {
 		placeholder := ui.MutedStyle.Render("Enter task title...")
 		styledText := cursorStyle.Render(" ") + placeholder
-		return prefixLine(styledText, m.contentWidth(), overhead, prefixPart)
+		return prefixLine(styledText, m.contentWidth(), overhead, prefix)
 	}
-	return renderEditRows(m.editRows(overhead), overhead, prefixPart, titleStyle, cursorStyle)
+	return m.withEditMarks(renderEditRows(m.editRows(overhead), overhead, prefix, titleStyle, cursorStyle), marks)
 }
 
-// separatorRule is the heavy box-drawing glyph the divider is built from.
-const separatorRule = "━"
+// separatorRule is the faint dotted glyph the divider is built from.
+const separatorRule = "┄"
 
 // separatorLead is the short rule that precedes a labeled separator's text.
-const separatorLead = separatorRule + separatorRule
-
-// Columns left of the edited text: "> ■ " and "> ━━ ".
-const (
-	projectPrefixWidth   = 4
-	separatorPrefixWidth = 5
-)
+const separatorLead = separatorRule + separatorRule + separatorRule
 
 // sepContentCap caps the divider to the content column so it stops short of the
 // empty right side of the screen instead of spanning the whole terminal.
@@ -399,59 +396,58 @@ func sepContentWidth(avail int) int {
 
 // separatorLayout is a divider row split into styleable segments. A bare,
 // untagged or over-wide label collapses the whole row into left; otherwise left
-// is the leading rule, dot the tag mark, label the text, right the trailing rule.
+// is the leading rule, label the text, dot the tag mark, right the trailing rule.
 // It is the single source of the divider geometry, shared by the selected and
 // unselected render paths. width is assumed >= 1 (see sepContentWidth).
 type separatorLayout struct {
 	left  string
-	dot   string
 	label string
+	dot   string
 	right string
 }
 
-// layoutSeparator takes dot as ui.TagSegmentText gives it, "" when untagged.
+// layoutSeparator takes dot as the tag glyph, "" when untagged.
 func layoutSeparator(prefix, label, dot string, width int) separatorLayout {
 	if label == "" && dot == "" {
 		return separatorLayout{left: prefix + strings.Repeat(separatorRule, width)}
 	}
-	head := separatorLead + " "
-	used := ansi.StringWidth(head + dot)
-	gap := ""
+	head := separatorLead
 	if label != "" {
-		gap = " "
-		used += ansi.StringWidth(label + gap)
+		head += " "
 	}
+	if dot != "" {
+		dot = " " + dot
+	}
+	used := ansi.StringWidth(head + label + dot + " ")
 	if used >= width {
 		if dot == "" {
 			return separatorLayout{left: prefix + ansi.Truncate(head+label, width, "…")}
 		}
-		return separatorLayout{left: prefix + head, dot: dot, label: ansi.Truncate(label, max(width-ansi.StringWidth(head+dot), 0), "…")}
+		return separatorLayout{left: prefix + head, label: ansi.Truncate(label, max(width-ansi.StringWidth(head+dot), 0), "…"), dot: dot}
 	}
-	trailing := strings.Repeat(separatorRule, width-used)
-	return separatorLayout{left: prefix + head, dot: dot, label: label, right: gap + trailing}
+	return separatorLayout{left: prefix + head, label: label, dot: dot, right: " " + strings.Repeat(separatorRule, width-used)}
 }
 
-// renderSeparatorLine draws an in-category divider: a heavy rule capped to the
-// content column. A labeled separator reads "━━ label ━━━━" with the label set
-// off from the rule. When selected the whole row takes the selection band; in
-// visual mode it takes the visual cursor or visual range band so a divider
-// swept into a task selection reads as part of the block. hidden, the tasks of
-// its section the filter hides, reads faint after the label.
+// renderSeparatorLine draws an in-category divider: a faint dotted rule capped to
+// the content column, a labeled one reading "┄┄┄ label ┄┄┄". When selected the
+// whole row takes the selection band; in visual mode the visual cursor or range
+// band. hidden, the tasks of its section the filter hides, reads after the label.
 func (m model) renderSeparatorLine(sep domain.Task, hidden, indent int, selected, focused, visualMode, isCursor, cut bool, width int, searchQuery string, searchMatch lipgloss.Style) string {
-	prefix := "  " + strings.Repeat(" ", indent)
-	if selected {
-		prefix = "> " + strings.Repeat(" ", indent)
-	}
+	prefix := strings.Repeat(" ", indent)
 	avail := 0
 	if width > 0 {
-		avail = safeWidth(width, prefixWidth+indent)
+		avail = safeWidth(width, indent)
 	}
 	title := strings.TrimSpace(sep.Title)
 	label := title
 	if hidden > 0 {
 		label = strings.TrimPrefix(title+" · ", " · ") + fmt.Sprintf("%d hidden", hidden)
 	}
-	layout := layoutSeparator(prefix, label, ui.TagSegmentText(sep.TagColor), sepContentWidth(avail))
+	dotGlyph := ""
+	if ui.TagDotVisible(sep.TagColor) {
+		dotGlyph = ui.TagGlyph
+	}
+	layout := layoutSeparator(prefix, label, dotGlyph, sepContentWidth(avail))
 	ownLabel, count := layout.label, ""
 	if strings.HasPrefix(layout.label, title) {
 		ownLabel, count = title, layout.label[len(title):]
@@ -465,34 +461,32 @@ func (m model) renderSeparatorLine(sep domain.Task, hidden, indent int, selected
 		case visualMode:
 			style = ui.GetVisualSelectedStyle(focused)
 		}
-		dot := lineTagSegment(sep, layout.dot, true, cut)
+		cutBadge := ""
 		if cut {
 			style = ui.ApplyCut(style)
-			return style.Render(layout.left) + dot + style.Render(layout.label+layout.right) + style.Render(ui.CutMark)
+			cutBadge = style.Render(ui.CutMark)
 		}
-		return style.Render(layout.left) + dot + style.Render(layout.label+layout.right)
+		line := style.Render(layout.left+layout.label) + lineTagSegment(sep, layout.dot, style, true, cut) + style.Render(layout.right) + cutBadge
+		if width > 0 {
+			line = ui.PadToStyle(line, width, style)
+		}
+		return line
 	}
 
 	ruleStyle := ui.SeparatorStyle
-	labelStyle := ui.HeaderStyle
+	labelStyle := lipgloss.NewStyle()
 	cutBadge := ""
 	if cut {
 		ruleStyle = ui.ApplyCut(ruleStyle)
 		labelStyle = ui.ApplyCut(labelStyle)
 		cutBadge = ui.CutBadgeStyle.Render(ui.CutMark)
 	}
-	dot := lineTagSegment(sep, layout.dot, false, cut)
-	if layout.label == "" {
-		return ruleStyle.Render(layout.left) + dot + ruleStyle.Render(layout.right) + cutBadge
-	}
-	// Labeled: heavy rule with the label emphasized so it anchors the row,
-	// honoring any active search highlight (a no-op when the query is empty).
 	styledLabel := ui.HighlightMatches(ownLabel, searchQuery, labelStyle, searchMatch) + ui.MutedStyle.Render(count)
-	return ruleStyle.Render(layout.left) + dot + styledLabel + ruleStyle.Render(layout.right) + cutBadge
+	return ruleStyle.Render(layout.left) + styledLabel + lineTagSegment(sep, layout.dot, ruleStyle, false, cut) + ruleStyle.Render(layout.right) + cutBadge
 }
 
-// lineTagSegment draws a separator's or a note's mark as a task's tagSegment does.
-func lineTagSegment(row domain.Task, seg string, selected, cut bool) string {
+// lineTagSegment draws a separator's " ●", its blank in gap and the dot as a task's mark.
+func lineTagSegment(row domain.Task, seg string, gap lipgloss.Style, selected, cut bool) string {
 	if seg == "" {
 		return ""
 	}
@@ -503,61 +497,29 @@ func lineTagSegment(row domain.Task, seg string, selected, cut bool) string {
 	if cut {
 		style = ui.ApplyCut(style)
 	}
-	return style.Render(seg)
+	return gap.Render(" ") + style.Render(strings.TrimPrefix(seg, " "))
 }
 
 // renderEditSeparatorLine draws the inline editor for a separator's label,
 // entered with Enter. An empty value shows a placeholder rather than a rule.
 func (m model) renderEditSeparatorLine(sep domain.Task, indent int) string {
-	dot := ui.TagSegmentText(sep.TagColor)
-	styledPrefix := ui.SeparatorStyle.Render("> "+strings.Repeat(" ", indent)+separatorLead+" ") + lineTagSegment(sep, dot, false, false)
-	overhead := separatorPrefixWidth + indent + ansi.StringWidth(dot)
+	prefix := strings.Repeat(" ", indent) + ui.SeparatorStyle.Render(separatorLead) + " "
+	overhead := textColumn + indent
 	cursorStyle := ui.GetCursorStyle(m.ui.Screen.WindowFocused)
 
 	if m.ui.Edit.input.Value() == "" {
 		placeholder := ui.MutedStyle.Render("Enter separator label...")
 		styledText := cursorStyle.Render(" ") + placeholder
-		return prefixLine(styledText, m.contentWidth(), overhead, styledPrefix)
+		return prefixLine(styledText, m.contentWidth(), overhead, prefix)
 	}
-	return renderEditRows(m.editRows(overhead), overhead, styledPrefix, ui.HeaderStyle, cursorStyle)
+	dot := components.NewTaskLineRenderer(0, "", "", true).EditMarks(domain.Task{TagColor: sep.TagColor})
+	return m.withEditMarks(renderEditRows(m.editRows(overhead), overhead, prefix, ui.HeaderStyle, cursorStyle), dot)
 }
 
-// noteLead puts mark (a dash, or a parent's fold glyph) under a task's status glyph and ends where a task's title starts.
-func noteLead(cursor, guide string, indent int, statusDisplay, mark string) string {
+// noteLead puts a note's dash under a task's status glyph and ends where a task's title starts.
+func noteLead(guide string, indent int, statusDisplay string) string {
 	slot := statusSlot(statusDisplay)
-	return cursor + guide + strings.Repeat(" ", indent-ansi.StringWidth(guide)+slot/2) + mark + strings.Repeat(" ", slot-slot/2)
-}
-
-// noteMark is the dash of a note, or the fold glyph of one that holds rows.
-func noteMark(tasks []domain.Task, row int, fold *FoldState) string {
-	if mark := foldMark(tasks, row, fold); mark != "" {
-		return mark
-	}
-	return "-"
-}
-
-func noteFoldText(count string) string {
-	if count == "" {
-		return ""
-	}
-	return " " + count
-}
-
-func noteTextColumn(note domain.Task, statusDisplay string, indent int) int {
-	return taskTitleColumn(domain.Task{TagColor: note.TagColor}, statusDisplay, indent)
-}
-
-// noteTextWidth is shared by the renderer and the layout so both count the same rows.
-func noteTextWidth(width, column int, cut bool, badges string) int {
-	overhead := column + ansi.StringWidth(badges)
-	if cut {
-		overhead += ansi.StringWidth(ui.CutMark)
-	}
-	return safeWidth(width, overhead)
-}
-
-func noteRows(limits rowLimits, note domain.Task) int {
-	return components.MaxRows(limits.titleRows(note.ID), note.Title)
+	return guide + strings.Repeat(" ", indent-ansi.StringWidth(guide)+slot/2) + "-" + strings.Repeat(" ", slot-slot/2)
 }
 
 // renderNoteLine draws a note: a dash under the status glyph and its text where
@@ -568,22 +530,17 @@ func (m model) renderNoteLine(row int, guide rowGuide, selected, focused, visual
 	note := tasks[row]
 	indent := m.rowIndent(row)
 	width := m.contentWidth()
-	statusDisplay := m.deps.CfgManager.Get().StatusDisplay
-	lead := guideText(guide.lead, indent)
-	mark := noteMark(tasks, row, &m.ui.Fold)
-	faintMark := mark
-	if mark != "-" {
-		faintMark = fainted(mark)
-	}
-	prefix := noteLead("  ", fainted(lead), indent, statusDisplay, faintMark)
+	cfg := m.deps.CfgManager.Get()
+	column := titleColumn(cfg.StatusDisplay, indent)
+	limits := m.rowLimits()
+
 	style := lipgloss.NewStyle()
 	if domain.HasChildren(tasks, row) {
 		style = style.Bold(true)
 	}
-	foldText := noteFoldText(childCount(tasks, row))
-	foldMark := fainted(foldText)
+	first := noteLead(fainted(guideText(guide.lead, indent)), indent, cfg.StatusDisplay)
+	rest := fainted(guideText(guide.rest, column))
 	if selected {
-		prefix = noteLead("> ", lead, indent, statusDisplay, mark)
 		switch {
 		case visualMode && isCursor:
 			style = ui.GetVisualCursorStyle(focused)
@@ -593,68 +550,39 @@ func (m model) renderNoteLine(row int, guide rowGuide, selected, focused, visual
 			style = ui.GetSelectedStyle(focused)
 		}
 	}
-	cutBadge := ""
 	if cut {
 		style = ui.ApplyCut(style)
-		cutBadge = ui.CutBadgeStyle.Render(ui.CutMark)
-		if selected {
-			cutBadge = style.Render(ui.CutMark)
-		}
 	}
 	if selected {
-		foldMark = style.Render(foldText)
+		first = style.Render(noteLead(guideText(guide.lead, indent), indent, cfg.StatusDisplay))
+		rest = style.Render(guideText(guide.rest, column))
 	}
-	query, match := m.searchQuery(), m.searchMatchStyle(isCursor)
-	limits := m.rowLimits()
-	expanded := m.ui.Screen.ExpandDescriptions || limits.expands(note.ID)
-	badges := components.NewTaskLineRenderer(width, statusDisplay, "", focused).
+
+	renderer := components.NewTaskLineRenderer(width, cfg.StatusDisplay, cfg.PriorityColor, focused).
+		WithNesting(indent, childCount(tasks, row)).
+		WithFolded(m.ui.Fold.IsFolded(note.ID)).
 		WithVisualMode(visualMode).
 		WithCursor(isCursor).
 		WithCut(cut).
-		WithDescriptionExpanded(expanded)
-	if query != "" {
-		badges = badges.WithSearch(query, match)
+		WithDescriptionExpanded(m.ui.Screen.ExpandDescriptions || limits.expands(note.ID)).
+		WithRowLimits(limits.titleRows(note.ID), components.DescriptionPreviewLines)
+	if q := m.searchQuery(); q != "" {
+		renderer = renderer.WithSearch(q, m.searchMatchStyle(isCursor))
 	}
-	dot := lineTagSegment(note, ui.TagSegmentText(note.TagColor), selected, cut)
-	if width <= 0 {
-		line := style.Render(prefix) + dot + ui.HighlightMatches(note.Title, query, style, match) + foldMark + cutBadge
-		return line + badges.RenderNoteBadges(note, line, selected)
-	}
-	column := noteTextColumn(note, statusDisplay, indent)
-	lines := ui.WrapClamped(note.Title, noteTextWidth(width, column, cut, foldText+components.NoteBadgesText(note, expanded)), noteRows(limits, note), ui.FirstMatchIndex(note.Title, query))
-	rest := guideText(guide.rest, column-2)
-	continuation := "  " + fainted(rest)
-	if selected {
-		continuation = style.Render("  " + rest)
-	}
-	out := make([]string, len(lines))
-	for i, line := range lines {
-		lead := continuation
-		if i == 0 {
-			lead = style.Render(prefix) + dot
-		}
-		out[i] = lead + ui.HighlightMatches(line, query, style, match)
-	}
-	out[len(out)-1] += foldMark + cutBadge
-	out[len(out)-1] += badges.RenderNoteBadges(note, out[len(out)-1], selected)
-	if selected && visualMode {
-		for i := range out {
-			out[i] = ui.PadToStyle(out[i], width, style)
-		}
-	}
-	return strings.Join(out, "\n")
+	return renderer.RenderNote(note, style, first, rest, selected)
 }
 
 func (m model) renderEditNoteLine(note domain.Task, indent int, lead string) string {
 	statusDisplay := m.deps.CfgManager.Get().StatusDisplay
-	prefix := noteLead("> ", fainted(guideText(lead, indent)), indent, statusDisplay, "-") + lineTagSegment(note, ui.TagSegmentText(note.TagColor), false, false)
-	overhead := noteTextColumn(note, statusDisplay, indent)
+	prefix := noteLead(fainted(guideText(lead, indent)), indent, statusDisplay)
+	overhead := titleColumn(statusDisplay, indent)
 	cursorStyle := ui.GetCursorStyle(m.ui.Screen.WindowFocused)
 	if m.ui.Edit.input.Value() == "" {
 		placeholder := ui.MutedStyle.Render("Enter note text...")
 		return prefixLine(cursorStyle.Render(" ")+placeholder, m.contentWidth(), overhead, prefix)
 	}
-	return renderEditRows(m.editRows(overhead), overhead, prefix, lipgloss.NewStyle(), cursorStyle)
+	dot := components.NewTaskLineRenderer(0, "", "", true).EditMarks(domain.Task{TagColor: note.TagColor})
+	return m.withEditMarks(renderEditRows(m.editRows(overhead), overhead, prefix, lipgloss.NewStyle(), cursorStyle), dot)
 }
 
 func (m model) statusText() string {

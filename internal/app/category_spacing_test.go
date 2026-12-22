@@ -45,7 +45,7 @@ func newFoldedRunsModel(t *testing.T) *model {
 func lineOf(t *testing.T, lines []string, name string) int {
 	t.Helper()
 	i := slices.IndexFunc(lines, func(l string) bool {
-		return strings.Contains(l, "▶ "+name+" ") || strings.Contains(l, "▼ "+name+" ")
+		return strings.Contains(l, "▶   "+name+" ") || strings.Contains(l, "▼━━ "+name+" ")
 	})
 	require.GreaterOrEqual(t, i, 0, "no header for %q in\n%s", name, strings.Join(lines, "\n"))
 	return i
@@ -58,9 +58,9 @@ func gapsAround(t *testing.T, lines []string, name string) (above, below bool) {
 	return strings.TrimSpace(lines[i-1]) == "", i+1 < len(lines) && strings.TrimSpace(lines[i+1]) == ""
 }
 
-func TestEveryCategoryHeaderHasOneBlankLineBeforeAndNoneAfter(t *testing.T) {
+func TestHeadersHaveOneBlankLineBeforeSaveFoldedNotesInARun(t *testing.T) {
 	lines := screen(newFoldedRunsModel(t))
-	for _, name := range []string{"v0.0.1", "v0.0.2", "v0.0.3", "now", "lone", "tail"} {
+	for _, name := range []string{"v0.0.1", "now", "lone", "tail"} {
 		above, _ := gapsAround(t, lines, name)
 		assert.True(t, above, "a blank line before %q", name)
 	}
@@ -69,8 +69,8 @@ func TestEveryCategoryHeaderHasOneBlankLineBeforeAndNoneAfter(t *testing.T) {
 		assert.False(t, below, "no blank line after the open %q", name)
 	}
 	a := lineOf(t, lines, "v0.0.1")
-	assert.Equal(t, a+2, lineOf(t, lines, "v0.0.2"), "folded categories keep their gap")
-	assert.Equal(t, a+4, lineOf(t, lines, "v0.0.3"))
+	assert.Equal(t, a+1, lineOf(t, lines, "v0.0.2"), "folded notes stack")
+	assert.Equal(t, a+2, lineOf(t, lines, "v0.0.3"))
 	now := lineOf(t, lines, "now")
 	assert.Contains(t, lines[now+1], "open work", "an open category's rows start right under its header")
 	assert.NotContains(t, strings.Join(lines, "\n"), "(folded)")

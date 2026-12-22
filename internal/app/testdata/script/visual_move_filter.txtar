@@ -25,20 +25,20 @@ saved undone
 # Done
   [x] Golf
 -- frame moved up --
-  ■ Board [filtered] [visual]               -- VISUAL -- 1 task, 1 note selected
+■   Board [filtered] [visual]               -- VISUAL -- 1 task, 1 note selected
 
-  ▼ Inbox [/]
-    [ ] Alpha
->    -  A note
-> ▼ [ ] Delta  1/1
-    ━━ 1 hidden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Alpha
+ - >A note
+[ ]>Delta  ▾ 1/1
+┄┄┄ 1 hidden ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
     (3 hidden by the filter)
 
-  ▼ Later [/]
-    [ ] Echo
+▼━━ Later [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Echo
     (1 hidden by the filter)
 
-  ▼ Done [x]
+▼━━ Done [x] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     (1 hidden by the filter)
 
 
@@ -48,7 +48,7 @@ saved undone
 
 
 
-J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
+J/K move  m/M move to  y copy  Y markdown  x cut  d delete  c task/note
 -- saved undone --
 # Inbox
   [ ] Alpha

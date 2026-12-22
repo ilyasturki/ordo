@@ -164,7 +164,7 @@ func TestSeparatorsStayRealUnderAFilter(t *testing.T) {
 	m := hiddenSectionsModel(t)
 	assert.Equal(t, []string{"project:", "separator:c1", "task:todo", "separator:sep", "hidden:c1"}, rowIDs(m))
 	lines := screen(m)
-	assert.Contains(t, ansi.Strip(lineWith(t, lines, "Done")), "━━ Done · 2 hidden ━")
+	assert.Contains(t, ansi.Strip(lineWith(t, lines, "Done")), "┄┄┄ Done · 2 hidden ┄")
 	lineWith(t, lines, "(3 hidden by the filter)")
 
 	selectRow(t, m, selection.FocusHidden, "c1")

@@ -132,8 +132,8 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 		add(LayoutItem{Kind: LayoutEmptyCategory, Height: 1, PositionIndex: -1, Row: row})
 	}
 
-	guides := treeGuides(tasks, positions, b.statusDisplay, b.fold)
-	seenCard, afterLoose := false, false
+	guides := treeGuides(tasks, positions, b.statusDisplay)
+	seenCard, afterLoose, afterFolded := false, false, false
 	// emptyHead is the header of an open card holding no row, whose placeholder waits for the header's description.
 	emptyHead := -1
 	for posIndex, pos := range positions {
@@ -152,9 +152,10 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 		case selection.FocusDescription:
 			task := tasks[pos.Row]
 			item.Kind = LayoutDescription
-			column := taskTitleColumn(task, b.statusDisplay, taskIndent(tasks, pos.Row, b.statusDisplay))
+			afterFolded = false
+			column := titleColumn(b.statusDisplay, taskIndent(tasks, pos.Row, b.statusDisplay))
 			if headed(tasks, pos.Row) {
-				column = rowLead
+				column = textColumn
 			}
 			item.Height = components.DescriptionHeight(task.Description, b.width, column, b.limits.descriptionRows(task.ID))
 			add(item)
@@ -167,10 +168,12 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 			top := tasks[pos.Row].ParentID == ""
 			if top {
 				titled := headed(tasks, pos.Row)
-				if seenCard && (titled || !afterLoose) {
+				// Folded top-level notes stack with no blank line between them.
+				foldedNote := titled && tasks[pos.Row].IsNote() && b.fold != nil && b.fold.IsFolded(tasks[pos.Row].ID)
+				if seenCard && (titled || !afterLoose) && !(foldedNote && afterFolded) {
 					spacing(b.config.BlankBetweenCats)
 				}
-				seenCard, afterLoose = true, !titled
+				seenCard, afterLoose, afterFolded = true, !titled, foldedNote
 			}
 			switch {
 			case headed(tasks, pos.Row):
@@ -214,15 +217,20 @@ func rowOfBlock(tasks []domain.Task, positions []selection.Position, i, head int
 	return p.Row > head && p.Row < domain.BlockEnd(tasks, head)
 }
 
-func (b *LayoutBuilder) countTaskLines(tasks []domain.Task, blk block, row int) int {
+func (b *LayoutBuilder) rowRenderer(tasks []domain.Task, row int) *components.TaskLineRenderer {
 	task := tasks[row]
 	return components.NewTaskLineRenderer(b.width, b.statusDisplay, "", false).
 		WithNesting(taskIndent(tasks, row, b.statusDisplay), childCount(tasks, row)).
+		WithFolded(b.fold != nil && b.fold.IsFolded(task.ID)).
 		WithDescriptionExpanded(b.expandDescriptions || b.limits.expands(task.ID)).
 		WithCut(b.taskCut != nil && b.taskCut(task)).
+		WithRowLimits(b.limits.titleRows(task.ID), components.DescriptionPreviewLines)
+}
+
+func (b *LayoutBuilder) countTaskLines(tasks []domain.Task, blk block, row int) int {
+	return b.rowRenderer(tasks, row).
 		WithFilteredOut(b.filter != nil && b.filter.RowFilteredOut(blk, row)).
-		WithRowLimits(b.limits.titleRows(task.ID), components.DescriptionPreviewLines).
-		TitleRows(task)
+		TitleRows(tasks[row])
 }
 
 // countNoteLines is 1 for a separator, which never wraps.
@@ -231,10 +239,7 @@ func (b *LayoutBuilder) countNoteLines(tasks []domain.Task, row int) int {
 	if !note.IsNote() || b.width <= 0 {
 		return 1
 	}
-	cut := b.taskCut != nil && b.taskCut(note)
-	column := noteTextColumn(note, b.statusDisplay, taskIndent(tasks, row, b.statusDisplay))
-	badges := noteFoldText(childCount(tasks, row)) + components.NoteBadgesText(note, b.expandDescriptions || b.limits.expands(note.ID))
-	return ui.CountClamped(note.Title, noteTextWidth(b.width, column, cut, badges), noteRows(b.limits, note))
+	return b.rowRenderer(tasks, row).NoteRows(note)
 }
 
 func (b *LayoutBuilder) countCategoryLines(blk block) int {
@@ -304,16 +309,11 @@ func (m *model) editOverhead(pos selection.Position) int {
 	}
 	tasks := m.project.Tasks
 	if headed(tasks, pos.Row) {
-		return prefixWidth
+		return textColumn
 	}
 	indent := m.rowIndent(pos.Row)
-	switch pos.Kind {
-	case selection.FocusTask:
-		return taskTitleColumn(tasks[pos.Row], m.deps.CfgManager.Get().StatusDisplay, indent)
-	case selection.FocusSeparator:
-		if tasks[pos.Row].IsSeparator() {
-			return separatorPrefixWidth + indent
-		}
+	if tasks[pos.Row].IsSeparator() {
+		return textColumn + indent
 	}
-	return prefixWidth + indent
+	return titleColumn(m.deps.CfgManager.Get().StatusDisplay, indent)
 }

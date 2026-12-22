@@ -94,7 +94,7 @@ func (m model) renderShortcutBar() string {
 		}
 		hints = slices.Concat(hints[:1], commandHints, hints[1:])
 	}
-	return ui.RenderHintsToWidth(hints, m.ui.Screen.Width)
+	return ui.RenderBarToWidth(hints, m.ui.Screen.Width)
 }
 
 func (m model) normalHints() []ui.Hint {

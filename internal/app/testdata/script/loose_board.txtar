@@ -24,10 +24,10 @@ saved back
 -- frame columns --
   ■ Loose   board · Top-level tasks · column 1/4
 
-      Top-level tasks                      ▼ Work [/]                               Top-level tasks
+      Top-level tasks                    ▼   Work [/]                               Top-level tasks
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
-  >   [ ] Buy milk                           [ ] Draft the report                   [ ] Pay rent
-      [/] Call Sam                           [x] Review the plan                    [x] Walk the dog
+  [ ]>Buy milk                           [ ] Draft the report                   [ ] Pay rent
+  [/] Call Sam                           [x] Review the plan                    [x] Walk the dog
 
 
 
@@ -35,7 +35,7 @@ saved back
 
 
   band 1 of 2   ▼ Home                                                                                        3 per band
-? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+? help  B list  h/l column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
 -- saved work row to the second untitled column --
 [ ] Buy milk
 [~] Call Sam

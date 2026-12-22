@@ -116,16 +116,16 @@ func TestTaggedLinesDrawTheDot(t *testing.T) {
 	m.ui.Screen.Width = 60
 
 	sep := ansi.Strip(m.renderSeparatorLine(p.Categories()[0].Tasks[1], 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle))
-	assert.True(t, strings.HasPrefix(sep, "  ━━ "+ui.TagGlyph+" mid ━"), sep)
-	assert.Equal(t, 2+sepContentCap, ansi.StringWidth(sep), "the dot takes room from the rule")
+	assert.True(t, strings.HasPrefix(sep, "┄┄┄ mid "+ui.TagGlyph+" ┄"), sep)
+	assert.Equal(t, sepContentCap, ansi.StringWidth(sep), "the dot takes room from the rule")
 
 	bare := p.Categories()[0].Tasks[1]
 	bare.Title = ""
-	assert.True(t, strings.HasPrefix(ansi.Strip(m.renderSeparatorLine(bare, 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle)), "  ━━ "+ui.TagGlyph+" ━"))
+	assert.True(t, strings.HasPrefix(ansi.Strip(m.renderSeparatorLine(bare, 0, 0, false, true, false, false, false, 60, "", ui.HeaderStyle)), "┄┄┄ "+ui.TagGlyph+" ┄"))
 	assert.NotContains(t, ansi.Strip(m.renderSeparatorLine(bare, 0, 0, true, true, false, false, false, 60, "", ui.HeaderStyle)), "mid")
 
 	note := ansi.Strip(m.renderNoteLine(rowAt(m.project, 0, 2), rowGuide{}, false, true, false, false, false))
-	assert.Equal(t, "     -  "+ui.TagGlyph+" ask Sam", note)
+	assert.Equal(t, " -  ask Sam "+ui.TagGlyph, note)
 
 	require.True(t, m.selectRow("n1"))
 	assert.Contains(t, ansi.Strip(strings.Join(m.infoLines(), "\n")), "Tag:      "+ui.TagGlyph+" Green")
@@ -157,7 +157,7 @@ func TestTaggedNoteLayoutMatchesRender(t *testing.T) {
 			item := itemFor(t, m, LayoutSeparator, 2)
 			drawn := strings.Split(ansi.Strip(m.renderLayoutItem(item)), "\n")
 			assert.Equal(t, item.Height, len(drawn), "%s n=%d", display, n)
-			column := taskTitleColumn(domain.Task{TagColor: domain.TagMagenta}, display, rowLead)
+			column := titleColumn(display, 0)
 			for _, line := range drawn[1:] {
 				assert.Equal(t, strings.Repeat(" ", column)+"word", line[:column+4], "%s n=%d: wrapped lines hang under the text", display, n)
 			}

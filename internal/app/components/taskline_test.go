@@ -29,7 +29,7 @@ func TestTaskLineRenderer_Render(t *testing.T) {
 		result := renderer.Render(task, false)
 		assert.Contains(t, result, "Test task")
 		assert.Contains(t, result, "todo")
-		assert.True(t, strings.HasPrefix(result, "  "))
+		assert.True(t, strings.HasPrefix(ansi.Strip(result), "["), "the box starts at the left edge")
 	})
 
 	t.Run("renders selected task with cursor prefix", func(t *testing.T) {
@@ -55,7 +55,7 @@ func TestTaskLineRenderer_Render(t *testing.T) {
 		assert.True(t, len(lines) > 1)
 	})
 
-	t.Run("priority icon flows inline; wrapped lines align at icon column", func(t *testing.T) {
+	t.Run("priority icon follows the title; wrapped lines align under it", func(t *testing.T) {
 		renderer := NewTaskLineRenderer(40, "text", "full", true)
 		task := domain.Task{
 			Title:    "This is a very long task title that should wrap to multiple lines",
@@ -65,16 +65,13 @@ func TestTaskLineRenderer_Render(t *testing.T) {
 		result := renderer.Render(task, false)
 		lines := strings.Split(result, "\n")
 		assert.True(t, len(lines) > 1, "expected wrapping")
-		plain0 := ansi.Strip(lines[0])
-		iconCol := strings.Index(plain0, "▲")
-		assert.GreaterOrEqual(t, iconCol, 0, "expected priority icon on first line")
+		titleCol := strings.Index(ansi.Strip(lines[0]), "This")
 		for i, line := range lines[1:] {
 			plain := ansi.Strip(line)
-			// Continuation lines start at the icon's column — no extra indent for the icon itself.
 			leading := len(plain) - len(strings.TrimLeft(plain, " "))
-			assert.Equal(t, iconCol, leading,
-				"continuation line %d should align at icon column %d, got %d (line=%q)", i+1, iconCol, leading, plain)
+			assert.Equal(t, titleCol, leading, "continuation line %d should align under the title (line=%q)", i+1, plain)
 		}
+		assert.True(t, strings.HasSuffix(ansi.Strip(lines[len(lines)-1]), " ▲"), "the icon follows the last word")
 	})
 
 	t.Run("renders with icon status display", func(t *testing.T) {
@@ -161,13 +158,13 @@ func TestTaskLineRenderer_DescriptionPreview(t *testing.T) {
 
 	t.Run("hidden descriptions show the mark and the first line", func(t *testing.T) {
 		for _, selected := range []bool{false, true} {
-			assert.Contains(t, line(NewTaskLineRenderer(80, "text", "full", true), selected), "Test task ¶ First line here")
+			assert.Contains(t, line(NewTaskLineRenderer(80, "text", "full", true), selected), "Test task  ¶ First line here")
 		}
 	})
 
 	t.Run("the mark sits after the other badges, right before the preview", func(t *testing.T) {
 		got := ansi.Strip(NewTaskLineRenderer(80, "text", "full", true).WithNesting(0, "1/3").Render(task, false))
-		assert.Contains(t, got, "Test task  1/3 ¶ First line here")
+		assert.Contains(t, got, "Test task  ▾ 1/3  ¶ First line here")
 	})
 
 	t.Run("shown descriptions show neither", func(t *testing.T) {
@@ -177,9 +174,9 @@ func TestTaskLineRenderer_DescriptionPreview(t *testing.T) {
 	})
 
 	t.Run("the preview is cut to the free columns and never wraps", func(t *testing.T) {
-		r := NewTaskLineRenderer(40, "text", "full", true)
+		r := NewTaskLineRenderer(39, "text", "full", true)
 		got := line(r, false)
-		assert.Equal(t, 40, ansi.StringWidth(strings.TrimRight(got, " ")), "the row fills its width")
+		assert.Equal(t, 39, ansi.StringWidth(strings.TrimRight(got, " ")), "the row fills its width")
 		assert.Contains(t, got, "…")
 		assert.Equal(t, 1, r.TitleRows(task))
 	})

@@ -16,18 +16,18 @@ frame search lands in the next column
 -- frame typing --
   ■ Board   board · Inbox · column 1/3
 
-    ▼ Inbox [/]                            ▼ Later [/]                            ▼ Done [x]
+  ▼   Inbox [/]                          ▼   Later [/]                          ▼   Done [x]
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────  ─────────────────────────────────────
-      [ ] Alpha                              [ ] Echo                               [x] Golf
-      [/] ▲ Beta                             [x] Foxtrot
-  >   [ ] A new row that is long enough
-          to wrap around the width of
-          the column it sits in
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-      [x] Gamma
-       -  A note
-    ▼ [ ] Delta  1/1
-       └─ [x] Delta child
+  [ ] Alpha                              [ ] Echo                               [x] Golf
+  [/] Beta ▲                             [x] Foxtrot
+  [ ]>A new row that is long enough to
+      wrap around the width of the
+      column it sits in
+  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+  [x] Gamma
+   -  A note
+  [ ] Delta  ▾ 1/1
+   └─ [x] Delta child
 
 
 
@@ -56,18 +56,18 @@ frame search lands in the next column
 -- frame later folded --
   ■ Board   board · Later · column 2/3
 
-    ▼ Inbox [/]                          > ▶ Later [/]         ▼ Done [x]
+  ▼   Inbox [/]                          ▶  >Later [/]       ▼   Done [x]
   ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
-      [ ] Alpha                                                  [x] Golf
-      [/] ▲ Beta
-      [ ] A new row that is long enough
-          to wrap around the width of
-          the column it sits in
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-      [x] Gamma
-       -  A note
-    ▼ [ ] Delta  1/1
-       └─ [x] Delta child
+  [ ] Alpha                                                  [x] Golf
+  [/] Beta ▲
+  [ ] A new row that is long enough to
+      wrap around the width of the
+      column it sits in
+  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+  [x] Gamma
+   -  A note
+  [ ] Delta  ▾ 1/1
+   └─ [x] Delta child
 
 
 
@@ -77,22 +77,22 @@ frame search lands in the next column
 
 
                                                                                                               3 per band
-? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+? help  B list  h/l column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator
 -- frame search lands in the next column --
   ■ Board   board · Later · column 2/3
 
-    ▼ Inbox [/]                            ▼ Later [/]                            ▼ Done [x]
+  ▼   Inbox [/]                          ▼   Later [/]                          ▼   Done [x]
   ─────────────────────────────────────  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
-      [ ] Alpha                          >   [ ] Echo                               [x] Golf
-      [/] ▲ Beta                             [x] Foxtrot
-      [ ] A new row that is long enough
-          to wrap around the width of
-          the column it sits in
-      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-      [x] Gamma
-       -  A note
-    ▼ [ ] Delta  1/1
-       └─ [x] Delta child
+  [ ] Alpha                              [ ]>Echo                               [x] Golf
+  [/] Beta ▲                             [x] Foxtrot
+  [ ] A new row that is long enough to
+      wrap around the width of the
+      column it sits in
+  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+  [x] Gamma
+   -  A note
+  [ ] Delta  ▾ 1/1
+   └─ [x] Delta child
 
 
 
@@ -102,4 +102,4 @@ frame search lands in the next column
 
 
                                                                                                               3 per band
-? help  ·  B list  ·  h/l column  ·  H/L carry  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+? help  B list  h/l column  H/L carry  a add  A top note  m move  f filter  / search  v visual  -/_ note/separator

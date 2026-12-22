@@ -19,20 +19,20 @@ frame chooser
 keys d
 saved down
 -- frame chooser --
-  ■ Sprints
+■   Sprints
 
-  ▼ Sprint 3 [ ]
-    [ ] Alpha
+▼━━ Sprint 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Alpha
 
-  ▼ Sprint 4 [ ]
-  ╭──────────────────────────────────────────────────────────────────────────╮
+▼━━ Sprint 4 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
-  │  “Sprint 3” is taken                                                     │
-  │                                                                          │
+▼━│  “Sprint 3” is taken                                                     │━
+[ │                                                                          │
   │    Shift up: Sprint 4 → Sprint 5, Sprint 3 → Sprint 4, then Fix → Sp…    │
-> │    Shift down: Sprint 2 → Sprint 1, Sprint 3 → Sprint 2, then Fix → …    │
+▼━│    Shift down: Sprint 2 → Sprint 1, Sprint 3 → Sprint 2, then Fix → …    │
   │    Up to “Sprint 5”                                                      │
-  │    Down to “Sprint 1”                                                    │
+[ │    Down to “Sprint 1”                                                    │
   │    Name this one “Sprint 3 (2)”                                          │
   │    Merge into “Sprint 3”                                                 │
   │                                                                          │

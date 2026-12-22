@@ -51,21 +51,19 @@ saved reversed
 # Home
   [ ] Sweep the floor
 -- frame pinned --
-  ■ Loose                                                                 Pinned
+■   Loose                                                                 Pinned
 
-> ▼ Work ↑ [/]
-    [ ] Draft the report
-    [x] Review the plan
+▼━━>Work ↑ [/]
+[ ] Draft the report
+[x] Review the plan
 
-    [ ] Buy milk
-    [/] Call Sam
-    [ ] Pay rent
-    [x] Walk the dog
+[ ] Buy milk
+[/] Call Sam
+[ ] Pay rent
+[x] Walk the dog
 
-  ▼ Home [ ]
-    [ ] Sweep the floor
-
-
+▼━━ Home ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Sweep the floor
 
 
 
@@ -74,21 +72,21 @@ saved reversed
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+
+
+? help  a add  A top note  m move  f filter  / search  v visual  B board
 -- frame all folded --
-  ■ Loose
+■   Loose
 
-    [ ] Buy milk
+[ ] Buy milk
 
-> ▶ Work [/]
+▶  >Work [/]
 
-    [/] Call Sam
-    [ ] Pay rent
-    [x] Walk the dog
+[/] Call Sam
+[ ] Pay rent
+[x] Walk the dog
 
-  ▶ Home [ ]
-
-
+▶   Home
 
 
 
@@ -99,22 +97,24 @@ saved reversed
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+
+
+? help  a add  A top note  m move  f filter  / search  v visual  B board
 -- frame move picker --
-  ■ Loose
+■   Loose
 
-    [ ] Buy milk
+[ ] Buy milk
 
-  ▼ Work [/]
-    [ ] Draft the report
-> ╭──────────────────────────────────────────────────────────────────────────╮
+▼━━ Work [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Draft the report
+[x╭──────────────────────────────────────────────────────────────────────────╮
   │                                                                          │
-  │  Move to                                                                 │
-  │                                                                          │
-  │    1  Top level                                                          │
+[/│  Move to                                                                 │
+[ │                                                                          │
+[x│    1  Top level                                                          │
   │    2  Buy milk                                                           │
-  │    3  Call Sam                                                           │
-  │    4  Pay rent                                                           │
+▼━│    3  Call Sam                                                           │━
+[ │    4  Pay rent                                                           │
   │    5  Walk the dog                                                       │
   │    6  Home                                                               │
   │                                                                          │

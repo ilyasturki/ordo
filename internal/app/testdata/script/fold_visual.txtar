@@ -10,30 +10,30 @@ frame pasted
 keys u
 saved undone
 -- frame selected --
-  ■ Board [visual]                         -- VISUAL -- 2 tasks, 1 note selected
+■   Board [visual]                         -- VISUAL -- 2 tasks, 1 note selected
 
-  ▼ Inbox [/]
-    [ ] Alpha
-    [/] ▲ Beta
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    [x] Gamma
-     -  A note
-> ▼ [ ] Delta  1/1
->    └─ [x] Delta child
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Alpha
+[/] Beta ▲
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[x] Gamma
+ -  A note
+[ ]>Delta  ▾ 1/1
+ └─ [x]>Delta child
 
-> ▶ Later [/]
+▶  >Later [/]
 
-  ▼ Done [x]
-    [x] Golf
-
-
+▼━━ Done [x] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[x] Golf
 
 
 
 
 
 
-J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
+
+
+J/K move  m/M move to  y copy  Y markdown  x cut  d delete  c task/note
 -- saved pasted --
 # Inbox
   [ ] Alpha
@@ -49,22 +49,20 @@ J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
     [ ] Echo
     [x] Foxtrot
 -- frame pasted --
-  ■ Board                                                           Moved 5 rows
+■   Board                                                           Moved 5 rows
 
-  ▼ Inbox [/]
-    [ ] Alpha
-    [/] ▲ Beta
-    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    [x] Gamma
-     -  A note
+▼━━ Inbox [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Alpha
+[/] Beta ▲
+┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+[x] Gamma
+ -  A note
 
-  ▼ Done [/]
-    [x] Golf
-> ▼ [ ] Delta  1/1
-     └─ [x] Delta child
-     ▶  Later 1/2
-
-
+▼━━ Done [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[x] Golf
+[ ]>Delta  ▾ 1/1
+ └─ [x] Delta child
+ -  Later  ▸ 1/2
 
 
 
@@ -72,7 +70,9 @@ J/K move  ·  m/M move to  ·  y copy  ·  Y markdown  ·  x cut  ·  d delete
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+
+
+? help  a add  A top note  m move  f filter  / search  v visual  B board
 -- saved undone --
 # Inbox
   [ ] Alpha

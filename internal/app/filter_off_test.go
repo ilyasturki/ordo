@@ -25,7 +25,7 @@ func TestFTurnsTheFilterOffAndBackOnKeepingItsValues(t *testing.T) {
 	assert.Equal(t, "Filter off, F turns it back on", m.ui.Screen.StatusMsg)
 	assert.Equal(t, data.Filter{Off: true, Statuses: []string{"todo"}}, stub.filters["p1"])
 	assert.NotContains(t, strings.Join(screen(m), "\n"), "[filtered]")
-	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "f filter  ·  F filter on")
+	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "f filter  F filter on")
 
 	m, _ = pressKeys(m, "F")
 	assert.True(t, m.ui.Filter.HasActiveFilter())
@@ -33,7 +33,7 @@ func TestFTurnsTheFilterOffAndBackOnKeepingItsValues(t *testing.T) {
 	assert.Equal(t, "Filter on", m.ui.Screen.StatusMsg)
 	assert.Equal(t, data.Filter{Statuses: []string{"todo"}}, stub.filters["p1"])
 	lineWith(t, screen(m), "[filtered]")
-	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "f filtered  ·  F off")
+	assert.Contains(t, ansi.Strip(m.renderShortcutBar()), "f filtered  F off")
 }
 
 func TestFWithoutAFilterSaysSo(t *testing.T) {

@@ -24,22 +24,20 @@ type "Errands"
 keys enter
 saved a top-level note
 -- frame loose card --
-  ■ Loose
+■   Loose
 
-    [ ] Buy milk
->   [/] Call Sam
+[ ] Buy milk
+[/]>Call Sam
 
-  ▼ Work [/]
-    [ ] Draft the report
-    [x] Review the plan
+▼━━ Work [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Draft the report
+[x] Review the plan
 
-    [ ] Pay rent
-    [x] Walk the dog
+[ ] Pay rent
+[x] Walk the dog
 
-  ▼ Home [ ]
-    [ ] Sweep the floor
-
-
+▼━━ Home ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Sweep the floor
 
 
 
@@ -47,24 +45,24 @@ saved a top-level note
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+
+
+? help  a add  A top note  m move  f filter  / search  v visual  B board
 -- frame work card --
-  ■ Loose
+■   Loose
 
-    [ ] Buy milk
-    [/] Call Sam
+[ ] Buy milk
+[/] Call Sam
 
-  ▼ Work [/]
->   [ ] Draft the report
-    [x] Review the plan
+▼━━ Work [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ]>Draft the report
+[x] Review the plan
 
-    [ ] Pay rent
-    [x] Walk the dog
+[ ] Pay rent
+[x] Walk the dog
 
-  ▼ Home [ ]
-    [ ] Sweep the floor
-
-
+▼━━ Home ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Sweep the floor
 
 
 
@@ -72,7 +70,9 @@ saved a top-level note
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+
+
+? help  a add  A top note  m move  f filter  / search  v visual  B board
 -- saved a on the project row --
 [ ] Water plants
 [ ] Buy milk
@@ -96,30 +96,30 @@ saved a top-level note
 # Home
   [ ] Sweep the floor
 -- frame added after the cursor --
-  ■ Loose
+■   Loose
 
-    [ ] Buy milk
-    [/] Call Sam
+[ ] Buy milk
+[/] Call Sam
 
-  ▼ Work [/]
-    [ ] Draft the report
-    [x] Review the plan
+▼━━ Work [/] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Draft the report
+[x] Review the plan
 
-    [ ] Pay rent
->   [ ] Mail the form
-    [x] Walk the dog
+[ ] Pay rent
+[ ]>Mail the form
+[x] Walk the dog
 
-  ▼ Home [ ]
-    [ ] Sweep the floor
-
-
+▼━━ Home ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[ ] Sweep the floor
 
 
 
 
 
 
-? help  ·  a add  ·  A top note  ·  m move  ·  f filter  ·  / search
+
+
+? help  a add  A top note  m move  f filter  / search  v visual  B board
 -- saved a top-level note --
 # Errands
 [ ] Buy milk
