@@ -93,7 +93,7 @@ var helpModeSections = []helpSection{
 		title: "While a filter is on (f)",
 		entries: []helpEntry{
 			{keys: "F", desc: "turn it off, every task showing, and back on"},
-			{keys: "enter / space", desc: "on \"N hidden by the filter\" or \"── Done · N hidden\": show them, then hide them again"},
+			{keys: "enter / space", desc: "on \"N hidden by the filter\" or \"┄┄ Done · N hidden\": show them, then hide them again"},
 			{keys: "esc", desc: "hide what that row shows"},
 			{keys: "j / k", desc: "leave an edited row or a shown top-level row to hide it"},
 		},
@@ -122,7 +122,7 @@ var helpMarksSection = helpSection{
 		{keys: "●", desc: "tag dot, green, blue, magenta or cyan: a batch"},
 		{keys: "¶", desc: "has a description, hidden: its first line follows"},
 		{keys: "▣ / ▣2", desc: "one image / two images attached"},
-		{keys: "▾ 1/3 / ▸ 1/3", desc: "rows under it, open / folded: the tasks done out of all of them"},
+		{keys: "▾ 1/3  ▸ 1/3", desc: "tasks under it finished, rows open / folded"},
 		{keys: "☑ 1/3  ☐ 0/4", desc: "checkboxes ticked in its description"},
 		{keys: "✂", desc: "cut, p puts it back"},
 		{keys: "┄┄┄", desc: "separator"},
@@ -243,7 +243,7 @@ var helpShortDescs = map[string]string{
 	"turn the tasks into notes, or the notes into tasks":                                       "tasks ↔ notes",
 	"move the selection under a row or to the top level / to another project":                  "move under row / project",
 	"turn it off, every task showing, and back on":                                             "filter off / on",
-	"on \"N hidden by the filter\" or \"── Done · N hidden\": show them, then hide them again": "on a “N hidden” row: peek",
+	"on \"N hidden by the filter\" or \"┄┄ Done · N hidden\": show them, then hide them again": "on a “N hidden” row: peek",
 	"leave an edited row or a shown top-level row to hide it":                                  "move off a row to hide it",
 	"pick the highlighted row":                                                                 "pick highlighted row",
 	"pick the row it underlines or heads":                                                      "pick the marked row",
@@ -254,12 +254,13 @@ var helpShortDescs = map[string]string{
 	"tag dot, green, blue, magenta or cyan: a batch":                                           "tag dot: a batch",
 	"has a description, hidden: its first line follows":                                        "hidden description",
 	"one image / two images attached":                                                          "1 / 2 images attached",
-	"tasks under it finished":                                                                  "subtasks finished",
+	"tasks under it finished, rows open / folded":                                              "subtasks finished",
 	"checkboxes ticked in its description":                                                     "boxes ticked",
 	"separator whose rows the filter hides, J/K step over it":                                  "filtered-out separator",
-	"top-level row or parent task open / folded; a task shows it left of its checkbox":         "open / folded",
+	"top-level row holding rows, open / folded":                                                "header open / folded",
 	"pinned top-level row, first among the top level":                                          "pinned top-level row",
 	"hidden by the filter, shown until the cursor leaves":                                      "hidden once you leave",
+	"the selected row, on a terminal without colour (NO_COLOR)":                                "cursor, without colour",
 }
 
 var helpKeyNotation = map[string]string{

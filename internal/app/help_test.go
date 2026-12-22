@@ -129,8 +129,8 @@ func TestHelpSearch_FindsTheFullAndTheShortWording(t *testing.T) {
 		"shift+enter":        "shift+enter",
 		"⇧enter":             "shift+enter",
 		"ctrl+d/u":           "ctrl+d / ctrl+u",
-		"subtasks":           "1/3",
-		"tasks under":        "1/3",
+		"subtasks":           "▾ 1/3  ▸ 1/3",
+		"tasks under":        "▾ 1/3  ▸ 1/3",
 	} {
 		var found []string
 		for _, e := range searchHelp(t, helpModel(t, 80, 24), query) {
