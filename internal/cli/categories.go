@@ -67,23 +67,36 @@ func newCategoryShowCmd() *cobra.Command {
 	return cmd
 }
 
+const categoryOrderHelp = "Categories read top to bottom, newest or next work first."
+
 func newCategoryAddCmd() *cobra.Command {
-	var parent string
+	var (
+		parent, before, after string
+		first, last           bool
+	)
 
 	cmd := &cobra.Command{
 		Use:     "add <name>",
 		Aliases: []string{"ca"},
 		Short:   "Add a category",
-		Long:    "Add a category.\n\n" + categoryIdentifierHelp,
-		Args:    exactArgs("name"),
+		Long: "Add a category. " + categoryOrderHelp + `
+
+It is placed by its name: a number ("dispatch 5", "v0.20.0") goes beside its series, in the
+direction the series already has, newest on top when that can't be told. The first of a series,
+and any other name, go just above the first numbered category, last when there is none.
+--before, --after, --first and --last place it yourself.
+
+` + categoryIdentifierHelp,
+		Args: exactArgs("name"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
 			var created domain.Category
-			var after domain.Project
+			var result domain.Project
 			err := withProject(projectSelector(cmd, nil), func(_ *data.Store, project *domain.Project) error {
 				if parent != "" {
 					return operations.ErrSubCategories
 				}
+				place := operations.NewCategoryPlace(project.Categories(), name)
 				cat, err := operations.CreateCategory(project, name)
 				if err != nil {
 					if errors.Is(err, domain.ErrDuplicateCategoryName) {
@@ -91,18 +104,38 @@ func newCategoryAddCmd() *cobra.Command {
 					}
 					return err
 				}
-				created, after = cat, operations.Clone(*project)
+				if before != "" || after != "" || first || last {
+					err = placeCategory(project, cat.ID, before, after, first, last, 0)
+				} else {
+					_, err = operations.PlaceCategory(project, cat.ID, place)
+				}
+				if err != nil {
+					return err
+				}
+				created, result = cat, operations.Clone(*project)
 				return nil
 			})
 			if err != nil {
 				return err
 			}
-			return writeCategoryResult(cmd.OutOrStdout(), after, created.ID, fmt.Sprintf("Created category: %s (%s)", created.Name, created.ID))
+			ci, err := result.FindCategoryByID(created.ID)
+			if err != nil {
+				return err
+			}
+			msg := fmt.Sprintf("Created category: %s (%s), %s", created.Name, created.ID, placeText(result.Categories(), ci))
+			return writeCategoryResult(cmd.OutOrStdout(), result, created.ID, msg)
 		},
 	}
 
 	cmd.Flags().StringVar(&parent, "parent", "", "gone with sub-categories")
 	_ = cmd.Flags().MarkHidden("parent")
+	cmd.Flags().StringVar(&before, "before", "", "put it just above this category")
+	cmd.Flags().StringVar(&after, "after", "", "put it just below this category")
+	cmd.Flags().BoolVar(&first, "first", false, "put it first")
+	cmd.Flags().BoolVar(&last, "last", false, "put it last")
+	cmd.MarkFlagsMutuallyExclusive("before", "after", "first", "last")
+	_ = cmd.RegisterFlagCompletionFunc("before", completeCategories)
+	_ = cmd.RegisterFlagCompletionFunc("after", completeCategories)
 
 	return cmd
 }
@@ -275,6 +308,7 @@ func newCategoryMoveCmd() *cobra.Command {
   ordo category move <category> --last
   ordo category move <category> --up      (--up 3 for three places; --down alike)
 
+` + categoryOrderHelp + `
 A pinned category stays among the pinned ones at the top, and an unpinned one among the rest.
 
 ` + categoryIdentifierHelp,
@@ -357,6 +391,34 @@ func categoryOrder(p domain.Project) []string {
 		ids[i] = c.ID
 	}
 	return ids
+}
+
+// neighbours are the titled categories around i, empty where there is none.
+func neighbours(cats []domain.Category, i int) (above, below string) {
+	for _, c := range cats[i+1:] {
+		if !c.Loose {
+			above = c.Name
+			break
+		}
+	}
+	for _, c := range slices.Backward(cats[:i]) {
+		if !c.Loose {
+			below = c.Name
+			break
+		}
+	}
+	return above, below
+}
+
+// placeText says where category i sits: "2 of 9, above dispatch 4".
+func placeText(cats []domain.Category, i int) string {
+	text := fmt.Sprintf("%d of %d", i+1, len(cats))
+	if above, below := neighbours(cats, i); above != "" {
+		text += ", above " + above
+	} else if below != "" {
+		text += ", below " + below
+	}
+	return text
 }
 
 // placeCategory moves id by one of move's flags; steps counts places down, negative up.

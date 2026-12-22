@@ -152,6 +152,7 @@ ordo task add --kind note "Standup" -C next    # a note; --kind separator adds a
 ordo task edit <id> --kind note                # a task becomes a note heading its rows, and back with --kind task
 ordo task move <id> v1.3.0                     # plan it
 ordo task move <id> --parent <id>              # nest it; --top lifts it out, --before/--after <id> place it
+ordo category add "dispatch 5"                 # placed by its name, and says where; --before/--after, --first, --last
 ordo category move v1.3.0 --first              # or --last, --before/--after <name>, --up/--down [n]
 ordo task add -C 'CI\/CD' "Cache the runner"   # a category whose name holds a "/"
 ordo tasks -C <id>                            # -C also names a top-level task or note by its id, with the rows under it
@@ -164,6 +165,8 @@ ordo task show <id>                            # its images, by absolute path
 ordo attachments path                          # the directory the images live in
 ordo attachments prune                         # images no task references (--yes removes them)
 ```
+
+Categories read top to bottom, newest or next work first. `category add` puts a numbered name (`v1.4.0`, `dispatch 5`) beside its series, following its direction, and any other just above the first numbered one.
 
 Run `ordo --help` for the rest: projects, categories, config and completions.
 

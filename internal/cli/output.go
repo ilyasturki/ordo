@@ -459,6 +459,11 @@ type CategoryDetail struct {
 	UpdatedAt string `json:"updated_at"`
 	TaskCount int    `json:"task_count"`
 	NoteCount int    `json:"note_count"`
+	// Position counts from 1, top first; Above and Below name the category it sits above and below.
+	Position int    `json:"position"`
+	Count    int    `json:"count"`
+	Above    string `json:"above,omitempty"`
+	Below    string `json:"below,omitempty"`
 }
 
 func writeCategoryDetail(w io.Writer, project domain.Project, i int) error {
@@ -471,7 +476,10 @@ func writeCategoryDetail(w io.Writer, project domain.Project, i int) error {
 		UpdatedAt: cat.UpdatedAt,
 		TaskCount: cat.TaskCount(),
 		NoteCount: noteCount(cat),
+		Position:  i + 1,
+		Count:     len(project.Categories()),
 	}
+	detail.Above, detail.Below = neighbours(project.Categories(), i)
 
 	if getOutputFormat() == FormatJSON {
 		output := CategoryDetailOutput{Category: detail}

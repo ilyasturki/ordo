@@ -4,6 +4,10 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `ordo category add` takes `--before`, `--after`, `--first` and `--last`, and says where the category landed, in `--json` too
+
 ### Changed
 
 - The shortcuts help (`?`) is one sheet with every shortcut and row mark, in columns that fill the terminal; on a smaller one it splits into named pages you turn with `tab` and `shift+tab`. The short list and its `a` toggle are gone
@@ -20,6 +24,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - On the phone, the task page's ⋮, image and value menus no longer drop the keyboard when opened over it
 - `A` adds the new top-level note beside the cursor: above it from a note's title, below it from a row inside, and never in the middle of the top-level tasks
 - `h` lowers and `l` raises the priority again, in the list, on the board and on a visual selection, and on the web; `ctrl+x`/`ctrl+a` still work. On the board, `←`/`→` change column and `H`/`L` carry the row
+- `ordo category add` places the category by its name instead of always last: a numbered one (`v1.4.0`, `dispatch 5`) beside its series, any other above the first numbered one
 
 ## [0.18.1] - 2026-12-14
 
