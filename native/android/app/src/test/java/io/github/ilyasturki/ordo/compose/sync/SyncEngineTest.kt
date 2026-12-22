@@ -634,7 +634,7 @@ class SyncEngineTest {
         assertEquals(listOf(WEB_UI, EXPORT, LATER, RECURRING), e.rows(FEATURE))
         assertNull(e.state.value.project(PID)!!.project.category(FIX))
         assertEquals(0, e.state.value.pending)
-        withTimeout(5_000) { while (snacks.none { it.message == "That category is gone" }) kotlinx.coroutines.delay(20) }
+        withTimeout(5_000) { while (snacks.none { it.message == "That top-level note is gone" }) kotlinx.coroutines.delay(20) }
         collecting.cancel()
     }
 
