@@ -11,6 +11,7 @@ import (
 
 	"github.com/ilyasturki/ordo/internal/app/modes"
 	"github.com/ilyasturki/ordo/internal/app/selection"
+	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 )
 
@@ -305,4 +306,26 @@ func TestMovePickerOffersTheNotesThatHoldRows(t *testing.T) {
 	selectRow(t, m, selection.FocusSeparator, "area")
 	m.startMove()
 	assert.Equal(t, []string{"Top level", "Dock", "  Meeting"}, targetLabels(m), "a note never goes into itself")
+}
+
+func TestFilteringSelectsTheExactNameFirst(t *testing.T) {
+	m := newTestModel(t, domain.Project{ID: "p1", Name: "P", Tasks: domain.Rows([]domain.Category{
+		{ID: "d29", Name: "dispatch 29", Tasks: []domain.Task{{ID: "a", Title: "a", Status: domain.StatusTodo}}},
+		{ID: "d2", Name: "Dispatch 2", Tasks: []domain.Task{{ID: "b", Title: "b", Status: domain.StatusTodo}}},
+	})})
+	withStubStateManager(m)
+	m.rebuildPositions()
+	require.True(t, m.selectItem(selection.FocusTask, "a"))
+	m.openJumpPicker()
+
+	m = movePickerKeys(m, "d", "i", "s", "p", "a", "t", "c", "h", " ", "2")
+	assert.Equal(t, []string{"dispatch 29", "Dispatch 2"}, targetLabels(m))
+	assert.Equal(t, "d2", selectedTarget(m))
+}
+
+func TestProjectFilterSelectsTheExactNameFirst(t *testing.T) {
+	p := &ProjectPickerState{query: "ordo", allProjects: []data.ProjectSummary{{Name: "ordo web"}, {Name: "Ordo"}}}
+	p.applyFilter(10)
+	require.Len(t, p.projects, 2)
+	assert.Equal(t, "Ordo", p.projects[p.selected].Name)
 }

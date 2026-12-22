@@ -526,7 +526,9 @@ func (p *ProjectPickerState) applyFilter(visible int) {
 		p.projects = filtered
 	}
 	p.onNew = false
-	p.selected = 0
+	p.selected = max(0, slices.IndexFunc(p.projects, func(pr data.ProjectSummary) bool {
+		return strings.EqualFold(pr.Name, p.query)
+	}))
 	p.scrollOffset = 0
 	p.ensureVisible(visible)
 }

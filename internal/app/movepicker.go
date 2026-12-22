@@ -385,7 +385,9 @@ func (p *MovePickerState) applyFilter() {
 			}
 		}
 	}
-	p.selected, p.offset = 0, 0
+	p.selected, p.offset = max(0, slices.IndexFunc(p.targets, func(t moveTarget) bool {
+		return strings.EqualFold(strings.TrimSpace(t.label), p.query)
+	})), 0
 }
 
 // moveTo puts the rows last in the target, and leaves the cursor where they
