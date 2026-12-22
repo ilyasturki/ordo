@@ -62,7 +62,9 @@ fun WorkspaceDrawer(
     val projects = tabsOf(all, workspace)
     val now = remember(all) { Instant.now() }
     ModalDrawerSheet(Modifier.testTag("drawer")) {
-        if (show) Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
+        // As wide empty as full: a narrower sheet parks closer to the edge, and shows a strip when its content lands.
+        Column(Modifier.fillMaxWidth().statusBarsPadding().navigationBarsPadding()) {
+            if (!show) return@Column
             if (shown != null) {
                 Account(shown, open = choosing, onClick = { choosing = !choosing })
             }

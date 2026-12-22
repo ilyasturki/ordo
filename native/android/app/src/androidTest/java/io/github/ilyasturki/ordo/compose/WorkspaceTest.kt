@@ -2,6 +2,7 @@ package io.github.ilyasturki.ordo.compose
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.ilyasturki.ordo.compose.model.Ops
 import kotlinx.coroutines.runBlocking
@@ -101,6 +103,58 @@ class WorkspaceTest : AppFixture(NAMES) {
     private fun closeDrawer() {
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitUntilDoesNotExist(hasTestTag("workspace"), 20_000)
+    }
+
+    private fun drawer() = compose.onNodeWithTag("drawer", useUnmergedTree = true)
+
+    private fun closedWidth(): Int {
+        compose.waitUntilAtLeastOneExists(hasTestTag("indicator"), 20_000)
+        return drawer().fetchSemanticsNode().size.width
+    }
+
+    private fun assertWhole(width: Int) {
+        compose.waitForIdle()
+        val node = drawer().fetchSemanticsNode()
+        assertEquals(0f, node.positionInRoot.x, 0.5f)
+        assertEquals(width, node.size.width)
+        compose.onNodeWithTag("workspace").assertIsDisplayed()
+        compose.onNodeWithTag("drawer-projects").assertIsDisplayed()
+    }
+
+    // A sheet narrower empty than full shows a strip at the edge when its content lands.
+    @Test
+    fun theDrawerIsAsWideClosedAsOpen() {
+        val closed = closedWidth()
+        openDrawer()
+        compose.waitForIdle()
+        assertEquals(closed, drawer().fetchSemanticsNode().size.width)
+    }
+
+    @Test
+    fun theDrawerComesBackWholeAfterASwipeAndABack() {
+        val width = closedWidth()
+        repeat(2) {
+            openDrawer()
+            assertWhole(width)
+            drawer().performTouchInput { swipeLeft() }
+            compose.waitUntilDoesNotExist(hasTestTag("workspace"), 20_000)
+            openDrawer()
+            assertWhole(width)
+            closeDrawer()
+        }
+    }
+
+    @Test
+    fun theDrawerOpensWholeRightAfterLeavingSearch() {
+        val width = closedWidth()
+        repeat(2) {
+            compose.onNodeWithContentDescription("Search").performClick()
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Close search"), 20_000)
+            compose.onNodeWithContentDescription("Close search").performClick()
+            openDrawer()
+            assertWhole(width)
+            closeDrawer()
+        }
     }
 
     @Test

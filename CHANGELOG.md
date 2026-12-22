@@ -13,6 +13,10 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - With `NO_COLOR` or a terminal without colour, a `>` marks the selected row
 - On the web, a long title wraps and grows as you type, up to five lines, in the add sheet, the name sheets and the subtask and note fields; Enter saves it, and a title holds no line break
 
+### Fixed
+
+- On the phone, opening the ☰ menu no longer flashes a strip at the left edge of the screen
+
 ## [0.18.1] - 2026-12-14
 
 ### Changed
