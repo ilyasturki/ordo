@@ -39,12 +39,11 @@
 	aria-label="Version bump demo. Focus it and press g +, g -, g m or g M."
 	{onkeydown}
 >
-	<pre aria-hidden="true">  <b>▼ <span class="v" data-testid="bump-version">{version}</span> - polish</b> <span class="t-blue">[/]</span>
-  <span class="t-blue">[/]</span> <span class="t-red">▲ Encrypt secrets with age</span>
-  [ ] Per-host overrides <span class="t-dim">¶</span>
+	<pre aria-hidden="true"><span class="head"><b>▼</b><span class="t-dim"><i class="rule" style="width: 2ch"></i> </span><b><span class="v" data-testid="bump-version">{version}</span> - polish</b><b class="t-blue status">[/]</b><i class="rule fill"></i></span><b class="t-blue">[/]</b> <b class="t-red">Encrypt secrets with age ▲</b> <span class="t-mag">●</span>
+[ ] Per-host overrides <span class="t-blue">●</span>  <span class="t-dim">¶</span>
 
-  <b>▶ v1.2.1</b> <span class="t-dim">[x]</span>
-  <b>▶ v1.2.0</b> <span class="t-dim">[x]</span></pre>
+<span class="t-dim">▶</span>   v1.2.1 <span class="t-dim">[x]</span>
+<span class="t-dim">▶</span>   v1.2.0 <span class="t-dim">[x]</span></pre>
 	<p class="sr-only" aria-live="polite">{version} - polish</p>
 	<p class="msg" role="status">{message}</p>
 	<div class="keys">
@@ -71,6 +70,26 @@
 		font: inherit;
 		white-space: pre;
 		overflow: hidden;
+	}
+	.head {
+		display: flex;
+		align-items: center;
+	}
+	.head > * {
+		flex: none;
+	}
+	.rule {
+		display: inline-block;
+		height: 2px;
+		vertical-align: middle;
+		background: var(--t-dim);
+	}
+	.head > .status {
+		margin-left: 1ch;
+	}
+	.head > .fill {
+		flex: 1;
+		margin-left: 1ch;
 	}
 	.msg {
 		height: 1.7em;

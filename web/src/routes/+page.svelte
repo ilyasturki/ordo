@@ -90,19 +90,27 @@
 			<figure class="file">
 				<figcaption class="name"><Icon name="doc" />ferry.json</figcaption>
 				<pre>{'{'}
-  <span class="k">"schema"</span>: <span class="n">2</span>,
+  <span class="k">"schema"</span>: <span class="n">6</span>,
   <span class="k">"name"</span>: <span class="s">"ferry"</span>,
-  <span class="k">"categories"</span>: [
+  <span class="c">...</span>
+  <span class="k">"tasks"</span>: [
     {'{'}
-      <span class="k">"name"</span>: <span class="s">"v1.3.0"</span>,
-      <span class="k">"tasks"</span>: [
-        {'{'}
-          <span class="k">"title"</span>: <span class="s">"Encrypt secrets with age"</span>,
-          <span class="k">"status"</span>: <span class="s">"in_progress"</span>,
-          <span class="k">"priority"</span>: <span class="s">"high"</span>,
-          <span class="k">"tag_color"</span>: <span class="s">"magenta"</span>
-        {'}'},
-<span class="c">        ...</span></pre>
+      <span class="k">"id"</span>: <span class="s">"c-v130"</span>,
+      <span class="k">"title"</span>: <span class="s">"v1.3.0"</span>,
+      <span class="k">"status"</span>: <span class="s">""</span>,
+<span class="c">      ...</span>
+      <span class="k">"kind"</span>: <span class="s">"note"</span>
+    {'}'},
+    {'{'}
+      <span class="k">"id"</span>: <span class="s">"t-a1"</span>,
+      <span class="k">"parent_id"</span>: <span class="s">"c-v130"</span>,
+      <span class="k">"title"</span>: <span class="s">"Encrypt secrets with age"</span>,
+      <span class="k">"status"</span>: <span class="s">"in_progress"</span>,
+<span class="c">      ...</span>
+      <span class="k">"priority"</span>: <span class="s">"high"</span>,
+      <span class="k">"tag_color"</span>: <span class="s">"magenta"</span>
+    {'}'},
+<span class="c">    ...</span></pre>
 			</figure>
 		</div>
 	</section>
