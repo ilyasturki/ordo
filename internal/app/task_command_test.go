@@ -168,7 +168,7 @@ func TestTaskCommand_NeedsATask(t *testing.T) {
 func TestTaskCommand_ListedInHelpAndBarOnlyWhenConfigured(t *testing.T) {
 	plain := newTestModel(t, sampleProject())
 	plain.deps.CfgManager.(*stubConfigReader).cfg.ShowShortcutBar = true
-	assert.Equal(t, builtinReferenceLines, plain.helpReferenceLines())
+	assert.Equal(t, builtinHelpSections, plain.helpSections())
 	assert.NotContains(t, plain.renderShortcutBar(), "probe")
 
 	m := newCommandModel(t, shCommand("gr", "when", "true"))
@@ -178,14 +178,7 @@ func TestTaskCommand_ListedInHelpAndBarOnlyWhenConfigured(t *testing.T) {
 	assert.Equal(t, plain.helpShortcutCount()+1, m.helpShortcutCount())
 
 	m.ui.Modes.ToHelp()
-	m.ui.Help = HelpState{}
-	m.ui.Screen.HelpExpanded = true
-	body := m.helpBody()
-	for i, target := range body.targets {
-		if e := body.entryAt(target); e.command != nil {
-			m.ui.Help.Focused = i
-		}
-	}
+	searchHelp(t, m, "probe")
 	next, _ := m.runFocusedHelpBinding()
 	got := next.(model)
 	assert.True(t, got.ui.Modes.IsCommandPrompt(), "enter on the help row should open the command's prompt")

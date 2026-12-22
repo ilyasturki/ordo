@@ -1,0 +1,88 @@
+The shortcuts sheet: `?` opens it, tab pages through it, typing searches, the
+arrows walk the matches across pages, enter runs one, esc clears then closes.
+
+-- seed testdata/vhs/seed.json --
+-- script --
+keys ?
+frame open
+keys tab
+type "copy"
+keys down down down
+frame search
+keys esc esc
+keys ?
+type "cycle status"
+keys enter
+saved run
+-- frame open --
+ Shortcuts   / type to search                                     115 shortcuts
+  Navigation   Organize   Editing   Visual   Marks
+ ──────────────────────────────────────────────────────────────────────────────
+ Navigation                              Navigation, continued
+ j/k      move up / down                 /        search
+ ctrl+d/u half page (board: a band)      n/N      next / previous match
+ ctrl+f/b full page down / up
+ gg       first item                     Tasks
+ G        last item                      a            add task
+ }/{      next / prev top-level row      A            add a top-level note
+ B        board view / list view         -/o          add note
+ h/l ←/→  board: prev / next column      gA           add note, enter adds
+ tab/za   fold / unfold                               inside
+ zc       fold every top-level row       _            add separator
+ zo       unfold everything              c            task ↔ note
+ zz       center on screen               enter        edit
+ zt       scroll to top                  ⇧enter       edit description
+ zb       scroll to bottom               gs           swap title/description
+ zd       show / hide descriptions       e            edit in your $EDITOR
+ ze       expand row in full             space/⇧space cycle status fwd / back
+ z+/z-    more / fewer rows for long     ctrl+a/x     priority up / down
+          text                           t/T          tag: free, cycle / pick
+
+ tab next page  ·  type or / search  ·  esc close
+-- frame search --
+ Shortcuts   / copy                                                     4 found
+  Navigation, Tasks   Organize, Copy  3   Editing   Visual, Filter  1   Marks
+ ──────────────────────────────────────────────────────────────────────────────
+ In visual mode (v)                      While a filter is on (f)
+ j/k      extend the selection           F           filter off / on
+ J/K      move selection down / up       enter/space on a “N hidden” row: peek
+ >/<      nest / un-nest selection       esc         hide what that row shows
+ L/H      nest; board: move column       j/k         move off a row to hide it
+ ctrl+a/x priority up / down, all
+ g/G      top / bottom (no g+/g-)        In a dialog
+ o        swap which end moves           ↑↓ j/k       move
+ space    cycle status of every row      enter        pick highlighted row
+ c        tasks ↔ notes                  letter/digit pick the marked row
+ y/Y      copy / copy as markdown        esc/q        cancel
+ x        cut (p moves it, esc           y/n          answer yes / no
+          cancels)                       s            delete: keep rows under
+ d        delete (asks first)            m            projects: set group
+ m/M      move under row / project       p            projects: pin / unpin
+ esc      leave visual mode
+
+
+
+
+ tab next page  ·  ↑/↓ next match  ·  enter run  ·  esc clear
+-- saved run --
+# Feature
+  [x] Build the main dashboard !high ¶ Top-level overview screen. /  / Shows status counts, recent activity, and the current focus task. Pulls from the existing project store; no new data sources. /  / Open questions: / - refresh cadence / - empty-state copy / - how much history to keep
+  [ ] Add user preferences panel
+  [ ] Wire up keyboard shortcuts modal !high
+  [ ] Polish help overlay styling
+  [ ] Add fold/unfold animations !low
+# Fix
+  [ ] Resolve login timeout issue !high
+  [x] Fix date formatting in reports !low ¶ Dates rendered in the report footer used the locale default; pinned to ISO 8601.
+  [ ] Crash when deleting last task !high
+  [ ] Status bar overflow on narrow TTY
+# Ergonomy
+  [~] Improve keyboard navigation
+  [ ] Add dark mode support !low
+# Documentation
+  [ ] Write getting started guide
+  [ ] Document API endpoints !low
+# Research
+  [x] Evaluate caching strategies
+  [ ] Investigate performance bottlenecks !high
+  [ ] Compare bubbletea vs tview perf !low

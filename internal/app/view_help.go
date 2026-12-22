@@ -6,22 +6,17 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ilyasturki/ordo/internal/ui"
 )
 
 const (
-	// The dialog's own rows around the body: title, the blank under it, the
-	// blank above the footer, the footer.
-	helpOwnRows = 4
-	// helpCardBody is taller than the card itself, because it is also the
-	// window the `/` filter scrolls its matches inside.
-	helpCardBody = 11
-	// Floor on a short terminal: overflow rather than collapse to nothing.
-	helpMinBody = 5
-	// The longest display string plus a gap.
-	helpKeyCol     = 17
-	helpCardKeyCol = 8
+	// Narrowest column the sheet splits into; the key column takes up to 14 of it.
+	helpMinColumn = 36
+	helpMaxKeyCol = 14
+	// Under this a column can't hold a header and an entry.
+	helpMinHeight = 4
 )
 
 type helpEntry struct {
@@ -33,35 +28,6 @@ type helpEntry struct {
 	// false for a shortcut Enter must not fire: one that only exists inside
 	// editing or visual mode, or `?` itself.
 	runnable bool
-}
-
-// Natural case, so smartcase applies.
-func (e helpEntry) filterText() string { return e.keys + " " + e.desc }
-
-// Exactly one of header, entry and note is set.
-type helpCell struct {
-	header string
-	entry  *helpEntry
-	note   string
-}
-
-// The full reference uses one cell per line; the essentials card lays two
-// columns side by side.
-type helpLine []helpCell
-
-type helpCursor struct {
-	line int
-	col  int
-}
-
-type helpBody struct {
-	lines []helpLine
-	// The shortcut cells the cursor can land on, in the order j/k walks them.
-	targets []helpCursor
-}
-
-func (b helpBody) entryAt(c helpCursor) *helpEntry {
-	return b.lines[c.line][c.col].entry
 }
 
 type helpSection struct {
@@ -209,20 +175,11 @@ func buildHelpSections(commands []taskCommand) []helpSection {
 	return append(append(out, helpModeSections...), helpMarksSection)
 }
 
-var builtinReferenceLines = referenceLines(builtinHelpSections)
-
 func (m model) helpSections() []helpSection {
 	if m.deps.helpSections == nil {
 		return builtinHelpSections
 	}
 	return m.deps.helpSections
-}
-
-func (m model) helpReferenceLines() []helpLine {
-	if m.deps.helpReferenceLines == nil {
-		return builtinReferenceLines
-	}
-	return m.deps.helpReferenceLines
 }
 
 func (m model) helpShortcutCount() int {
@@ -235,339 +192,561 @@ func (m model) helpShortcutCount() int {
 	return n
 }
 
-func referenceLines(sections []helpSection) []helpLine {
-	var lines []helpLine
-	for i, s := range sections {
-		if i > 0 {
-			lines = append(lines, helpLine{{}})
-		}
-		lines = append(lines, helpLine{{header: s.title}})
-		for _, e := range s.entries {
-			lines = append(lines, helpLine{{entry: &e}})
-		}
+// The sheet's wording where the full one would not fit a column; search matches both.
+var helpShortDescs = map[string]string{
+	"half page down / up (board: a band)":     "half page (board: a band)",
+	"next / previous top-level row":           "next / prev top-level row",
+	"show the project as a board / as a list": "board view / list view",
+	"board: previous / next column":           "board: prev / next column",
+	"add a note, enter types rows inside it":  "add note, enter adds inside",
+	"turn a task into a note, or back":        "task ↔ note",
+	"swap title and description":              "swap title/description",
+	"cycle status forward / back":             "cycle status fwd / back",
+	"free tag, then cycle / pick tag":         "tag: free, cycle / pick",
+	"move item down / up, opening a fold":     "move down / up, opens fold",
+	"nest under the row above / un-nest":      "nest under above / un-nest",
+	"list: nest / un-nest like > / <; board: carry the row to the next / previous column": "nest; board: move column",
+	"move under a row or to the top level":                                                "move under a row / to top",
+	"pin / unpin a top-level row":                                                         "pin / unpin top-level row",
+	"reverse the top-level order":                                                         "reverse top-level order",
+	"turn the filter off / on, keeping it":                                                "filter off / on, kept",
+	"filter this top-level row alone":                                                     "filter this row alone",
+	"paste (an image attaches to the row)":                                                "paste (image: onto row)",
+	"copy tag (p paints it elsewhere)":                                                    "copy tag (p paints it)",
+	"reload from disk, keeping unsaved edits":                                             "reload, keep unsaved edits",
+	"quit, asking first if edits weren't saved":                                           "quit (asks if unsaved)",
+	"save too; u takes it back":                                                           "save too; u undoes",
+	"in search, a filter or a prompt: cancel":                                             "search/prompt: cancel",
+	"start / end of the text":                                                             "start / end of text",
+	"kill word back / forward":                                                            "kill word back / fwd",
+	"yank what the last kills took":                                                       "yank the last kills",
+	"upper / lower / capitalize word":                                                     "upper/lower/cap word",
+	"in the help filter: page down / up":                                                  "help filter: page",
+	"paste (several lines ask how)":                                                       "paste (lines: asks how)",
+	"insert an image in a description":                                                    "description: image",
+	"edit a title or description in $EDITOR":                                              "edit text in $EDITOR",
+	"in a title: what follows goes to the description":                                    "title: rest → description",
+	"in a description: new line, a list or checkbox goes on":                              "desc.: new line, list on",
+	"in a description list: indent / outdent the item":                                    "desc. list: in/outdent",
+	"in a description: tick or untick the checkbox":                                       "desc.: (un)tick checkbox",
+	"over a selection: wrap it; [ ( ` close themselves":                                   "wrap selection, auto-close",
+	"in a description: dialog or whole page":                                              "desc.: dialog / full page",
+	"complete the path picked in the list":                                                "complete picked path",
+	"pick in the path list":                                                               "pick a path",
+	"close the path list, a second esc saves":                                             "close paths, again: save",
+	"move the selection down / up":                                                        "move selection down / up",
+	"nest / un-nest the selection one level":                                              "nest / un-nest selection",
+	"list: nest / un-nest like > / <; board: carry the selection under the next / previous column's row (the untitled column is the top level)": "nest; board: move column",
+	"priority up / down on every selected task":                                                "priority up / down, all",
+	"jump to the top / bottom (the version bump g+ / g- is not here)":                          "top / bottom (no g+/g-)",
+	"turn the tasks into notes, or the notes into tasks":                                       "tasks ↔ notes",
+	"move the selection under a row or to the top level / to another project":                  "move under row / project",
+	"turn it off, every task showing, and back on":                                             "filter off / on",
+	"on \"N hidden by the filter\" or \"── Done · N hidden\": show them, then hide them again": "on a “N hidden” row: peek",
+	"leave an edited row or a shown top-level row to hide it":                                  "move off a row to hide it",
+	"pick the highlighted row":                                                                 "pick highlighted row",
+	"pick the row it underlines or heads":                                                      "pick the marked row",
+	"confirm / cancel a question":                                                              "answer yes / no",
+	"on a delete: keep the rows under it":                                                      "delete: keep rows under",
+	"in the project picker: choose the project's group":                                        "projects: set group",
+	"in the project picker: pin the project to the top, or unpin it":                           "projects: pin / unpin",
+	"tag dot, green, blue, magenta or cyan: a batch":                                           "tag dot: a batch",
+	"has a description, hidden: its first line follows":                                        "hidden description",
+	"one image / two images attached":                                                          "1 / 2 images attached",
+	"tasks under it finished":                                                                  "subtasks finished",
+	"checkboxes ticked in its description":                                                     "boxes ticked",
+	"separator whose rows the filter hides, J/K step over it":                                  "filtered-out separator",
+	"top-level row or parent task open / folded; a task shows it left of its checkbox":         "open / folded",
+	"pinned top-level row, first among the top level":                                          "pinned top-level row",
+	"hidden by the filter, shown until the cursor leaves":                                      "hidden once you leave",
+}
+
+var helpKeyNotation = map[string]string{
+	"h / l  or  ← / →":       "h/l ←/→",
+	"L / H  or  ⇧→ / ⇧←":     "L/H ⇧→/⇧←",
+	"ctrl+d / ctrl+u":        "ctrl+d/u",
+	"ctrl+f / ctrl+b":        "ctrl+f/b",
+	"ctrl+a / ctrl+x":        "ctrl+a/x",
+	"ctrl+a / ctrl+e":        "ctrl+a/e",
+	"alt+< / alt+>":          "alt+</>",
+	"ctrl+← / ctrl+→":        "ctrl+←/→",
+	"ctrl+w / alt+d":         "ctrl+w alt+d",
+	"ctrl+k / ctrl+u":        "ctrl+k/u",
+	"ctrl+_ / ctrl+/":        "ctrl+_ ctrl+/",
+	"ctrl+t / alt+t":         "ctrl+t alt+t",
+	"alt+u / alt+l / alt+c":  "alt+u/l/c",
+	"↑ / ↓, ctrl+p / ctrl+n": "↑↓ ctrl+p/n",
+	"↑ / ↓, j / k":           "↑↓ j/k",
+}
+
+var helpShortTitles = map[string]string{
+	"Copy & paste":             "Copy",
+	"Task commands":            "Commands",
+	"While editing text":       "Editing",
+	"In visual mode (v)":       "Visual",
+	"While a filter is on (f)": "Filter",
+	"In a dialog":              "Dialog",
+	"Row marks":                "Marks",
+}
+
+func (e helpEntry) shownKeys() string {
+	if e.command != nil {
+		return e.keys
 	}
-	return lines
+	keys := strings.ReplaceAll(e.keys, "shift+", "⇧")
+	if short, ok := helpKeyNotation[keys]; ok {
+		return short
+	}
+	// A legend row lists glyphs, spaced as they are drawn.
+	if strings.HasPrefix(keys, "[ ]") || strings.HasPrefix(keys, "☑") {
+		return keys
+	}
+	return strings.ReplaceAll(keys, " / ", "/")
 }
 
-// cardShortcut names a binding by the key that triggers it, so a shortcut that
-// no longer exists fails the card's test instead of teaching the wrong key.
-type cardShortcut struct {
-	key   string
-	label string
-	desc  string
+func (e helpEntry) shownDesc() string {
+	if short, ok := helpShortDescs[e.desc]; ok && e.command == nil {
+		return short
+	}
+	return e.desc
 }
 
-type cardGroup struct {
+func (e helpEntry) matches(query string) bool {
+	return ui.Contains(e.keys+" "+e.desc, query) || ui.Contains(e.shownKeys()+" "+e.shownDesc(), query)
+}
+
+// helpLine is one row of a column: a section title, a slice of an entry, or a gap.
+type helpLine struct {
 	title     string
-	shortcuts []cardShortcut
+	continued bool
+	// entry indexes helpSheet.entries, -1 on a title or a gap.
+	entry int
+	// more marks an entry's second and later rows, which never open a column.
+	more   bool
+	keys   string
+	keyCol int
+	desc   string
 }
 
-// The essentials card: the shortcuts that cover reading, creating, changing and
-// finding. Everything else waits behind `a`.
-var helpCardColumns = [2][]cardGroup{
-	{
-		{title: "Move", shortcuts: []cardShortcut{
-			{key: "j", label: "j / k", desc: "move up / down"},
-			{key: "tab", label: "tab", desc: "fold / unfold"},
-			{key: "/", label: "/", desc: "search"},
-		}},
-		{title: "Do", shortcuts: []cardShortcut{
-			{key: "space", label: "space", desc: "cycle status"},
-			{key: "u", label: "u", desc: "undo"},
-			{key: "f", label: "f", desc: "filter tasks"},
-		}},
-	},
-	{
-		{title: "Create & edit", shortcuts: []cardShortcut{
-			{key: "a", label: "a", desc: "add task"},
-			{key: "A", label: "A", desc: "add a top-level note"},
-			{key: "enter", label: "enter", desc: "edit"},
-			{key: "d", label: "d", desc: "delete"},
-		}},
-	},
+type helpSheet struct {
+	entries []helpEntry
+	// pages holds its columns, each a list of rows.
+	pages  [][][]helpLine
+	pageOf []int
+	cols   int
+	width  int
+	gutter int
+	height int
 }
 
-var helpCardLines = cardLines()
+func (m model) helpSheet() helpSheet {
+	screen := m.ui.Screen.Width
+	sheet, columns := m.packHelp(max(screen/(helpMinColumn+2), 1))
+	cols := sheet.cols
+	// A sheet that leaves columns empty widens the ones it fills.
+	if len(columns) < cols {
+		sheet, columns = m.packHelp(len(columns))
+		cols = sheet.cols
+	}
 
-func cardLines() []helpLine {
-	columns := [2][]helpCell{}
-	for col, groups := range helpCardColumns {
-		for i, g := range groups {
-			if i > 0 {
-				columns[col] = append(columns[col], helpCell{})
+	sheet.pageOf = make([]int, len(sheet.entries))
+	for page := range slices.Chunk(columns, cols) {
+		for _, col := range page {
+			for _, l := range col {
+				if l.entry >= 0 {
+					sheet.pageOf[l.entry] = len(sheet.pages)
+				}
 			}
-			columns[col] = append(columns[col], helpCell{header: g.title})
-			for _, s := range g.shortcuts {
-				e := s.entry()
-				columns[col] = append(columns[col], helpCell{entry: &e})
+		}
+		sheet.pages = append(sheet.pages, page)
+	}
+	return sheet
+}
+
+// packHelp flows the sections into columns for a page of cols of them.
+func (m model) packHelp(cols int) (helpSheet, [][]helpLine) {
+	gutter := 3
+	if cols > 2 {
+		gutter = 2
+	}
+	width := max((m.ui.Screen.Width-2-gutter*(cols-1))/cols, 10)
+	sheet := helpSheet{cols: cols, width: width, gutter: gutter}
+
+	// Title, tabs, blank and footer frame the columns; several pages add a rule.
+	sheet.height = max(m.ui.Screen.Height-4, helpMinHeight)
+	columns := sheet.pack(m.helpSections())
+	if len(columns) > cols {
+		sheet.height = max(sheet.height-1, helpMinHeight)
+		sheet.entries = nil
+		columns = sheet.pack(m.helpSections())
+	}
+	return sheet, columns
+}
+
+// pack flows the sections down columns of s.height rows, splitting one that doesn't fit
+// between two entries and repeating its title.
+func (s *helpSheet) pack(sections []helpSection) [][]helpLine {
+	columns := [][]helpLine{nil}
+	for _, section := range sections {
+		rows := s.sectionRows(section)
+		title := helpLine{title: section.title, entry: -1}
+		for len(rows) > 0 {
+			col := &columns[len(columns)-1]
+			gap := min(len(*col), 1)
+			room := s.height - len(*col) - gap - 1
+			n := max(min(room, len(rows)), 0)
+			for n > 0 && n < len(rows) && rows[n].more {
+				n--
+			}
+			whole := n == len(rows)
+			if !whole && n < min(3, len(rows)) {
+				if len(*col) > 0 {
+					columns = append(columns, nil)
+					continue
+				}
+				// An entry taller than the column is cut.
+				n = max(min(room, len(rows)), 1)
+			}
+			if gap > 0 {
+				*col = append(*col, helpLine{entry: -1})
+			}
+			*col = append(append(*col, title), rows[:n]...)
+			rows = rows[n:]
+			title.continued = true
+			if len(rows) > 0 {
+				columns = append(columns, nil)
 			}
 		}
 	}
+	return columns
+}
 
-	height := max(len(columns[0]), len(columns[1]))
-	lines := make([]helpLine, 0, height)
-	for i := range height {
-		line := make(helpLine, 2)
-		for col := range columns {
-			if i < len(columns[col]) {
-				line[col] = columns[col][i]
+func (s *helpSheet) sectionRows(section helpSection) []helpLine {
+	keyCol := 0
+	for _, e := range section.entries {
+		keyCol = max(keyCol, ansi.StringWidth(e.shownKeys())+1)
+	}
+	keyCol = min(keyCol, helpMaxKeyCol, s.width/2)
+
+	var rows []helpLine
+	for _, e := range section.entries {
+		index := len(s.entries)
+		s.entries = append(s.entries, e)
+		keys := e.shownKeys()
+		desc := wrapWords(e.shownDesc(), s.width-keyCol)
+		// Keys too long for their column take a row of their own.
+		if ansi.StringWidth(keys) >= keyCol {
+			for _, part := range wrapWords(keys, s.width) {
+				rows = append(rows, helpLine{entry: index, more: len(rows) > 0 && rows[len(rows)-1].entry == index, keys: part, keyCol: s.width})
 			}
+			keys = ""
 		}
-		lines = append(lines, line)
-	}
-	return lines
-}
-
-// entry resolves the card shortcut against the real bindings, so Enter runs the
-// same action the key would in normal mode.
-func (s cardShortcut) entry() helpEntry {
-	for i, b := range normalBindings {
-		if b.prefix == 0 && slices.Contains(b.keys, s.key) {
-			return helpEntry{keys: s.label, desc: s.desc, bindingIndex: i, runnable: true}
+		for _, line := range desc {
+			more := len(rows) > 0 && rows[len(rows)-1].entry == index
+			rows = append(rows, helpLine{entry: index, more: more, keys: keys, keyCol: keyCol, desc: line})
+			keys = ""
 		}
 	}
-	return helpEntry{keys: s.label, desc: s.desc, bindingIndex: -1}
+	return rows
 }
 
-func (m model) helpExpanded() bool {
-	return m.ui.Screen.HelpExpanded
-}
-
-// Depends only on the mode and the terminal, never on what the filter matched:
-// the body is padded with blanks instead of shrinking, so the dialog keeps its
-// size and — centered on the rendered box — its position.
-func (m model) helpBodyHeight() int {
-	room := ui.DialogBodyHeight(m.ui.Screen.Height, helpOwnRows, helpMinBody)
-	if !m.helpExpanded() {
-		return min(helpCardBody, room)
+// wrapWords breaks on spaces alone: ansi.Wrap also breaks at a hyphen and can overrun the width there.
+func wrapWords(text string, width int) []string {
+	var lines []string
+	line := ""
+	for _, word := range strings.Split(text, " ") {
+		if line != "" && ansi.StringWidth(line)+1+ansi.StringWidth(word) <= width {
+			line += " " + word
+			continue
+		}
+		if line != "" {
+			lines = append(lines, line)
+		}
+		for ansi.StringWidth(word) > width {
+			head := ansi.Truncate(word, width, "")
+			lines = append(lines, head)
+			word = word[len(head):]
+		}
+		line = word
 	}
-	return min(len(m.helpReferenceLines()), room)
+	return append(lines, line)
 }
 
 func (m model) helpQuery() string {
-	if !m.ui.Help.Filtering {
+	if !m.ui.Help.Searching || strings.TrimSpace(m.ui.Help.Query.Value()) == "" {
 		return ""
 	}
-	return m.ui.Help.Filter.Value()
+	return m.ui.Help.Query.Value()
 }
 
-// Filtering always searches the whole reference — including sections the
-// current mode hides — so `/` finds a shortcut wherever it lives.
-func (m model) helpBody() helpBody {
-	var lines []helpLine
-	switch {
-	case strings.TrimSpace(m.helpQuery()) != "":
-		lines = filteredReferenceLines(m.helpSections(), m.helpQuery())
-	case m.helpExpanded():
-		lines = m.helpReferenceLines()
-	default:
-		lines = helpCardLines
+func (s helpSheet) matches(query string) []int {
+	var out []int
+	if query == "" {
+		return nil
 	}
-	return helpBody{lines: lines, targets: helpTargets(lines)}
-}
-
-// Down a column before moving to the next one, so the card's two columns read
-// as two lists rather than as rows.
-func helpTargets(lines []helpLine) []helpCursor {
-	var out []helpCursor
-	for col := range 2 {
-		for i, l := range lines {
-			if col < len(l) && l[col].entry != nil {
-				out = append(out, helpCursor{line: i, col: col})
-			}
+	for i, e := range s.entries {
+		if e.matches(query) {
+			out = append(out, i)
 		}
 	}
 	return out
 }
 
-func filteredReferenceLines(all []helpSection, query string) []helpLine {
-	var sections []helpSection
-	for _, s := range all {
-		var matched []helpEntry
-		for _, e := range s.entries {
-			if ui.Contains(e.filterText(), query) {
-				matched = append(matched, e)
-			}
-		}
-		if len(matched) > 0 {
-			sections = append(sections, helpSection{title: s.title, entries: matched})
-		}
+// shown is the page on screen and the current match on it, -1 for none. The current
+// match decides the page, so a resize never loses it.
+func (m model) helpShown(s helpSheet) (page, current int) {
+	current = m.ui.Help.Focused
+	if m.helpQuery() == "" || current < 0 || current >= len(s.entries) || !s.entries[current].matches(m.helpQuery()) {
+		return min(max(m.ui.Help.Page, 0), len(s.pages)-1), -1
 	}
-	if len(sections) == 0 {
-		return []helpLine{{{note: "nothing matches that"}}}
-	}
-	return referenceLines(sections)
+	return s.pageOf[current], current
 }
 
-// ensureHelpVisible clamps the cursor into the current target list and scrolls
-// the body so the cursor's line is on screen.
-func (m *model) ensureHelpVisible() {
-	body := m.helpBody()
-	height := m.helpBodyHeight()
-
-	if len(body.targets) == 0 {
-		m.ui.Help.Focused = 0
-	} else {
-		m.ui.Help.Focused = min(max(m.ui.Help.Focused, 0), len(body.targets)-1)
-		line := body.targets[m.ui.Help.Focused].line
-		if line < m.ui.Help.ScrollOffset {
-			m.ui.Help.ScrollOffset = line
-		}
-		if line >= m.ui.Help.ScrollOffset+height {
-			m.ui.Help.ScrollOffset = line - height + 1
+func (m *model) turnHelpPage(delta int) {
+	sheet := m.helpSheet()
+	page, _ := m.helpShown(sheet)
+	page = (page + delta + len(sheet.pages)) % len(sheet.pages)
+	m.ui.Help.Page, m.ui.Help.Focused = page, -1
+	for _, i := range sheet.matches(m.helpQuery()) {
+		if sheet.pageOf[i] == page {
+			m.ui.Help.Focused = i
+			break
 		}
 	}
-	m.ui.Help.ScrollOffset = min(max(m.ui.Help.ScrollOffset, 0), max(len(body.lines)-height, 0))
 }
 
-func (m *model) moveHelpFocus(delta int) {
-	body := m.helpBody()
-	if len(body.targets) == 0 {
+// stepHelpMatch moves to the next or previous match, across pages and around the ends.
+func (m *model) stepHelpMatch(delta int) {
+	sheet := m.helpSheet()
+	found := sheet.matches(m.helpQuery())
+	if len(found) == 0 {
 		return
 	}
-	m.ui.Help.Focused = min(max(m.ui.Help.Focused+delta, 0), len(body.targets)-1)
-	m.ensureHelpVisible()
-}
-
-func (m *model) moveHelpColumn(delta int) {
-	body := m.helpBody()
-	if len(body.targets) == 0 {
-		return
-	}
-	cur := body.targets[min(max(m.ui.Help.Focused, 0), len(body.targets)-1)]
-	want := cur.col + delta
-	best := -1
-	for i, t := range body.targets {
-		if t.col == want && (best < 0 || abs(t.line-cur.line) < abs(body.targets[best].line-cur.line)) {
-			best = i
+	page, current := m.helpShown(sheet)
+	at := slices.Index(found, current)
+	if at < 0 {
+		// The first match on or after this page, or the last one before it.
+		at = slices.IndexFunc(found, func(i int) bool { return sheet.pageOf[i] >= page })
+		if at < 0 {
+			at = len(found)
+		}
+		if delta > 0 {
+			at--
 		}
 	}
-	if best < 0 {
+	m.ui.Help.Focused = found[(at+delta+len(found))%len(found)]
+}
+
+// resetHelpMatch points at the first match of a new query, keeping the page when there is none.
+func (m *model) resetHelpMatch() {
+	sheet := m.helpSheet()
+	if found := sheet.matches(m.helpQuery()); len(found) > 0 {
+		m.ui.Help.Focused, m.ui.Help.Page = found[0], sheet.pageOf[found[0]]
 		return
 	}
-	m.ui.Help.Focused = best
-	m.ensureHelpVisible()
-}
-
-// The cursor resets to the top: the two faces share no ordering, so carrying a
-// position across would land anywhere.
-func (m *model) toggleHelpExpanded() {
-	m.ui.Screen.HelpExpanded = !m.ui.Screen.HelpExpanded
-	m.ui.Help.Focused = 0
-	m.ui.Help.ScrollOffset = 0
-	m.ensureHelpVisible()
-}
-
-var helpFilterHint = []ui.Hint{
-	{Key: "enter", Label: "run"},
-	{Key: "esc", Label: "clear"},
-}
-
-func (m model) helpHints() []ui.Hint {
-	if m.ui.Help.Filtering {
-		return helpFilterHint
-	}
-	toggle := fmt.Sprintf("all %d shortcuts", m.helpShortcutCount())
-	if m.helpExpanded() {
-		toggle = "essentials"
-	}
-	return []ui.Hint{
-		{Key: "a", Label: toggle},
-		{Key: "/", Label: "find"},
-		{Key: "enter", Label: "run"},
-		{Key: "?/esc", Label: "close"},
-	}
-}
-
-// The title and the filter prompt share the first row, so entering the filter
-// cannot change the dialog's height.
-func (m model) helpTitleRow(body helpBody, width int) string {
-	if m.ui.Help.Filtering {
-		return m.filterPromptRow(m.ui.Help.Filter, strings.TrimSpace(m.helpQuery()), len(body.targets), width)
-	}
-
-	title := ui.DialogTitleStyle.Render("Keyboard Shortcuts")
-	height := m.helpBodyHeight()
-	if len(body.lines) <= height {
-		return title
-	}
-	first := m.ui.Help.ScrollOffset + 1
-	last := min(m.ui.Help.ScrollOffset+height, len(body.lines))
-	pos := fmt.Sprintf("%d–%d of %d", first, last, len(body.lines))
-	return ui.SplitRow(title, ui.MutedStyle.Render(pos), width)
+	m.ui.Help.Focused = -1
 }
 
 func (m model) helpView() string {
-	body := m.helpBody()
-	width := m.dialogWidth()
-	height := m.helpBodyHeight()
-	query := strings.TrimSpace(m.helpQuery())
+	sheet := m.helpSheet()
+	query := m.helpQuery()
+	found := sheet.matches(query)
+	page, current := m.helpShown(sheet)
+	screen := m.ui.Screen.Width
 
-	cursor := helpCursor{line: -1}
-	if n := len(body.targets); n > 0 {
-		cursor = body.targets[min(max(m.ui.Help.Focused, 0), n-1)]
+	rows := []string{m.helpTitleRow(len(found)), helpTabs(sheet, page, query, screen)}
+	if len(sheet.pages) > 1 {
+		rows = append(rows, ui.MutedStyle.Render(" "+strings.Repeat("─", max(screen-2, 0))))
 	}
+	for y := range sheet.height {
+		row := " "
+		for x := range sheet.cols {
+			var line helpLine
+			if x < len(sheet.pages[page]) && y < len(sheet.pages[page][x]) {
+				line = sheet.pages[page][x][y]
+			} else {
+				line.entry = -1
+			}
+			if x > 0 {
+				row += strings.Repeat(" ", sheet.gutter)
+			}
+			row += m.renderHelpLine(sheet, line, query, current)
+		}
+		rows = append(rows, strings.TrimRight(row, " "))
+	}
+	rows = append(rows, "", " "+ui.RenderHintsToWidth(m.helpHints(len(sheet.pages)), screen-1))
 
-	start := min(max(m.ui.Help.ScrollOffset, 0), max(len(body.lines)-height, 0))
-	lines := []string{m.helpTitleRow(body, width), ""}
-	for i := start; i < start+height; i++ {
-		if i >= len(body.lines) {
-			lines = append(lines, "")
-			continue
-		}
-		col := -1
-		if cursor.line == i {
-			col = cursor.col
-		}
-		lines = append(lines, m.renderBodyLine(body.lines[i], col, width, query))
+	rows = rows[:min(len(rows), m.ui.Screen.Height)]
+	for i := range rows {
+		rows[i] = ansi.Truncate(rows[i], screen, "")
 	}
-	lines = append(lines, "", ui.RenderHintsToWidth(m.helpHints(), width))
-	return m.dialogStyle().Render(strings.Join(lines, "\n"))
+	return strings.Join(rows, "\n")
 }
 
-// cursorCol is the column holding the cursor, or -1 when the cursor is on
-// another line.
-func (m model) renderBodyLine(line helpLine, cursorCol, width int, query string) string {
-	n := len(line)
-	keyCol := helpKeyCol
-	if n > 1 {
-		keyCol = helpCardKeyCol
-	}
-	cellWidth := width / n
-	var b strings.Builder
-	for col, cell := range line {
-		w := cellWidth
-		if col == n-1 {
-			w = width - cellWidth*(n-1)
+func (m model) renderHelpLine(sheet helpSheet, l helpLine, query string, current int) string {
+	if l.title != "" {
+		title := l.title
+		if l.continued {
+			title += ", continued"
 		}
-		b.WriteString(m.renderHelpCell(cell, w, keyCol, col == cursorCol, query))
+		return ui.PadTo(ui.HeaderStyle.Render(ansi.Truncate(title, sheet.width, ui.Ellipsis)), sheet.width)
 	}
-	return strings.TrimRight(b.String(), " ")
-}
-
-func (m model) renderHelpCell(cell helpCell, width, keyCol int, focused bool, query string) string {
-	switch {
-	case cell.header != "":
-		return ui.PadTo(ui.HeaderStyle.Render(cell.header), width)
-	case cell.note != "":
-		return ui.PadTo(ui.MutedStyle.Render("  "+cell.note), width)
-	case cell.entry == nil:
-		return strings.Repeat(" ", width)
+	if l.entry < 0 {
+		return strings.Repeat(" ", sheet.width)
 	}
 
-	e := *cell.entry
 	base := lipgloss.NewStyle()
+	key := ui.DialogKey(base, false)
 	match := ui.SearchMatchStyle
-	if focused {
+	focused := l.entry == current
+	switch {
+	case focused:
 		base = ui.GetSelectedStyle(m.ui.Screen.WindowFocused)
-		match = ui.SearchCurrentMatchStyle
+		key, match = base, ui.SearchCurrentMatchStyle
+	case query != "" && !sheet.entries[l.entry].matches(query):
+		base, key = ui.MutedStyle, ui.MutedStyle
 	}
 
-	text := base.Render("  ") +
-		ui.HighlightMatches(ui.PadTo(e.keys, keyCol), query, ui.DialogKey(base, focused), match) +
-		ui.HighlightMatches(e.desc, query, base, match)
-	if !focused {
-		return ui.PadTo(text, width)
+	text := ui.HighlightMatches(l.keys, query, key, match) +
+		base.Render(strings.Repeat(" ", max(min(l.keyCol, sheet.width)-ansi.StringWidth(l.keys), 0))) +
+		ui.HighlightMatches(l.desc, query, base, match)
+	if focused {
+		return ui.PadToStyle(text, sheet.width, base)
 	}
-	return ui.PadToStyle(text, width, base)
+	return ui.PadTo(text, sheet.width)
+}
+
+// The title, the query and the count share the first row.
+func (m model) helpTitleRow(found int) string {
+	screen := m.ui.Screen.Width
+	right := fmt.Sprintf("%d shortcuts ", m.helpShortcutCount())
+	if m.helpQuery() != "" {
+		right = fmt.Sprintf("%d found ", found)
+	}
+	room := screen - ansi.StringWidth(right) - 2
+
+	left := ui.DialogTitleStyle.Render(" Shortcuts") + "   "
+	if m.ui.Help.Searching {
+		input := m.ui.Help.Query
+		split := splitAtCursor(input.Value(), input.Position())
+		head := "/ " + split.left
+		// A query too long for the row scrolls, its cursor kept in sight.
+		if over := ansi.StringWidth(left+head) + 1 - room; over > 0 {
+			head = ansi.TruncateLeft(head, over+1, ui.Ellipsis)
+		}
+		left += head + ui.GetCursorStyle(m.ui.Screen.WindowFocused).Render(split.cursorCh) + split.right
+	} else {
+		placeholder := "/ type to search"
+		if ansi.StringWidth(left+placeholder) > room {
+			placeholder = "/ search"
+		}
+		left += ui.MutedStyle.Render(placeholder)
+	}
+	return ui.SplitRow(ansi.Truncate(left, max(room, 0), ""), ui.MutedStyle.Render(right), screen)
+}
+
+// helpTabs names each page after the sections that start on it, as many as fit,
+// and counts its matches.
+func helpTabs(sheet helpSheet, current int, query string, screen int) string {
+	if len(sheet.pages) < 2 {
+		return ""
+	}
+	names := make([][]string, len(sheet.pages))
+	counts := make([]int, len(sheet.pages))
+	for p, page := range sheet.pages {
+		var starts, all []string
+		for _, col := range page {
+			for _, l := range col {
+				if l.title == "" {
+					continue
+				}
+				name := l.title
+				if short, ok := helpShortTitles[name]; ok {
+					name = short
+				}
+				if !l.continued {
+					starts = append(starts, name)
+				}
+				all = append(all, name)
+			}
+		}
+		if len(starts) == 0 {
+			starts = slices.Compact(all)
+		}
+		names[p] = starts
+	}
+	for _, i := range sheet.matches(query) {
+		counts[sheet.pageOf[i]]++
+	}
+
+	selected := lipgloss.NewStyle().Bold(true).Reverse(true)
+	for limit := 3; limit > 0; limit-- {
+		row := " "
+		for p := range sheet.pages {
+			style := lipgloss.NewStyle()
+			switch {
+			case p == current:
+				style = selected
+			case query != "" && counts[p] == 0:
+				style = ui.MutedStyle
+			}
+			if p > 0 {
+				row += " "
+			}
+			row += style.Render(" " + strings.Join(names[p][:min(limit, len(names[p]))], ", ") + " ")
+			if counts[p] > 0 {
+				row += ui.SearchMatchStyle.Render(fmt.Sprintf(" %d ", counts[p]))
+			}
+		}
+		// Room for the counts a search will add, so typing keeps the labels.
+		spare := 0
+		if query == "" {
+			spare = 3 * len(sheet.pages)
+		}
+		if ansi.StringWidth(row)+spare <= screen {
+			return row
+		}
+	}
+
+	var on []string
+	for p, n := range counts {
+		if n > 0 {
+			on = append(on, fmt.Sprint(p+1))
+		}
+	}
+	matched := ""
+	if len(on) > 0 {
+		matched = ui.MutedStyle.Render("   matches on " + strings.Join(on, ", "))
+	}
+	page := " " + selected.Render(fmt.Sprintf(" page %d/%d ", current+1, len(sheet.pages)))
+	if row := page + " " + strings.Join(names[current], ", ") + matched; ansi.StringWidth(row) <= screen {
+		return row
+	}
+	return page + matched
+}
+
+func (m model) helpHints(pages int) []ui.Hint {
+	narrow := m.ui.Screen.Width < 60
+	var hints []ui.Hint
+	if pages > 1 {
+		label := "next page"
+		if narrow {
+			label = "page"
+		}
+		hints = append(hints, ui.Hint{Key: "tab", Label: label})
+	}
+	if m.helpQuery() != "" {
+		label := "next match"
+		if narrow {
+			label = "match"
+		}
+		hints = append(hints, ui.Hint{Key: "↑/↓", Label: label})
+		if !narrow {
+			hints = append(hints, ui.Hint{Key: "enter", Label: "run"})
+		}
+	}
+	if m.ui.Help.Searching {
+		return append(hints, ui.Hint{Key: "esc", Label: "clear"})
+	}
+	return append(hints, ui.Hint{Key: "type or /", Label: "search"}, ui.Hint{Key: "esc", Label: "close"})
 }

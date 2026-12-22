@@ -282,16 +282,16 @@ func TestHelpListsTheFieldKeys(t *testing.T) {
 func TestHelpFilterKeepsItsPagingKeys(t *testing.T) {
 	m := newTestModel(t, sampleProject())
 	m.ui.Modes.ToHelp()
-	m.startHelpFilter()
+	m.startHelpSearch()
 	for _, k := range typedKeys("a") {
 		m.handleKeyMsg(fieldKey(t, k))
 	}
 	m.handleKeyMsg(fieldKey(t, "ctrl+d"))
-	assert.Equal(t, "a", m.ui.Help.Filter.Value(), "ctrl+d pages instead of deleting")
+	assert.Equal(t, "a", m.ui.Help.Query.Value(), "ctrl+d pages instead of deleting")
 	m.handleKeyMsg(fieldKey(t, "ctrl+u"))
-	assert.Equal(t, "a", m.ui.Help.Filter.Value(), "ctrl+u pages instead of killing")
+	assert.Equal(t, "a", m.ui.Help.Query.Value(), "ctrl+u pages instead of killing")
 	m.handleKeyMsg(fieldKey(t, "ctrl+w"))
-	assert.Equal(t, "", m.ui.Help.Filter.Value())
+	assert.Equal(t, "", m.ui.Help.Query.Value())
 	m.handleKeyMsg(fieldKey(t, "ctrl+_"))
-	assert.Equal(t, "a", m.ui.Help.Filter.Value())
+	assert.Equal(t, "a", m.ui.Help.Query.Value())
 }

@@ -4,6 +4,11 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- The shortcuts help (`?`) is one sheet with every shortcut and row mark, in columns that fill the terminal; on a smaller one it splits into named pages you turn with `tab` and `shift+tab`. The short list and its `a` toggle are gone
+- In the help, just type to search (or `/`): matches light up where they are, each page shows how many it holds, the arrows go from one to the next, `enter` runs it and `esc` clears before closing
+
 ## [0.18.1] - 2026-12-14
 
 ### Changed

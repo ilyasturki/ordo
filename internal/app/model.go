@@ -70,7 +70,6 @@ type Screen struct {
 	ExpandDescriptions bool
 	// DescriptionFullPage is the description editor drawn over the whole screen instead of a dialog; it lasts the session.
 	DescriptionFullPage bool
-	HelpExpanded        bool
 	// ExpandedTaskID is shown in full by `ze` until the cursor leaves it.
 	ExpandedTaskID string
 	// LineCapStep indexes lineCapSteps, for this session only.
@@ -95,13 +94,13 @@ type InfoState struct {
 }
 
 type HelpState struct {
-	Focused      int
-	ScrollOffset int
-	// Filtering is true while the `/` incremental filter is active; Filter holds
-	// its query. The filter narrows the shortcut list, matching each row against
-	// both its key and its label.
-	Filtering bool
-	Filter    lineField
+	// Searching is true once a key or `/` opened the query.
+	Searching bool
+	Query     lineField
+	// Page is the one shown while no match is current.
+	Page int
+	// Focused is the current match, meaningful only with a query.
+	Focused int
 }
 
 type UIState struct {
@@ -200,15 +199,13 @@ type Dependencies struct {
 	Saver        projectSaver
 	CursorSaver  cursorSaver
 	// Already checked against the built-in keys.
-	TaskCommands       []taskCommand
-	helpSections       []helpSection
-	helpReferenceLines []helpLine
+	TaskCommands []taskCommand
+	helpSections []helpSection
 }
 
 func (d *Dependencies) setTaskCommands(cmds []taskCommand) {
 	d.TaskCommands = cmds
 	d.helpSections = buildHelpSections(cmds)
-	d.helpReferenceLines = referenceLines(d.helpSections)
 }
 
 func NewUIState(sel *selection.Manager, modeMachine *modes.Machine) *UIState {

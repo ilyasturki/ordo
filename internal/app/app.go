@@ -320,7 +320,7 @@ func (m model) lineInputFocused() bool {
 	case modes.ModeSearch, modes.ModeCommandPrompt:
 		return true
 	case modes.ModeHelp:
-		return m.ui.Help.Filtering
+		return true
 	case modes.ModeProjectPicker:
 		return m.ui.Picker.isAdding || m.ui.Picker.filtering || m.ui.Picker.grouping
 	}
@@ -397,105 +397,73 @@ func (m model) handleKeyMsg(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) handleHelpKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	if m.ui.Help.Filtering {
-		return m.handleHelpFilterKey(msg)
-	}
 	switch msg.String() {
-	case "q", "esc", "?":
-		m.ui.Modes.ToNormal()
+	case "esc":
+		if !m.ui.Help.Searching {
+			m.ui.Modes.ToNormal()
+			return m, nil
+		}
+		page, _ := m.helpShown(m.helpSheet())
+		m.ui.Help = HelpState{Page: page}
 		return m, nil
-	case "/":
-		cmd := m.startHelpFilter()
-		return m, cmd
-	case "a":
-		m.toggleHelpExpanded()
-	case "j", "down":
-		m.moveHelpFocus(1)
-	case "k", "up":
-		m.moveHelpFocus(-1)
-	case "h", "left":
-		m.moveHelpColumn(-1)
-	case "l", "right":
-		m.moveHelpColumn(1)
-	case "ctrl+d":
-		m.moveHelpFocus(m.helpBodyHeight() / 2)
-	case "ctrl+u":
-		m.moveHelpFocus(-m.helpBodyHeight() / 2)
-	case "g":
-		m.moveHelpFocus(-len(m.helpBody().targets))
-	case "G":
-		m.moveHelpFocus(len(m.helpBody().targets))
+	case "tab", "ctrl+d":
+		m.turnHelpPage(1)
+		return m, nil
+	case "shift+tab", "ctrl+u":
+		m.turnHelpPage(-1)
+		return m, nil
+	case "down":
+		m.stepHelpMatch(1)
+		return m, nil
+	case "up":
+		m.stepHelpMatch(-1)
+		return m, nil
 	case "enter":
 		return m.runFocusedHelpBinding()
+	}
+	if m.ui.Help.Searching {
+		return m, m.updateHelpSearch(msg)
+	}
+	switch {
+	case msg.String() == "?":
+		m.ui.Modes.ToNormal()
+	case msg.String() == "/":
+		return m, m.startHelpSearch()
+	case strings.TrimSpace(msg.Text) != "":
+		cmd := m.startHelpSearch()
+		return m, tea.Batch(cmd, m.updateHelpSearch(msg))
 	}
 	return m, nil
 }
 
-// handleHelpFilterKey handles keys while the `/` filter is active: Esc clears the
-// filter (Esc again closes the dialog), Enter runs the focused match, arrows and
-// ctrl+d/u navigate, and everything else edits the query.
-func (m model) handleHelpFilterKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
-	switch msg.String() {
-	case "esc":
-		m.ui.Help.Filtering = false
-		m.ui.Help.Filter = lineField{}
-		m.ui.Help.Focused = 0
-		m.ui.Help.ScrollOffset = 0
-		m.ensureHelpVisible()
-		return m, nil
-	case "enter":
-		return m.runFocusedHelpBinding()
-	case "down":
-		m.moveHelpFocus(1)
-		return m, nil
-	case "up":
-		m.moveHelpFocus(-1)
-		return m, nil
-	case "ctrl+d":
-		m.moveHelpFocus(m.helpBodyHeight() / 2)
-		return m, nil
-	case "ctrl+u":
-		m.moveHelpFocus(-m.helpBodyHeight() / 2)
-		return m, nil
-	}
-	return m, m.updateHelpFilter(msg)
-}
-
-func (m *model) updateHelpFilter(msg tea.Msg) tea.Cmd {
+func (m *model) updateHelpSearch(msg tea.Msg) tea.Cmd {
+	before := m.ui.Help.Query.Value()
 	var cmd tea.Cmd
-	m.ui.Help.Filter, cmd = m.ui.Help.Filter.Update(msg)
-	sanitizeInput(&m.ui.Help.Filter)
-	m.ui.Help.Focused = 0
-	m.ui.Help.ScrollOffset = 0
-	m.ensureHelpVisible()
+	m.ui.Help.Query, cmd = m.ui.Help.Query.Update(msg)
+	sanitizeInput(&m.ui.Help.Query)
+	if m.ui.Help.Query.Value() != before {
+		m.resetHelpMatch()
+	}
 	return cmd
 }
 
-// startHelpFilter enters the `/` filter sub-mode with a fresh, focused input.
-func (m *model) startHelpFilter() tea.Cmd {
+func (m *model) startHelpSearch() tea.Cmd {
+	page, _ := m.helpShown(m.helpSheet())
 	ti := newTextInput()
 	cmd := ti.Focus()
-	m.ui.Help.Filter = ti
-	m.ui.Help.Filtering = true
-	m.ui.Help.Focused = 0
-	m.ui.Help.ScrollOffset = 0
-	m.ensureHelpVisible()
+	m.ui.Help = HelpState{Searching: true, Query: ti, Page: page, Focused: -1}
 	return cmd
 }
 
-// runFocusedHelpBinding runs the shortcut under the cursor and closes the
-// dialog. The cursor can land on reference-only rows, so they are checked here
-// rather than being made unreachable.
+// runFocusedHelpBinding runs the current match and closes the dialog. A match can
+// be a reference-only row, so it is checked here rather than skipped by the search.
 func (m model) runFocusedHelpBinding() (tea.Model, tea.Cmd) {
-	body := m.helpBody()
-	idx := m.ui.Help.Focused
-	if idx < 0 || idx >= len(body.targets) {
+	sheet := m.helpSheet()
+	_, current := m.helpShown(sheet)
+	if current < 0 || !sheet.entries[current].runnable {
 		return m, nil
 	}
-	entry := body.entryAt(body.targets[idx])
-	if !entry.runnable {
-		return m, nil
-	}
+	entry := sheet.entries[current]
 	m.ui.Modes.ToNormal()
 	if entry.command != nil {
 		return m, m.startTaskCommand(*entry.command)
@@ -808,6 +776,10 @@ func (m model) renderView() string {
 		return ""
 	}
 
+	if m.ui.Modes.IsHelp() {
+		return m.helpView()
+	}
+
 	if m.ui.Picker.fullscreen && (m.ui.Modes.IsProjectPicker() || m.isConfirmingProjectDelete()) {
 		if m.isConfirmingProjectDelete() {
 			return components.NewModal(m.ui.Screen.Width, m.ui.Screen.Height).
@@ -855,8 +827,6 @@ func (m model) renderView() string {
 		return modal.Render(content, m.clashChooserView())
 	}
 	switch m.ui.Modes.Current() {
-	case modes.ModeHelp:
-		return modal.Render(content, m.helpView())
 	case modes.ModeConfirmDelete:
 		if m.isConfirmingProjectDelete() {
 			return modal.Render(modal.Render(content, m.projectPickerView()), m.confirmDeleteView())

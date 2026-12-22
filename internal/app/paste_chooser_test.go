@@ -331,12 +331,12 @@ func TestPaste_OneLineInputsFlattenIt(t *testing.T) {
 		assert.Zero(t, m.ui.TagEdit.colorIdx, "a mark picker takes no text")
 		assert.Equal(t, "Nothing here takes a paste", m.ui.Screen.StatusMsg)
 	})
-	t.Run("help filter", func(t *testing.T) {
+	t.Run("help search", func(t *testing.T) {
 		m := newTestModel(t, sampleProject())
 		m.ui.Modes.ToggleHelp()
 		send(t, m, tea.PasteMsg{Content: "undo\n"})
-		assert.True(t, m.ui.Help.Filtering, "a paste starts the filter")
-		assert.Equal(t, "undo", m.ui.Help.Filter.Value())
+		assert.True(t, m.ui.Help.Searching, "a paste starts the search")
+		assert.Equal(t, "undo", m.ui.Help.Query.Value())
 	})
 	t.Run("picker filter", func(t *testing.T) {
 		m := newTestModel(t, sampleProject())

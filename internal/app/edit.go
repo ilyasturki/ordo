@@ -678,10 +678,10 @@ func (m *model) handlePaste(text string) tea.Cmd {
 		m.ui.TaskCommand.input, cmd = m.ui.TaskCommand.input.Update(flat)
 		sanitizeInput(&m.ui.TaskCommand.input)
 	case modes.ModeHelp:
-		if !m.ui.Help.Filtering {
-			cmd = m.startHelpFilter()
+		if !m.ui.Help.Searching {
+			cmd = m.startHelpSearch()
 		}
-		cmd = tea.Batch(cmd, m.updateHelpFilter(flat))
+		cmd = tea.Batch(cmd, m.updateHelpSearch(flat))
 	case modes.ModeProjectPicker:
 		switch {
 		case m.ui.Picker.isAdding || m.ui.Picker.grouping:
