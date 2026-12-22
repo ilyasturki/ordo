@@ -195,6 +195,11 @@ func (m model) helpShortcutCount() int {
 
 // The sheet's wording where the full one would not fit a column; search matches both.
 var helpShortDescs = map[string]string{
+	"add a top-level note: above from a title, else below": "add top note by cursor",
+	"priority down / up (ctrl+x / ctrl+a too)":             "priority ↓/↑ (ctrl+x/a)",
+
+	"priority down / up on every selected task (ctrl+x / ctrl+a too)": "priority down / up, all",
+
 	"half page down / up (board: a band)":     "half page (board: a band)",
 	"next / previous top-level row":           "next / prev top-level row",
 	"show the project as a board / as a list": "board view / list view",
@@ -238,7 +243,7 @@ var helpShortDescs = map[string]string{
 	"move the selection down / up":                                                        "move selection down / up",
 	"nest / un-nest the selection one level":                                              "nest / un-nest selection",
 	"list: nest / un-nest like > / <; board: carry the selection under the next / previous column's row (the untitled column is the top level)": "nest; board: move column",
-	"priority up / down on every selected task":                                                "priority up / down, all",
+
 	"jump to the top / bottom (the version bump g+ / g- is not here)":                          "top / bottom (no g+/g-)",
 	"turn the tasks into notes, or the notes into tasks":                                       "tasks ↔ notes",
 	"move the selection under a row or to the top level / to another project":                  "move under row / project",

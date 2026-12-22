@@ -25,43 +25,43 @@ saved run
  gg       first item
  G        last item                      Tasks
  }/{      next / prev top-level row      a            add task
- B        board view / list view         A            add a top-level note:
- ←/→      board: prev / next column                   above from a title, else
- tab/za   fold / unfold                               below
- zc       fold every top-level row       -/o          add note
- zo       unfold everything              gA           add note, enter adds
- zz       center on screen                            inside
- zt       scroll to top                  _            add separator
- zb       scroll to bottom               c            task ↔ note
- zd       show / hide descriptions       enter        edit
- ze       expand row in full             ⇧enter       edit description
- z+/z-    more / fewer rows for long     gs           swap title/description
-          text                           e            edit in your $EDITOR
+ B        board view / list view         A            add top note by cursor
+ ←/→      board: prev / next column      -/o          add note
+ tab/za   fold / unfold                  gA           add note, enter adds
+ zc       fold every top-level row                    inside
+ zo       unfold everything              _            add separator
+ zz       center on screen               c            task ↔ note
+ zt       scroll to top                  enter        edit
+ zb       scroll to bottom               ⇧enter       edit description
+ zd       show / hide descriptions       gs           swap title/description
+ ze       expand row in full             e            edit in your $EDITOR
+ z+/z-    more / fewer rows for long     space/⇧space cycle status fwd / back
+          text                           h/l          priority ↓/↑ (ctrl+x/a)
 
  tab next page  ·  type or / search  ·  esc close
 -- frame search --
  Shortcuts   / copy                                                     4 found
   Navigation, Tasks   Organize, Copy  3   Editing   Visual, Filter  1   Marks
  ──────────────────────────────────────────────────────────────────────────────
- While editing text, continued           In visual mode (v), continued
- ctrl+l        desc.: dialog / full      c     tasks ↔ notes
-               page                      y/Y   copy / copy as markdown
- tab           complete picked path      x     cut (p moves it, esc cancels)
- ↑↓ ctrl+p/n   pick a path               d     delete (asks first)
- esc           close paths, again:       m/M   move under row / project
-               save                      esc   leave visual mode
-
  In visual mode (v)                      While a filter is on (f)
  j/k   extend the selection              F           filter off / on
  J/K   move selection down / up          enter/space on a “N hidden” row: peek
  >/<   nest / un-nest selection          esc         hide what that row shows
  L/H   nest; board: move column          j/k         move off a row to hide it
- h/l   priority down / up on every
-       selected task (ctrl+x / ctrl+a    In a dialog
-       too)                              ↑↓ j/k       move
- g/G   top / bottom (no g+/g-)           enter        pick highlighted row
- o     swap which end moves              letter/digit pick the marked row
- space cycle status of every row         esc/q        cancel
+ h/l   priority down / up, all
+ g/G   top / bottom (no g+/g-)           In a dialog
+ o     swap which end moves              ↑↓ j/k       move
+ space cycle status of every row         enter        pick highlighted row
+ c     tasks ↔ notes                     letter/digit pick the marked row
+ y/Y   copy / copy as markdown           esc/q        cancel
+ x     cut (p moves it, esc cancels)     y/n          answer yes / no
+ d     delete (asks first)               s            delete: keep rows under
+ m/M   move under row / project          m            projects: set group
+ esc   leave visual mode                 p            projects: pin / unpin
+
+
+
+
 
  tab next page  ·  ↑/↓ next match  ·  enter run  ·  esc clear
 -- saved run --
