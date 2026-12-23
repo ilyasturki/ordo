@@ -40,7 +40,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - A numbered series is read as it stands: after you turn it round, on any device, `ordo category add` and `move` follow the new order
 - A search or filter of `ordo tasks` that matches nothing names it, instead of saying there are no tasks
 - `ordo category rename` and other commands that don't exist are refused and name the right one, with `--help` too
-- `ordo undo` says in one line which command it took back
+- `ordo undo` says in one line what it took back, with the row's title
 - `ordo project add` refuses the name of a project whose file can't be read
 - On the web, a new top-level note lands above the one in sight (the one the bar names, or the selected one on a wide screen) instead of last
 - On the web, the add sheet offers "Top level", and `+` and `a` work in a project with no top-level note

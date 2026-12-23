@@ -59,11 +59,11 @@ $ ordo init Seeded
 Initialized data directory: $WORK/data/projects
 Created project: Seeded ({uuid:001})
 $ ordo undo
-Project Seeded is gone again, as before `ordo init Seeded`; $WORK/home is linked to no project again.
+Project Seeded is gone again, undoing: Created project: Seeded; $WORK/home is linked to no project again.
 $ ordo import in.md
 Imported project: Imported ({uuid:002})
 $ ordo undo -p Imported
-Project Imported is gone again, as before `ordo import in.md`.
+Project Imported is gone again, undoing: Imported project: Imported.
 $ ordo project add Many
 Created project: Many ({uuid:003}), linked to this folder
 $ ordo task add 1 --top
@@ -109,45 +109,45 @@ Created task: 20 ({id:023}), last at the top level, in project Many
 $ ordo task add 21 --top
 Created task: 21 ({id:024}), last at the top level, in project Many
 $ ordo undo
-Project Many is back as it was before `ordo task add 21 --top`; 19 more to undo.
+Project Many is back as it was, undoing: Created task: 21 ({id:024}), last at the top level; 19 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 20 --top`; 18 more to undo.
+Project Many is back as it was, undoing: Created task: 20 ({id:023}), last at the top level; 18 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 19 --top`; 17 more to undo.
+Project Many is back as it was, undoing: Created task: 19 ({id:022}), last at the top level; 17 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 18 --top`; 16 more to undo.
+Project Many is back as it was, undoing: Created task: 18 ({id:021}), last at the top level; 16 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 17 --top`; 15 more to undo.
+Project Many is back as it was, undoing: Created task: 17 ({id:020}), last at the top level; 15 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 16 --top`; 14 more to undo.
+Project Many is back as it was, undoing: Created task: 16 ({id:019}), last at the top level; 14 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 15 --top`; 13 more to undo.
+Project Many is back as it was, undoing: Created task: 15 ({id:018}), last at the top level; 13 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 14 --top`; 12 more to undo.
+Project Many is back as it was, undoing: Created task: 14 ({id:017}), last at the top level; 12 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 13 --top`; 11 more to undo.
+Project Many is back as it was, undoing: Created task: 13 ({id:016}), last at the top level; 11 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 12 --top`; 10 more to undo.
+Project Many is back as it was, undoing: Created task: 12 ({id:015}), last at the top level; 10 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 11 --top`; 9 more to undo.
+Project Many is back as it was, undoing: Created task: 11 ({id:014}), last at the top level; 9 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 10 --top`; 8 more to undo.
+Project Many is back as it was, undoing: Created task: 10 ({id:013}), last at the top level; 8 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 9 --top`; 7 more to undo.
+Project Many is back as it was, undoing: Created task: 9 ({id:012}), last at the top level; 7 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 8 --top`; 6 more to undo.
+Project Many is back as it was, undoing: Created task: 8 ({id:011}), last at the top level; 6 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 7 --top`; 5 more to undo.
+Project Many is back as it was, undoing: Created task: 7 ({id:010}), last at the top level; 5 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 6 --top`; 4 more to undo.
+Project Many is back as it was, undoing: Created task: 6 ({id:009}), last at the top level; 4 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 5 --top`; 3 more to undo.
+Project Many is back as it was, undoing: Created task: 5 ({id:008}), last at the top level; 3 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 4 --top`; 2 more to undo.
+Project Many is back as it was, undoing: Created task: 4 ({id:007}), last at the top level; 2 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 3 --top`; 1 more to undo.
+Project Many is back as it was, undoing: Created task: 3 ({id:006}), last at the top level; 1 more to undo.
 $ ordo undo
-Project Many is back as it was before `ordo task add 2 --top`; nothing more to undo.
+Project Many is back as it was, undoing: Created task: 2 ({id:005}), last at the top level; nothing more to undo.
 $ ! ordo undo
 2> Error: nothing to undo in project Many: undo only takes back changes made with ordo commands
 [exit 1]

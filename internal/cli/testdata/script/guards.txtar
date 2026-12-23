@@ -72,10 +72,10 @@ $ cat home/keep.txt
 kept
 $ ordo project delete aaaa0000-0000-4000-8000-000000000000 -y
 Deleted project: Home and its 1 row (1 task). `ordo undo -p Home` brings it back.
-$ ordo project delete {uuid:001} -y
+$ ordo project delete bbbb0000-0000-4000-8000-000000000000 -y
 Deleted project: Home and its 1 row (1 task). `ordo undo -p Home` brings it back.
 $ ordo undo -p Home
-Project Home is back as it was before `ordo project delete {uuid:001} --yes`; nothing more to undo.
+Project Home is back as it was, undoing: Deleted project: Home and its 1 row (1 task); nothing more to undo.
 $ ordo tasks -p Home
 CATEGORY     STATUS  PRIORITY  TITLE
 (top level)  todo    medium    Newer home

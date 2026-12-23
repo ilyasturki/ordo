@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -67,9 +68,9 @@ attached image stays on disk, and a link or a config setting is not a change to 
 			}
 			state := "back as it was"
 			if undone.Removed {
-				state = "gone again, as"
+				state = "gone again"
 			}
-			msg := fmt.Sprintf("Project %s is %s before `%s`", name, state, clip(undone.Command))
+			msg := fmt.Sprintf("Project %s is %s, undoing: %s", name, state, oneLine(undone.What, name))
 			if undone.Relinked != "" {
 				msg += "; " + relinked(store, undone)
 			}
@@ -89,6 +90,32 @@ attached image stays on disk, and a link or a config setting is not a change to 
 		},
 	}
 }
+
+// oneLine folds a success message that listed its rows, one "id  title" a line, under its first.
+func oneLine(what, project string) string {
+	head, rest, listed := strings.Cut(what, "\n")
+	// The line already opens on the project.
+	for _, tail := range []string{", in project " + project, " in project " + project} {
+		head = strings.Replace(head, tail, "", 1)
+	}
+	if listed {
+		var rows []string
+		for _, line := range strings.Split(rest, "\n") {
+			line = strings.TrimSpace(line)
+			if _, title, ok := strings.Cut(line, "  "); ok {
+				line = title
+			}
+			rows = append(rows, line)
+		}
+		head = strings.TrimSuffix(head, ":") + ": " + strings.Join(rows, ", ")
+	}
+	if r := []rune(head); len(r) > undoneMax {
+		return string(r[:undoneMax-1]) + "…"
+	}
+	return strings.TrimSuffix(head, ".")
+}
+
+const undoneMax = 200
 
 func relinked(store *data.Store, undone data.Undone) string {
 	if undone.Linked == "" {

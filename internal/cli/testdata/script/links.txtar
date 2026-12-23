@@ -24,7 +24,7 @@ Created project: Second ({uuid:002}); this folder stays linked to First: `ordo p
 $ ordo task add "Goes to First" --top
 Created task: Goes to First ({id:003}), last at the top level, in project First
 $ ordo undo -p Second
-Project Second is gone again, as before `ordo project add Second`.
+Project Second is gone again, undoing: Created project: Second.
 $ ordo tasks
 CATEGORY     STATUS  PRIORITY  TITLE
 (top level)  todo    medium    Goes to First
@@ -33,7 +33,7 @@ Deleted project: First and its 1 row (1 task). `ordo undo -p First` brings it ba
 $ ordo project unlink
 Unlinked directory from project: {uuid:001}
 $ ordo undo -p First
-Project First is back as it was before `ordo project delete First --yes`; $WORK/home is linked to First again; 2 more to undo.
+Project First is back as it was, undoing: Deleted project: First and its 1 row (1 task); $WORK/home is linked to First again; 2 more to undo.
 $ ordo tasks
 CATEGORY     STATUS  PRIORITY  TITLE
 (top level)  todo    medium    Goes to First
@@ -42,9 +42,9 @@ Deleted project: First and its 1 row (1 task). `ordo undo -p First` brings it ba
 $ ordo project add Third
 Created project: Third ({uuid:004}), linked to this folder
 $ ordo undo -p Third
-Project Third is gone again, as before `ordo project add Third`; $WORK/home is linked as it was before.
+Project Third is gone again, undoing: Created project: Third; $WORK/home is linked as it was before.
 $ ordo undo -p First
-Project First is back as it was before `ordo project delete First --yes`; 2 more to undo.
+Project First is back as it was, undoing: Deleted project: First and its 1 row (1 task); 2 more to undo.
 $ ordo tasks
 CATEGORY     STATUS  PRIORITY  TITLE
 (top level)  todo    medium    Goes to First

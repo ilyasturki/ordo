@@ -102,37 +102,37 @@ Group set to “Work” in project Plank
 $ ordo project pin Plank
 Pinned “Plank” in project Plank
 $ ordo undo
-Project Plank is back as it was before `ordo project pin Plank`; 14 more to undo.
+Project Plank is back as it was, undoing: Pinned “Plank”; 14 more to undo.
 $ ordo undo -j
 {
-  "message": "Project Plank is back as it was before `ordo project group Plank Work`; 13 more to undo."
+  "message": "Project Plank is back as it was, undoing: Group set to “Work”; 13 more to undo."
 }
 $ ordo undo
-Project Board is back as it was before `ordo project edit --name Plank`; 12 more to undo.
+Project Board is back as it was, undoing: Renamed project to: Plank, was Board; 12 more to undo.
 $ ordo undo
-Project Board is back as it was before `ordo category delete v1.1.0 --yes`; 11 more to undo.
+Project Board is back as it was, undoing: Deleted category: v1.1.0 ({id:003}), which was empty; 11 more to undo.
 $ ordo undo
-Project Board is back as it was before `ordo category move v1.1.0 --first`; 10 more to undo.
+Project Board is back as it was, undoing: Moved category v1.1.0 ({id:003}) to place 1 of 3, above v1.3.0; 10 more to undo.
 $ ordo undo
-Project Board is back as it was before `ordo category edit v1.4.0 --name v1.1.0`; 9 more to undo.
+Project Board is back as it was, undoing: Renamed category to: v1.1.0 ({id:003}), was "v1.4.0", 3 of 3, below v1.2.0; 9 more to undo.
 $ ordo undo
-Project Board is back as it was before `ordo category add v1.4.0`; 8 more to undo.
+Project Board is back as it was, undoing: Created category: v1.4.0 ({id:003}), 1 of 3, above v1.3.0; 8 more to undo.
 $ ordo undo
-Project Board is back as it was before `ordo task delete Two --yes`; 7 more to undo.
+Project Board is back as it was, undoing: Deleted task: Two ({id:002}); 7 more to undo.
 $ ordo undo
-Project Board is back as it was before `ordo task attach Two shot.gif`; 6 more to undo.
+Project Board is back as it was, undoing: Attached shot.gif to Two ({id:002}): $WORK/data/projects/attachments/3cf815fc3053dafe38db36ef0977b9d0.gif; 6 more to undo.
 $ ordo undo
-Project Board is back as it was before `ordo task move Two v1.3.0`; 5 more to undo.
+Project Board is back as it was, undoing: Moved task: Two ({id:002}) to category v1.3.0; 5 more to undo.
 $ ordo undo
-Project Board is back as it was before `ordo task priority Two low`; 4 more to undo.
+Project Board is back as it was, undoing: Updated task Two ({id:002}) priority to low (was medium); 4 more to undo.
 $ ordo undo
-Project Board is back as it was before `ordo task status 'One renamed' Two in_progress`; 3 more to undo.
+Project Board is back as it was, undoing: Updated 2 tasks to in_progress: One renamed (was completed), Two (was todo); 3 more to undo.
 $ ordo undo
-Project Board is back as it was before `ordo task status 'One renamed' completed`; 2 more to undo.
+Project Board is back as it was, undoing: Updated task One renamed ({id:001}) to completed (was todo); 2 more to undo.
 $ ordo undo
-Project Board is back as it was before `ordo task edit One --title 'One renamed'`; 1 more to undo.
+Project Board is back as it was, undoing: Updated task: One renamed ({id:001}), title was "One"; 1 more to undo.
 $ ordo undo
-Project Board is back as it was before `ordo task add One Two --top`; nothing more to undo.
+Project Board is back as it was, undoing: Created 2 tasks, last at the top level: One, Two; nothing more to undo.
 $ ! ordo undo
 2> Error: nothing to undo in project Board: undo only takes back changes made with ordo commands
 [exit 1]
@@ -162,7 +162,7 @@ CATEGORY     STATUS  PRIORITY  TITLE
 $ ordo task add "Mine too" --top
 Created task: Mine too ({id:005}), last at the top level, in project Board
 $ ordo undo
-Project Board is back as it was before `ordo task add 'Mine too' --top`; 1 more to undo.
+Project Board is back as it was, undoing: Created task: Mine too ({id:005}), last at the top level; 1 more to undo.
 $ ! ordo undo
 2> Error: project Board was changed by something else after this command line change, so nothing was undone:
 2>   Created task: Mine ({id:004}), last at the top level, in project Board
@@ -171,14 +171,14 @@ $ ! ordo undo
 $ ordo project delete -y
 Deleted project: Board and its 8 rows (6 tasks). `ordo undo -p Board` brings it back.
 $ ordo undo -p Board
-Project Board is back as it was before `ordo project delete --yes`; 1 more to undo.
+Project Board is back as it was, undoing: Deleted project: Board and its 8 rows (6 tasks); 1 more to undo.
 $ ordo tasks -p Board --search Mine
 CATEGORY     STATUS  PRIORITY  TITLE
 (top level)  todo    medium    Mine
 $ ordo project add Fresh
 Created project: Fresh ({uuid:006}); this folder stays linked to Board: `ordo project link Fresh` switches it
 $ ordo undo -p Fresh
-Project Fresh is gone again, as before `ordo project add Fresh`.
+Project Fresh is gone again, undoing: Created project: Fresh.
 $ ! ordo tasks -p Fresh
 2> Error: project not found: no project is named "Fresh"
 2> Projects: Board
