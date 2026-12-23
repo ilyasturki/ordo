@@ -42,6 +42,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo category rename` and other commands that don't exist are refused and name the right one, with `--help` too
 - `ordo undo` says in one line what it took back, with the row's title
 - `ordo project add` refuses the name of a project whose file can't be read
+- `ordo --help` and `ordo serve --help` name the web app beside the Android app
 - On the web, a new top-level note lands above the one in sight (the one the bar names, or the selected one on a wide screen) instead of last; from the overview or the top-level rows page, above the first one on screen
 - On the web, a row added at the top level is brought into view and said, with Undo
 - On the web, top-level tasks and separators that follow a note sit clear of it

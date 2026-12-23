@@ -42,8 +42,8 @@ func newServeCmd() *cobra.Command {
 	var listen, baseURL string
 	cmd := &cobra.Command{
 		Use:   "serve",
-		Short: "Sync the Android app with this machine's project files",
-		Long: "Answer the sync API of the Android app, on the project files the terminal app uses.\n\n" +
+		Short: "Sync the Android and web apps with this machine's project files",
+		Long: "Answer the sync API of the Android app and the web app, on the project files the terminal app uses.\n\n" +
 			"Listen on loopback (or a unix socket with unix:/path) behind a TLS reverse proxy, then\n" +
 			"pair each device once with `ordo serve pair`, or from Devices on a device already paired.\n" +
 			"Devices are kept in web.json beside state.json.",
