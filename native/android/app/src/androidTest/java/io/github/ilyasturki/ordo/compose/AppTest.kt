@@ -336,8 +336,12 @@ class AppTest : AppFixture() {
     fun twoSeparatorsAddedInARowKeepTheirOrder() {
         scrollTo("Research")
         for (label in listOf("TEST One", "TEST Two")) {
-            header("Research").performClick()
-            compose.waitUntilAtLeastOneExists(hasText("Add separator inside"), 5_000)
+            // The leaving sheet swallows a tap that lands on it.
+            compose.waitUntil(5_000) {
+                val menu = compose.onAllNodes(hasText("Add separator inside"))
+                if (menu.fetchSemanticsNodes().isEmpty()) header("Research").performClick()
+                menu.fetchSemanticsNodes().isNotEmpty()
+            }
             compose.onNodeWithText("Add separator inside").performClick()
             compose.onNode(hasSetTextAction()).performTextInput(label)
             compose.onNodeWithText("Add").performClick()
