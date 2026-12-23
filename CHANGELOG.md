@@ -4,7 +4,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
-## [0.20.0] - 2026-12-23
+## [0.20.0] - 2026-12-24
 
 ### Added
 
