@@ -17,6 +17,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo task add --first` puts the row first, at the top level or in its category
 - `ordo projects` and `ordo project show` count the open tasks
 - `ordo categories` shows the open tasks of each category beside the total
+- On the phone, "Add separator above" in a top-level note's menu puts a separator between two notes, with space around it; "Add a separator" there is now "Add separator inside"
 
 ### Changed
 
@@ -41,6 +42,17 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo category rename` and other commands that don't exist are refused and name the right one, with `--help` too
 - `ordo undo` says in one line which command it took back
 - `ordo project add` refuses the name of a project whose file can't be read
+- On the web, a new top-level note lands above the one in sight (the one the bar names, or the selected one on a wide screen) instead of last
+- On the web, the add sheet offers "Top level", and `+` and `a` work in a project with no top-level note
+- On the web, a top-level task or separator dragged in the list stays at the top level: it goes between notes, never into one
+- On the web, the top-level rows page lists tasks and separators too
+- On the web, top-level rows are called "Top level" instead of "Untitled"
+- On the phone, a task needs no top-level note: the add sheet and Move offer "Top level", in an empty project too, and nothing reads "Untitled" any more
+- On the phone, a new top-level note lands above the one in sight instead of always last
+- On the phone, a row added at the top level is brought into sight, with a message saying where it went and an Undo
+- On the phone, top-level rows stand further from the notes around them
+- On the phone, the drawer is as wide as its longest project name asks, instead of covering most of the screen
+- On the phone, a dragged top-level task or separator stays at the top level: notes close to their titles while it moves, and it lands between them, never inside one
 
 ### Fixed
 
@@ -62,17 +74,6 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - A markdown file starting with `---` and no closing `---` imports its rows again, instead of an empty project
 - On the phone and the web, undoing a deleted top-level note brings back its details and tag, and naming a bare top-level separator can be undone
 - A new note or a title edit sent by the phone or the web can't give two top-level notes the same name
-
-### Changed
-
-- On the web, a new top-level note lands above the one in sight (the one the bar names, or the selected one on a wide screen) instead of last
-- On the web, the add sheet offers "Top level", and `+` and `a` work in a project with no top-level note
-- On the web, a top-level task or separator dragged in the list stays at the top level: it goes between notes, never into one
-- On the web, the top-level rows page lists tasks and separators too
-- On the web, top-level rows are called "Top level" instead of "Untitled"
-
-### Fixed
-
 - On the web, "Reverse top-level order" reverses every top-level row, instead of dropping tasks and separators to the bottom
 - On the web, the menus of the add sheet and the task page open again after a choice
 - A Markdown export imports back with its top-level tasks and separators, no longer as notes named "Untitled"
@@ -80,20 +81,6 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo task move` onto a nested row's own category takes it out from under its parent
 - `--description -` with nothing piped is refused instead of clearing the description
 - A project file that can't be read, or comes from a newer ordo, no longer breaks commands on other projects
-- On the phone, "Add separator above" in a top-level note's menu puts a separator between two notes, with space around it
-- On the phone, "Add separator above" in a top-level note's menu puts a separator between two notes, with space around it; "Add a separator" there is now "Add separator inside"
-
-### Changed
-
-- On the phone, a task needs no top-level note: the add sheet and Move offer "Top level", in an empty project too, and nothing reads "Untitled" any more
-- On the phone, a new top-level note lands above the one in sight instead of always last
-- On the phone, a row added at the top level is brought into sight, with a message saying where it went and an Undo
-- On the phone, top-level rows stand further from the notes around them
-- On the phone, the drawer is as wide as its longest project name asks, instead of covering most of the screen
-- On the phone, a dragged top-level task or separator stays at the top level: notes close to their titles while it moves, and it lands between them, never inside one
-
-### Fixed
-
 - On the phone, a separator or note added from a held + with top-level tasks in sight lands below them, and "Reverse top-level order" reverses tasks too
 - On the phone, a row being reordered stays inside the list instead of sliding under the top bar, lands where it is dropped even past an edge, and a finger resting on the grip no longer stops the list from scrolling
 
