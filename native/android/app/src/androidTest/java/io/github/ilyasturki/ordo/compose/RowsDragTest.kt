@@ -23,7 +23,7 @@ private fun errand(i: Int) = "Errand %02d".format(i)
 // A row held past an edge of the list, on rows.json: it stays in the list and lands where it was taken.
 @RunWith(AndroidJUnit4::class)
 class RowsDragTest : FingerTest("rows.json") {
-    private val start = listOf(PINNED) + (1..25).map(::errand) + "Archive"
+    private val start = listOf(PINNED) + (1..28).map(::errand) + "Archive"
 
     private fun tops() = project.tops.map { it.title }
 
@@ -122,14 +122,18 @@ class RowsDragTest : FingerTest("rows.json") {
         }
     }
 
-    private fun toEnd() {
+    private fun fling(from: Float, to: Float) {
         val x = screen / 6f
-        repeat(2) {
-            touch(MotionEvent.ACTION_DOWN, x, screen * 0.8f)
-            slide(x, screen * 0.8f, screen * 0.1f, steps = 4, pause = 10)
-            touch(MotionEvent.ACTION_UP, x, screen * 0.1f)
+        repeat(3) {
+            touch(MotionEvent.ACTION_DOWN, x, screen * from)
+            slide(x, screen * from, screen * to, steps = 4, pause = 10)
+            touch(MotionEvent.ACTION_UP, x, screen * to)
             Thread.sleep(800)
         }
+    }
+
+    private fun toEnd() {
+        fling(0.8f, 0.1f)
         text("Archive")
     }
 
@@ -178,6 +182,73 @@ class RowsDragTest : FingerTest("rows.json") {
         release(x, screen - 2f)
         awaitTops(movedTo(errand(2), start.lastIndex))
         assertTrue(text("Archive").bottom <= text(errand(2)).top + 1)
+    }
+
+    // From the end, a row taken to the bar and held there lands first, under the pinned one.
+    private fun upOntoTheBar(steps: Int, rest: Long = 300) {
+        openPage()
+        val bar = text(BAR).exactCenterY()
+        toEnd()
+        val x = hold(errand(24), bar, steps, rest)
+        // The held row covers the pinned one, which leaves the accessibility tree.
+        waitFor("the list reaches its start") { onScreen(errand(1)) }
+        Thread.sleep(1_000)
+        release(x, bar)
+        awaitTops(movedTo(errand(24), 1))
+        assertTrue(handle(PINNED).bottom <= handle(errand(24)).top + 1)
+        assertTrue(handle(errand(24)).bottom <= handle(errand(1)).top + 1)
+    }
+
+    @Test
+    fun aRowTakenSlowlyOntoTheBarScrollsUpToTheFirstPlace() = upOntoTheBar(steps = 40)
+
+    @Test
+    fun aRowThrownOntoTheBarScrollsUpToTheFirstPlace() = upOntoTheBar(steps = 3)
+
+    @Test
+    fun aRowRestedOnThenTakenOntoTheBarScrollsUpToTheFirstPlace() = upOntoTheBar(steps = 10, rest = 900)
+
+    // A finger resting in the last row's height, clear of the system bar.
+    private fun downIntoTheLastRow(steps: Int, rest: Long = 300) {
+        openPage()
+        val y = navTop() - pitch() * 0.75f
+        val x = hold(errand(2), y, steps, rest)
+        waitFor("the list reaches its end") { onScreen("Archive") }
+        Thread.sleep(1_000)
+        release(x, y)
+        awaitTops(movedTo(errand(2), start.lastIndex))
+        assertTrue(text("Archive").bottom <= text(errand(2)).top + 1)
+    }
+
+    @Test
+    fun aRowTakenSlowlyIntoTheLastRowScrollsDownToTheLastPlace() = downIntoTheLastRow(steps = 40)
+
+    @Test
+    fun aRowThrownIntoTheLastRowScrollsDownToTheLastPlace() = downIntoTheLastRow(steps = 3)
+
+    @Test
+    fun aRowRestedOnThenTakenIntoTheLastRowScrollsDownToTheLastPlace() = downIntoTheLastRow(steps = 10, rest = 900)
+
+    @Test
+    fun aRowLiftedUnderTheBarAndMovedDownLeavesTheListWhereItIs() {
+        openPage()
+        val bar = topOf(handle(PINNED))
+        val height = pitch()
+        toEnd()
+        // Off the end a little, slowly, so that the list could scroll either way.
+        val grip = screen / 6f
+        touch(MotionEvent.ACTION_DOWN, grip, screen * 0.5f)
+        slide(grip, screen * 0.5f, screen * 0.6f, steps = 10, pause = 30)
+        Thread.sleep(300)
+        touch(MotionEvent.ACTION_UP, grip, screen * 0.6f)
+        Thread.sleep(800)
+        val first = (start - PINNED).first { onScreen(it) && text(it).top >= bar }
+        val still = text(errand(24)).top
+        val at = handle(first).exactCenterY()
+        val x = hold(first, at + height, steps = 10)
+        Thread.sleep(1_000)
+        assertEquals(still, text(errand(24)).top)
+        release(x, at + height)
     }
 
     @Test

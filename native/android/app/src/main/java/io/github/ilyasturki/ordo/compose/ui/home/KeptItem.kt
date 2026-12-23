@@ -1,5 +1,6 @@
 package io.github.ilyasturki.ordo.compose.ui.home
 
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -38,6 +39,37 @@ private const val RECHECK_MILLIS = 50L
 
 internal class Placed {
     var at: LayoutCoordinates? = null
+}
+
+// The list as the autoscroll sees it: an edge scrolls it only once the finger has moved toward that edge,
+// so a row lifted near an edge doesn't carry the list off.
+internal class Aim(private val list: LazyListState) : ScrollableState by list {
+    var slop = 0f
+    var moved = 0f
+        private set
+    private var low = 0f
+    private var high = 0f
+    private var held = true
+
+    override val canScrollForward: Boolean get() = held && list.canScrollForward && moved > low + slop
+    override val canScrollBackward: Boolean get() = held && list.canScrollBackward && moved < high - slop
+
+    fun lift() {
+        moved = 0f
+        low = 0f
+        high = 0f
+        held = true
+    }
+
+    fun move(dy: Float) {
+        moved += dy
+        low = min(low, moved)
+        high = max(high, moved)
+    }
+
+    fun letGo() {
+        held = false
+    }
 }
 
 // A reorderable row that stays in its list's area while lifted and while it slides back. The library

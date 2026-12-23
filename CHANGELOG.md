@@ -90,6 +90,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - On the phone, a separator or note added from a held + with top-level tasks in sight lands below them, and "Reverse top-level order" reverses tasks too
 - On the phone, a row being reordered stays inside the list instead of sliding under the top bar, lands where it is dropped even past an edge, and a finger resting on the grip no longer stops the list from scrolling
 - A markdown import no longer drops the rows between two `---`: only a block of `key: value` metadata at the top is skipped
+- On the phone, a row held on the top bar or in the last row of the "Top-level rows" page scrolls the list to its first or last place
 
 ## [0.19.0] - 2026-12-22
 

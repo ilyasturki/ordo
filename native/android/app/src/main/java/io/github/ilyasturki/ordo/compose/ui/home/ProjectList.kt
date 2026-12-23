@@ -2,7 +2,6 @@ package io.github.ilyasturki.ordo.compose.ui.home
 
 import android.os.SystemClock
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -182,7 +181,8 @@ fun ProjectList(
             withFrameNanos {}
         }
     })
-    val pull = remember(listState) { Pull(listState, { swaps.intValue }, dx, { gather() }) { finish() } }
+    val aim = remember(listState) { Aim(listState) }
+    val pull = remember(listState) { Pull(listState, aim, { swaps.intValue }, dx, { gather() }) { finish() } }
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val navPx = WindowInsets.navigationBars.getBottom(LocalDensity.current)
     val trade = trade@{ from: LazyListItemInfo, to: LazyListItemInfo ->
@@ -201,7 +201,7 @@ fun ProjectList(
         listState,
         scrollThresholdPadding = remember(navBar) { PaddingValues(bottom = navBar) },
         // The library's own pace: a twentieth of the list each tenth of a second.
-        scroller = rememberScroller(pull, { listState.layoutInfo.viewportSize.height * 0.05f }),
+        scroller = rememberScroller(aim, { listState.layoutInfo.viewportSize.height * 0.05f }),
     ) { from, to -> trade(from, to) }
     val onScreen by rememberUpdatedState(shown)
     val drop: (Movable) -> Unit = drop@{ line ->
@@ -383,26 +383,18 @@ fun ProjectList(
     }
 }
 
-// The long press that lifts a row, and the list as the autoscroll sees it: an edge scrolls the list
-// only once the finger has moved toward it, so a row lifted near an edge doesn't carry the list off.
-// The library swaps only on a move of the finger, never while the last swap waits for its layout: each
-// layout asks again, and the release waits for the order to catch up with where the finger left the row.
+// The long press that lifts a row. The library swaps only on a move of the finger, never while the last swap
+// waits for its layout: each layout asks again, and the release waits for the order to catch up with where
+// the finger left the row.
 private class Pull(
     private val list: LazyListState,
+    private val aim: Aim,
     private val swaps: () -> Int,
     private val dx: MutableFloatState,
     private val leave: () -> Unit,
     private val finish: suspend () -> Unit,
-) : ScrollableState by list, DragGestureDetector {
-    private var y = 0f
-    private var low = 0f
-    private var high = 0f
-    private var slop = 0f
-    private var letGo = false
+) : DragGestureDetector {
     private var left = false
-
-    override val canScrollForward: Boolean get() = !letGo && list.canScrollForward && y > low + slop
-    override val canScrollBackward: Boolean get() = !letGo && list.canScrollBackward && y < high - slop
 
     override suspend fun PointerInputScope.detect(
         onDragStart: (Offset) -> Unit,
@@ -410,18 +402,16 @@ private class Pull(
         onDragCancel: () -> Unit,
         onDrag: (change: PointerInputChange, dragAmount: Offset) -> Unit,
     ) {
-        slop = viewConfiguration.touchSlop
+        aim.slop = viewConfiguration.touchSlop
         coroutineScope {
             var last: PointerInputChange? = null
             var asking: Job? = null
             val move = { change: PointerInputChange, amount: Offset ->
                 last = change
-                y += amount.y
+                aim.move(amount.y)
                 dx.floatValue += amount.x
-                low = minOf(low, y)
-                high = maxOf(high, y)
                 // A move up or down, not the sideways one that only sets a depth.
-                if (!left && abs(y) > slop) {
+                if (!left && abs(aim.moved) > aim.slop) {
                     left = true
                     leave()
                 }
@@ -432,11 +422,8 @@ private class Pull(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val press = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
-                y = 0f
+                aim.lift()
                 dx.floatValue = 0f
-                low = 0f
-                high = 0f
-                letGo = false
                 left = false
                 onDragStart(press.position)
                 // A frame after the layout, once the library has let go of the swap that waited for it.
@@ -459,7 +446,7 @@ private class Pull(
                         if (rest != Offset.Zero) move(up, rest)
                         up.consume()
                     }
-                    letGo = true
+                    aim.letGo()
                     launch {
                         settle { last?.let { change -> onDrag(change, Offset.Zero) } }
                         asking?.cancel()

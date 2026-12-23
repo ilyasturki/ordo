@@ -3,6 +3,8 @@ package io.github.ilyasturki.ordo.compose.ui.home
 import android.os.SystemClock
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,7 +45,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -75,6 +81,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import sh.calvin.reorderable.rememberScroller
 
 @Serializable
 sealed interface CategorySheet {
@@ -398,7 +405,17 @@ private fun CategoryList(
         true
     }
     val area = remember { Placed() }
-    val reorder = rememberReorderableLazyListState(listState) { from, to -> trade(from, to) }
+    val aim = remember(listState) { Aim(listState) }
+    aim.slop = LocalViewConfiguration.current.touchSlop
+    val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val reorder = rememberReorderableLazyListState(
+        listState,
+        scrollThresholdPadding = remember(navBar) { PaddingValues(bottom = navBar) },
+        // A finger resting anywhere in the last row scrolls.
+        scrollThreshold = 56.dp,
+        // The library's own pace: a twentieth of the list each tenth of a second.
+        scroller = rememberScroller(aim, { listState.layoutInfo.viewportSize.height * 0.05f }),
+    ) { from, to -> trade(from, to) }
     val at = tops.indexOfFirst { it.id == added }
     LaunchedEffect(at >= 0) {
         if (at < 0) return@LaunchedEffect
@@ -410,12 +427,25 @@ private fun CategoryList(
         onShown()
     }
 
-    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
+    val bottom = navBar + 96.dp
     val navPx = WindowInsets.navigationBars.getBottom(LocalDensity.current)
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().onPlaced { area.at = it }.testTag("categories"),
-        contentPadding = PaddingValues(top = pad.calculateTopPadding(), bottom = bottom),
+        // Under the bar, not behind it: the autoscroll measures its top zone from the list's own edge.
+        modifier = Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())
+            .onPlaced { area.at = it }
+            .pointerInput(aim) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    aim.lift()
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        event.changes.firstOrNull()?.let { aim.move(it.positionChangeIgnoreConsumed().y) }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
+            .testTag("categories"),
+        contentPadding = PaddingValues(bottom = bottom),
     ) {
         items(shown, key = { it.id }) { top ->
             KeptItem(reorder, listState, area, top.id, free(top), trade) { dragging ->
