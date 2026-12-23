@@ -72,8 +72,8 @@ An op names its rows by ID and says where they end up, never how far they moved,
 | `task.add` | `new`, `cat`, `title`, `parent` | Adds a task last in `cat`, or last under `parent`, a task or a note at any depth, wherever it is. |
 | `task.insert` | `new`, `cat`, `ids`, `title` | Adds a task below `ids[0]` and the rows under it, at its level, or first in `cat`. |
 | `separator.add` | `new`, `cat`, `ids`, `title` | The same, for a separator labelled `title`, which lands top-level, below the top-level row `ids[0]` sits under. |
-| `note.add` | `new`, `cat`, `ids`, `parent`, `title` | Like `task.insert`, for a note reading `title`, which can't be empty. With `parent`, it lands last under that row instead, as `task.add` does. |
-| `task.title` | `ids`, `title`, `base` | Sets the title, if the file's title is still `base`. |
+| `note.add` | `new`, `cat`, `ids`, `parent`, `title` | Like `task.insert`, for a note reading `title`, which can't be empty. With `parent`, it lands last under that row instead, as `task.add` does. A top-level note can't take the name of another one; one whose `cat` or `parent` was to hold it, and that lands top-level because that row is gone, takes the name with ` (2)`. |
+| `task.title` | `ids`, `title`, `base` | Sets the title, if the file's title is still `base`. A top-level note can't take the name of another one. |
 | `task.description` | `ids`, `text`, `base` | Sets the details of a task or a note, if the file's details are still `base`. A server from before 0.16 refuses it on a note. |
 | `task.text` | `ids`, `title`, `text`, `base`, `base_title` | Sets the title and the details of a task or a note together, if the file's details are still `base`: what a swap of the two landed on. `base_title` is the title the swap was made on: when the file's title has changed since, the file's title replaces it as the first line of `text`, so both sides stay, and a `text` that doesn't start with `base_title` is `refused`. Without `base_title`, as from an app before 0.16.1, the title isn't checked. |
 | `task.attach` | `ids`, `lines` | Appends the image lines the details of a task or a note don't hold yet. |
@@ -108,7 +108,7 @@ The file is [schema 6](file-format.md#schema): a category is a top-level note, a
 
 `category.restore` takes `cats` as the category objects of a [schema 5 file](file-format.md#categories-before-schema-6) and checks them like a file it imports. It skips a category and the rows the project holds again, and puts a missing `before` last. A name another category already has is `refused`, and so is a second category in `cats` or one with a `parent_id`: sub-categories are gone.
 
-`status.cycle`, `task.shift`, `task.nest`, `task.unnest` and `task.swap` step from the state they were made on, one level at a time for the nesting two, so the server refuses them from a queue. The client runs them on its copy and queues the `status.set`, `task.place` or `task.text` that describes where they landed; `operations.Perform` returns that op. `task.swap` makes the first line of the details the title, and the old title the first line of the details, and is `refused` when the details are empty.
+`status.cycle`, `task.shift`, `task.nest`, `task.unnest` and `task.swap` step from the state they were made on, one level at a time for the nesting two, so the server refuses them from a queue. The client runs them on its copy and queues the `status.set`, `task.place` or `task.text` that describes where they landed; `operations.Perform` returns that op. `task.swap` makes the first line of the details the title, and the old title the first line of the details, and is `refused` when the details are empty. Like `task.title` and `task.text`, it can't give a top-level note the name of another one.
 
 Undoing an edit queues more ops: `operations.Undo` lists the ones that put back what an applied op changed, from the project before and after it, and the client runs and queues them like any edit.
 

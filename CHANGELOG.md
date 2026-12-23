@@ -55,6 +55,8 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - On the web, "Move" offers "Top level" to a task, a note or a separator
 - A category's description survives a markdown export and import
 - A markdown file starting with `---` and no closing `---` imports its rows again, instead of an empty project
+- On the phone and the web, undoing a deleted top-level note brings back its details and tag, and naming a bare top-level separator can be undone
+- A new note or a title edit sent by the phone or the web can't give two top-level notes the same name
 
 ### Changed
 

@@ -244,6 +244,15 @@ func oneTask(p *domain.Project, ids []string) (*domain.Task, string, error) {
 	return &p.Tasks[i], scope, nil
 }
 
+// noteRenameFree refuses a top-level note taking the name another one has.
+func noteRenameFree(p *domain.Project, t domain.Task, title string) error {
+	if t.IsNote() && t.ParentID == "" && domain.NormalizeName(title) != domain.NormalizeName(t.Title) &&
+		domain.NoteNameConflict(p.Tasks, title, t.ID) >= 0 {
+		return domain.ErrDuplicateCategoryName
+	}
+	return nil
+}
+
 func addTask(p *domain.Project, op Op) (Outcome, error) {
 	t, err := addUnder(p, op, "")
 	if err != nil {
@@ -277,6 +286,15 @@ func insertRow(kind string) applier {
 		if err != nil {
 			return Outcome{Row: op.New}, err
 		}
+		if t.IsNote() && t.ParentID == "" && domain.NoteNameConflict(p.Tasks, t.Title, t.ID) >= 0 {
+			if op.Cat == "" && op.Parent == "" {
+				return Outcome{Row: op.New}, domain.ErrDuplicateCategoryName
+			}
+			// The row it was made under is gone: it lands anyway, as docs/sync.md says.
+			i, _ := RowIndex(p, t.ID)
+			p.Tasks[i].Title = domain.UniqueCategoryName(slices.DeleteFunc(p.Categories(),
+				func(c domain.Category) bool { return c.ID == t.ID }), t.Title)
+		}
 		switch kind {
 		case domain.KindSeparator:
 			return Outcome{Msg: "Added a separator", Row: t.ID}, nil
@@ -298,6 +316,9 @@ func editTitle(p *domain.Project, op Op) (Outcome, error) {
 	}
 	if t.Title != op.Base {
 		return Outcome{}, &Conflict{Theirs: t.Title}
+	}
+	if err := noteRenameFree(p, *t, title); err != nil {
+		return Outcome{}, err
 	}
 	if _, err := UpdateTask(p, cat, t.ID, TaskUpdate{Title: &title}); err != nil {
 		return Outcome{}, err
@@ -351,6 +372,9 @@ func swapText(p *domain.Project, op Op) (Outcome, error) {
 	if err != nil {
 		return Outcome{}, err
 	}
+	if err := noteRenameFree(p, *t, title); err != nil {
+		return Outcome{}, err
+	}
 	if _, err := UpdateTask(p, cat, t.ID, TaskUpdate{Title: &title, Description: &desc}); err != nil {
 		return Outcome{}, err
 	}
@@ -379,6 +403,9 @@ func setText(p *domain.Project, op Op) (Outcome, error) {
 	}
 	if trimText(t.Description) != trimText(op.Base) {
 		return Outcome{}, &Conflict{Theirs: t.Description}
+	}
+	if err := noteRenameFree(p, *t, title); err != nil {
+		return Outcome{}, err
 	}
 	if _, err := UpdateTask(p, cat, t.ID, TaskUpdate{Title: &title, Description: &desc}); err != nil {
 		return Outcome{}, err

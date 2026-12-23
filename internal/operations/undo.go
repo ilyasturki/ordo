@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/ilyasturki/ordo/internal/domain"
 )
@@ -34,7 +35,11 @@ func Undo(before, after domain.Project, op Op) []Op {
 		}
 	case "category.rename":
 		if ci, err := before.FindCategoryByID(op.Cat); err == nil {
-			return []Op{{Action: "category.rename", Cat: op.Cat, Title: before.Categories()[ci].Name}}
+			name := before.Categories()[ci].Name
+			if name == "" {
+				return []Op{{Action: "task.title", IDs: []string{op.Cat}, Base: strings.TrimSpace(op.Title)}}
+			}
+			return []Op{{Action: "category.rename", Cat: op.Cat, Title: name}}
 		}
 	case "category.renames":
 		back := Op{Action: "category.renames"}
@@ -67,7 +72,8 @@ func Undo(before, after domain.Project, op Op) []Op {
 			cats := before.Categories()
 			c := cats[ci]
 			c.Tasks = slices.Clone(c.Tasks)
-			if c.Loose {
+			// A category object has no field for its note's details or tag, so those go back as rows.
+			if head := before.Tasks[c.Index]; c.Loose || head.Description != "" || head.TagColor != "" {
 				rows := slices.Clone(before.Tasks[c.Index : c.Index+1+len(c.Tasks)])
 				return []Op{{Action: "task.restore", Rows: rows, Before: nextCategory(cats, ci)}}
 			}
