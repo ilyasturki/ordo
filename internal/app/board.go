@@ -127,6 +127,8 @@ func (m model) boardColumns() []boardColumn {
 
 const looseTitle = "Top-level tasks"
 
+const narrowStatus = "Narrow terminal: "
+
 // columnName is the title of a column; the loose rows have none.
 func (m model) columnName(c boardColumn) string {
 	if c.head < 0 {
@@ -438,15 +440,31 @@ func (m model) renderBoard() string {
 }
 
 func (m model) boardTitle(g boardGrid, focusCol int) string {
-	line := ui.HeaderStyle.Render("  ■ "+m.project.Name) + "   " + ui.HeaderStyle.Render("board")
+	column := ""
 	if len(g.cols) > 0 {
-		name := m.columnName(g.cols[focusCol])
-		line += ui.MutedStyle.Render(fmt.Sprintf(" · %s · column %d/%d", name, focusCol+1, len(g.cols)))
+		column = m.columnName(g.cols[focusCol])
 	}
-	if m.ui.Filter.HasProjectFilter() {
-		line += " " + ui.FilterTagStyle.Render("[filtered]")
+	return fitHeader(m.statusText(), m.ui.Screen.Width, func(names []string) string {
+		line := ui.HeaderStyle.Render("  ■ "+names[1]) + "   " + ui.HeaderStyle.Render("board")
+		if len(g.cols) > 0 {
+			line += ui.MutedStyle.Render(fmt.Sprintf(" · %s · column %d/%d", names[0], focusCol+1, len(g.cols)))
+		}
+		if m.ui.Filter.HasProjectFilter() {
+			line += " " + ui.FilterTagStyle.Render("[filtered]")
+		}
+		return withUnsavedMark(line, m.ui.Save.mark())
+	}, column, m.project.Name)
+}
+
+// shortFitStatus is the shorter wording of a board width message, any other status as it is.
+func shortFitStatus(status string) string {
+	if rest, ok := strings.CutPrefix(status, narrowStatus); ok {
+		return rest
 	}
-	return withStatus(withUnsavedMark(line, m.ui.Save.mark()), m.statusText(), m.ui.Screen.Width)
+	if rest, ok := strings.CutPrefix(status, "Board needs "); ok {
+		return "Needs " + rest
+	}
+	return status
 }
 
 func (m model) boardFooter(g boardGrid, top int) string {
@@ -527,7 +545,7 @@ func (m model) boardFitStatus(announce bool) string {
 	case m.ui.Screen.Width < boardMinWidth:
 		fit, msg = "list", fmt.Sprintf("Board needs %d columns", boardMinWidth)
 	case perBand < 3:
-		fit, msg = fmt.Sprint(perBand), fmt.Sprintf("Narrow terminal: %d %s per band", perBand, plural(perBand, "column", "columns"))
+		fit, msg = fmt.Sprint(perBand), fmt.Sprintf(narrowStatus+"%d %s per band", perBand, plural(perBand, "column", "columns"))
 	}
 	if !announce && fit == m.ui.Board.fit {
 		return ""

@@ -45,14 +45,22 @@ func markSelected(rendered string, column int) string {
 }
 
 func renderProjectLine(name string, selected, focused, filtered, visualMode bool, unsavedMark, statusText string, width int) string {
-	line := ui.HeaderStyle.Render("■   " + name)
-	if filtered {
-		line += " " + ui.FilterTagStyle.Render("[filtered]")
+	header := func(names []string) string {
+		line := ui.HeaderStyle.Render("■   " + names[0])
+		if filtered {
+			line += " " + ui.FilterTagStyle.Render("[filtered]")
+		}
+		if visualMode {
+			line += " " + ui.VisualTagStyle.Render("[visual]")
+		}
+		return withUnsavedMark(line, unsavedMark)
 	}
-	if visualMode {
-		line += " " + ui.VisualTagStyle.Render("[visual]")
+	var line string
+	if shortFitStatus(statusText) != statusText {
+		line = fitHeader(statusText, width, header, name)
+	} else {
+		line = withStatus(header([]string{name}), statusText, width)
 	}
-	line = withStatus(withUnsavedMark(line, unsavedMark), statusText, width)
 	if !selected {
 		return line
 	}
@@ -89,6 +97,28 @@ func renderHiddenLine(hidden int, peeking bool, selected, focused bool, width in
 	}
 	return line
 }
+
+// fitHeader is withStatus keeping the status whole: a header too wide for it takes the shorter
+// wording, then cuts names in the order given.
+func fitHeader(status string, width int, header func(names []string) string, names ...string) string {
+	over := func() int {
+		if status == "" || width <= 0 {
+			return 0
+		}
+		return ansi.StringWidth(header(names)) + 1 + ansi.StringWidth(ui.StatusLineStyle.Render(status)) - width
+	}
+	if over() > 0 {
+		status = shortFitStatus(status)
+	}
+	for i := range names {
+		if cut := over(); cut > 0 {
+			names[i] = ansi.Truncate(names[i], max(ansi.StringWidth(names[i])-cut, shortestName), "…")
+		}
+	}
+	return withStatus(header(names), status, width)
+}
+
+const shortestName = 6
 
 // withStatus right-aligns statusText on line, truncating both to width.
 func withStatus(line, statusText string, width int) string {

@@ -1,0 +1,97 @@
+The board's title line keeps its status whole: a shorter wording first, then the names cut.
+-- seed.json --
+{
+  "schema": 6,
+  "id": "house",
+  "name": "House renovation",
+  "tasks": [
+    {"id": "n", "title": "Kitchen and the downstairs rooms", "status": "", "kind": "note"},
+    {"id": "a", "parent_id": "n", "title": "Tiles", "status": "todo"},
+    {"id": "g", "title": "Garden", "status": "", "kind": "note"}
+  ]
+}
+-- script --
+size 80 24
+keys g g B
+status "Narrow terminal: 2 columns per band"
+frame at 80
+size 60 24
+keys B B
+frame at 60
+size 40 24
+frame at 40
+-- frame at 80 --
+  ■ House renovation   board · Kitchen and the … · column 1/2 2 columns per band
+
+  ▼  >Kitchen and the downstairs rooms   ▼   Garden
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
+  [ ] Tiles                                  (no tasks)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                      2 per band
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter
+-- frame at 60 --
+  ■ House r…   board · Kitch… · column 1/2 1 column per band
+
+  ▼  >Kitchen and the downstairs rooms
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [ ] Tiles
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  band 1 of 2   ▼ Garden                          1 per band
+? help  B list  ←/→ column  H/L carry  a add  A top note
+-- frame at 40 --
+■   House renovation    Needs 60 columns
+
+▼━━>Kitchen and the downstairs rooms
+[ ] Tiles
+
+▼━━ Garden ━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    (no tasks)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+? help  a add  A top note  m move
