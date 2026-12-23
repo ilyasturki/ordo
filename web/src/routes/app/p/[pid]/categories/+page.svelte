@@ -74,6 +74,13 @@
 		if (!wide()) void gotoInPlace(app(`/p/${pid}`));
 	}
 
+	function firstOnScreen(): string {
+		const from = bar!.getBoundingClientRect().bottom;
+		// A row counts while its middle shows.
+		const seen = [...list!.querySelectorAll<HTMLElement>('[data-line]')].find((el) => el.getBoundingClientRect().bottom - el.offsetHeight / 2 > from);
+		return seen?.dataset.line ?? '';
+	}
+
 	function back() {
 		void gotoInPlace(app(`/p/${pid}`));
 	}
@@ -84,7 +91,7 @@
 		<header bind:this={bar} class="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-1 bg-inherit px-1 wide:h-14 wide:px-2">
 			<IconButton icon="back" label="Back" tone="plain" class="wide:hidden" onclick={back} />
 			<h1 class="text-title-large min-w-0 flex-1 truncate px-3">{project.name} top-level rows</h1>
-			<IconButton icon="add" label="New top-level note" onclick={() => (ui.sheet = { kind: 'newCategory', pid, above: wide() ? undefined : '' })} />
+			<IconButton icon="add" label="New top-level note" onclick={() => (ui.sheet = { kind: 'newCategory', pid, above: firstOnScreen() })} />
 			<IconButton icon="close" label="Close" class="max-wide:hidden" onclick={back} />
 		</header>
 		<div

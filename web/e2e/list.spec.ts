@@ -159,7 +159,7 @@ test('a category menu adds notes and separators, pins and deletes with an Undo',
 	await expect(page.getByRole('list', { name: 'ferry' }).getByText('Ask on the forum first')).toBeVisible();
 
 	await page.getByRole('button', { name: 'next, top-level note menu' }).click();
-	await page.getByRole('button', { name: 'Add a separator' }).click();
+	await page.getByRole('button', { name: 'Add separator inside' }).click();
 	await page.getByRole('textbox', { name: 'Separator label' }).fill('Later');
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('link', { name: 'Later' })).toBeVisible();

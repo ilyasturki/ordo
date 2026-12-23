@@ -68,14 +68,30 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo category move --first` and `--last` count categories only, and leave top-level tasks where they are
 - `ordo attachments prune` keeps the images `ordo undo` could bring back
 - `ordo export -o` no longer empties the file when the format is unknown
-- On the web, a separator goes between top-level notes: "Add separator above" in a note's menu, or `_` on its title, with room around it in the list
+- On the web, a separator goes between top-level notes: "Add separator above" in a note's menu, or `_` on its title, with room around it in the list; "Add separator inside" is the one within it
 - On the web, "Move" offers "Top level" to a task, a note or a separator
 - A category's description survives a markdown export and import
 - A markdown file starting with `---` and no closing `---` imports its rows again, instead of an empty project
 - On the phone and the web, undoing a deleted top-level note brings back its details and tag, and naming a bare top-level separator can be undone
 - A new note or a title edit sent by the phone or the web can't give two top-level notes the same name
+
+### Changed
+
+- On the web, a new top-level note lands above the one in sight (the one the bar names, or the selected one on a wide screen) instead of last; from the overview or the top-level rows page, above the first one on screen
+- On the web, a row added at the top level is brought into view and said, with Undo
+- On the web, top-level tasks and separators that follow a note sit clear of it
+- On the web, an empty project says so and offers "New task" first
+- On the web, the add sheet offers "Top level", and `+` and `a` work in a project with no top-level note
+- On the web, a top-level task or separator dragged in the list stays at the top level: it goes between notes, never into one
+- On the web, the top-level rows page lists tasks and separators too
+- On the web, top-level rows are called "Top level" instead of "Untitled"
+
+### Fixed
+
 - On the web, "Reverse top-level order" reverses every top-level row, instead of dropping tasks and separators to the bottom
 - On the web, the menus of the add sheet and the task page open again after a choice
+- On the web, `Escape` closes the add sheet under a filter, and gives a menu's focus back to the button that opened it
+- On the web, a pinned note's menu no longer offers a new note above it, and a blank separator's menu has a title
 - A Markdown export imports back with its top-level tasks and separators, no longer as notes named "Untitled"
 - `ordo category show`, `edit`, `move` and `delete` refuse a top-level task, and name the `task` command that does the same
 - `ordo task move` onto a nested row's own category takes it out from under its parent

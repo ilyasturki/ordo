@@ -8,6 +8,32 @@ export type Moving = RowLine | Section;
 const moving = (line: Line | undefined): line is Moving => line?.kind === 'row' || line?.kind === 'section';
 const level = (line: Line | undefined) => (line?.kind === 'row' ? line.row.depth : 0);
 
+const loose = (line: Line) => line.kind === 'header' && !!line.category.loose;
+
+/** A separator between top-level notes, which stands apart from what is above and below it. */
+export const apart = (line: Line | undefined) =>
+	!!line && isLooseId(line.cat) && (line.kind === 'section' || (line.kind === 'row' && line.row.depth === 0 && isSeparator(line.row.task)));
+
+/**
+ * The pixels to leave above each line, in the order shown: 40 between a note and a run of top-level rows, a separator's
+ * own 16 below and a header's own 4 above counted in. A loose header takes none.
+ */
+export function spacing(order: Line[]): number[] {
+	let header = false;
+	let above: { line: Line; top: boolean } | undefined;
+	return order.map((line) => {
+		if (line.kind === 'header') header = !!line.category.loose;
+		if (loose(line)) return 0;
+		const top = line.kind !== 'header' && ((moving(line) && isTop(line)) || header);
+		const prev = above;
+		above = { line, top };
+		if (!top) return prev?.top ? (apart(prev.line) ? 20 : 36) : 0;
+		if (!prev) return apart(line) ? 4 : 16;
+		if (!prev.top) return 40;
+		return apart(line) ? 24 : 0;
+	});
+}
+
 /** What a press on the line lifts: it and the rows drawn under it. */
 export function carried(lines: Line[], key: string): Line[] {
 	const i = lines.findIndex((l) => l.key === key);

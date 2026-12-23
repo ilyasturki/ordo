@@ -11,7 +11,7 @@ test('a project is created, renamed, grouped and deleted in the browser', async 
 	await page.getByRole('textbox', { name: 'New project' }).fill('Garden');
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL(new RegExp(`${app('/p')}/[0-9a-f-]+$`));
-	await expect(page.getByText('No top-level notes yet')).toBeVisible();
+	await expect(page.getByText('This project is empty')).toBeVisible();
 
 	await page.getByRole('button', { name: 'New top-level note' }).click();
 	await page.getByRole('textbox', { name: 'New top-level note' }).fill('Beds');
@@ -82,7 +82,7 @@ test('projects switch from the tabs on a phone and the side list on a wide scree
 	await nav.getByRole('button', { name: 'New project' }).click();
 	await page.getByRole('textbox', { name: 'New project' }).fill('Homelab');
 	await page.keyboard.press('Enter');
-	await expect(page.getByText('No top-level notes yet')).toBeVisible();
+	await expect(page.getByText('This project is empty')).toBeVisible();
 	await expect(nav.getByRole('link', { name: 'Homelab' })).toHaveAttribute('aria-current', 'page');
 
 	await nav.getByRole('link', { name: 'ferry' }).click();

@@ -4,7 +4,7 @@ import { filter, header, list, row, section, titles, withDrag } from './drag';
 
 async function addSeparator(page: Page, category: string, label: string) {
 	await header(page, category).click();
-	await page.getByRole('button', { name: 'Add a separator' }).click();
+	await page.getByRole('button', { name: 'Add separator inside' }).click();
 	await page.getByRole('textbox', { name: 'Separator label' }).fill(label);
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('textbox', { name: 'Separator label' })).toBeHidden();

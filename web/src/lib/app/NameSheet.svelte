@@ -9,6 +9,7 @@
 		open,
 		label,
 		initial = '',
+		heading,
 		placeholder,
 		action,
 		blankAllowed = false,
@@ -21,6 +22,8 @@
 		open: boolean;
 		label: string;
 		initial?: string;
+		/** What the plain sheet is titled when there is no name. */
+		heading?: string;
 		placeholder: string;
 		action: string;
 		blankAllowed?: boolean;
@@ -74,7 +77,7 @@
 
 <Sheet open={open && !paused} {label} onclose={() => done(true)}>
 	{#if !editing}
-		<h2 class="text-title-large truncate px-4 pt-5 pb-2">{initial}</h2>
+		<h2 class="text-title-large truncate px-4 pt-5 pb-2">{initial || heading}</h2>
 		<SheetAction icon="edit" label="Rename" onclick={() => (editing = true)} />
 	{:else}
 		<form

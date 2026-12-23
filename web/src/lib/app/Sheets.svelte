@@ -5,7 +5,7 @@
 	import type { Answer, Op } from '#lib/core/types.ts';
 	import type { Local } from '#lib/local.svelte.ts';
 	import { addedLineShows, lineAfter, noteBelow } from '#lib/model/board.ts';
-	import { category as findCategory, clashOptions, deletedWith, find, groupKey, hasVersion, isSeparator, moveTargets, projectDeletedWith, projectGroups, separatorAbove, topRows, under, type ClashOption } from '#lib/model/project.ts';
+	import { category as findCategory, clashOptions, deletedWith, find, groupKey, hasVersion, isSeparator, moveTargets, noteGroups, projectDeletedWith, projectGroups, separatorAbove, topRows, under, type ClashOption } from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
 	import { session } from '#lib/session.svelte.ts';
 	import { addAbove } from './actions';
@@ -59,11 +59,20 @@
 		if (s?.kind !== 'newCategory') return;
 		below = untrack(() => {
 			if (s.above !== undefined) return s.above;
-			// The overview names no note on a narrow screen.
-			if (!wide() && page.url.searchParams.get('vue') === 'grille') return '';
+			const card = page.url.searchParams.get('vue') === 'grille' && cardOnScreen(s.pid);
+			if (card) return card;
 			return noteBelow(local.project(s.pid)!, wide() ? ui.cursor : '', ui.focus);
 		});
 	});
+
+	/** The first note, in the project's order, whose overview card is on screen. */
+	function cardOnScreen(pid: string): string | undefined {
+		const from = document.querySelector('[aria-label="Tasks"] > header')?.getBoundingClientRect().bottom ?? 0;
+		return noteGroups(local.project(pid)!).find((c) => {
+			const box = document.querySelector(`[data-card="${c.id}"]`)?.getBoundingClientRect();
+			return box && box.bottom > from && box.top < innerHeight;
+		})?.id;
+	}
 
 	async function addNote(pid: string, name: string): Promise<boolean> {
 		const had = new Set(topRows(local.held(pid)!).map((t) => t.id));
@@ -225,9 +234,11 @@
 					}}
 				/>
 			{/if}
-			<SheetAction icon="newFolder" label="New top-level note above" onclick={() => (ui.sheet = { kind: 'newCategory', pid, above: cat.id })} />
+			{#if !cat.pinned}
+				<SheetAction icon="newFolder" label="New top-level note above" onclick={() => (ui.sheet = { kind: 'newCategory', pid, above: cat.id })} />
+			{/if}
 			<SheetAction icon="separator" label="Add separator above" onclick={() => addAbove(local, pid, cat.id)} />
-			<SheetAction icon="separator" label="Add a separator" onclick={() => lineSheet(pid, cat.id, 'separator')} />
+			<SheetAction icon="separator" label="Add separator inside" onclick={() => lineSheet(pid, cat.id, 'separator')} />
 			<SheetAction icon="note" label="Add a note" onclick={() => lineSheet(pid, cat.id, 'note')} />
 			<SheetAction
 				icon="pin"
@@ -279,6 +290,7 @@
 	<NameSheet
 		open
 		label={line ? 'Separator label' : 'Task title'}
+		heading={line ? 'Separator' : undefined}
 		initial={task.title}
 		placeholder={line ? 'Separator label' : 'Task title'}
 		action="Rename"

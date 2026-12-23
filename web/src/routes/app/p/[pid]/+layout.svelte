@@ -125,7 +125,7 @@
 		void tick().then(() => {
 			const el = list?.querySelector<HTMLElement>(`[data-key="${key}"]`) ?? list?.querySelector<HTMLElement>(`[data-line="${key}"]`);
 			if (el) el.style.scrollMarginTop = `${bar?.offsetHeight ?? 0}px`;
-			el?.scrollIntoView({ block: 'start' });
+			el?.scrollIntoView({ block: key.startsWith('t:') ? 'center' : 'start' });
 			ui.cursor = key;
 			ui.jump = undefined;
 		});

@@ -47,7 +47,7 @@ test('the add sheet offers the top level, where the task lands last', async ({ p
 test('the top level is there in an empty project and in one holding only notes', async ({ page, app, build, served }, info) => {
 	await withHouse(page, app, build, served);
 	await createProject(page, 'TEST empty');
-	await expect(page.getByText('No top-level notes yet')).toBeVisible();
+	await expect(page.getByText('This project is empty')).toBeVisible();
 	await shoot(page, 'empty', info.project.name);
 	await page.getByRole('button', { name: 'Add a task' }).click();
 	await expect(page.getByRole('dialog', { name: 'New task' }).getByRole('button', { name: 'Place: Top level' })).toBeVisible();

@@ -279,13 +279,14 @@ export function target(project: Project, filter: Filter, focus: string | undefin
 }
 
 /**
- * The note a new top-level note lands above: the cursor's when one is given, else the one in focus; a run of
- * top-level rows gives the note after it. "" for the end, which in an empty project is first.
+ * The row a new top-level note lands above: the cursor's note when one is given, else the one in focus. A run of
+ * top-level rows gives the note after it, or its own first row when none follows. "" in an empty project.
  */
 export function noteBelow(project: Project, cursor: string, focus: string | undefined): string {
 	const selected = cursor.startsWith('c:') ? cursor.slice(2) : cursor.startsWith('t:') ? find(project, cursor.slice(2))?.cat.id : undefined;
-	const group = project.categories.find((c) => c.id === selected) ?? project.categories.find((c) => c.id === focus);
-	return !group ? '' : isLoose(group) ? (group.next ?? '') : group.id;
+	const group = project.categories.find((c) => c.id === selected) ?? project.categories.find((c) => c.id === focus) ?? project.categories[0];
+	if (!group) return '';
+	return isLoose(group) ? group.next || (group.tasks[0]?.id ?? '') : group.id;
 }
 
 /** The rows a cursor walks, in the order the list draws them: headers, then each row. */

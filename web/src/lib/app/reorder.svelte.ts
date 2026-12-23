@@ -8,8 +8,8 @@ export type Press = {
 	allowed?: (slot: number) => boolean;
 	/** The allowed slots are far apart: the next is taken halfway to it, and the landing place is drawn. */
 	sparse?: boolean;
-	/** The space the lifted items open above themselves where they land. */
-	gap?: (slot: number) => number;
+	/** The space above each item in an order, which its element holds as padding in the order lifted from. */
+	space?: (order: string[]) => number[];
 	/** How far sideways the lifted items go for a pointer moved dx at a slot. */
 	shift?: (slot: number, dx: number) => number;
 	/** The keys in the order the release leaves them, as the lift found them, and how far sideways the lifted ones went. */
@@ -54,6 +54,10 @@ export class Reorder {
 	#height = 0;
 	#tops: number[] = [];
 	#spans: number[] = [];
+	/** Each item's height without its space, and its top in the order lifted from. */
+	#sizes = new Map<string, number>();
+	#was = new Map<string, { top: number; space: number }>();
+	#laid: { slot: number; tops: Map<string, number>; space: Map<string, number> } | undefined;
 	#scroller: HTMLElement | undefined;
 	#scroll0 = 0;
 	#timer: ReturnType<typeof setTimeout> | undefined;
@@ -104,19 +108,36 @@ export class Reorder {
 
 	#offset(key: string): number {
 		if (this.lifts(key)) return this.dy;
-		const j = this.#index.get(key);
-		if (j === undefined) return 0;
-		return (j >= this.slot ? this.#height + this.#gap() : 0) - (j >= this.#from ? this.#height : 0);
+		if (!this.#index.has(key)) return 0;
+		// Its element keeps the padding it was lifted with: what it shows moves by what its space changed too.
+		const { tops, space } = this.#layout(this.slot);
+		const was = this.#was.get(key)!;
+		return tops.get(key)! + space.get(key)! - was.top - was.space;
 	}
 
-	#gap(): number {
-		return this.#press?.gap?.(this.slot) ?? 0;
+	/** Where each item starts with the lifted ones at a slot, from the first one's top. */
+	#layout(slot: number) {
+		if (this.#laid?.slot === slot) return this.#laid;
+		const order = [...this.#others.slice(0, slot), ...this.#group, ...this.#others.slice(slot)];
+		const above = this.#press?.space?.(order);
+		const tops = new Map<string, number>();
+		const space = new Map<string, number>();
+		let top = 0;
+		order.forEach((k, i) => {
+			tops.set(k, top);
+			space.set(k, above?.[i] ?? 0);
+			top += space.get(k)! + this.#sizes.get(k)!;
+		});
+		return (this.#laid = { slot, tops, space });
 	}
 
 	/** Where the lifted items will land, from the first item's top. */
 	get hole(): { top: number; height: number } | undefined {
 		if (!this.key || !this.#press?.sparse) return undefined;
-		return { top: this.#tops[this.slot] + this.#gap(), height: this.#height };
+		const { tops, space } = this.#layout(this.slot);
+		const [first, last] = [this.#group[0], this.#group.at(-1)!];
+		const top = tops.get(first)! + space.get(first)!;
+		return { top, height: tops.get(last)! + space.get(last)! + this.#sizes.get(last)! - top };
 	}
 
 	order(): string[] {
@@ -165,6 +186,17 @@ export class Reorder {
 		this.#spans = spans.filter((_, i) => !lifted(i));
 		this.#tops = [0];
 		for (const s of this.#spans) this.#tops.push(this.#tops.at(-1)! + s);
+		const above = press.space?.(this.#keys);
+		this.#sizes = new Map(this.#keys.map((k, i) => [k, spans[i] - (above?.[i] ?? 0)]));
+		let top = 0;
+		this.#was = new Map(this.#keys.map((k, i) => [k, { top: (top += spans[i]) - spans[i], space: above?.[i] ?? 0 }]));
+		this.#laid = undefined;
+		// Far apart slots are measured by where the lifted items would start in each.
+		if (press.sparse)
+			this.#tops = this.#tops.map((_, s) => {
+				const { tops, space } = this.#layout(s);
+				return tops.get(this.#group[0])! + space.get(this.#group[0])!;
+			});
 		this.#scroller = scroller(press.items[0]);
 		this.#scroll0 = this.#scrollTop();
 		this.#low = this.#high = this.#y;
@@ -290,6 +322,7 @@ export class Reorder {
 		this.#press = undefined;
 		this.#pointer = -1;
 		this.#carry = 0;
+		this.#laid = undefined;
 		this.key = undefined;
 	}
 }

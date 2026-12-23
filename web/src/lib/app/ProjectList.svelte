@@ -2,13 +2,14 @@
 	import type { Project } from '#lib/core/types.ts';
 	import type { Local } from '#lib/local.svelte.ts';
 	import { indent, type Line } from '#lib/model/board.ts';
-	import { carried, depthAt, dropPlace, entered, holds, isTop, placeOp, slotAllowed, type Moving } from '#lib/model/drag.ts';
+	import { apart, carried, depthAt, dropPlace, entered, holds, isTop, placeOp, slotAllowed, spacing, type Moving } from '#lib/model/drag.ts';
 	import { active } from '#lib/model/filter.ts';
-	import { isLooseId, isSeparator, nextStatus } from '#lib/model/project.ts';
+	import { nextStatus } from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
 	import CategoryHeader from './CategoryHeader.svelte';
 	import SectionLine from './SectionLine.svelte';
 	import TaskRow from './TaskRow.svelte';
+	import TextButton from './TextButton.svelte';
 	import { Reorder } from './reorder.svelte';
 	import { hold, openTask, ui } from './ui.svelte';
 
@@ -30,12 +31,7 @@
 		return entered(drag.order().map((k) => at.get(k)!));
 	});
 
-	/** A separator between top-level notes, which stands apart from what is above and below it. */
-	const apart = (line: Line | undefined) =>
-		line !== undefined && isLooseId(line.cat) && (line.kind === 'section' || (line.kind === 'row' && line.row.depth === 0 && isSeparator(line.row.task)));
-
-	/** The list starts with this line, its run's gap aside. */
-	const first = (i: number) => i === 1 && shown[0].kind === 'header' && shown[0].category.loose;
+	const space = $derived(new Map(spacing(shown).map((px, i) => [shown[i].key, px])));
 
 	function press(e: PointerEvent, item: Moving) {
 		if (searching || !list) return;
@@ -50,8 +46,10 @@
 			items: [...list.children] as HTMLElement[],
 			allowed: (slot) => slotAllowed(others, slot, item),
 			sparse: atTop,
-			// The space a run of top-level rows opens under a note.
-			gap: atTop && !apart(item) ? (slot) => (slot > 0 && !isLooseId(others[slot - 1].cat) ? 16 : 0) : undefined,
+			space: (order) => {
+				const at = new Map(from.map((l) => [l.key, l]));
+				return spacing(order.map((k) => at.get(k)!));
+			},
 			shift: (slot, dx) => (depthAt(others, slot, item, dx, indent) - level) * indent,
 			top,
 			drop: (order, _, shift) => {
@@ -96,16 +94,17 @@
 </script>
 
 {#if project.categories.length === 0}
-	<div class="flex flex-col items-center gap-4 px-6 py-24 text-center">
-		<p class="text-body-large text-on-surface-variant">No top-level notes yet</p>
+	<div class="flex flex-col items-center gap-2 px-6 py-24 text-center">
+		<p class="text-body-large mb-2 text-on-surface-variant">This project is empty</p>
 		<button
 			type="button"
-			class="text-label-large h-10 cursor-pointer rounded-full bg-secondary-container px-6 text-on-secondary-container hover:shadow-sm"
-			onclick={() => (ui.sheet = { kind: 'newCategory', pid })}
+			class="text-label-large h-10 cursor-pointer rounded-full bg-secondary-container px-6 text-on-secondary-container outline-primary hover:shadow-sm focus-visible:outline-2"
+			onclick={() => (ui.sheet = { kind: 'add', pid, cat: '' })}
 		>
-			New top-level note
+			New task
 		</button>
-		<p class="text-body-medium hidden text-on-surface-variant wide:block"><kbd>A</kbd> adds one, <kbd>?</kbd> shows the keys</p>
+		<TextButton onclick={() => (ui.sheet = { kind: 'newCategory', pid })}>New top-level note</TextButton>
+		<p class="text-body-medium hidden text-on-surface-variant wide:block"><kbd>a</kbd> adds a task, <kbd>A</kbd> a note, <kbd>?</kbd> shows the keys</p>
 	</div>
 {:else if searching && lines.length === 0}
 	<p class="text-body-large px-6 py-24 text-center text-on-surface-variant">Nothing matches</p>
@@ -126,11 +125,12 @@
 				style:height="{drag.hole.height}px"
 			></div>
 		{/if}
-		{#each shown as line, i (line.key)}
+		{#each shown as line (line.key)}
 			<div
 				role={line.kind === 'header' && line.category.loose ? 'presentation' : 'listitem'}
 				data-line={line.key}
-				class={[drag.look(line.key), apart(line) && ['pb-4', first(i) ? 'pt-1' : 'pt-6']]}
+				class={[drag.look(line.key), apart(line) && 'pb-4']}
+				style:padding-top={space.get(line.key) ? `${space.get(line.key)}px` : undefined}
 				style:transform={drag.transform(line.key)}
 				onpointerdown={line.kind === 'row' || line.kind === 'section' ? (e) => press(e, line) : undefined}
 			>
@@ -138,14 +138,15 @@
 					<span
 						class={[
 							'absolute inset-x-2 -z-10 bg-surface-container-high shadow-lg',
-							apart(line) ? ['bottom-4', first(i) ? 'top-1' : 'top-6'] : 'inset-y-0',
+							apart(line) ? 'bottom-4' : 'bottom-0',
 							drag.key === line.key && 'rounded-t-lg',
 							last === line.key && 'rounded-b-lg'
 						]}
+						style:top="{space.get(line.key)}px"
 					></span>
 				{/if}
 				{#if line.kind === 'header' && line.category.loose}
-					<div data-loose-gap class={apart(shown[i + 1]) ? 'h-0' : 'h-4'}></div>
+					<!-- Holds the run's place in the order; its space is the next line's. -->
 				{:else if line.kind === 'header'}
 					<CategoryHeader
 						header={line}

@@ -28,7 +28,8 @@
 		onclose?.();
 		// Writing an unbound prop its parent has already closed leaves it stuck closed.
 		if (open) open = false;
-		if (refocus) anchor?.focus();
+		// The anchor may only wrap the button that opened the menu.
+		if (refocus) (anchor?.matches('button') ? anchor : anchor?.querySelector('button'))?.focus();
 	}
 
 	$effect(() => {

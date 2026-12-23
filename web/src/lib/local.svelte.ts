@@ -235,6 +235,11 @@ export class Local {
 		return { landed, back: back.reverse().flat() };
 	}
 
+	/** The last edit, to offer its Undo with a message said later. */
+	get lastStep(): Step | undefined {
+		return this.#history.at(-1);
+	}
+
 	say(msg: string, step?: Step): void {
 		if (msg === '') return;
 		this.snack = { id: ++this.#snacks, msg, action: step && { label: 'Undo', run: () => void this.#takeBack(step) } };

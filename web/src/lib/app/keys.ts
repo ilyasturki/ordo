@@ -26,7 +26,7 @@ export const keyHelp: [string, [string, string][]][] = [
 			['enter / e', 'open and edit'],
 			['a', 'add a task below'],
 			['- / o', 'add a note'],
-			['_', 'add a separator, above a note from its title'],
+			['_', 'add a separator: above from a note’s title, else inside'],
 			['A', 'add a top-level note'],
 			['space / x', 'cycle status'],
 			['h / l', 'priority down / up (ctrl+x / ctrl+a too)'],

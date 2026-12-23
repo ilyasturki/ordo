@@ -480,7 +480,9 @@ describe('the top level', () => {
 		expect(noteBelow(mixed, 't:g', 'ui'), 'the note of the selected row').toBe('docs');
 		expect(noteBelow(mixed, '', 'ui'), 'the note the bar names').toBe('ui');
 		expect(noteBelow(mixed, '', 'loose-call'), 'the note after a run of top-level rows').toBe('docs');
-		expect(noteBelow(mixed, '', undefined), 'no note in sight').toBe('');
+		expect(noteBelow(mixed, '', undefined), 'nothing measured yet').toBe('docs');
+		expect(noteBelow({ ...mixed, categories: mixed.categories.slice(-1) }, '', undefined), 'a trailing run is never passed').toBe(mixed.categories.at(-1)!.loose ? mixed.categories.at(-1)!.tasks[0].id : mixed.categories.at(-1)!.id);
+		expect(noteBelow({ ...mixed, categories: [] }, '', undefined), 'an empty project').toBe('');
 	});
 
 	it('takes a separator above a note, among the pinned ones too', () => {

@@ -48,7 +48,7 @@ test('an empty project names itself in the bar', async ({ page, app }) => {
 	await page.goto(app());
 	await empty(page);
 	await createProject(page, 'Garden');
-	await expect(page.getByText('No top-level notes yet')).toBeVisible();
+	await expect(page.getByText('This project is empty')).toBeVisible();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Garden');
 });
 

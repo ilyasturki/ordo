@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { Category, Op, Task } from '#lib/core/types.ts';
+	import { page } from '$app/state';
 	import type { Local } from '#lib/local.svelte.ts';
 	import { taskVisible } from '#lib/model/filter.ts';
 	import { noteGroups, priorities, priorityLabel, priorityTone, tagLabel, tags, TOP_LEVEL } from '#lib/model/project.ts';
+	import { app } from '#lib/paths.ts';
 	import Chip from './Chip.svelte';
 	import Icon from './Icon.svelte';
 	import IconButton from './IconButton.svelte';
@@ -13,7 +15,7 @@
 	import Sheet from './Sheet.svelte';
 	import TagDot from './TagDot.svelte';
 	import { priorityIcon } from './icons';
-	import { ui } from './ui.svelte';
+	import { gotoInPlace, ui } from './ui.svelte';
 
 	// The phone's add sheet: a title, then the category, details, priority and colour, each one tap away.
 	let { local, pid: shownPid, cat: initialCat, after: initialAfter, onclose }: { local: Local; pid: string; cat: string; after?: string; onclose: () => void } =
@@ -39,38 +41,60 @@
 	const place = $derived(note ?? ({ id: '', name: TOP_LEVEL } as Category));
 	const hidden = $derived(!taskVisible(local.view(pid).filter, { id: '', title: '', status: 'todo', priority, tag_color: tag } as Task, place));
 
+	const blocked = 'Clear the filter to add a task here';
+	// The last row added at the top level, which closing the sheet shows: under it until then.
+	let placed: { row: string; title: string; step: Local['lastStep'] } | undefined;
+
 	$effect(() => {
 		field?.focus();
 	});
 
-	async function save(): Promise<boolean> {
+	// One after the other: leaving while a row is still writing waits for it.
+	let saving = Promise.resolve(true);
+	const save = () => (saving = saving.then(write, write));
+
+	async function write(): Promise<boolean> {
 		const text = title.replace(/\s+/g, ' ').trim();
 		const into = note;
 		if (text === '') return true;
 		if (hidden) return false;
 		title = '';
+		const row = crypto.randomUUID();
 		// A note takes it first and the top level last, unless it goes under the row added before.
-		const op: Op =
-			!into && !after ? { action: 'task.add', title: text } : { action: 'task.insert', cat: into?.id ?? '', ids: after ? [after] : [], title: text };
-		const a = await local.perform(pid, op, { quiet: true });
-		if (a.status !== 'applied' || !a.row) {
+		const ops: Op[] = [
+			!into && !after
+				? { action: 'task.add', new: row, title: text }
+				: { action: 'task.insert', new: row, cat: into?.id ?? '', ids: after ? [after] : [], title: text }
+		];
+		if (details?.trim()) ops.push({ action: 'task.description', ids: [row], text: details.trim(), base: '' });
+		if (priority) ops.push({ action: 'priority.set', ids: [row], value: priority });
+		if (tag) ops.push({ action: 'tag.set', ids: [row], value: tag });
+		if (!(await local.performAll(pid, ops, ''))) {
 			title = text;
-			local.say(a.msg ?? '');
 			return false;
 		}
-		const row = a.row;
 		after = row;
-		if (details?.trim()) await local.perform(pid, { action: 'task.description', ids: [row], text: details.trim(), base: '' }, { quiet: true });
-		if (priority) await local.perform(pid, { action: 'priority.set', ids: [row], value: priority }, { quiet: true });
-		if (tag) await local.perform(pid, { action: 'tag.set', ids: [row], value: tag }, { quiet: true });
 		details = undefined;
+		if (!into) placed = { row, title: text, step: local.lastStep };
 		if (into) await local.setFolded(pid, into.id, false);
 		ui.cursor = 't:' + row;
 		return true;
 	}
 
 	async function leave() {
-		if (await save()) onclose();
+		// The filter refuses the row: the sheet still closes, and says why it wasn't added.
+		if (hidden && title.trim() !== '') local.say(blocked);
+		else if (!(await save())) return;
+		onclose();
+		if (placed) show(placed);
+	}
+
+	function show({ row, title, step }: NonNullable<typeof placed>) {
+		ui.searching = false;
+		ui.query = '';
+		ui.jump = 't:' + row;
+		if (page.url.searchParams.get('vue') === 'grille') void gotoInPlace(app(`/p/${pid}`));
+		local.say(`Added “${title}” at the top level`, step);
 	}
 </script>
 
@@ -84,7 +108,7 @@
 	>
 		<LineField bind:el={field} bind:value={title} placeholder="New task" aria-label="New task" class="text-title-medium w-full px-4" />
 		{#if hidden}
-			<p class="text-body-small px-4 text-error">Clear the filter to add a task here</p>
+			<p class="text-body-small px-4 text-error">{blocked}</p>
 		{/if}
 		{#if details !== undefined}
 			<!-- svelte-ignore a11y_autofocus -->
