@@ -65,6 +65,10 @@ func dirOf(forward bool) int {
 
 func (m *model) nestTasks(ids []string, in bool) {
 	m.recordHistory()
+	home := ""
+	if at := m.rowIndex(ids[0]); at >= 0 {
+		home = m.project.Tasks[domain.RootIndex(m.project.Tasks, at)].ID
+	}
 	var parentID string
 	var err error
 	if above := m.boardRowOverSeparator(ids); in && above != "" {
@@ -78,10 +82,31 @@ func (m *model) nestTasks(ids []string, in bool) {
 	}
 	if in {
 		m.revealChildrenOf(parentID)
+	} else if parentID == "" {
+		m.sayIfFarFromHome(ids[0], home)
 	}
 	m.rebuildPositions()
 	m.ensureVisible()
 	m.storeTaskUpdate()
+}
+
+// sayIfFarFromHome names the row an un-nested one landed under when pins kept it away from home,
+// the top-level row it came out of.
+func (m *model) sayIfFarFromHome(id, home string) {
+	tasks := m.project.Tasks
+	at := m.rowIndex(id)
+	if at <= 0 || id == home {
+		return
+	}
+	above := tasks[domain.RootIndex(tasks, at-1)]
+	if above.ID == home {
+		return
+	}
+	where := "the pinned ones"
+	if above.Title != "" {
+		where = "“" + above.Title + "”"
+	}
+	m.ui.Screen.StatusMsg = "Now below " + where + ": pinned ones stay first"
 }
 
 func (m *model) revealChildrenOf(parentID string) {

@@ -1,0 +1,29 @@
+`<` on a child of a pinned note lands as close below the note as the pins allow, and the
+status line says where when that isn't right below.
+-- seed.json --
+{
+  "schema": 6,
+  "id": "house",
+  "name": "House",
+  "tasks": [
+    {"id": "one", "title": "First", "status": "", "kind": "note", "pinned": true},
+    {"id": "a", "parent_id": "one", "title": "Alpha", "status": "todo"},
+    {"id": "two", "title": "Second", "status": "", "kind": "note", "pinned": true},
+    {"id": "b", "parent_id": "two", "title": "Beta", "status": "todo"},
+    {"id": "three", "title": "Third", "status": "", "kind": "note"}
+  ]
+}
+-- script --
+keys g g j j <
+status "Now below “Second”: pinned ones stay first"
+saved below the last pinned
+keys u g g j j j j <
+status ""
+keys u g g j j V <
+status "Now below “Second”: pinned ones stay first"
+-- saved below the last pinned --
+# First
+# Second
+  [ ] Beta
+[ ] Alpha
+# Third
