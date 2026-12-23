@@ -181,7 +181,7 @@ func newProjectAddCmd() *cobra.Command {
 			}
 			named(cmd, store, "Created project: "+args[0])
 			project, err := store.CreateProject(args[0])
-			if errors.Is(err, data.ErrDuplicateProjectName) {
+			if errors.Is(err, data.ErrDuplicateProjectName) && !errors.Is(err, data.ErrNameUnreadable) {
 				return fmt.Errorf("%w: link this folder to it with `ordo project link %s`", err, operand(args[0]))
 			}
 			if err != nil {

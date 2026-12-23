@@ -1,0 +1,29 @@
+A project file that can't be read still holds its name.
+
+-- file data/projects/66666666-0000-4000-8000-000000000000.json --
+{"schema":99,"id":"66666666-0000-4000-8000-000000000000","name":"Newer","tasks":[]}
+-- file data/projects/77777777-0000-4000-8000-000000000000.json --
+{"schema":6,"id":"77777777-0000-4000-8000-000000000000","name":"Caf\u00e9 \"A\"","tasks":[
+-- script --
+! ordo project add newer
+! ordo project add 'Café "A"'
+! ordo project add Newer -j
+ordo project add Other
+! ordo project edit Other --name Newer
+-- output --
+$ ! ordo project add newer
+2> Error: project name already exists: "newer" is the name of a file that can't be read: $WORK/data/projects/{uuid:001}.json
+[exit 1]
+$ ! ordo project add 'Café "A"'
+2> Error: project name already exists: "Café \"A\"" is the name of a file that can't be read: $WORK/data/projects/{uuid:002}.json
+[exit 1]
+$ ! ordo project add Newer -j
+2> {
+2>   "error": "project name already exists: \"Newer\" is the name of a file that can't be read: $WORK/data/projects/{uuid:001}.json"
+2> }
+[exit 1]
+$ ordo project add Other
+Created project: Other ({uuid:003}), linked to this folder
+$ ! ordo project edit Other --name Newer
+2> Error: project name already exists: "Newer" is the name of a file that can't be read: $WORK/data/projects/{uuid:001}.json
+[exit 1]

@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 var (
 	ErrProjectNotFound      = errors.New("project not found")
 	ErrDuplicateProjectName = errors.New("project name already exists")
+	ErrNameUnreadable       = errors.New("the name of a file that can't be read")
 	ErrProjectExists        = errors.New("project already exists")
 )
 
@@ -419,12 +421,16 @@ func (s *Store) CheckProjectName(name, excludeID string) error {
 // existing project (other than excludeID) shares the normalized name.
 // Caller must hold the global lock.
 func (s *Store) checkProjectNameAvailableLocked(name, excludeID string) error {
-	// A file that can't be read doesn't block the others: its name is checked once it reads again.
 	projects, err := s.ReadableProjects()
 	if projects == nil && err != nil {
 		return err
 	}
 	needle := domain.NormalizeName(name)
+	if err != nil {
+		if file := s.unreadableNamed(needle, excludeID); file != "" {
+			return fmt.Errorf("%w: %q is %w: %s", ErrDuplicateProjectName, name, ErrNameUnreadable, file)
+		}
+	}
 	for _, p := range projects {
 		if p.ID == excludeID {
 			continue
@@ -434,6 +440,32 @@ func (s *Store) checkProjectNameAvailableLocked(name, excludeID string) error {
 		}
 	}
 	return nil
+}
+
+var projectName = regexp.MustCompile(`"name"\s*:\s*("(?:[^"\\]|\\.)*")`)
+
+// unreadableNamed is the file holding a project that can't be read and shows the name needle, or "".
+// The first "name" of a project file is the project's, so a broken or newer file still gives it.
+func (s *Store) unreadableNamed(needle, excludeID string) string {
+	entries, err := os.ReadDir(s.Dir)
+	if err != nil {
+		return ""
+	}
+	for _, entry := range entries {
+		id, ok := strings.CutSuffix(entry.Name(), ".json")
+		if !ok || id == excludeID || domain.ValidateID(id) != nil {
+			continue
+		}
+		_, _, raw, err := s.loadProjectFile(s.projectPath(id))
+		if err == nil {
+			continue
+		}
+		var name string
+		if m := projectName.FindSubmatch(raw); m != nil && json.Unmarshal(m[1], &name) == nil && domain.NormalizeName(name) == needle {
+			return s.projectPath(id)
+		}
+	}
+	return ""
 }
 
 func (s *Store) InitDefault() (domain.Project, error) {
