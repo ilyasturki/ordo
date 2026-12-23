@@ -82,7 +82,7 @@ func TestALooseTopLevelTaskExportsAfterARule(t *testing.T) {
 	var buf bytes.Buffer
 	require.NoError(t, ExportMarkdown(project, &buf, Options{}))
 	assert.Equal(t, "# N\n\n## Notes\n\n\n***\n\n- [ ] Loose\n  - [ ] Sub\n", buf.String())
-	assert.Equal(t, "## Untitled\n\n- [ ] Loose\n  - [ ] Sub\n", CategoryMarkdown(project, 1, Options{}))
+	assert.Equal(t, "- [ ] Loose\n  - [ ] Sub\n", CategoryMarkdown(project, 1, Options{}))
 }
 
 func TestRoundTripKeepsTopLevelRows(t *testing.T) {

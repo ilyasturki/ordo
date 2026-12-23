@@ -79,30 +79,22 @@ func (o Options) text(s string) string {
 	return o.Rewrite(s)
 }
 
+// CategoryMarkdown is the i-th top-level row as markdown: a note under its "##" heading, a task or
+// a separator with the rows under it and no heading.
 func CategoryMarkdown(project domain.Project, i int, opts Options) string {
 	var sb strings.Builder
-	writeCategory(&sb, CategoryHeading(project, i), "", categoryAt(project, i), opts)
-	return sb.String()
-}
-
-// categoryAt is the i-th top-level row as a category: a loose task or separator keeps its own row
-// under the heading "Untitled".
-func categoryAt(project domain.Project, i int) domain.Category {
 	c := project.Categories()[i]
 	if c.Loose {
-		c.Name = "Untitled"
-		c.Tasks = project.Tasks[c.Index : c.Index+1+len(c.Tasks)]
+		writeRows(&sb, project.Tasks[c.Index:c.Index+1+len(c.Tasks)], opts)
+	} else {
+		writeCategory(&sb, domain.EscapeSlashes(c.Name), "", c, opts)
 	}
-	return c
+	return sb.String()
 }
 
 // headingSep once split a sub-category's heading from its parent's; a "/" inside a name is
 // written `\/`, so it never reads as one.
 const headingSep = " / "
-
-func CategoryHeading(project domain.Project, i int) string {
-	return domain.EscapeSlashes(categoryAt(project, i).Name)
-}
 
 func LineMarkdown(task domain.Task) string {
 	if task.IsNote() {

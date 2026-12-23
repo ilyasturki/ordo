@@ -1,0 +1,19 @@
+`Y` on a lone top-level task copies the task and its subtasks, under no heading.
+-- seed.json --
+{
+  "schema": 6,
+  "id": "house",
+  "name": "House",
+  "tasks": [
+    {"id": "call", "title": "Call Sam", "status": "todo"},
+    {"id": "ask", "parent_id": "call", "title": "Ask about the tap", "status": "todo"},
+    {"id": "home", "title": "Home", "status": "", "kind": "note"}
+  ]
+}
+-- script --
+keys g g j Y
+clipboard task
+-- clipboard task --
+- [ ] Call Sam
+  - [ ] Ask about the tap
+
