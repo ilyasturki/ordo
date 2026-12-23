@@ -1,0 +1,34 @@
+y and a visual y on a top-level note's title put its bare title in the system
+clipboard, while p in the same session still brings the note with its rows. Y
+keeps the markdown list.
+-- seed internal/app/testdata/script/loose.json --
+-- script --
+keys j j y
+clipboard yanked
+keys G p
+saved pasted
+keys u g g j j j v y
+clipboard visual yanked
+keys v Y
+clipboard checklist
+-- clipboard yanked --
+Work
+-- saved pasted --
+[ ] Buy milk
+[~] Call Sam
+# Work
+  [ ] Draft the report
+  [x] Review the plan
+[ ] Pay rent
+[x] Walk the dog
+# Home
+  [ ] Sweep the floor
+# Work (2)
+  [ ] Draft the report
+  [x] Review the plan
+-- clipboard visual yanked --
+Work
+-- clipboard checklist --
+> Work
+- [ ] Draft the report
+- [x] Review the plan

@@ -267,18 +267,27 @@ func (m model) visualMarkdownText(selPositions []selection.Position, checkboxes 
 	tasks := m.project.Tasks
 	picked := make(map[string]bool)
 	described := make(map[string]bool)
+	left := make(map[string]bool)
 	for _, pos := range selPositions {
 		switch pos.Kind {
 		case selection.FocusTask, selection.FocusSeparator:
 			picked[pos.ID] = true
 			if headed(tasks, pos.Row) {
+				bare := !checkboxes && topNote(tasks[pos.Row])
 				for _, t := range domain.Subtree(tasks, pos.Row) {
+					if bare && t.ID != pos.ID {
+						left[t.ID] = true
+						continue
+					}
 					picked[t.ID] = true
 				}
 			}
 		case selection.FocusDescription:
 			described[pos.ID] = true
 		}
+	}
+	for _, pos := range selPositions {
+		delete(left, pos.ID)
 	}
 	parents := make(map[string]bool, len(tasks))
 	for _, t := range tasks {
@@ -287,8 +296,15 @@ func (m model) visualMarkdownText(selPositions []selection.Position, checkboxes 
 	absolute := m.deps.Attachments.Absolute
 	var lines []string
 	for _, task := range m.visualTaskRows(selPositions) {
+		if left[task.ID] {
+			continue
+		}
 		if !task.IsTask() {
-			lines = append(lines, export.LineMarkdown(task))
+			line := export.LineMarkdown(task)
+			if !checkboxes && topNote(task) {
+				line = task.Title
+			}
+			lines = append(lines, line)
 			if described[task.ID] {
 				lines = append(lines, "  "+strings.ReplaceAll(absolute(task.Description), "\n", "\n  "))
 			}

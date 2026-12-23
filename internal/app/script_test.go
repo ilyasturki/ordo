@@ -17,6 +17,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/ilyasturki/ordo/internal/clipboard"
 	"github.com/ilyasturki/ordo/internal/config"
 	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
@@ -218,6 +219,13 @@ func (r *scriptRun) exec(n int, line string, args []string) {
 	case "saved":
 		need(2)
 		r.check(n, line, r.saved(r.project))
+	case "clipboard":
+		need(2)
+		copied, err := os.ReadFile(os.Getenv(clipboard.EnvFile))
+		if err != nil {
+			t.Fatalf("line %d: %v", n, err)
+		}
+		r.check(n, line, string(copied)+"\n")
 	case "saved-other":
 		need(2)
 		r.check(n, line, r.saved(r.other))

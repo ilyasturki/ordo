@@ -51,6 +51,8 @@ func headed(tasks []domain.Task, i int) bool {
 	return tasks[i].ParentID == "" && (tasks[i].IsNote() || domain.HasChildren(tasks, i))
 }
 
+func topNote(t domain.Task) bool { return t.ParentID == "" && t.IsNote() }
+
 func (b block) statusCounts() domain.StatusCounts { return domain.CountStatuses(b.rows) }
 
 func (b block) aggregateStatus() string { return domain.StatusOf(b.rows) }

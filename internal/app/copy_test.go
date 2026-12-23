@@ -45,7 +45,7 @@ func TestCopyTextForPosition(t *testing.T) {
 		want string
 	}{
 		{"project", selection.Position{Kind: selection.FocusProject}, "My Project"},
-		{"category", posAt(p, selection.FocusSeparator, 0, -1), "> Cat A"},
+		{"category", posAt(p, selection.FocusSeparator, 0, -1), "Cat A"},
 		{"task", posAt(p, selection.FocusTask, 0, 0), "Alpha\n\nthe body of alpha"},
 		{"description", posAt(p, selection.FocusDescription, 0, 0), "the body of alpha"},
 		{"separator", posAt(p, selection.FocusSeparator, 0, 1), "### — divider —"},

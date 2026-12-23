@@ -7,6 +7,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - In the terminal, a filter on one top-level note marks that note `[filtered]`, no longer the project line and the board's title
+- In the terminal, `y`, a visual `y` and `x` on a top-level note's title put its bare title in the system clipboard, with no `>`
 
 ## [0.19.0] - 2026-12-22
 

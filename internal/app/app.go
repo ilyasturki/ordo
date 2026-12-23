@@ -719,6 +719,9 @@ func (m *model) copyTextForPosition(pos selection.Position) string {
 		return m.project.Name
 	case selection.FocusSeparator:
 		line := m.project.Tasks[pos.Row]
+		if topNote(line) {
+			return line.Title
+		}
 		text := export.LineMarkdown(line)
 		if line.Description != "" {
 			text += "\n\n" + line.Description

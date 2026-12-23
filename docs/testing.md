@@ -23,6 +23,7 @@ A script is a txtar file: a comment saying what it checks, then sections. It run
   - `outside "Old" "New"` retitles a task from another process, as the web or phone would; `disk` then makes ordo look at the file.
   - `status "text"` asserts the status line.
   - `frame <label>` compares the screen, colours stripped, with the section `-- frame <label> --`.
+  - `clipboard <label>` compares the system clipboard, redirected to a file, with `-- clipboard <label> --`.
   - `saved <label>` compares an outline of the file on disk, each description after a `¶`, with `-- saved <label> --`; `saved-other <label>` does the same for the second project.
 
 `go test ./internal/app -run TestScript -update` rewrites the `frame` and `saved` sections from what the model does; read the diff before committing it. Prefer `saved` and `status`, which survive a restyle: keep `frame` for what only the screen shows, at most one or two per script.
