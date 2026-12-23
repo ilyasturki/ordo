@@ -105,8 +105,8 @@ func TestCountsNotesBesideTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(strings.Join(strings.Fields(out), " "), "NAME STATUS TASKS NOTES") ||
-		!strings.Contains(strings.Join(strings.Fields(out), " "), "ui in_progress 3 2") {
+	if !strings.Contains(strings.Join(strings.Fields(out), " "), "NAME STATUS OPEN TASKS NOTES") ||
+		!strings.Contains(strings.Join(strings.Fields(out), " "), "ui in_progress 2 3 2") {
 		t.Fatalf("categories:\n%s", out)
 	}
 	out, err = runCLI(t, dir, "categories", "-j", "--project", "Nested")

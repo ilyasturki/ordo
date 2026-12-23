@@ -6,9 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 
 	"github.com/ilyasturki/ordo/internal/config"
@@ -196,10 +199,39 @@ var errUnchanged = errors.New("nothing to change")
 
 // named keeps the store's next writes for `ordo undo` under what, and says when one can't be.
 func named(cmd *cobra.Command, store *data.Store, what string) {
-	store.Change, store.Command = what, cmd.CommandPath()
+	store.Change, store.Command = what, commandLine(cmd)
 	store.Unrecorded = func(err error) {
 		fmt.Fprintf(cmd.ErrOrStderr(), "ordo: the change is saved, but `ordo undo` can't take it back: %v\n", err)
 	}
+}
+
+// commandLine is cmd as it was typed, on one line, for `ordo undo` to name.
+func commandLine(cmd *cobra.Command) string {
+	args := cmd.Flags().Args()
+	if cmd.Flags().Lookup("up") != nil {
+		// `--up 3` parses as --up=1 and an argument 3.
+		if category, flag, n, ok := spacedPlaces(cmd, args); ok {
+			args = []string{category}
+			defer func(f *pflag.Flag, was string) { _ = f.Value.Set(was) }(cmd.Flags().Lookup(flag), cmd.Flags().Lookup(flag).Value.String())
+			_ = cmd.Flags().Lookup(flag).Value.Set(strconv.Itoa(n))
+		}
+	}
+	words := []string{cmd.CommandPath()}
+	for _, arg := range args {
+		words = append(words, quoteArg(clip(arg)))
+	}
+	cmd.Flags().Visit(func(f *pflag.Flag) {
+		switch {
+		case slices.Contains([]string{"config", "data", "project", "json", "quiet", "long"}, f.Name):
+		case f.Value.Type() == "bool":
+			words = append(words, "--"+f.Name)
+		case f.Value.Type() == "stringSlice":
+			words = append(words, "--"+f.Name+" "+quoteArg(strings.Trim(f.Value.String(), "[]")))
+		default:
+			words = append(words, "--"+f.Name+" "+quoteArg(clip(f.Value.String())))
+		}
+	})
+	return strings.ReplaceAll(strings.Join(words, " "), "\n", " ")
 }
 
 // write runs fn on the project under its lock. The message fn returns is what `ordo undo` will name.

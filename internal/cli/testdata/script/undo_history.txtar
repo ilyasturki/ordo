@@ -22,8 +22,7 @@ $ ordo task add "Two" --top
 Created task: Two ({id:002}), last at the top level, in project Board
 $ write data/undo/aaaaaaaa-0000-4000-8000-000000000000/000000001.json "{broken"
 $ ordo undo
-Undid: Created task: Two ({id:002}), last at the top level, in project Board
-Nothing more to undo.
+Project Board is back as it was before `ordo task add Two --top`; nothing more to undo.
 $ ! ordo undo
 2> Error: nothing to undo in project Board: that change and the older ones stay, as the undo history can't be read: $WORK/data/undo/aaaaaaaa-0000-4000-8000-000000000000/000000001.json: invalid character 'b' looking for beginning of object key string
 [exit 1]
@@ -42,8 +41,7 @@ v1.2.0       cancelled    medium    Fix login
 $ ordo task add "Three" --top
 Created task: Three ({id:003}), last at the top level, in project Board
 $ ordo undo
-Undid: Created task: Three ({id:003}), last at the top level, in project Board
-Nothing more to undo.
+Project Board is back as it was before `ordo task add Three --top`; nothing more to undo.
 $ ! ordo undo
 2> Error: nothing to undo in project Board: that change and the older ones stay, as the undo history can't be read: $WORK/data/undo/aaaaaaaa-0000-4000-8000-000000000000/000000001.json: invalid character 'b' looking for beginning of object key string
 [exit 1]

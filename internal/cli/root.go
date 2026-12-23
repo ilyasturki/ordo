@@ -14,7 +14,10 @@ import (
 
 func Execute() error {
 	cmd := newRootCmd()
-	err := cmd.Execute()
+	err := unknownSubcommand(cmd, os.Args[1:])
+	if err == nil {
+		err = cmd.Execute()
+	}
 	if err != nil {
 		reportError(cmd.ErrOrStderr(), os.Args[1:], err)
 	}

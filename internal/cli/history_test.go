@@ -33,13 +33,13 @@ func TestUndo_AnEntryThatStaysOnFileStillRestores(t *testing.T) {
 
 	out, err := runCLI(t, dir, "undo", "--project", "Default")
 	require.NoError(t, err, out)
-	assert.Contains(t, out, "Second")
+	assert.Contains(t, out, "task add Second")
 	assert.Contains(t, out, "history entry can't be removed")
 
 	// The entry left behind is passed over, so the next undo takes back the one before.
 	out, err = runCLI(t, dir, "undo", "--project", "Default")
 	require.NoError(t, err, out)
-	assert.Contains(t, out, "Created task: First")
+	assert.Contains(t, out, "task add First")
 	assert.Len(t, loadDefault(t, dir).Tasks, 2, "the two categories are left")
 }
 

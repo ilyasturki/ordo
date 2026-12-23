@@ -42,6 +42,8 @@ type undoFolder struct {
 
 type Undone struct {
 	What string
+	// Command is the line that made the change taken back.
+	Command string
 	// Project is what the undo left, or the deleted project when it undid a create.
 	Project domain.Project
 	Removed bool
@@ -92,27 +94,6 @@ func (s *Store) readUndo(id string, seq int) (undoEntry, error) {
 		err = errors.New("it names no change")
 	}
 	return e, err
-}
-
-// Past is a project as it was before one recorded write of Command.
-type Past struct {
-	Command string
-	Project domain.Project
-}
-
-// History is what id's recorded writes replaced, oldest first, leaving out what can't be read.
-func (s *Store) History(id string) []Past {
-	var past []Past
-	for _, seq := range s.undoStack(id) {
-		e, err := s.readUndo(id, seq)
-		if err != nil || e.Before == nil {
-			continue
-		}
-		if p, err := decodeProject(e.Before, id); err == nil {
-			past = append(past, Past{e.Command, p})
-		}
-	}
-	return past
 }
 
 // leaves reports whether current, nil for no file, is what the entry's write left.
@@ -216,7 +197,7 @@ func (s *Store) Undo(id string) (Undone, error) {
 		}
 		_ = os.Remove(s.undoPath(id, top))
 	}
-	out := Undone{What: e.What}
+	out := Undone{What: e.What, Command: e.Command}
 	for _, seq := range slices.Backward(stack) {
 		if _, err := s.readUndo(id, seq); err != nil {
 			break

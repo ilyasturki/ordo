@@ -65,22 +65,24 @@ attached image stays on disk, and a link or a config setting is not a change to 
 					_, _ = mgr.UnlinkDir()
 				}
 			}
-			msg := fmt.Sprintf("Undid: %s", undone.What)
+			state := "back as it was"
 			if undone.Removed {
-				msg += fmt.Sprintf("\nProject %s is gone again.", name)
+				state = "gone again, as"
 			}
+			msg := fmt.Sprintf("Project %s is %s before `%s`", name, state, clip(undone.Command))
 			if undone.Relinked != "" {
-				msg += "\n" + relinked(store, undone)
+				msg += "; " + relinked(store, undone)
 			}
 			if undone.Stuck != nil {
 				fmt.Fprintf(cmd.ErrOrStderr(), "ordo: the change is taken back, but its history entry can't be removed: %v\n", undone.Stuck)
 			}
 			switch {
 			case undone.Removed:
+				msg += "."
 			case undone.Left == 0:
-				msg += "\nNothing more to undo."
+				msg += "; nothing more to undo."
 			default:
-				msg += fmt.Sprintf("\n%d more to undo.", undone.Left)
+				msg += fmt.Sprintf("; %d more to undo.", undone.Left)
 			}
 			writeSuccess(cmd.OutOrStdout(), msg)
 			return nil
@@ -90,13 +92,13 @@ attached image stays on disk, and a link or a config setting is not a change to 
 
 func relinked(store *data.Store, undone data.Undone) string {
 	if undone.Linked == "" {
-		return undone.Relinked + " is linked to no project again."
+		return undone.Relinked + " is linked to no project again"
 	}
 	p, err := store.LoadProject(undone.Linked)
 	if err != nil {
-		return undone.Relinked + " is linked as it was before."
+		return undone.Relinked + " is linked as it was before"
 	}
-	return fmt.Sprintf("%s is linked to %s again.", undone.Relinked, p.Name)
+	return fmt.Sprintf("%s is linked to %s again", undone.Relinked, p.Name)
 }
 
 // undoTarget is the ID of the project selector names, a deleted one included.

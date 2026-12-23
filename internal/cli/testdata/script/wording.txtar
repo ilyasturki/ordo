@@ -1,0 +1,54 @@
+A search with no match names itself, and a subcommand that isn't one names the right one.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+ordo project link Board
+ordo tasks --search nope
+ordo tasks --open --priority trivial
+ordo tasks -s cancelled -C v1.3.0
+! ordo category rename v1.3.0 v1.4.0
+! ordo category rename v1.3.0 --name v1.4.0
+! ordo category rename --help
+! ordo category -p Board rename -h
+! ordo project rename Board --help
+! ordo task rename x
+! ordo category remove v1.3.0
+! ordo category frob --help
+ordo categories
+-- output --
+$ ordo project link Board
+Linked directory to project: Board
+$ ordo tasks --search nope
+No tasks match --search nope in project Board.
+$ ordo tasks --open --priority trivial
+No tasks match --open --priority trivial in project Board.
+$ ordo tasks -s cancelled -C v1.3.0
+No tasks match --status cancelled under "v1.3.0" in project Board.
+$ ! ordo category rename v1.3.0 v1.4.0
+2> Error: unknown command "rename" for "ordo category": a rename is `ordo category edit <category> --name <new name>`
+[exit 1]
+$ ! ordo category rename v1.3.0 --name v1.4.0
+2> Error: unknown command "rename" for "ordo category": a rename is `ordo category edit <category> --name <new name>`
+[exit 1]
+$ ! ordo category rename --help
+2> Error: unknown command "rename" for "ordo category": a rename is `ordo category edit <category> --name <new name>`
+[exit 1]
+$ ! ordo category -p Board rename -h
+2> Error: unknown command "rename" for "ordo category": a rename is `ordo category edit <category> --name <new name>`
+[exit 1]
+$ ! ordo project rename Board --help
+2> Error: unknown command "rename" for "ordo project": a rename is `ordo project edit <project> --name <new name>`
+[exit 1]
+$ ! ordo task rename x
+2> Error: unknown command "rename" for "ordo task": a rename is `ordo task edit <task> --title <new title>`
+[exit 1]
+$ ! ordo category remove v1.3.0
+2> Error: unknown command "remove" for "ordo category": it is `ordo category delete`
+[exit 1]
+$ ! ordo category frob --help
+2> Error: unknown command "frob" for "ordo category": use one of add, delete, edit, move, show
+[exit 1]
+$ ordo categories
+NAME    STATUS       OPEN  TASKS  NOTES
+v1.3.0  in_progress  2     3      0
+v1.2.0  completed    0     1      0

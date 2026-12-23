@@ -1,0 +1,66 @@
+A series' direction is read from the project as it is, whatever the history remembers.
+
+-- script --
+ordo project add P
+ordo category add "d 1" -p P
+ordo category add "d 2" --last -p P
+ordo category add "d 3" --last -p P
+ordo category add "d 4" --last -p P
+
+# Turned round on purpose: a move out of the new order warns, and its repair says nothing.
+ordo category move "d 2" --first -p P
+ordo category move "d 3" --first -p P
+ordo category move "d 4" --first -p P
+ordo category move "d 3" --last -p P
+ordo category move "d 3" --before "d 2" -p P
+
+# A member out of place counts for nothing when the next one is added.
+ordo category add "d 5" --last -p P
+ordo category add "d 6" -p P
+ordo categories -p P
+
+# In a series out of order, the warning advises the category's own place.
+ordo category move "d 4" --down -p P
+-- output --
+$ ordo project add P
+Created project: P ({uuid:001}), linked to this folder
+$ ordo category add "d 1" -p P
+Created category: d 1 ({id:002}), 1 of 1, in project P
+$ ordo category add "d 2" --last -p P
+Created category: d 2 ({id:003}), 2 of 2, below d 1, in project P
+$ ordo category add "d 3" --last -p P
+Created category: d 3 ({id:004}), 3 of 3, below d 2, in project P
+$ ordo category add "d 4" --last -p P
+Created category: d 4 ({id:005}), 4 of 4, below d 3, in project P
+$ ordo category move "d 2" --first -p P
+Moved category d 2 ({id:003}) to place 1 of 4, above d 1, in project P
+2> warning: d 2 went above d 1, but its numbered series ran the other way, oldest on top (lowest number first). To put it back between d 1 and d 3:
+2>   ordo category move {id:003} --before {id:004} -p P
+2> If the new place is the one you want, there is nothing else to do.
+$ ordo category move "d 3" --first -p P
+Moved category d 3 ({id:004}) to place 1 of 4, above d 2, in project P
+2> warning: d 3 went above d 2, but its numbered series ran the other way, oldest on top (lowest number first). If the new place is the one you want, there is nothing else to do.
+$ ordo category move "d 4" --first -p P
+Moved category d 4 ({id:005}) to place 1 of 4, above d 3, in project P
+$ ordo category move "d 3" --last -p P
+Moved category d 3 ({id:004}) to place 4 of 4, below d 1, in project P
+2> warning: d 3 went below d 1, but its numbered series ran the other way, newest on top (highest number first). To put it back between d 4 and d 2:
+2>   ordo category move {id:004} --before {id:003} -p P
+2> If the new place is the one you want, there is nothing else to do.
+$ ordo category move "d 3" --before "d 2" -p P
+Moved category d 3 ({id:004}) to place 2 of 4, between d 4 and d 2, in project P
+$ ordo category add "d 5" --last -p P
+Created category: d 5 ({id:006}), 5 of 5, below d 1, in project P
+$ ordo category add "d 6" -p P
+Created category: d 6 ({id:007}), 1 of 6, above d 4, in project P
+$ ordo categories -p P
+NAME  STATUS  OPEN  TASKS  NOTES
+d 6   -       0     0      0
+d 4   -       0     0      0
+d 3   -       0     0      0
+d 2   -       0     0      0
+d 1   -       0     0      0
+d 5   -       0     0      0
+$ ordo category move "d 4" --down -p P
+Moved category d 4 ({id:005}) to place 3 of 6, between d 3 and d 2, in project P
+2> warning: d 4 went between d 3 and d 2, but its numbered series ran the other way, newest on top (highest number first). If the new place is the one you want, there is nothing else to do.

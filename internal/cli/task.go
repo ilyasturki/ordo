@@ -79,8 +79,15 @@ A title longer than 100 characters is cut; --full and -j print it whole.`,
 					lo, hi = idx, idx+1
 				}
 				rows := listRows(project, lo, hi, keep)
-				if category != "" && len(rows) == 0 && getOutputFormat() != FormatJSON && !isQuiet() {
-					_, err := fmt.Fprintf(cmd.OutOrStdout(), "No tasks found under %s%s.\n", asTyped(clip(project.Categories()[lo].Name)), inProject(project))
+				if len(rows) == 0 && (category != "" || keep != nil) && getOutputFormat() != FormatJSON && !isQuiet() {
+					what := "No tasks found"
+					if keep != nil {
+						what = "No tasks match " + filterFlags(cmd)
+					}
+					if category != "" {
+						what += " under " + asTyped(clip(project.Categories()[lo].Name))
+					}
+					_, err := fmt.Fprintf(cmd.OutOrStdout(), "%s%s.\n", what, inProject(project))
 					return err
 				}
 				return writeTaskList(cmd.OutOrStdout(), project, rows, full)
@@ -101,6 +108,26 @@ A title longer than 100 characters is cut; --full and -j print it whole.`,
 	_ = cmd.RegisterFlagCompletionFunc("search", cobra.NoFileCompletions)
 
 	return cmd
+}
+
+// filterFlags is the search and filters of a `tasks` line, as typed.
+func filterFlags(cmd *cobra.Command) string {
+	var flags []string
+	for _, name := range []string{"search", "open", "status", "priority"} {
+		f := cmd.Flags().Lookup(name)
+		switch {
+		case !f.Changed:
+		case f.Value.Type() == "bool":
+			flags = append(flags, "--"+name)
+		default:
+			value := f.Value.String()
+			if f.Value.Type() == "stringSlice" {
+				value = strings.Trim(value, "[]")
+			}
+			flags = append(flags, "--"+name+" "+quoteArg(clip(value)))
+		}
+	}
+	return strings.Join(flags, " ")
 }
 
 // listRows is the rows of categories [lo, hi) that keep takes, all when nil, with the rows they sit under.

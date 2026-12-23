@@ -37,6 +37,10 @@ func TestNewCategoryPlace(t *testing.T) {
 		{"empty project", "", "inbox", ""},
 		{"a member moved last keeps oldest first", "dispatch 2|dispatch 3|dispatch 4|dispatch 1|x", "dispatch 5", "dispatch 1"},
 		{"a member moved first keeps newest first", "dispatch 1|dispatch 4|dispatch 3|dispatch 2", "dispatch 5", "dispatch 4"},
+		{"a misplaced member counts for nothing", "d 4|d 3|d 2|d 1|d 5", "d 6", "d 4"},
+		{"a misplaced member in the middle", "d 1|d 2|d 9|d 3|d 4", "d 10", ""},
+		{"two members follow the other series", "d 1|d 2|v3.0|v2.0|v1.0", "d 3", "d 1"},
+		{"two members alone keep their order", "d 1|d 2", "d 3", ""},
 		{"a tie follows the other series", "v0.1.0|v0.2.0|dispatch 2|dispatch 3|dispatch 1", "dispatch 4", "dispatch 1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -51,12 +55,12 @@ func TestNewCategoryPlace(t *testing.T) {
 	}
 }
 
-// Every move taking a series out of the order it was sorted in is reported, alone or after others,
-// and no move that brings it back or keeps it is.
-func TestSeriesBreak_ReportsMovesAwayFromTheSortedOrder(t *testing.T) {
+// Out of a sorted series of three or more, a move warns and going back is silent; one that leaves
+// it sorted is silent.
+func TestSeriesBreak_FromASortedSeries(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 2))
 	for trial := range 5000 {
-		size, newestOnTop := 2+rng.IntN(5), rng.IntN(2) == 0
+		size, newestOnTop := 2+rng.IntN(7), rng.IntN(2) == 0
 		var cats []domain.Category
 		for n := 1; n <= size; n++ {
 			cats = append(cats, domain.Category{ID: strconv.Itoa(n), Name: "dispatch " + strconv.Itoa(n)})
@@ -65,31 +69,45 @@ func TestSeriesBreak_ReportsMovesAwayFromTheSortedOrder(t *testing.T) {
 			slices.Reverse(cats)
 		}
 		cats = slices.Insert(cats, rng.IntN(len(cats)+1), domain.Category{ID: "other", Name: "ideas"})
-		start := slices.Clone(cats)
 
-		against := func(cats []domain.Category) (n int) {
-			var seen []int
+		from, to := rng.IntN(len(cats)), rng.IntN(len(cats))
+		moved := cats[from]
+		after := slices.Insert(slices.Delete(slices.Clone(cats), from, from+1), to, moved)
+		ids := func(cats []domain.Category) (n []int) {
 			for _, c := range cats {
 				if at, err := strconv.Atoi(c.ID); err == nil {
-					for _, above := range seen {
-						if above < at == newestOnTop {
-							n++
-						}
-					}
-					seen = append(seen, at)
+					n = append(n, at)
 				}
 			}
 			return n
 		}
-		for range 8 {
-			from, to := rng.IntN(len(cats)), rng.IntN(len(cats))
-			moved := cats[from]
-			after := slices.Insert(slices.Delete(slices.Clone(cats), from, from+1), to, moved)
-			direction, broke := SeriesBreak(cats, after, moved.ID, start)
-			want := moved.ID != "other" && against(after) > against(cats)
-			if broke != want || broke && direction != newestOnTop {
-				t.Fatalf("trial %d: %v -> %v moving %s: broke %v newest on top %v, want %v %v",
-					trial, names(cats), names(after), moved.ID, broke, direction, want, newestOnTop)
+		direction, broke := SeriesBreak(cats, after, moved.ID)
+		want := size > 2 && !slices.Equal(ids(cats), ids(after))
+		if size > 2 && (broke != want || broke && direction != newestOnTop) {
+			t.Fatalf("trial %d: %v -> %v moving %s: broke %v newest on top %v", trial, names(cats), names(after), moved.ID, broke, direction)
+		}
+		if slices.Equal(ids(cats), ids(after)) && broke {
+			t.Fatalf("trial %d: a move keeping the series warns", trial)
+		}
+		if _, again := SeriesBreak(after, cats, moved.ID); broke && again {
+			t.Fatalf("trial %d: going back from %v warns", trial, names(after))
+		}
+	}
+}
+
+// A series turned round one member at a time warns at every step but the last.
+func TestSeriesBreak_TurningASeriesRound(t *testing.T) {
+	for size := 3; size <= 8; size++ {
+		var cats []domain.Category
+		for n := size; n > 0; n-- {
+			cats = append(cats, domain.Category{ID: strconv.Itoa(n), Name: "dispatch " + strconv.Itoa(n)})
+		}
+		for n := 2; n <= size; n++ {
+			i := slices.IndexFunc(cats, func(c domain.Category) bool { return c.ID == strconv.Itoa(n) })
+			moved := cats[i]
+			after := append(slices.Delete(slices.Clone(cats), i, i+1), moved)
+			if _, broke := SeriesBreak(cats, after, moved.ID); broke != (n < size) {
+				t.Errorf("size %d, moving %d: %v -> %v: warns %v", size, n, names(cats), names(after), broke)
 			}
 			cats = after
 		}

@@ -122,6 +122,7 @@ type CategoryListItem struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
 	Path      string `json:"path"`
+	OpenCount int    `json:"open_count"`
 	TaskCount int    `json:"task_count"`
 	NoteCount int    `json:"note_count"`
 }
@@ -141,6 +142,7 @@ func writeCategories(w io.Writer, project domain.Project) error {
 				ID:        c.ID,
 				Name:      c.Name,
 				Path:      c.Name,
+				OpenCount: openCount(c.Tasks),
 				TaskCount: c.TaskCount(),
 				NoteCount: noteCount(c),
 			})
@@ -157,18 +159,18 @@ func writeCategories(w io.Writer, project domain.Project) error {
 
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	if isLong() {
-		fmt.Fprintln(tw, "NAME\tID\tSTATUS\tTASKS\tNOTES")
+		fmt.Fprintln(tw, "NAME\tID\tSTATUS\tOPEN\tTASKS\tNOTES")
 	} else {
-		fmt.Fprintln(tw, "NAME\tSTATUS\tTASKS\tNOTES")
+		fmt.Fprintln(tw, "NAME\tSTATUS\tOPEN\tTASKS\tNOTES")
 	}
 	for _, c := range categories {
 		name := c.Name
 		status := formatAggregateStatus(c.AggregateStatus())
-		tasks, notes := c.TaskCount(), noteCount(c)
+		open, tasks, notes := openCount(c.Tasks), c.TaskCount(), noteCount(c)
 		if isLong() {
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\n", name, shortID(project, c.ID), status, tasks, notes)
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\t%d\n", name, shortID(project, c.ID), status, open, tasks, notes)
 		} else {
-			fmt.Fprintf(tw, "%s\t%s\t%d\t%d\n", name, status, tasks, notes)
+			fmt.Fprintf(tw, "%s\t%s\t%d\t%d\t%d\n", name, status, open, tasks, notes)
 		}
 	}
 	return tw.Flush()

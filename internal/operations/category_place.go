@@ -62,18 +62,18 @@ func wholeSeries(cats []domain.Category) map[string]bool {
 
 // NewCategoryPlace is the category a new one named name lands above, empty for last. A numbered
 // name goes by its number among its series, in the direction the series runs; any other, and the
-// first of a series, above the first numbered category. past is as seriesDirection's orders.
-func NewCategoryPlace(all []domain.Category, name string, past ...[]domain.Category) string {
+// first of a series, above the first numbered category.
+func NewCategoryPlace(all []domain.Category, name string) string {
 	want, isNumbered := numberOf(name, wholeSeries(all))
-	return seriesPlace(all, want, isNumbered, past)
+	return seriesPlace(all, want, isNumbered)
 }
 
 // newestVersionPlace is where a version newer than all of them lands.
 func newestVersionPlace(all []domain.Category) string {
-	return seriesPlace(all, numbered{series: "v", at: [3]int{math.MaxInt}}, true, nil)
+	return seriesPlace(all, numbered{series: "v", at: [3]int{math.MaxInt}}, true)
 }
 
-func seriesPlace(all []domain.Category, want numbered, isNumbered bool, past [][]domain.Category) string {
+func seriesPlace(all []domain.Category, want numbered, isNumbered bool) string {
 	cats := slices.DeleteFunc(slices.Clone(all), func(c domain.Category) bool { return c.Loose || c.Pinned })
 	series := wholeSeries(cats)
 	first := -1
@@ -97,11 +97,11 @@ func seriesPlace(all []domain.Category, want numbered, isNumbered bool, past [][
 		}
 		return cats[first].ID
 	}
-	newestOnTop, known := seriesDirection(want.series, append(slices.Clone(past), all))
-	newestOnTop = newestOnTop || !known
-	// The new one goes beside the closest number under it, so a member out of place moves nothing.
+	newestOnTop, _ := seriesDirection(all, want.series)
+	// The new one goes beside the closest number under it among the members in order.
+	kept := inOrder(at, orderSign(newestOnTop))
 	under := -1
-	for k := range members {
+	for _, k := range kept {
 		d := slices.Compare(at[k][:], want.at[:])
 		if (d < 0 || d == 0 && !newestOnTop) && (under < 0 || slices.Compare(at[k][:], at[under][:]) > 0) {
 			under = k
@@ -113,14 +113,14 @@ func seriesPlace(all []domain.Category, want numbered, isNumbered bool, past [][
 	case under >= 0:
 		return nextCategory(cats, members[under])
 	case newestOnTop:
-		return nextCategory(cats, members[len(members)-1])
+		return nextCategory(cats, members[kept[len(kept)-1]])
 	}
-	return cats[members[0]].ID
+	return cats[members[kept[0]]].ID
 }
 
 // RenamePlace is the category a rename from old lands above, empty for last. ok is false when the
 // category stays: it is pinned, its number is the same, or no other member shares the new name's series.
-func RenamePlace(all []domain.Category, id, old, name string, past ...[]domain.Category) (before string, ok bool) {
+func RenamePlace(all []domain.Category, id, old, name string) (before string, ok bool) {
 	others := slices.DeleteFunc(slices.Clone(all), func(c domain.Category) bool { return c.ID == id })
 	if len(others) == len(all) || slices.ContainsFunc(all, func(c domain.Category) bool { return c.ID == id && c.Pinned }) {
 		return "", false
@@ -139,76 +139,110 @@ func RenamePlace(all []domain.Category, id, old, name string, past ...[]domain.C
 	}) {
 		return "", false
 	}
-	return seriesPlace(others, want, true, past), true
+	return seriesPlace(others, want, true), true
 }
 
-// SeriesBreak reports that the categories went from before to after by putting id further from
-// the order its numbered series runs in, newest on top or not. past is as seriesDirection's orders,
-// before when empty.
-func SeriesBreak(before, after []domain.Category, id string, past ...[]domain.Category) (newestOnTop, broke bool) {
+// SeriesPlace is the category id would be added above to sit in its numbered series, empty for last.
+func SeriesPlace(all []domain.Category, id string) string {
+	others := slices.DeleteFunc(slices.Clone(all), func(c domain.Category) bool { return c.ID == id })
+	for _, c := range all {
+		if c.ID == id {
+			return NewCategoryPlace(others, c.Name)
+		}
+	}
+	return ""
+}
+
+// SeriesBreak reports that the move from before to after left id out of the order its numbered
+// series ran in before, newest on top or not. A move that ends a disordered series sorted never does.
+func SeriesBreak(before, after []domain.Category, id string) (newestOnTop, broke bool) {
 	series := wholeSeries(before)
-	var own string
+	var own numbered
 	for _, c := range after {
 		if c.ID == id && !c.Pinned && !c.Loose {
-			n, _ := numberOf(c.Name, series)
-			own = n.series
+			own, _ = numberOf(c.Name, series)
 		}
 	}
-	if own == "" {
+	if own.series == "" {
 		return true, false
 	}
-	if len(past) == 0 {
-		past = [][]domain.Category{before}
+	was, now := members(before, own.series), members(after, own.series)
+	newestOnTop, known := seriesDirection(before, own.series)
+	if !known || slices.Equal(was, now) {
+		return newestOnTop, false
 	}
-	was, now := members(before, own), members(after, own)
-	newestOnTop, known := seriesDirection(own, past)
-	if !known {
-		if _, sorted := sortedRun(now); sorted {
-			return true, false
+	_, wasSorted := sortedRun(was)
+	if _, sorted := sortedRun(now); sorted && !wasSorted {
+		return newestOnTop, false
+	}
+	// wrong is how a member above compares to one below it when the two are out of order.
+	wrong, above := -orderSign(newestOnTop), true
+	series = wholeSeries(after)
+	for _, c := range after {
+		if c.ID == id {
+			above = false
+			continue
 		}
-		down, up := pairs(was)
-		newestOnTop = down >= up
-	}
-	against := func(at [][3]int) int {
-		down, up := pairs(at)
-		if newestOnTop {
-			return up
+		n, ok := numberOf(c.Name, series)
+		if !ok || n.series != own.series || c.Pinned || c.Loose {
+			continue
 		}
-		return down
-	}
-	return newestOnTop, against(now) > against(was)
-}
-
-// seriesDirection is the way the series name runs, read from orders the categories have had, oldest
-// first: the latest one holding it sorted says it. When none does, the direction the last order is
-// fewer moves away from, then the one the other series of that order have.
-func seriesDirection(name string, orders [][]domain.Category) (newestOnTop, known bool) {
-	for _, cats := range slices.Backward(orders) {
-		if newestOnTop, ok := sortedRun(members(cats, name)); ok {
+		x, y := n.at, own.at
+		if !above {
+			x, y = y, x
+		}
+		if slices.Compare(x[:], y[:]) == wrong {
 			return newestOnTop, true
 		}
 	}
-	last := orders[len(orders)-1]
-	at := members(last, name)
-	if down, up := longestRun(at, 1), longestRun(at, -1); down != up {
-		return down > up, true
+	return newestOnTop, false
+}
+
+// seriesDirection is the way the series name runs in cats: its own when three or more members are
+// sorted, else the one the other sorted series share, else that of its longest run in order, newest
+// on top on a tie. known is false when two sorted members or fewer are all there is to tell by.
+func seriesDirection(cats []domain.Category, name string) (newestOnTop, known bool) {
+	at := members(cats, name)
+	own, sorted := sortedRun(at)
+	if sorted && len(at) > 2 {
+		return own, true
 	}
-	lean, seen := 0, map[string]bool{name: true}
-	series := wholeSeries(last)
-	for _, c := range last {
-		n, ok := numberOf(c.Name, series)
-		if !ok || seen[n.series] {
+	if shared, ok := sharedDirection(cats, name); ok {
+		return shared, true
+	}
+	switch {
+	case sorted:
+		return own, false
+	case len(at) < 2:
+		return true, false
+	}
+	return len(inOrder(at, 1)) >= len(inOrder(at, -1)), true
+}
+
+// sharedDirection is the way every sorted series but name runs, ok false when none is or they differ.
+func sharedDirection(cats []domain.Category, name string) (newestOnTop, ok bool) {
+	series := wholeSeries(cats)
+	up, down := false, false
+	for _, c := range cats {
+		n, numbered := numberOf(c.Name, series)
+		if !numbered || n.series == name {
 			continue
 		}
-		seen[n.series] = true
-		switch newest, ok := sortedRun(members(last, n.series)); {
-		case ok && newest:
-			lean++
-		case ok:
-			lean--
+		switch newest, sorted := sortedRun(members(cats, n.series)); {
+		case sorted && newest:
+			down = true
+		case sorted:
+			up = true
 		}
 	}
-	return lean > 0, lean != 0
+	return down, down != up
+}
+
+func orderSign(newestOnTop bool) int {
+	if newestOnTop {
+		return 1
+	}
+	return -1
 }
 
 // members is the numbers of the unpinned categories of the series name, top first.
@@ -222,37 +256,41 @@ func members(cats []domain.Category, name string) (at [][3]int) {
 	return at
 }
 
-// pairs counts the pairs of at that read newest first and those that read oldest first.
-func pairs(at [][3]int) (down, up int) {
+func sortedRun(at [][3]int) (newestOnTop, ok bool) {
+	down, up := false, false
 	for i := range at {
 		for _, below := range at[i+1:] {
 			switch d := slices.Compare(at[i][:], below[:]); {
 			case d > 0:
-				down++
+				down = true
 			case d < 0:
-				up++
+				up = true
 			}
 		}
 	}
-	return down, up
+	return down, down != up
 }
 
-func sortedRun(at [][3]int) (newestOnTop, ok bool) {
-	down, up := pairs(at)
-	return down > 0, (down > 0) != (up > 0)
-}
-
-// longestRun is the most members of at already in order: newest first with sign 1, oldest with -1.
-func longestRun(at [][3]int, sign int) (longest int) {
-	run := make([]int, len(at))
+// inOrder is the indexes of the longest run of at already in order, newest first with sign 1,
+// oldest with -1: the topmost such run when several are as long.
+func inOrder(at [][3]int, sign int) []int {
+	follows := func(i, j int) bool { return slices.Compare(at[i][:], at[j][:]) != -sign }
+	from := make([]int, len(at))
+	longest := 0
+	for i := len(at) - 1; i >= 0; i-- {
+		from[i] = 1
+		for j := i + 1; j < len(at); j++ {
+			if follows(i, j) {
+				from[i] = max(from[i], from[j]+1)
+			}
+		}
+		longest = max(longest, from[i])
+	}
+	run := make([]int, 0, longest)
 	for i := range at {
-		run[i] = 1
-		for j := range i {
-			if slices.Compare(at[j][:], at[i][:]) == sign {
-				run[i] = max(run[i], run[j]+1)
-			}
+		if from[i] == longest-len(run) && (len(run) == 0 || follows(run[len(run)-1], i)) {
+			run = append(run, i)
 		}
-		longest = max(longest, run[i])
 	}
-	return longest
+	return run
 }

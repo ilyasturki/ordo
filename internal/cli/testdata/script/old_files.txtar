@@ -50,8 +50,7 @@ $ ! ordo task status x completed -p Empty
 $ ordo task add "First" --top -p Empty
 Created task: First ({id:001}), last at the top level, in project Empty
 $ ordo undo -p Empty
-Undid: Created task: First ({id:001}), last at the top level, in project Empty
-Nothing more to undo.
+Project Empty is back as it was before `ordo task add First --top`; nothing more to undo.
 $ ordo tasks -p One -l
 ID       CATEGORY  STATUS  PRIORITY  TITLE
 t-old-1  Feature   todo    medium    Schema one task
@@ -61,8 +60,7 @@ $ ordo tasks -p One
 CATEGORY  STATUS     PRIORITY  TITLE
 Feature   completed  medium    Schema one task
 $ ordo undo -p One
-Undid: Updated task Schema one task (t-old-1) to completed (was todo) in project One
-Nothing more to undo.
+Project One is back as it was before `ordo task status 'Schema one task' completed`; nothing more to undo.
 $ ordo tasks -p Five
 CATEGORY  STATUS  PRIORITY  TITLE
 ui        note              Group
@@ -75,8 +73,7 @@ ui        note              Group
 ui        todo    medium    ↳ Deep task
 ui        todo    medium    ↳ New
 $ ordo undo -p Five
-Undid: Created task: New ({id:002}), under Group, in project Five
-Nothing more to undo.
+Project Five is back as it was before `ordo task add New --parent Group`; nothing more to undo.
 $ cat data/projects/55555555-0000-4000-8000-000000000000.json
 {"schema":5,"id":"55555555-0000-4000-8000-000000000000","name":"Five","created_at":"{time}","updated_at":"{time}","categories":[{"id":"c-ui","name":"ui","created_at":"{time}","tasks":[{"id":"t-note","kind":"note","title":"Group","status":""},{"id":"t-deep","parent_id":"t-note","title":"Deep task","status":"todo"}]}]}
 $ ordo projects

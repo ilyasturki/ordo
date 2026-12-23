@@ -55,6 +55,52 @@ func noArgs(cmd *cobra.Command, args []string) error {
 	return fmt.Errorf("unknown command %q for %q: use one of %s", args[0], cmd.CommandPath(), strings.Join(names, ", "))
 }
 
+// renamed is where each command that groups others keeps a rename.
+var renamed = map[string]string{
+	"ordo category": `ordo category edit <category> --name <new name>`,
+	"ordo project":  `ordo project edit <project> --name <new name>`,
+	"ordo task":     `ordo task edit <task> --title <new title>`,
+}
+
+var aliased = map[string]string{"remove": "delete", "rm": "delete", "create": "add", "new": "add", "mv": "move"}
+
+// unknownSubcommand refuses a line naming a subcommand that isn't one, which cobra would answer
+// with the group's help or a complaint about that subcommand's flags.
+func unknownSubcommand(root *cobra.Command, args []string) error {
+	cmd, rest, err := root.Find(args)
+	if err != nil || cmd == root || !cmd.HasAvailableSubCommands() {
+		return nil
+	}
+	name := ""
+	for i := 0; i < len(rest) && name == ""; i++ {
+		arg := rest[i]
+		switch {
+		case arg == "--":
+			return nil
+		case !strings.HasPrefix(arg, "-"):
+			name = arg
+		case !strings.Contains(arg, "="):
+			flag := cmd.Flag(strings.TrimLeft(arg, "-"))
+			if len(arg) == 2 {
+				flag = cmd.Root().PersistentFlags().ShorthandLookup(arg[1:])
+			}
+			if flag != nil && flag.NoOptDefVal == "" {
+				i++
+			}
+		}
+	}
+	if name == "" {
+		return nil
+	}
+	if right := renamed[cmd.CommandPath()]; right != "" && name == "rename" {
+		return fmt.Errorf("unknown command %q for %q: a rename is `%s`", name, cmd.CommandPath(), right)
+	}
+	if sub, _, err := cmd.Find([]string{aliased[name]}); err == nil && sub != cmd {
+		return fmt.Errorf("unknown command %q for %q: it is `%s`", name, cmd.CommandPath(), sub.CommandPath())
+	}
+	return noArgs(cmd, []string{name})
+}
+
 // newHelpCmd is cobra's, except that an unknown topic fails.
 func newHelpCmd() *cobra.Command {
 	return &cobra.Command{

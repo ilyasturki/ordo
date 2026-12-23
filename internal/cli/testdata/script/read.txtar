@@ -79,9 +79,9 @@ $ ordo tasks -p Board --search LOGIN -s cancelled
 CATEGORY  STATUS     PRIORITY  TITLE
 v1.2.0    cancelled  medium    Fix login
 $ ordo tasks -p Board --search nothing-like-it
-No tasks found in project Board.
+No tasks match --search nothing-like-it in project Board.
 $ ordo tasks -p Board --search nothing-like-it -C v1.3.0
-No tasks found under "v1.3.0" in project Board.
+No tasks match --search nothing-like-it under "v1.3.0" in project Board.
 $ ordo tasks -p Board --open -j
 {
   "tasks": [
@@ -109,13 +109,13 @@ $ ordo tasks -p Board --open -j
   ]
 }
 $ ordo categories -p Board
-NAME    STATUS       TASKS  NOTES
-v1.3.0  in_progress  3      0
-v1.2.0  completed    1      0
+NAME    STATUS       OPEN  TASKS  NOTES
+v1.3.0  in_progress  2     3      0
+v1.2.0  completed    0     1      0
 $ ordo categories -p Board --long
-NAME    ID        STATUS       TASKS  NOTES
-v1.3.0  2222bbbb  in_progress  3      0
-v1.2.0  6666aaaa  completed    1      0
+NAME    ID        STATUS       OPEN  TASKS  NOTES
+v1.3.0  2222bbbb  in_progress  2     3      0
+v1.2.0  6666aaaa  completed    0     1      0
 $ ordo categories -p Board --json
 {
   "categories": [
@@ -123,6 +123,7 @@ $ ordo categories -p Board --json
       "id": "2222bbbb-0000-4000-8000-000000000002",
       "name": "v1.3.0",
       "path": "v1.3.0",
+      "open_count": 2,
       "task_count": 3,
       "note_count": 0
     },
@@ -130,6 +131,7 @@ $ ordo categories -p Board --json
       "id": "6666aaaa-0000-4000-8000-000000000007",
       "name": "v1.2.0",
       "path": "v1.2.0",
+      "open_count": 0,
       "task_count": 1,
       "note_count": 0
     }
@@ -331,9 +333,9 @@ Updated:    {date}
 
 Categories: v1.3.0, v1.2.0
 $ ordo categories
-NAME    STATUS       TASKS  NOTES
-v1.3.0  in_progress  3      0
-v1.2.0  completed    1      0
+NAME    STATUS       OPEN  TASKS  NOTES
+v1.3.0  in_progress  2     3      0
+v1.2.0  completed    0     1      0
 2> ordo: $WORK/home is not linked to a project, so this reads "Board": pass -p <project>, or run `ordo project link <project>` here
 $ ordo categories -j
 {
@@ -342,6 +344,7 @@ $ ordo categories -j
       "id": "2222bbbb-0000-4000-8000-000000000002",
       "name": "v1.3.0",
       "path": "v1.3.0",
+      "open_count": 2,
       "task_count": 3,
       "note_count": 0
     },
@@ -349,6 +352,7 @@ $ ordo categories -j
       "id": "6666aaaa-0000-4000-8000-000000000007",
       "name": "v1.2.0",
       "path": "v1.2.0",
+      "open_count": 0,
       "task_count": 1,
       "note_count": 0
     }
