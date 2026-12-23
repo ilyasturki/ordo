@@ -64,12 +64,13 @@ func newServeCmd() *cobra.Command {
 			}
 			logger := log.New(cmd.ErrOrStderr(), "ordo serve: ", log.LstdFlags)
 			srv := web.New(store, attachments.NewStore(dataDir), auth, logger)
+			// Before listening: whoever finds the socket may signal at once.
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
 			ln, err := listenOn(listen)
 			if err != nil {
 				return err
 			}
-			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
-			defer stop()
 			go func() {
 				if err := srv.Watch(ctx); err != nil {
 					logger.Printf("live refresh off: %v", err)
