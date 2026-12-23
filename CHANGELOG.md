@@ -12,10 +12,11 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo task add` adds at the top level (`--top`) and at a chosen place (`--before`, `--after`)
 - `ordo tasks -l` shows a short ID on every line, and every success message gives it
 - `ordo category show` lists its rows
-- `ordo category move` warns when it breaks the order of a numbered series, with the command that puts it back
+- `ordo category move` warns when the category ends out of the order of its numbered series, with a command that puts it right when there is one
 - `ordo categories --rows` lists every top-level row in order: categories with their open tasks, tasks and separators
 - `ordo task add --first` puts the row first, at the top level or in its category
 - `ordo projects` and `ordo project show` count the open tasks
+- `ordo categories` shows the open tasks of each category beside the total
 
 ### Changed
 
@@ -30,6 +31,11 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo tasks` cuts a title at 100 characters, unless `--full`, and so does an error
 - A command that moves or adds says which rows it landed between
 - `ordo project add` in a folder already linked keeps that link and says so
+- A numbered series is read as it stands: after you turn it round, on any device, `ordo category add` and `move` follow the new order
+- A search or filter of `ordo tasks` that matches nothing names it, instead of saying there are no tasks
+- `ordo category rename` and other commands that don't exist are refused and name the right one, with `--help` too
+- `ordo undo` says in one line which command it took back
+- `ordo project add` refuses the name of a project whose file can't be read
 
 ### Fixed
 
@@ -47,6 +53,8 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo export -o` no longer empties the file when the format is unknown
 - On the web, a separator goes between top-level notes: "Add separator above" in a note's menu, or `_` on its title, with room around it in the list
 - On the web, "Move" offers "Top level" to a task, a note or a separator
+- A category's description survives a markdown export and import
+- A markdown file starting with `---` and no closing `---` imports its rows again, instead of an empty project
 
 ### Changed
 

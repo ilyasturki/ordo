@@ -176,9 +176,9 @@ ordo attachments path                          # the directory the images live i
 ordo attachments prune                         # images no task references nor `ordo undo` could bring back (--yes removes them)
 ```
 
-Categories read top to bottom. A numbered series (`v1.4.0`, `dispatch 5`) keeps the direction it has: `category add` puts a new number beside it, and any other name just above the first numbered one; `category edit` moves a category renamed to a new number to its place; `category move` warns when a move breaks a series, with the command that puts it back, and stays quiet when a move repairs one.
+Categories read top to bottom. A numbered series (`v1.4.0`, `dispatch 5`) runs the way it is sorted now; out of order, or with only two members, it follows the other sorted series, and failing those the way most of it runs. `category add` puts a new number beside the closest one among the members in order, and any other name just above the first numbered category; `category edit` moves a category renamed to a new number to its place; `category move` warns when the moved category ends out of order, with a command that puts it right when there is one, and stays quiet when the move leaves the series sorted.
 
-The Markdown `ordo export` writes reads back with `ordo import` as the same rows: a `##` heading per category, the tasks and separators outside them as they are, a `***` line closing a category before them, and `<!-- pinned -->` above a pinned heading or row. It carries no category description; the JSON export holds everything.
+The Markdown `ordo export` writes reads back with `ordo import` as the same rows: a `##` heading per category, the tasks and separators outside them as they are, a `***` line closing a category before them, `<!-- pinned -->` above a pinned heading or row, and a category's description under its heading, after `<!-- description -->`, indented four spaces. The JSON export holds everything.
 
 Run `ordo --help` for the rest: projects, categories, config and completions.
 
