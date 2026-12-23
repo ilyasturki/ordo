@@ -40,6 +40,10 @@ ordo tasks -p Board
 ! ordo task add x --kind separator --description d --top -p Board
 ! ordo task add x -p Board -j
 ordo tasks -p Board --search x
+
+# In an unlinked folder the missing project comes before the missing place.
+! ordo task add lost
+
 -- output --
 $ ordo task add "Ship it" -C v1.3.0 -p Board
 Created task: Ship it ({id:001}), category v1.3.0, in project Board
@@ -57,9 +61,9 @@ Created 2 tasks, top level, in project Board:
   {id:007}  Renew the domain
   {id:008}  Call Sam
 $ ordo task add "Before milk" --before "Buy milk" -p Board
-Created task: Before milk ({id:009}), top level, in project Board
+Created task: Before milk ({id:009}), top level, above Buy milk, in project Board
 $ ordo task add "After encrypt" --after "Encrypt secrets" -p Board
-Created task: After encrypt ({id:010}), category v1.3.0, in project Board
+Created task: After encrypt ({id:010}), category v1.3.0, below Encrypt secrets, in project Board
 $ ordo task add "Under encrypt" --parent "Encrypt secrets" --priority critical -p Board
 Created task: Under encrypt ({id:011}), under Encrypt secrets, in project Board
 $ ordo task add "A note" --kind note -C v1.2.0 -p Board
@@ -217,3 +221,7 @@ $ ordo tasks -p Board --search x
 CATEGORY  STATUS     PRIORITY  TITLE
 v1.3.0    todo       medium    Fix login
 v1.2.0    cancelled  medium    Fix login
+$ ! ordo task add lost
+2> Error: $WORK/home is not linked to a project, so nothing was written: pass -p <project>, or run `ordo project link <project>` here first
+2> Projects: Board
+[exit 1]

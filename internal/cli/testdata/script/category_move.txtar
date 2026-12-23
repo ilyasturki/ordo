@@ -29,6 +29,17 @@ ordo category move "dispatch 1" --after "dispatch 2" -p Dispatch
 ! ordo category move nope --first -p Dispatch
 ! ordo category move --first -p Dispatch
 ordo category move "dispatch 3" --down 2 -p Dispatch -j
+
+# First and last are among the categories: a task at the top level stays where it is.
+ordo task add "Trailing" --top -p Dispatch
+ordo category move inbox --first -p Dispatch
+ordo category move inbox --last -p Dispatch
+! ordo category move inbox --down -p Dispatch
+ordo tasks -p Dispatch
+ordo category move inbox --up -p Dispatch
+ordo category move inbox --down -p Dispatch
+ordo tasks -p Dispatch
+
 -- output --
 $ ordo category move inbox --last -p Dispatch
 Moved category inbox (c0000000) to place 12 of 12 in project Dispatch
@@ -149,3 +160,22 @@ $ ordo category move "dispatch 3" --down 2 -p Dispatch -j
     "project": "Dispatch"
   }
 }
+$ ordo task add "Trailing" --top -p Dispatch
+Created task: Trailing ({id:001}), top level, in project Dispatch
+$ ordo category move inbox --first -p Dispatch
+Nothing to change: category inbox (c0000000) is already there, at place 1 of 12 in project Dispatch
+$ ordo category move inbox --last -p Dispatch
+Moved category inbox (c0000000) to place 12 of 12 in project Dispatch
+$ ! ordo category move inbox --down -p Dispatch
+2> Error: Already at the bottom
+[exit 1]
+$ ordo tasks -p Dispatch
+CATEGORY     STATUS  PRIORITY  TITLE
+(top level)  todo    medium    Trailing
+$ ordo category move inbox --up -p Dispatch
+Moved category inbox (c0000000) to place 11 of 12 in project Dispatch
+$ ordo category move inbox --down -p Dispatch
+Moved category inbox (c0000000) to place 12 of 12 in project Dispatch
+$ ordo tasks -p Dispatch
+CATEGORY     STATUS  PRIORITY  TITLE
+(top level)  todo    medium    Trailing

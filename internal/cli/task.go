@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -207,7 +208,7 @@ type addFlags struct {
 }
 
 // addPlace is where new rows go: in cat ("" the top level) under parent, above the row before when set.
-type addPlace struct{ cat, parent, before string }
+type addPlace struct{ cat, parent, before, beside string }
 
 func newTaskAddCmd() *cobra.Command {
 	var f addFlags
@@ -258,8 +259,6 @@ A title that starts with - goes after --, with every flag before it.
 				return errors.New("--description goes with one title: add the others apart")
 			case f.top && (f.category != "" || f.parent != ""):
 				return errors.New("--top is the top level of the project: leave out --category and --parent")
-			case !f.top && strings.TrimSpace(f.category+f.parent+f.before+f.after) == "":
-				return errors.New("say where: --category <name>, --parent <row>, --top, or --before/--after <row>")
 			}
 
 			level, err := parsePriority(f.priority)
@@ -299,7 +298,7 @@ A title that starts with - goes after --, with every flag before it.
 					rows = append(rows, row)
 					created = append(created, row.ID)
 				}
-				return addedMessage(*project, rows), nil
+				return addedMessage(*project, rows, place.beside), nil
 			})
 			if err != nil {
 				return err
@@ -335,6 +334,9 @@ func (f addFlags) place(project domain.Project, kind string) (addPlace, error) {
 		if f.top {
 			return addPlace{}, nil
 		}
+		if strings.TrimSpace(f.category+f.parent) == "" {
+			return addPlace{}, errors.New("say where: --category <name>, --parent <row>, --top, or --before/--after <row>")
+		}
 		cat, parent, err := taskDestination(project, f.category, f.parent)
 		if parent == cat {
 			parent = ""
@@ -346,7 +348,14 @@ func (f addFlags) place(project domain.Project, kind string) (addPlace, error) {
 	if err != nil {
 		return addPlace{}, err
 	}
-	var place addPlace
+	beside := ref.Task.Title
+	if strings.TrimSpace(beside) == "" {
+		beside = fmt.Sprintf("the %s (%s)", rowNoun(*ref.Task), shortID(project, ref.Task.ID))
+	}
+	place := addPlace{beside: ", above " + beside}
+	if f.after != "" {
+		place.beside = ", below " + beside
+	}
 	cat := project.Categories()[ref.CategoryIndex]
 	if !ref.Top() {
 		if f.top {
@@ -392,7 +401,7 @@ func (f addFlags) place(project domain.Project, kind string) (addPlace, error) {
 	return place, nil
 }
 
-func addedMessage(p domain.Project, rows []domain.Task) string {
+func addedMessage(p domain.Project, rows []domain.Task, beside string) string {
 	at := func(row domain.Task) string {
 		i, err := operations.RowIndex(&p, row.ID)
 		if err != nil {
@@ -408,9 +417,9 @@ func addedMessage(p domain.Project, rows []domain.Task) string {
 		return ", top level"
 	}
 	if len(rows) == 1 {
-		return "Created " + rowLabel(p, rows[0]) + at(rows[0]) + "," + inProject(p)
+		return "Created " + rowLabel(p, rows[0]) + at(rows[0]) + beside + "," + inProject(p)
 	}
-	lines := []string{fmt.Sprintf("Created %d %ss%s,%s:", len(rows), rowNoun(rows[0]), at(rows[0]), inProject(p))}
+	lines := []string{fmt.Sprintf("Created %d %ss%s%s,%s:", len(rows), rowNoun(rows[0]), at(rows[0]), beside, inProject(p))}
 	for _, row := range rows {
 		lines = append(lines, fmt.Sprintf("  %s  %s", shortID(p, row.ID), row.Title))
 	}
@@ -666,7 +675,7 @@ func toDelete(p domain.Project, selectors []string) (ids, gone []string, err err
 	return ids, gone, nil
 }
 
-// deletion names what goes: the rows asked for, then how many more they take.
+// deletion names what goes: the rows asked for, then those they take with them.
 func deletion(p domain.Project, ids, gone []string) string {
 	var names []string
 	for _, id := range ids {
@@ -679,9 +688,23 @@ func deletion(p domain.Project, ids, gone []string) string {
 		what = fmt.Sprintf("%d rows (%s)", len(names), what)
 	}
 	if under := len(gone) - len(ids); under > 0 {
-		what += fmt.Sprintf(" and the %d row%s under %s", under, plural(under, "", "s"), plural(len(ids), "it", "them"))
+		what += fmt.Sprintf(" and the %d row%s under %s (%s)", under, plural(under, "", "s"), plural(len(ids), "it", "them"), titlesUnder(p, ids, gone))
 	}
 	return what
+}
+
+func titlesUnder(p domain.Project, ids, gone []string) string {
+	const shown = 5
+	var titles []string
+	for _, id := range gone {
+		if i, err := operations.RowIndex(&p, id); err == nil && !slices.Contains(ids, id) {
+			titles = append(titles, cmp.Or(strings.TrimSpace(p.Tasks[i].Title), rowNoun(p.Tasks[i])))
+		}
+	}
+	if more := len(titles) - shown; more > 0 {
+		titles = append(titles[:shown], fmt.Sprintf("and %d more", more))
+	}
+	return strings.Join(titles, "; ")
 }
 
 func newTaskStatusCmd() *cobra.Command {

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -299,7 +300,16 @@ type TaskDetail struct {
 	CompletionDate string      `json:"completion_date,omitempty"`
 	Description    string      `json:"description,omitempty"`
 	Images         []TaskImage `json:"images,omitempty"`
+	Under          []RowUnder  `json:"under,omitempty"`
 	Project        string      `json:"project"`
+}
+
+type RowUnder struct {
+	ID       string `json:"id"`
+	ParentID string `json:"parent_id"`
+	Kind     string `json:"kind,omitempty"`
+	Title    string `json:"title"`
+	Status   string `json:"status,omitempty"`
 }
 
 type TaskImage struct {
@@ -361,6 +371,12 @@ func writeTaskDetail(w io.Writer, project domain.Project, catIdx, taskIdx int, s
 		progress = func() (int, int) { return cat.ChildProgress(taskIdx) }
 	}
 	detail := taskDetail(project, catIdx, taskIdx, store)
+	// A category's rows are `category show`'s to list.
+	if at := cat.Index + 1 + taskIdx; taskIdx >= 0 || !task.IsNote() {
+		for _, t := range project.Tasks[at+1 : domain.BlockEnd(project.Tasks, at)] {
+			detail.Under = append(detail.Under, RowUnder{ID: t.ID, ParentID: t.ParentID, Kind: t.Kind, Title: t.Title, Status: t.Status})
+		}
+	}
 
 	if getOutputFormat() == FormatJSON {
 		output := TaskDetailOutput{Task: detail}
@@ -396,6 +412,16 @@ func writeTaskDetail(w io.Writer, project domain.Project, catIdx, taskIdx int, s
 	}
 	if detail.Description != "" {
 		fmt.Fprintf(w, "\n%s\n", store.Absolute(detail.Description))
+	}
+	if len(detail.Under) > 0 {
+		fmt.Fprintln(w, "\nUnder it:")
+		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+		for _, row := range detail.Under {
+			fmt.Fprintf(tw, "  %s\t%s\t%s\n", shortID(project, row.ID), cmp.Or(row.Status, row.Kind), row.Title)
+		}
+		if err := tw.Flush(); err != nil {
+			return err
+		}
 	}
 	if len(detail.Images) > 0 {
 		fmt.Fprintln(w, "\nImages:")

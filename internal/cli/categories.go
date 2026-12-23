@@ -518,15 +518,31 @@ func placeCategory(p *domain.Project, id, before, after string, first, last bool
 				break
 			}
 		}
+	// First and last are among the listed categories: top-level tasks before and after them stay put.
 	case first:
-		if p.Categories()[0].ID == id {
+		i := slices.IndexFunc(p.Categories(), listed)
+		if i < 0 || p.Categories()[i].ID == id {
 			return nil
 		}
-		above = p.Categories()[0].ID
+		above = p.Categories()[i].ID
 	case last:
+		cats := p.Categories()
+		i := len(cats) - 1
+		for i >= 0 && !listed(cats[i]) {
+			i--
+		}
+		if i < 0 || cats[i].ID == id {
+			return nil
+		}
+		for _, c := range cats[i+1:] {
+			if c.ID != id {
+				above = c.ID
+				break
+			}
+		}
 	default:
 		for i := range max(steps, -steps) {
-			if err := operations.ShiftCategories(p, []string{id}, sign(steps)); err != nil {
+			if err := shiftListed(p, id, sign(steps)); err != nil {
 				if i > 0 {
 					return nil
 				}
@@ -537,6 +553,25 @@ func placeCategory(p *domain.Project, id, before, after string, first, last bool
 	}
 	_, err := operations.PlaceCategory(p, id, above)
 	return err
+}
+
+func listed(c domain.Category) bool { return !c.Loose }
+
+// shiftListed moves id past the next listed category in dir, leaving p as it was when there is none.
+func shiftListed(p *domain.Project, id string, dir int) error {
+	was := operations.Clone(*p)
+	place := func() int {
+		i, _ := p.FindCategoryByID(id)
+		position, _ := listedPlace(p.Categories(), i)
+		return position
+	}
+	for from := place(); place() == from; {
+		if err := operations.ShiftCategories(p, []string{id}, dir); err != nil {
+			*p = was
+			return err
+		}
+	}
+	return nil
 }
 
 func sign(n int) int {

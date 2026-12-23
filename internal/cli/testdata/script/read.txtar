@@ -240,6 +240,9 @@ Updated:  {time}
 
 Use age.
 See the key file.
+
+Under it:
+  4444eeee  completed  Old keys
 $ ordo task show "Encrypt secrets" -p Board -j
 {
   "task": {
@@ -251,6 +254,14 @@ $ ordo task show "Encrypt secrets" -p Board -j
     "created_at": "{time}",
     "updated_at": "{time}",
     "description": "Use age.\nSee the key file.",
+    "under": [
+      {
+        "id": "4444eeee-0000-4000-8000-000000000005",
+        "parent_id": "3333cccc-0000-4000-8000-000000000003",
+        "title": "Old keys",
+        "status": "completed"
+      }
+    ],
     "project": "Board"
   }
 }
