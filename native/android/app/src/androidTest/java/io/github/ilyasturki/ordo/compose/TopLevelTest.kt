@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ilyasturki.ordo.compose.model.Category
+import io.github.ilyasturki.ordo.compose.model.Ops
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -147,7 +149,8 @@ class TopLevelTest : AppFixture(seed = "toplevel.json") {
         compose.onNodeWithTag("list").performScrollToNode(hasText("Ideas"))
         header("Ideas").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Add separator above"), 20_000)
-        fun y(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInWindow.top
+        // Unclipped, as the menu may still be sliding up from under the screen.
+        fun y(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInWindow.y
         assertTrue(y("Add separator above") < y("Add separator inside"))
         compose.onNodeWithText("Pin").performClick()
         compose.waitUntil(20_000) { project.categories.any { it.name == "Ideas" && it.pinned } }
@@ -185,10 +188,13 @@ class TopLevelTest : AppFixture(seed = "toplevel.json") {
         compose.onNode(hasText("Top level") and hasAnyAncestor(isPopup())).assertDoesNotExist()
     }
 
+    private fun sheetNames(place: String) = compose.onNode(hasText(place) and hasAnyAncestor(sheetPane)).assertIsDisplayed()
+
     @Test
     fun aSeparatorFromTheHeldPlusLandsBelowTheRunInSight() {
         sightRun()
         hold("Separator")
+        sheetNames(Category.LOOSE_NAME)
         compose.onNodeWithText("Add").performClick()
         awaitTops(with(2 to "—"))
         compose.waitUntilAtLeastOneExists(hasText("Added at the top level"), 20_000)
@@ -201,8 +207,147 @@ class TopLevelTest : AppFixture(seed = "toplevel.json") {
     fun aNoteFromTheHeldPlusLandsBelowTheRunInSight() {
         sightRun()
         hold("Note")
+        sheetNames(Category.LOOSE_NAME)
         typeAndAdd("TEST note")
         awaitTops(with(2 to "TEST note"))
+    }
+
+    @Test
+    fun theSheetsOfTheHeldPlusNameTheNoteTheBarNames() {
+        openPage("v1.2")
+        compose.onNodeWithText("Ideas").performClick()
+        compose.waitUntil(20_000) { runCatching { compose.onNodeWithTag("focus").assertTextEquals("Ideas") }.isSuccess }
+        hold("Separator")
+        sheetNames("Ideas")
+        back()
+        waitSheetGone()
+        hold("Note")
+        sheetNames("Ideas")
+    }
+
+    @Test
+    fun anEmptyProjectOffersANewTaskThenATopLevelNote() {
+        ready()
+        val pid = runBlocking { engine.createProject("TEST bare")!!.also { engine.setCurrent(it) } }
+        fun rows() = engine.state.value.project(pid)!!.project.tops.map { it.title to it.note }
+        compose.waitUntilAtLeastOneExists(hasText("This project is empty"), 20_000)
+        val task = compose.onNode(hasText("New task") and hasClickAction())
+        val note = compose.onNode(hasText("New top-level note") and hasClickAction())
+        assertTrue(task.fetchSemanticsNode().boundsInRoot.bottom <= note.fetchSemanticsNode().boundsInRoot.top)
+
+        task.performClick()
+        compose.waitUntilAtLeastOneExists(field, 20_000)
+        sheetNames(Category.LOOSE_NAME)
+        back()
+        waitSheetGone()
+        note.performClick()
+        typeAndAdd("TEST heading")
+        compose.waitUntil(20_000) { rows() == listOf("TEST heading" to true) }
+
+        runBlocking {
+            engine.edit(pid, Ops.delete(engine.state.value.project(pid)!!.project.tops.single().id), quiet = true)
+            engine.setOverview(pid, true)
+        }
+        compose.waitUntilAtLeastOneExists(hasText("This project is empty"), 20_000)
+        task.performClick()
+        typeAndAdd("TEST first", button = "Save")
+        compose.waitUntil(20_000) { rows() == listOf("TEST first" to false) }
+    }
+
+    private fun page() {
+        compose.waitUntil(20_000) { pageHasFocus() }
+        compose.waitUntilAtLeastOneExists(hasContentDescription("More"), 20_000)
+    }
+
+    private fun openSeparator() {
+        ready()
+        compose.onNodeWithTag("list").performScrollToNode(hasContentDescription("Separator"))
+        compose.onNode(hasContentDescription("Separator")).performClick()
+        page()
+    }
+
+    private fun moveFrom(from: String, to: String) {
+        compose.waitUntilAtLeastOneExists(hasText(from) and hasClickAction(), 20_000)
+        compose.onNode(hasText(from) and hasClickAction()).performClick()
+        menuItem(to).performClick()
+        compose.waitUntilAtLeastOneExists(hasText(to) and hasClickAction(), 20_000)
+    }
+
+    private fun under(note: String) = project.categories.first { it.name == note }.tasks.map { it.title }
+
+    private fun leavePage() = closePage(hasTestTag("list"))
+
+    @Test
+    fun aTopLevelSeparatorIsNamedFromItsPage() {
+        openSeparator()
+        compose.onNode(field and hasText("Separator label")).performTextInput("TEST break")
+        leavePage()
+        awaitTops(start.map { if (it == "—") "TEST break" else it })
+        shows("TEST break")
+    }
+
+    @Test
+    fun aTopLevelSeparatorIsRenamedOnTheTopLevelRowsPage() {
+        openPage("v1.2")
+        compose.onNodeWithContentDescription("Edit separator").performClick()
+        compose.waitUntilAtLeastOneExists(field, 20_000)
+        compose.onNode(field).performTextInput("TEST break")
+        compose.onNodeWithText("Rename").performClick()
+        awaitTops(start.map { if (it == "—") "TEST break" else it })
+        waitSheetGone()
+        shows("TEST break")
+    }
+
+    @Test
+    fun aTopLevelSeparatorMovesIntoANoteAndBack() {
+        openSeparator()
+        moveFrom(Category.LOOSE_NAME, "Ideas")
+        awaitTops(start - "—")
+        assertEquals("", under("Ideas").last())
+        moveFrom("Ideas", Category.LOOSE_NAME)
+        awaitTops(start - "—" + "—")
+    }
+
+    @Test
+    fun aTopLevelSeparatorIsDeletedFromItsPageAndUndone() {
+        openSeparator()
+        compose.onNodeWithContentDescription("More").performClick()
+        menuItem("Delete").performClick()
+        awaitTops(start - "—")
+        compose.waitUntilAtLeastOneExists(hasText("Undo"), 20_000)
+        compose.onNodeWithText("Undo").performClick()
+        awaitTops(start)
+    }
+
+    @Test
+    fun aNoteAndASeparatorInsideANoteMoveToTheTopLevel() {
+        ready()
+        val ideas = project.categories.first { it.name == "Ideas" }
+        runBlocking {
+            engine.edit(PID, Ops.separator(ideas.id, "", "TEST split"), quiet = true)
+            engine.edit(PID, Ops.note(ideas.id, "", "TEST line"), quiet = true)
+        }
+        fun open(title: String) {
+            compose.onNodeWithTag("list").performScrollToNode(hasText(title))
+            compose.onNodeWithText(title).performClick()
+            page()
+        }
+        open("TEST split")
+        moveFrom("Ideas", Category.LOOSE_NAME)
+        awaitTops(start + "TEST split")
+        leavePage()
+
+        // A note at the top level is a top-level note, which has no page of its own: this one closes.
+        open("TEST line")
+        compose.onNode(hasText("Ideas") and hasClickAction()).performClick()
+        menuItem(Category.LOOSE_NAME).performClick()
+        compose.waitUntil(20_000) { !pageHasFocus() }
+        awaitTops(start + "TEST split" + "TEST line")
+        assertTrue(project.tops.last().note)
+        compose.waitUntilAtLeastOneExists(hasText("Moved to the top level"), 20_000)
+        compose.onNodeWithText("Undo").performClick()
+        awaitTops(start + "TEST split")
+        assertTrue("TEST line" in under("Ideas"))
     }
 
     @Test

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
@@ -18,11 +19,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.ilyasturki.ordo.compose.model.Ops
+import io.github.ilyasturki.ordo.compose.sync.tabsOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -219,6 +222,43 @@ class WorkspaceTest : AppFixture(NAMES) {
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitUntilDoesNotExist(hasTestTag("workspace"), 20_000)
         compose.onNodeWithContentDescription("Workspaces and projects").assertExists()
+    }
+
+    private fun switchTo(workspace: String) {
+        openDrawer()
+        compose.onNodeWithTag("workspace").performClick()
+        compose.waitUntilAtLeastOneExists(row(workspace), 20_000)
+        compose.onNode(row(workspace)).performClick()
+        closeDrawer()
+    }
+
+    // The tab left is the second of its two, so the pager stands past the single one it goes to.
+    @Test
+    fun aWorkspaceOfOneProjectShowsItAloneAndSwitchingBackWorks() {
+        val last = tabsOf(engine.state.value.projects, "perso").last().name
+        tab(last).onFirst().performClick()
+        compose.waitUntil(20_000) { engine.state.value.prefs.current == id(last) }
+
+        switchTo("Other")
+        compose.waitUntil(20_000) { engine.state.value.prefs.current == id("Loose") }
+        compose.waitUntil(20_000) { tab("Ab").fetchSemanticsNodes().isEmpty() && tab("Home").fetchSemanticsNodes().isEmpty() }
+        tab("Loose").assertCountEquals(1)
+        compose.onNodeWithContentDescription("Add a task").performClick()
+        compose.waitUntilAtLeastOneExists(hasSetTextAction(), 20_000)
+        compose.onNode(hasSetTextAction()).performTextInput("TEST alone")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(20_000) { entry("Loose").project.categories.any { c -> c.tasks.any { it.title == "TEST alone" } } }
+        closeSheet()
+
+        switchTo("Perso")
+        compose.waitUntil(20_000) { tab("Loose").fetchSemanticsNodes().isEmpty() }
+        tab("Ab").assertCountEquals(1)
+        tab("Home").assertCountEquals(1)
+    }
+
+    private fun closeSheet() {
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        waitSheetGone()
     }
 
     @Test
