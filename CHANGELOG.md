@@ -42,7 +42,10 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo category rename` and other commands that don't exist are refused and name the right one, with `--help` too
 - `ordo undo` says in one line what it took back, with the row's title
 - `ordo project add` refuses the name of a project whose file can't be read
-- On the web, a new top-level note lands above the one in sight (the one the bar names, or the selected one on a wide screen) instead of last
+- On the web, a new top-level note lands above the one in sight (the one the bar names, or the selected one on a wide screen) instead of last; from the overview or the top-level rows page, above the first one on screen
+- On the web, a row added at the top level is brought into view and said, with Undo
+- On the web, top-level tasks and separators that follow a note sit clear of it
+- On the web, an empty project says so and offers "New task" first
 - On the web, the add sheet offers "Top level", and `+` and `a` work in a project with no top-level note
 - On the web, a top-level task or separator dragged in the list stays at the top level: it goes between notes, never into one
 - On the web, the top-level rows page lists tasks and separators too
@@ -74,21 +77,6 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - A markdown file starting with `---` and no closing `---` imports its rows again, instead of an empty project
 - On the phone and the web, undoing a deleted top-level note brings back its details and tag, and naming a bare top-level separator can be undone
 - A new note or a title edit sent by the phone or the web can't give two top-level notes the same name
-- A markdown import no longer drops the rows between two `---`: only a block of `key: value` metadata at the top is skipped
-
-### Changed
-
-- On the web, a new top-level note lands above the one in sight (the one the bar names, or the selected one on a wide screen) instead of last; from the overview or the top-level rows page, above the first one on screen
-- On the web, a row added at the top level is brought into view and said, with Undo
-- On the web, top-level tasks and separators that follow a note sit clear of it
-- On the web, an empty project says so and offers "New task" first
-- On the web, the add sheet offers "Top level", and `+` and `a` work in a project with no top-level note
-- On the web, a top-level task or separator dragged in the list stays at the top level: it goes between notes, never into one
-- On the web, the top-level rows page lists tasks and separators too
-- On the web, top-level rows are called "Top level" instead of "Untitled"
-
-### Fixed
-
 - On the web, "Reverse top-level order" reverses every top-level row, instead of dropping tasks and separators to the bottom
 - On the web, the menus of the add sheet and the task page open again after a choice
 - On the web, `Escape` closes the add sheet under a filter, and gives a menu's focus back to the button that opened it
@@ -100,6 +88,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - A project file that can't be read, or comes from a newer ordo, no longer breaks commands on other projects
 - On the phone, a separator or note added from a held + with top-level tasks in sight lands below them, and "Reverse top-level order" reverses tasks too
 - On the phone, a row being reordered stays inside the list instead of sliding under the top bar, lands where it is dropped even past an edge, and a finger resting on the grip no longer stops the list from scrolling
+- A markdown import no longer drops the rows between two `---`: only a block of `key: value` metadata at the top is skipped
 
 ## [0.19.0] - 2026-12-22
 
