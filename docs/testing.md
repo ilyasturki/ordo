@@ -31,7 +31,7 @@ A script is a txtar file: a comment saying what it checks, then sections. It run
 
 ## Command line scripts
 
-Same txtar shape, but each `ordo` line runs the real `main` in a process of its own, on a temp data dir, home and config, with no terminal. `-- seed <path> --` and `-- seed.json --` import a project, `-- file <path> --` writes a file under the work dir, and `-- output --` holds the transcript of the whole session, stderr lines behind `2>` and a failing exit code as `[exit 1]`. In `-- script --`:
+Same txtar shape, but each `ordo` line runs the real `main` in a process of its own, on a temp data dir, home and config, with no terminal, and the scripts run in parallel. What a script can't set up, such as a history entry that can't be removed or a write made while a prompt waits, is a Go test in the same package (`internal/cli/history_test.go`). `-- seed <path> --` and `-- seed.json --` import a project, `-- file <path> --` writes a file under the work dir, and `-- output --` holds the transcript of the whole session, stderr lines behind `2>` and a failing exit code as `[exit 1]`. In `-- script --`:
 
 - `ordo ...` must succeed, `! ordo ...` must fail. `'single'` quotes keep their bytes, `"double"` quotes take Go's escapes; `$` means nothing but in `$WORK`, `{id:Title}`, `{short:Title}` and `{project:Name}`.
 - `has "text" ordo ...` runs a command whose output is too long to keep and looks for the text.
