@@ -76,6 +76,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import sh.calvin.reorderable.DragGestureDetector
 import sh.calvin.reorderable.ReorderableItem
@@ -138,6 +139,23 @@ fun ProjectList(
     // A section line's separator stays out: held, it would show as a plain separator.
     val holds = { line: Movable? -> filter.active && line is Block }
     val swaps = remember { mutableIntStateOf(0) }
+    var gathered by remember { mutableStateOf(false) }
+    // The list changes shape around a lifted row, whose slot stays at its height on screen.
+    val reshape = { order: List<Line>, key: String ->
+        val at = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.offset
+        dragOrder = order
+        if (at != null) listState.requestScrollToItem(order.indexOfFirst { it.key == key }, -at)
+    }
+    // A top-level row never drops into a note: while it moves, a note is its title alone, so no note stands between two slots.
+    val gather by rememberUpdatedState {
+        val line = carried
+        if (line != null && line.top && dragOrder != null) {
+            val notes = entry.project.categories.filterNot { it.loose }.map { it.id }
+            lifted = Board.lift(Board.lines(entry.project, filter, ui.peek, ui.held, folds + notes), line.key)
+            gathered = true
+            reshape(lifted, line.key)
+        }
+    }
     val step = with(LocalDensity.current) { LEVEL.toPx() }
     // The depth the finger asks for, a level for each step it goes right or left, as deep as the slot allows.
     fun depthOf(order: List<Line>, line: Movable, dx: Float): Int =
@@ -151,12 +169,19 @@ fun ProjectList(
         if (drop != null) {
             landed = drop
             val held = if (holds(line)) ui.held + entry.project.lineage(drop.id) else ui.held
-            dragOrder = Board.lines(entry.project.placed(drop), filter, ui.peek, held, folds - drop.unfold)
+            val placed = Board.lines(entry.project.placed(drop), filter, ui.peek, held, folds - drop.unfold)
+            // The notes open again around the row where it was let go.
+            if (gathered) reshape(placed, drop.row) else dragOrder = placed
+            withFrameNanos {}
+            withFrameNanos {}
+        } else if (gathered && line != null) {
+            lifted = Board.lift(landing ?: lines, line.key)
+            reshape(lifted, line.key)
             withFrameNanos {}
             withFrameNanos {}
         }
     })
-    val pull = remember(listState) { Pull(listState, { swaps.intValue }, dx) { finish() } }
+    val pull = remember(listState) { Pull(listState, { swaps.intValue }, dx, { gather() }) { finish() } }
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val reorder = rememberReorderableLazyListState(
         listState,
@@ -198,6 +223,7 @@ fun ProjectList(
         lifted = Board.lift(onScreen, line.key)
         carried = lifted.firstOrNull { it.key == line.key } as Movable? ?: line
         dragOrder = lifted
+        gathered = false
         lifting = true
         feedback.hold()
     }
@@ -256,7 +282,7 @@ fun ProjectList(
     val blank = remember(shown) { entered(shown) }
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("list"), contentPadding = PaddingValues(bottom = bottom)) {
         itemsIndexed(shown, key = { _, it -> it.key }) { i, line ->
-            ReorderableItem(reorder, key = line.key, enabled = swappable(line, i)) { dragging ->
+            ReorderableItem(reorder, key = line.key, enabled = swappable(line, i, carried?.top == true)) { dragging ->
                 when (line) {
                     is Header -> CategoryHeader(
                         line,
@@ -278,7 +304,7 @@ fun ProjectList(
                             dragGestureDetector = pull,
                         )
                         // A separator at the top level stands apart; the header of its run already gives 16 of the 24 above.
-                        val aired = line.cat.startsWith(Category.LOOSE) && line.row.task.separator && line.row.depth == 0
+                        val aired = line.top && line.row.task.separator && line.row.depth == 0
                         Surface(
                             modifier = if (aired) Modifier.padding(top = if (shown.getOrNull(i - 1) is Header) 8.dp else 24.dp, bottom = 16.dp) else Modifier,
                             tonalElevation = elevation,
@@ -342,6 +368,7 @@ private class Pull(
     private val list: LazyListState,
     private val swaps: () -> Int,
     private val dx: MutableFloatState,
+    private val leave: () -> Unit,
     private val finish: suspend () -> Unit,
 ) : ScrollableState by list, DragGestureDetector {
     private var y = 0f
@@ -349,6 +376,7 @@ private class Pull(
     private var high = 0f
     private var slop = 0f
     private var letGo = false
+    private var left = false
 
     override val canScrollForward: Boolean get() = !letGo && list.canScrollForward && y > low + slop
     override val canScrollBackward: Boolean get() = !letGo && list.canScrollBackward && y < high - slop
@@ -369,6 +397,11 @@ private class Pull(
                 dx.floatValue += amount.x
                 low = minOf(low, y)
                 high = maxOf(high, y)
+                // A move up or down, not the sideways one that only sets a depth.
+                if (!left && abs(y) > slop) {
+                    left = true
+                    leave()
+                }
                 onDrag(change, amount)
             }
             // detectDragGesturesAfterLongPress, but for the release's own move: the system resamples a moving
@@ -381,6 +414,7 @@ private class Pull(
                 low = 0f
                 high = 0f
                 letGo = false
+                left = false
                 onDragStart(press.position)
                 // A frame after the layout, once the library has let go of the swap that waited for it.
                 asking = launch {
@@ -435,7 +469,26 @@ private class Pull(
 }
 
 // The places a lifted line can take: no row lands above the first header, nor beside a line that only counts rows.
-internal fun swappable(line: Line, index: Int): Boolean = line is Movable || (line is Header && index > 0)
+// A top-level row goes above the first note too.
+internal fun swappable(line: Line, index: Int, top: Boolean = false): Boolean =
+    line is Movable || (line is Header && (index > 0 || top && !line.category.loose))
+
+// A row no note holds.
+internal val Movable.top: Boolean get() = cat.startsWith(Category.LOOSE)
+
+private fun pinnedFirst(order: List<Line>, moving: Movable): Boolean {
+    var free = false
+    for (line in order) {
+        val pinned = when {
+            line is Header && !line.category.loose -> line.category.pinned
+            line is Movable && line.top && (line === moving || line.row.depth == 0) -> line.row.task.pinned
+            else -> continue
+        }
+        if (pinned && free) return false
+        if (!pinned) free = true
+    }
+    return true
+}
 
 // Every line keeps its place and height until the release, so each move is the swap the library expects.
 // The library asks from a layout that can trail the order by a frame: the same ask again changes nothing.
@@ -452,7 +505,10 @@ internal fun moved(order: List<Line>, from: String, to: String, up: Boolean = or
         val nested = { k: Int -> (rest.getOrNull(k) as? Block)?.row?.depth?.let { it > 0 } == true }
         if (up) while (t > 0 && nested(t)) t-- else while (nested(t)) t++
     }
-    return rest.apply { add(t, line) }
+    rest.add(t, line)
+    // The core keeps the pinned rows first.
+    if (line is Movable && line.top && !pinnedFirst(rest, line)) return null
+    return rest
 }
 
 // The "No tasks" lines of categories a lifted line has entered: blank, so the list holds still under the finger.
@@ -472,8 +528,12 @@ internal fun entered(order: List<Line>): Set<String> {
 
 private fun rows(order: List<Line>) = order.filter { it is Header || it is Movable }.map { it.key }
 
+// The untitled header of a run is space, not a place: a top-level row crossing it alone hasn't moved.
+private fun places(order: List<Line>) = rows(order.filterNot { it is Header && it.category.loose })
+
 // unfold names the folded category or row the drop lands in, which opens so the row stays in sight.
 internal data class Drop(val id: String, val cat: String, val before: String, val parent: String = "", val unfold: String = "") {
+    val row: String get() = "t:$id"
     val op: JsonObject get() = Ops.place(id, cat, before, parent)
 }
 
@@ -498,10 +558,20 @@ internal fun dropPlace(order: List<Line>, line: Movable, lifted: List<Line>, dep
     val i = order.indexOfFirst { it.key == line.key }
     if (i < 0) return null
     val d = depth.coerceIn(depths(order, line))
-    if (shape == rows(lifted) && d == ((line as? Block)?.row?.depth ?: 0)) return null
-    val h = (i - 1 downTo 0).firstOrNull { order[it] is Header } ?: return null
-    val header = order[h] as Header
+    val same = if (line.top) places(order) == places(lifted) else shape == rows(lifted)
+    if (same && d == ((line as? Block)?.row?.depth ?: 0)) return null
+    val h = (i - 1 downTo 0).firstOrNull { order[it] is Header } ?: -1
+    val header = order.getOrNull(h) as Header?
     val id = line.row.task.id
+    // Between two notes, or above the first: before whatever the next group starts with.
+    if (line.top && header?.category?.loose != true) {
+        val own = setOf(id) + (line as? Block)?.children.orEmpty().map { it.task.id }
+        val next = order.drop(i + 1).filterIsInstance<Header>().firstNotNullOfOrNull { n ->
+            if (n.category.loose) n.category.tasks.firstOrNull { it.id !in own }?.id else n.category.id
+        }
+        return Drop(id, "", next.orEmpty())
+    }
+    if (header == null) return null
     val all = header.category.tasks
     val at = all.indexOfFirst { it.id == id }
     val tasks = if (at < 0) all else all.subList(0, at) + all.subList(Board.blockEnd(all, at), all.size)
@@ -544,19 +614,14 @@ internal fun Project.lineage(id: String): Set<String> {
 
 // The project once the drop lands, as the core's task.place leaves it.
 internal fun Project.placed(drop: Drop): Project {
-    val src = categories.firstOrNull { c -> c.tasks.any { it.id == drop.id } } ?: return this
-    val from = src.tasks.indexOfFirst { it.id == drop.id }
-    val block = src.tasks.subList(from, Board.blockEnd(src.tasks, from)).toMutableList()
-    val ids = block.mapTo(HashSet()) { it.id }
-    block[0] = block[0].copy(parentId = drop.parent)
-    return copy(categories = categories.map { c ->
-        val kept = c.tasks.filter { it.id !in ids }
-        if (c.id != drop.cat) {
-            if (kept.size == c.tasks.size) c else c.copy(tasks = kept)
-        } else {
-            val under = kept.indexOfFirst { it.id == drop.parent }.takeIf { drop.parent != "" && it >= 0 }?.let { Board.blockEnd(kept, it) }
-            val at = kept.indexOfFirst { it.id == drop.before }.takeIf { drop.before != "" && it >= 0 } ?: under ?: kept.size
-            c.copy(tasks = kept.subList(0, at) + block + kept.subList(at, kept.size))
-        }
-    })
+    val all = rows()
+    val from = all.indexOfFirst { it.id == drop.id }
+    if (from < 0) return this
+    val end = Board.blockEnd(all, from)
+    val parent = drop.parent.ifEmpty { if (drop.cat.startsWith(Category.LOOSE)) "" else drop.cat }
+    val block = listOf(all[from].copy(parentId = parent)) + all.subList(from + 1, end)
+    val kept = all.subList(0, from) + all.subList(end, all.size)
+    val under = kept.indexOfFirst { it.id == parent }.takeIf { parent != "" && it >= 0 }?.let { Board.blockEnd(kept, it) }
+    val at = kept.indexOfFirst { it.id == drop.before }.takeIf { drop.before != "" && it >= 0 } ?: under ?: kept.size
+    return withRows(kept.subList(0, at) + block + kept.subList(at, kept.size))
 }

@@ -266,13 +266,75 @@ class DropOpTest {
         for ((name, drag, want) in listOf(
             Triple("down past the last loose task", Pair("t1", row("t2")), Ops.place("t1", "loose-t1", "n")),
             Triple("a note's row up into the run", Pair("x", header("n")), Ops.place("x", "loose-t1", "n")),
-            Triple("a loose task into a note", Pair("t2", header("n")), Ops.place("t2", "n", "x")),
+            Triple("a loose task past a note: below it, never in it", Pair("t2", header("n")), Ops.place("t2", "", "t3")),
             Triple("the last run's end is the project's end", Pair("x", row("t3")), Ops.place("x", "loose-t3", "")),
         )) {
             val lifted = Board.lift(lines, row(drag.first))
             val order = lifted.drag(drag.first, drag.second)
             assertEquals(name, want, dropOp(order, lifted.block(drag.first), lifted))
         }
+    }
+
+    // Loose [t1, —], note p (pinned) [x], note n [y, z], loose [t2 (t3), t4], note m [w].
+    private val top = Project.parse(
+        listOf(
+            """{"id":"p","title":"P","status":"","kind":"note","pinned":true}""",
+            """{"id":"x","title":"x","status":"todo","parent_id":"p"}""",
+            """{"id":"t1","title":"t1","status":"todo"}""",
+            """{"id":"sep","title":"","status":"","kind":"separator"}""",
+            """{"id":"n","title":"N","status":"","kind":"note"}""",
+            """{"id":"y","title":"y","status":"todo","parent_id":"n"}""",
+            """{"id":"z","title":"z","status":"todo","parent_id":"n"}""",
+            """{"id":"t2","title":"t2","status":"todo"}""",
+            """{"id":"t3","title":"t3","status":"todo","parent_id":"t2"}""",
+            """{"id":"t4","title":"t4","status":"todo"}""",
+            """{"id":"m","title":"M","status":"","kind":"note"}""",
+            """{"id":"w","title":"w","status":"todo","parent_id":"m"}""",
+        ).joinToString(",", """{"schema":6,"id":"q","name":"Q","tasks":[""", "]}"),
+    )
+
+    // What a top-level row is dragged over: every note its title alone.
+    private val closed get() = Board.lines(top, Filter.NONE, folds = setOf("p", "n", "m"))
+
+    private fun topDrop(id: String, vararg over: String): Drop? {
+        val lifted = Board.lift(closed, row(id))
+        var order = lifted
+        for (to in over) order = moved(order, row(id), to) ?: order
+        return dropPlace(order, lifted.block(id), lifted)
+    }
+
+    @Test
+    fun aTopLevelRowTakesEverySlotBetweenNotesAndTheEnd() {
+        for ((name, got, want) in listOf(
+            Triple("down past a note: above the run after it", topDrop("t1", header("n")), Ops.place("t1", "", "t2")),
+            Triple("up past a note: between two notes", topDrop("t4", row("t2"), header("loose-t2"), header("n")), Ops.place("t4", "", "n")),
+            Triple("to the very end", topDrop("t1", header("m")), Ops.place("t1", "", "")),
+            Triple("a separator between two notes", topDrop("sep", header("n"), header("loose-t2"), row("t2"), row("t4"), header("m")), Ops.place("sep", "", "")),
+            Triple("the last row of its run, up between two notes", topDrop("t2", header("loose-t2"), header("n")), Ops.place("t2", "", "n")),
+        )) {
+            assertEquals(name, want, got?.op)
+        }
+        assertEquals(listOf("p", "x", "t1", "sep", "n", "y", "z", "t2", "t3", "t4", "m", "w"), top.rows().map { it.id })
+        assertEquals(listOf("p", "x", "t2", "t3", "t1", "sep", "n", "y", "z", "t4", "m", "w"), top.placed(Drop("t2", "", "t1")).rows().map { it.id })
+        assertEquals(listOf("p", "x", "sep", "n", "y", "z", "t2", "t3", "t4", "m", "w", "t1"), top.placed(Drop("t1", "", "")).rows().map { it.id })
+    }
+
+    @Test
+    fun aTopLevelRowStaysBelowThePinnedNotes() {
+        val lifted = Board.lift(closed, row("t1"))
+        assertEquals("c:p", lifted.first().key)
+        assertTrue(swappable(lifted.first(), 0, top = true))
+        assertNull(moved(lifted, row("t1"), header("p")))
+        val free = Board.lines(top.copy(categories = top.categories.map { it.copy(pinned = false) }), Filter.NONE, folds = setOf("p", "n", "m"))
+        val up = moved(free, row("t1"), header("p"))!!
+        assertEquals(row("t1"), up.first().key)
+        assertEquals(Ops.place("t1", "", "p"), dropOp(up, up.block("t1"), free))
+    }
+
+    @Test
+    fun aTopLevelRowOverAnEmptyRunsSpaceAloneSendsNothing() {
+        assertNull(topDrop("t2", header("loose-t2")))
+        assertNull(topDrop("t2", header("loose-t2"), header("loose-t2")))
     }
 
     // Tree [r (n — (x (y)), m), s, t (u)], Other [o].

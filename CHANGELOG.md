@@ -86,6 +86,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 - On the phone, a task needs no top-level note: the add sheet and Move offer "Top level", in an empty project too, and nothing reads "Untitled" any more
 - On the phone, a new top-level note lands above the one in sight instead of always last
+- On the phone, a dragged top-level task or separator stays at the top level: notes close to their titles while it moves, and it lands between them, never inside one
 
 ### Fixed
 

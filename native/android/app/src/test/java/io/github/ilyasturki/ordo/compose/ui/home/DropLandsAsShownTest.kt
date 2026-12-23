@@ -32,6 +32,8 @@ private const val MID = "dddddddd-0000-4000-8000-000000000004"
 // Every drop of every row and section line onto every slot of the seed and of drag.json, as the list shows it, run through the
 // real core: the list the edit leaves is the one shown at the release, and the one the release lays out.
 class DropLandsAsShownTest {
+    private val RUN = "run"
+
     private val core = PipeCore()
 
     @After
@@ -66,9 +68,14 @@ class DropLandsAsShownTest {
             View("one category", Filter(categories = setOf(INBOX))),
             View("folded categories", folds = setOf(HOME, SHAPES)),
         ),
+        // Runs of top-level rows between notes, whose drags fold the notes.
+        "toplevel.json" to listOf(View("all"), View("todo", todo)),
     )
 
-    private fun shape(lines: List<Line>) = lines.filter { it is Header || it is Movable }.map { it.key }
+    // A run's header is only the space before it, and takes the id of whatever row comes first.
+    private fun shape(lines: List<Line>) = lines.filter { it is Header || it is Movable }.map { if (it is Header && it.category.loose) RUN else it.key }
+
+    private fun spaced(shape: List<String>) = shape.filterIndexed { i, k -> k != RUN || shape.getOrNull(i + 1)?.let { it != RUN && !it.startsWith("c:") } == true }
 
     private fun names(lines: List<Line>) = lines.map {
         when (it) {
@@ -89,18 +96,23 @@ class DropLandsAsShownTest {
             for (v in views) {
                 val lines = Board.lines(project, v.filter, v.peek, folds = v.folds)
                 for (line in lines.filterIsInstance<Movable>()) {
-                    val lifted = Board.lift(lines, line.key)
+                    // As the list does: the notes fold while a top-level row moves.
+                    val shut = if (line.top) project.categories.filterNot { it.loose }.map { it.id }.toSet() else emptySet()
+                    val lifted = Board.lift(if (line.top) Board.lines(project, v.filter, v.peek, folds = v.folds + shut) else lines, line.key)
                     val block = lifted.first { it.key == line.key } as Movable
                     val under = shape(lines).toSet() - shape(lifted).toSet()
                     val depth = (block as? Block)?.row?.depth ?: 0
+                    // With the notes shut, only the notes and the rows say where a top-level row is.
+                    val marks = { s: List<String> -> if (block.top) s.filter { it != RUN } else spaced(s) }
                     for ((t, over) in lifted.withIndex()) {
-                        if (over.key == block.key || !swappable(over, t)) continue
-                        val order = moved(lifted, block.key, over.key)!!
+                        if (over.key == block.key || !swappable(over, t, block.top)) continue
+                        val order = moved(lifted, block.key, over.key) ?: continue
                         for (d in depths(order, block)) {
                             val what = "$file ${v.name}: ${block.row.task.title} onto ${over.key} at depth $d"
                             val drop = dropPlace(order, block, lifted, d)
                             val op = drop?.op
-                            if (shape(order) == shape(lifted) && d == depth) {
+                            val same = if (block.top) marks(shape(order)) == marks(shape(lifted)) else shape(order) == shape(lifted)
+                            if (same && d == depth) {
                                 if (op != null) failures += "$what: sends $op for an order it didn't change"
                                 continue
                             }
@@ -130,8 +142,9 @@ class DropLandsAsShownTest {
                             val shown = shape(order) - (peeked - after.toSet())
                             val landed = if (drop.unfold != "") after.filter { it in shown } else after
                             val above = { s: List<String> -> s.getOrNull(s.indexOf(block.key) - 1) }
-                            val title = { s: List<String> -> s.map { k -> lines.first { it.key == k }.let { names(listOf(it)).single() } } }
-                            if (landed != shown || above(landed) != above(shown)) failures += "$what: shown ${title(shown)}, landed ${names(edited.filter { it is Header || it is Movable })}"
+                            val title = { s: List<String> -> s.map { k -> if (k == RUN) "-" else names(listOf(lines.first { it.key == k })).single() } }
+                            if (block.top && editedProject.categories.none { c -> c.loose && c.tasks.any { it.id == drop.id } }) failures += "$what: lands in a note"
+                            if (marks(landed) != marks(shown) || above(marks(landed)) != above(marks(shown))) failures += "$what: shown ${title(shown)}, landed ${names(edited.filter { it is Header || it is Movable })}"
                         }
                     }
                 }

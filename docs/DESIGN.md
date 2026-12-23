@@ -6,6 +6,7 @@ The Android app's settled look decisions, one line each. Later work starts from 
 - **Type**: Google Sans Flex for every role.
 - **Motion**: the platform's defaults (`MotionScheme.standard()`); only what follows the finger (the pager, a drag) and list changes (`animateItem`) move otherwise.
 - **Chips**: one outlined chip for a task's values (`MarkChip`): 1dp `outline` border, no fill, the priority tint kept; 24dp and read only in the list, 32dp where a tap opens its picker (add sheet, task page); the add bar keeps a set value compact (the arrow, the dot) to stay on one line. An unset value is its bare icon, except the task page's "Colour".
+- **Dragging**: a top-level row never drops into a note: once it moves up or down, each note shows its title alone until the release.
 - **Separators**: 3dp terminal-style bars in `onSurface`, with the label in bold; at the top level, a clear space above (24dp) and below (16dp).
 - **Top level**: rows with no note above them take no title in the list; where a name is needed (add sheet, task page, move, overview, filter) it is "Top level".
 - **Text edge**: 16dp for every screen's text and chips; a row with a status or leading icon puts its text at 52dp, in the list and on the task page alike.

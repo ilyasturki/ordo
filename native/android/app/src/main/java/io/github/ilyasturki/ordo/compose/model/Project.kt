@@ -101,6 +101,15 @@ data class Project(
     fun groupOf(topId: String): Category? =
         category(topId) ?: categories.firstOrNull { c -> c.loose && c.tasks.any { it.id == topId } }
 
+    // The file's rows, which the groups were cut from.
+    fun rows(): List<Task> = categories.flatMap { c ->
+        if (c.loose) return@flatMap c.tasks
+        val head = tops.firstOrNull { it.id == c.id } ?: Task(c.id, title = c.name, kind = "note", pinned = c.pinned)
+        listOf(head) + c.tasks.map { if (it.parentId == "") it.copy(parentId = c.id) else it }
+    }
+
+    fun withRows(rows: List<Task>): Project = copy(categories = groups(rows), tops = rows.filter { it.parentId == "" })
+
     val rowCount: Int get() = categories.sumOf { c -> c.tasks.count { !it.line } }
 
     companion object {

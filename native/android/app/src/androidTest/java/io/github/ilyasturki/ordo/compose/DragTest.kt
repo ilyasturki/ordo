@@ -2,14 +2,10 @@ package io.github.ilyasturki.ordo.compose
 
 import android.graphics.Rect
 import android.os.SystemClock
-import android.view.InputDevice
 import android.view.MotionEvent
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ilyasturki.ordo.compose.model.Filter
 import io.github.ilyasturki.ordo.compose.model.Status
-import io.github.ilyasturki.ordo.compose.sync.Delays
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,68 +15,15 @@ import org.junit.runner.RunWith
 
 private val OPEN = Filter(statuses = setOf(Status.TODO, Status.IN_PROGRESS))
 
-// Drags on drag.json through the system's input in real time, as a finger makes them: a flick's events
-// come faster than the list lays out its swaps, and a still finger sends none.
+// Drags on drag.json.
 @RunWith(AndroidJUnit4::class)
-class DragTest : AppFixture(composing = false, seed = "drag.json") {
-    override val delays = Delays(600_000, 600_000, 600_000, 600_000, 600_000)
-
-    private val ins get() = InstrumentationRegistry.getInstrumentation()
-
-    private val project get() = engine.state.value.project(PID)!!.project
-
+class DragTest : FingerTest("drag.json") {
     private fun titles(category: String) = project.categories.first { it.name == category }.tasks.filter { it.parentId == "" }.map { it.title }
-
-    private fun waitFor(what: String, check: () -> Boolean) {
-        val until = SystemClock.uptimeMillis() + 20_000
-        while (!check()) {
-            assertTrue(what, SystemClock.uptimeMillis() < until)
-            Thread.sleep(100)
-        }
-    }
 
     private fun waitFor(category: String, want: List<String>) {
         val until = SystemClock.uptimeMillis() + 20_000
         while (titles(category) != want && SystemClock.uptimeMillis() < until) Thread.sleep(100)
         assertEquals(want, titles(category))
-    }
-
-    // The rows, headers and lines holding the text, read afresh: the cached tree lags a swap behind. The top
-    // bar's name of the category isn't one, but for a line nothing can tap.
-    private fun rows(text: String, untappable: Boolean = false): List<AccessibilityNodeInfo> {
-        val found = ArrayList<AccessibilityNodeInfo>()
-        val next = ArrayDeque(listOfNotNull(ins.uiAutomation.rootInActiveWindow))
-        while (next.isNotEmpty()) {
-            val n = next.removeFirst()
-            if (!n.refresh()) continue
-            if (n.text?.toString() == text) (if (untappable || n.isClickable) n else n.parent?.takeIf { it.refresh() && it.isClickable })?.let(found::add)
-            for (i in 0 until n.childCount) n.getChild(i)?.let(next::add)
-        }
-        return found
-    }
-
-    private fun onScreen(text: String) = rows(text).any { n -> !Rect().also(n::getBoundsInScreen).isEmpty }
-
-    private fun bounds(text: String): Rect {
-        waitFor("$text shows") { onScreen(text) }
-        return rows(text).map { n -> Rect().also(n::getBoundsInScreen) }.first { !it.isEmpty }
-    }
-
-    private var downAt = 0L
-
-    private fun touch(action: Int, x: Float, y: Float, wait: Boolean = true) {
-        val now = SystemClock.uptimeMillis()
-        if (action == MotionEvent.ACTION_DOWN) downAt = now
-        val event = MotionEvent.obtain(downAt, now, action, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
-        ins.uiAutomation.injectInputEvent(event, wait)
-        event.recycle()
-    }
-
-    private fun slide(x: Float, from: Float, to: Float, steps: Int, pause: Long) {
-        for (i in 1..steps) {
-            touch(MotionEvent.ACTION_MOVE, x, from + (to - from) * i / steps)
-            Thread.sleep(pause)
-        }
     }
 
     // A long press on the row, a slow move of dy, then a hold of the trembling finger before the release.
