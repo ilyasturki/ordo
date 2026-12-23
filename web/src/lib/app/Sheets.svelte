@@ -61,9 +61,18 @@
 			if (s.above !== undefined) return s.above;
 			const card = page.url.searchParams.get('vue') === 'grille' && cardOnScreen(s.pid);
 			if (card) return card;
-			return noteBelow(local.project(s.pid)!, wide() ? ui.cursor : '', ui.focus);
+			return noteBelow(local.project(s.pid)!, wide() && showing(ui.cursor) ? ui.cursor : '', ui.focus);
 		});
 	});
+
+	/** Whether that row of the list shows under the bar, by its middle. */
+	function showing(key: string): boolean {
+		const box = document.querySelector(`[aria-label="Tasks"] [data-key="${key}"]`)?.getBoundingClientRect();
+		if (!box) return false;
+		const from = document.querySelector('[aria-label="Tasks"] > header')?.getBoundingClientRect().bottom ?? 0;
+		const middle = box.top + box.height / 2;
+		return middle > from && middle < innerHeight;
+	}
 
 	/** The first note, in the project's order, whose overview card is on screen. */
 	function cardOnScreen(pid: string): string | undefined {

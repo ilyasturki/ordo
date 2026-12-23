@@ -73,16 +73,37 @@ test('from a note’s menu it lands above that note', async ({ page, app, build,
 	await expect(header(page, 'TEST above')).toBeInViewport();
 });
 
-test('on a wide screen the selected row’s note counts, whatever the bar names', async ({ page, app, build, served }, info) => {
+test('on a wide screen the selected row’s note counts while the row shows', async ({ page, app, build, served }, info) => {
 	test.skip(phone(info), 'a phone names one note, in its bar');
 	await withLong(page, app, build, served, info);
-	await row(page, 'Beta task 1').click();
+	await bring(page, 'Beta');
+	await row(page, 'Beta task 12').click();
 	await page.keyboard.press('Escape');
-	await bring(page, 'Delta');
+	await row(page, 'Beta task 11').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+	await expect(row(page, 'Beta task 12')).toBeInViewport();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Gamma');
 	await fromMenu(page, 'TEST selected');
 	await landed(served, ['Alpha', 'TEST selected', 'Beta', 'Gamma', 'Delta']);
 	await expect(header(page, 'TEST selected')).toBeInViewport();
 });
+
+for (const way of ['menu', 'key'] as const)
+	test(`a selected row scrolled out of sight is passed over, from the ${way}`, async ({ page, app, build, served }, info) => {
+		test.skip(phone(info), 'a phone names one note, in its bar');
+		await withLong(page, app, build, served, info);
+		await row(page, 'Alpha task 1').click();
+		await page.keyboard.press('Escape');
+		await bring(page, 'Delta');
+		await expect(row(page, 'Alpha task 1')).not.toBeInViewport();
+		if (way === 'menu') await fromMenu(page, 'TEST far');
+		else {
+			await page.keyboard.press('Shift+A');
+			await newNote(page, 'TEST far');
+		}
+		await landed(served, ['Alpha', 'Beta', 'Gamma', 'TEST far', 'Delta']);
+		await expect(header(page, 'TEST far')).toBeInViewport();
+		await shoot(page, `far-${way}`, info.project.name, { fullPage: false });
+	});
 
 test('a taken name asks, and the chosen one still lands in sight', async ({ page, app, build, served }, info) => {
 	await withLong(page, app, build, served, info);
