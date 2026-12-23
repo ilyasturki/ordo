@@ -87,11 +87,11 @@ export const test = base.extend<Fixtures & Options>({
 
 export { expect };
 
-/** Light and dark screenshots under test-results/shots, for reading by eye. */
-export async function shoot(page: Page, name: string, project: string): Promise<void> {
+/** Light and dark screenshots under test-results/shots, for reading by eye. A full page shot closes menus. */
+export async function shoot(page: Page, name: string, project: string, { fullPage = true } = {}): Promise<void> {
 	for (const colorScheme of ['light', 'dark'] as const) {
 		await page.emulateMedia({ colorScheme });
-		await page.screenshot({ path: `test-results/shots/${project}/${name}-${colorScheme}.png`, fullPage: true });
+		await page.screenshot({ path: `test-results/shots/${project}/${name}-${colorScheme}.png`, fullPage });
 	}
 	await page.emulateMedia({ colorScheme: null });
 }

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { readProject } from '../src/lib/model/project';
 import { Api } from '../src/lib/sync/api';
 import { expect, shoot, test } from './fixtures';
-import { empty, ferry, pane, row, taskLink } from './ordo';
+import { empty, ferry, pane, row, signInWithPassphrase, taskLink } from './ordo';
 import { passphrase, serve, type Served } from './serve';
 
 test.use({ signedIn: false });
@@ -30,14 +30,6 @@ async function other(s: Served) {
 async function shellStatus(them: Awaited<ReturnType<typeof other>>): Promise<string | undefined> {
 	const [p] = await them.projects();
 	return p.categories.flatMap((c) => c.tasks).find((t) => t.title.startsWith('Shell completions'))?.status;
-}
-
-async function signInWithPassphrase(page: Page, app: (p?: string) => string, build: string, s: Served) {
-	await page.goto(app(build === 'site' ? '/signin' : '/'));
-	if (build === 'site') await page.getByLabel('Server address').fill(s.url);
-	await page.getByLabel('Passphrase').fill(passphrase);
-	await page.getByRole('button', { name: 'Sign in' }).click();
-	await expect(page.getByRole('list', { name: 'ferry' })).toBeVisible();
 }
 
 test('signs in with the passphrase and works on the server’s projects', async ({ page, app, build, served }, info) => {

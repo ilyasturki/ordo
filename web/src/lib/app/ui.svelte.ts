@@ -8,8 +8,9 @@ export type SheetState =
 	| { kind: 'group'; pid: string }
 	| { kind: 'newProject' }
 	| { kind: 'category'; pid: string; cat: string }
-	| { kind: 'newCategory'; pid: string }
-	| { kind: 'line'; pid: string; cat: string; after?: string; type: 'note' | 'separator' }
+	| { kind: 'newCategory'; pid: string; above?: string }
+	| { kind: 'line'; pid: string; cat: string; after?: string; above?: string; type: 'note' | 'separator' }
+	| { kind: 'row'; pid: string; id: string }
 	| { kind: 'deleteCategory'; pid: string; cat: string }
 	| { kind: 'deleteProject'; pid: string }
 	| { kind: 'move'; pid: string; tid: string }
@@ -30,7 +31,7 @@ export const ui: {
 	query: string;
 	peek?: string;
 	held: string[];
-	/** A category to bring into sight once the list draws it. */
+	/** A line's key to bring into sight once the list draws it. */
 	jump?: string;
 	/** The projects drawer is open, where the sidebar isn't shown. */
 	drawer: boolean;

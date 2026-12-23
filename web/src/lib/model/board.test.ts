@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Category, Project, Status, Task } from '#lib/core/types.ts';
-import { addedLineShows, lineAfter, lines, rowAt, search, shownRows, stops, target, unshown, type Header, type Line } from './board';
+import { addedLineShows, lineAfter, lines, noteBelow, rowAt, search, shownRows, stops, target, unshown, type Header, type Line } from './board';
 import { fields, join, preview, refs } from './description';
 import { active, categoryVisible, fromFile, hasValues, noFilter, pruned, toFile, type Filter } from './filter';
-import { deletedWith, hasVersion, nextTag, projectDeletedWith, priorityLabel, priorities, rankProjects, since, workspaceOf, workspaces } from './project';
+import { deletedWith, hasVersion, moveTargets, nextTag, projectDeletedWith, priorityLabel, priorities, rankProjects, reversedCategories, separatorAbove, since, workspaceOf, workspaces } from './project';
 
 function task(id: string, o: { status?: Status; parent?: string; priority?: string; tag?: string; kind?: Task['kind']; title?: string; description?: string } = {}): Task {
 	return {
@@ -436,7 +436,7 @@ describe('nextTag', () => {
 });
 
 describe('a group of loose top-level rows', () => {
-	const loose: Category = { id: 'loose-x', name: 'Untitled', created_at: '', tasks: [task('x'), task('y')], loose: true, last: 'y', next: 'docs' };
+	const loose: Category = { id: 'loose-x', name: 'Top level', created_at: '', tasks: [task('x'), task('y')], loose: true, last: 'y', next: 'docs' };
 	const mixed = project([loose, cat('docs', 'Docs', [task('g')])]);
 
 	it('keeps its mark out of the cursor stops and the search names', () => {
@@ -449,5 +449,44 @@ describe('a group of loose top-level rows', () => {
 	it('is never folded or shown empty', () => {
 		const kept = lines(project([{ ...loose, tasks: [] }]), noFilter, { folds: new Set(['loose-x']) });
 		expect(kept.every((l) => l.kind === 'header')).toBe(true);
+	});
+});
+
+describe('the top level', () => {
+	const loose = (row: Task, next?: string): Category => ({ id: 'loose-' + row.id, name: 'Top level', created_at: '', tasks: [row], loose: true, last: row.id, next });
+	const call = loose(task('call'), 'docs');
+	const mixed: Project = {
+		...project([call, cat('docs', 'Docs', [task('g')]), loose(task('rule', { kind: 'separator' }), 'ui'), cat('ui', 'UI')]),
+		tasks: [
+			task('call'),
+			task('docs', { kind: 'note', title: 'Docs' }),
+			task('g', { parent: 'docs' }),
+			task('rule', { kind: 'separator' }),
+			task('ui', { kind: 'note', title: 'UI' })
+		]
+	};
+
+	it('reverses every row of it', () => {
+		expect(reversedCategories(mixed)).toEqual(['ui', 'rule', 'docs', 'call']);
+	});
+
+	it('is a place to move to, but not for a row already there', () => {
+		expect(moveTargets(mixed, { cat: call, task: task('call') }).map((c) => c.name)).toEqual(['Docs', 'UI']);
+		expect(moveTargets(mixed, { cat: mixed.categories[1], task: task('g') }).map((c) => c.name)).toEqual(['Top level', 'UI']);
+		expect(moveTargets(mixed, { cat: call, task: task('under', { parent: 'call' }) }).map((c) => c.name)).toEqual(['Top level', 'Docs', 'UI']);
+	});
+
+	it('takes a new note above the note in sight', () => {
+		expect(noteBelow(mixed, 't:g', 'ui'), 'the note of the selected row').toBe('docs');
+		expect(noteBelow(mixed, '', 'ui'), 'the note the bar names').toBe('ui');
+		expect(noteBelow(mixed, '', 'loose-call'), 'the note after a run of top-level rows').toBe('docs');
+		expect(noteBelow(mixed, '', undefined), 'no note in sight').toBe('');
+	});
+
+	it('takes a separator above a note, among the pinned ones too', () => {
+		expect(separatorAbove(mixed, 'docs', 'Later', 'new')).toEqual([{ action: 'separator.add', new: 'new', ids: ['call'], title: 'Later' }]);
+		expect(separatorAbove(mixed, 'call', '', 'new')).toEqual([{ action: 'separator.add', new: 'new', ids: [], title: '' }]);
+		const pinned = { ...mixed, tasks: mixed.tasks!.map((t) => (t.id === 'docs' ? { ...t, pinned: true } : t)) };
+		expect(separatorAbove(pinned, 'docs', '', 'new').map((op) => op.action)).toEqual(['separator.add', 'row.pin', 'task.place']);
 	});
 });

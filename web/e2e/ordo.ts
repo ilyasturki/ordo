@@ -1,5 +1,6 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { expect } from './fixtures';
+import { passphrase, type Served } from './serve';
 
 export const ferry = new URL('../../assets/demo/ferry.json', import.meta.url).pathname;
 
@@ -108,4 +109,13 @@ export async function groupOpen(page: Page, info: TestInfo, project: string, gro
 	await page.getByRole('textbox', { name: 'Group' }).fill(group);
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('textbox', { name: 'Group' })).toBeHidden();
+}
+
+/** Signs this build in to the server by its passphrase and waits for that project's list. */
+export async function signInWithPassphrase(page: Page, app: (p?: string) => string, build: string, s: Served, project = 'ferry'): Promise<void> {
+	await page.goto(app(build === 'site' ? '/signin' : '/'));
+	if (build === 'site') await page.getByLabel('Server address').fill(s.url);
+	await page.getByLabel('Passphrase').fill(passphrase);
+	await page.getByRole('button', { name: 'Sign in' }).click();
+	await expect(page.getByRole('list', { name: project })).toBeVisible();
 }

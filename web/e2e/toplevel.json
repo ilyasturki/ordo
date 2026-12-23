@@ -1,0 +1,121 @@
+{
+ "schema": 6,
+ "id": "0rd0-web-toplevel",
+ "name": "House",
+ "created_at": "2026-10-01T09:00:00Z",
+ "updated_at": "2026-10-01T09:00:00Z",
+ "tasks": [
+  {
+   "id": "plumber",
+   "title": "Call the plumber",
+   "status": "todo",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z"
+  },
+  {
+   "id": "insurance",
+   "title": "Renew the home insurance",
+   "status": "todo",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "priority": "high"
+  },
+  {
+   "id": "kitchen",
+   "title": "Kitchen",
+   "status": "",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "kind": "note"
+  },
+  {
+   "id": "tap",
+   "title": "Fix the leaking tap",
+   "status": "todo",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "parent_id": "kitchen"
+  },
+  {
+   "id": "worktop",
+   "title": "Order the worktop",
+   "status": "in_progress",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "parent_id": "kitchen"
+  },
+  {
+   "id": "later",
+   "title": "Later",
+   "status": "",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "kind": "separator",
+   "parent_id": "kitchen"
+  },
+  {
+   "id": "cupboards",
+   "title": "Repaint the cupboards",
+   "status": "todo",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "parent_id": "kitchen"
+  },
+  {
+   "id": "rule",
+   "title": "",
+   "status": "",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "kind": "separator"
+  },
+  {
+   "id": "garden",
+   "title": "Garden",
+   "status": "",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "kind": "note"
+  },
+  {
+   "id": "apple",
+   "title": "Prune the apple tree",
+   "status": "todo",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "parent_id": "garden"
+  },
+  {
+   "id": "compost",
+   "title": "Compost goes out on Tuesdays",
+   "status": "",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "kind": "note",
+   "parent_id": "garden"
+  },
+  {
+   "id": "bulbs",
+   "title": "Buy light bulbs",
+   "status": "todo",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z"
+  },
+  {
+   "id": "garage",
+   "title": "Garage",
+   "status": "",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "kind": "note"
+  },
+  {
+   "id": "paint",
+   "title": "Sort the paint tins",
+   "status": "todo",
+   "created_at": "2026-10-01T09:00:00Z",
+   "updated_at": "2026-10-01T09:00:00Z",
+   "parent_id": "garage"
+  }
+ ]
+}

@@ -2,9 +2,9 @@
 	import type { Project } from '#lib/core/types.ts';
 	import type { Local } from '#lib/local.svelte.ts';
 	import { indent, type Line } from '#lib/model/board.ts';
-	import { carried, depthAt, dropPlace, entered, holds, placeOp, slotAllowed, type Moving } from '#lib/model/drag.ts';
+	import { carried, depthAt, dropPlace, entered, holds, isTop, placeOp, slotAllowed, type Moving } from '#lib/model/drag.ts';
 	import { active } from '#lib/model/filter.ts';
-	import { nextStatus } from '#lib/model/project.ts';
+	import { isLooseId, isSeparator, nextStatus } from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
 	import CategoryHeader from './CategoryHeader.svelte';
 	import SectionLine from './SectionLine.svelte';
@@ -30,17 +30,28 @@
 		return entered(drag.order().map((k) => at.get(k)!));
 	});
 
+	/** A separator between top-level notes, which stands apart from what is above and below it. */
+	const apart = (line: Line | undefined) =>
+		line !== undefined && isLooseId(line.cat) && (line.kind === 'section' || (line.kind === 'row' && line.row.depth === 0 && isSeparator(line.row.task)));
+
+	/** The list starts with this line, its run's gap aside. */
+	const first = (i: number) => i === 1 && shown[0].kind === 'header' && shown[0].category.loose;
+
 	function press(e: PointerEvent, item: Moving) {
 		if (searching || !list) return;
 		const from = shown;
 		const group = carried(from, item.key);
 		const others = from.filter((l) => !group.includes(l));
 		const level = item.kind === 'row' ? item.row.depth : 0;
+		const atTop = isTop(item);
 		drag.press(e, {
 			key: item.key,
 			with: group.length - 1,
 			items: [...list.children] as HTMLElement[],
 			allowed: (slot) => slotAllowed(others, slot, item),
+			sparse: atTop,
+			// The space a run of top-level rows opens under a note.
+			gap: atTop && !apart(item) ? (slot) => (slot > 0 && !isLooseId(others[slot - 1].cat) ? 16 : 0) : undefined,
 			shift: (slot, dx) => (depthAt(others, slot, item, dx, indent) - level) * indent,
 			top,
 			drop: (order, _, shift) => {
@@ -104,27 +115,37 @@
 		{@attach drag.surface}
 		role="list"
 		aria-label={project.name}
-		class={['pb-28 select-none [-webkit-touch-callout:none] wide:pb-2', drag.key && 'cursor-grabbing [&_*]:cursor-grabbing']}
+		class={['relative isolate pb-28 select-none [-webkit-touch-callout:none] wide:pb-2', drag.key && 'cursor-grabbing [&_*]:cursor-grabbing']}
 	>
-		{#each shown as line (line.key)}
+		{#if drag.hole}
+			<div
+				aria-hidden="true"
+				data-hole
+				class="pointer-events-none absolute inset-x-2 -z-10 rounded-lg bg-primary/8"
+				style:top="{drag.hole.top}px"
+				style:height="{drag.hole.height}px"
+			></div>
+		{/if}
+		{#each shown as line, i (line.key)}
 			<div
 				role={line.kind === 'header' && line.category.loose ? 'presentation' : 'listitem'}
 				data-line={line.key}
-				class={drag.look(line.key)}
+				class={[drag.look(line.key), apart(line) && ['pb-4', first(i) ? 'pt-1' : 'pt-6']]}
 				style:transform={drag.transform(line.key)}
 				onpointerdown={line.kind === 'row' || line.kind === 'section' ? (e) => press(e, line) : undefined}
 			>
 				{#if drag.lifts(line.key)}
 					<span
 						class={[
-							'absolute inset-x-2 inset-y-0 -z-10 bg-surface-container-high shadow-lg',
+							'absolute inset-x-2 -z-10 bg-surface-container-high shadow-lg',
+							apart(line) ? ['bottom-4', first(i) ? 'top-1' : 'top-6'] : 'inset-y-0',
 							drag.key === line.key && 'rounded-t-lg',
 							last === line.key && 'rounded-b-lg'
 						]}
 					></span>
 				{/if}
 				{#if line.kind === 'header' && line.category.loose}
-					<div data-loose-gap class="h-4"></div>
+					<div data-loose-gap class={apart(shown[i + 1]) ? 'h-0' : 'h-4'}></div>
 				{:else if line.kind === 'header'}
 					<CategoryHeader
 						header={line}

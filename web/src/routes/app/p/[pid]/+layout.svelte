@@ -12,7 +12,7 @@
 	import ProjectTabs from '#lib/app/ProjectTabs.svelte';
 	import Sheets from '#lib/app/Sheets.svelte';
 	import { onKey } from '#lib/app/keys.ts';
-	import { gotoInPlace, overviewQuery, resetList, ui } from '#lib/app/ui.svelte.ts';
+	import { gotoInPlace, overviewQuery, resetList, ui, wide } from '#lib/app/ui.svelte.ts';
 	import type { Category } from '#lib/core/types.ts';
 	import { lines, search, target } from '#lib/model/board.ts';
 	import { active, hasValues, toFile } from '#lib/model/filter.ts';
@@ -119,11 +119,14 @@
 	});
 
 	$effect(() => {
-		const cat = ui.jump;
-		if (!cat || !list || overview) return;
+		const key = ui.jump;
+		// A narrow screen hides the list behind another page: the jump waits for it.
+		if (!key || !list || overview || (taskOpen && !wide())) return;
 		void tick().then(() => {
-			(list?.querySelector(`[data-key="c:${cat}"]`) ?? list?.querySelector(`[data-line="c:${cat}"]`))?.scrollIntoView({ block: 'start' });
-			ui.cursor = 'c:' + cat;
+			const el = list?.querySelector<HTMLElement>(`[data-key="${key}"]`) ?? list?.querySelector<HTMLElement>(`[data-line="${key}"]`);
+			if (el) el.style.scrollMarginTop = `${bar?.offsetHeight ?? 0}px`;
+			el?.scrollIntoView({ block: 'start' });
+			ui.cursor = key;
 			ui.jump = undefined;
 		});
 	});
@@ -223,7 +226,7 @@
 				{/if}
 			</div>
 
-			{#if project.categories.length > 0 && !ui.searching}
+			{#if !ui.searching}
 				<button
 					type="button"
 					aria-label="Add a task"
@@ -234,8 +237,7 @@
 						'wide:bottom-4'
 					]}
 					onclick={() => {
-						const cat = target(project, view.filter, ui.focus);
-						if (cat) ui.sheet = { kind: 'add', pid, cat: cat.id };
+						ui.sheet = { kind: 'add', pid, cat: target(project, view.filter, ui.focus)?.id ?? '' };
 					}}
 				>
 					<Icon name="add" />

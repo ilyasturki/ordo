@@ -1,4 +1,4 @@
-import type { Answer, Category, ClashRename, Project, Status, Task } from '#lib/core/types.ts';
+import type { Answer, Category, ClashRename, Op, Project, Status, Task } from '#lib/core/types.ts';
 
 export const statuses: Status[] = ['todo', 'in_progress', 'completed', 'cancelled'];
 
@@ -71,15 +71,38 @@ export const finished = (t: Task) => t.status === 'completed' || t.status === 'c
 
 export const LOOSE = 'loose-';
 export const isLoose = (c: Category) => c.loose === true;
+export const isLooseId = (cat: string) => cat.startsWith(LOOSE);
+export const TOP_LEVEL = 'Top level';
 
 /** The cat an op names for a group: a run of loose top-level rows has no note to sit under, so its ops land at the top level. */
-export const under = (cat: string) => (cat.startsWith(LOOSE) ? '' : cat);
+export const under = (cat: string) => (isLooseId(cat) ? '' : cat);
 
 export function category(project: Project, id: string): Category | undefined {
 	return project.categories.find((c) => c.id === id);
 }
 
-/** The note groups, which a move, a rename or a reorder can name: the loose runs are not rows to name. */
+/** The top-level rows in order: the notes, and the tasks and separators under none. */
+export function topRows(project: Project): Task[] {
+	return (project.tasks ?? []).filter((t) => !t.parent_id);
+}
+
+/** The ops that put a separator right above a top-level row; above a pinned one it joins the pinned run to stay there. */
+export function separatorAbove(project: Project, row: string, title: string, id: string): Op[] {
+	const tops = topRows(project);
+	const at = tops.findIndex((t) => t.id === row);
+	if (at < 0) return [];
+	const add: Op = { action: 'separator.add', new: id, ids: at > 0 ? [tops[at - 1].id] : [], title };
+	if (!tops[at].pinned) return [add];
+	return [add, { action: 'row.pin', ids: [id], value: 'true' }, { action: 'task.place', ids: [id], before: row }];
+}
+
+/** Where Move can take a row: the top level unless it is there, then every note but its own. */
+export function moveTargets(project: Project, { cat, task }: { cat: Category; task: Task }): { id: string; name: string }[] {
+	const top = isLoose(cat) && !task.parent_id ? [] : [{ id: '', name: TOP_LEVEL }];
+	return [...top, ...noteGroups(project).filter((c) => c.id !== cat.id)];
+}
+
+/** The note groups; the loose runs are not rows to name. */
 export function noteGroups(project: Project): Category[] {
 	return project.categories.filter((c) => !isLoose(c));
 }
@@ -111,7 +134,7 @@ export function groups(rows: Task[]): Category[] {
 		const next = spans[k + 1] ? rows[spans[k + 1].from].id : '';
 		return {
 			id: LOOSE + head.id,
-			name: 'Untitled',
+			name: TOP_LEVEL,
 			created_at: head.created_at,
 			tasks: rows.slice(from, to),
 			loose: true,
@@ -187,9 +210,9 @@ export function workspaceOf(projects: Project[], chosen: string | undefined, cur
 	return all[0]?.key ?? '';
 }
 
-/** The category IDs in the order a reverse leaves them: each of the pinned and unpinned runs flipped, the pinned ones ahead. */
+/** The top-level row IDs in the order a reverse leaves them: each of the pinned and unpinned runs flipped, the pinned ones ahead. */
 export function reversedCategories(project: Project): string[] {
-	const flipped = noteGroups(project).reverse();
+	const flipped = topRows(project).reverse();
 	return [...flipped.filter((c) => c.pinned), ...flipped.filter((c) => !c.pinned)].map((c) => c.id);
 }
 

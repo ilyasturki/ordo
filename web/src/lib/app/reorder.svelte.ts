@@ -6,6 +6,10 @@ export type Press = {
 	/** In the order shown, its own among them. */
 	items: HTMLElement[];
 	allowed?: (slot: number) => boolean;
+	/** The allowed slots are far apart: the next is taken halfway to it, and the landing place is drawn. */
+	sparse?: boolean;
+	/** The space the lifted items open above themselves where they land. */
+	gap?: (slot: number) => number;
 	/** How far sideways the lifted items go for a pointer moved dx at a slot. */
 	shift?: (slot: number, dx: number) => number;
 	/** The keys in the order the release leaves them, as the lift found them, and how far sideways the lifted ones went. */
@@ -102,7 +106,17 @@ export class Reorder {
 		if (this.lifts(key)) return this.dy;
 		const j = this.#index.get(key);
 		if (j === undefined) return 0;
-		return (j >= this.slot ? this.#height : 0) - (j >= this.#from ? this.#height : 0);
+		return (j >= this.slot ? this.#height + this.#gap() : 0) - (j >= this.#from ? this.#height : 0);
+	}
+
+	#gap(): number {
+		return this.#press?.gap?.(this.slot) ?? 0;
+	}
+
+	/** Where the lifted items will land, from the first item's top. */
+	get hole(): { top: number; height: number } | undefined {
+		if (!this.key || !this.#press?.sparse) return undefined;
+		return { top: this.#tops[this.slot] + this.#gap(), height: this.#height };
 	}
 
 	order(): string[] {
@@ -190,7 +204,7 @@ export class Reorder {
 		let best = -1;
 		for (let s = 0; s < this.#tops.length; s++) {
 			if (this.#press?.allowed && !this.#press.allowed(s)) continue;
-			if (best >= 0 && want <= this.#tops[s] - this.#spans[s - 1] / 2) break;
+			if (best >= 0 && want <= (this.#press?.sparse ? (this.#tops[best] + this.#tops[s]) / 2 : this.#tops[s] - this.#spans[s - 1] / 2)) break;
 			best = s;
 		}
 		if (best < 0) return;

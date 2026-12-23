@@ -39,6 +39,20 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo category move --first` and `--last` count categories only, and leave top-level tasks where they are
 - `ordo attachments prune` keeps the images `ordo undo` could bring back
 - `ordo export -o` no longer empties the file when the format is unknown
+- On the web, a separator goes between top-level notes: "Add separator above" in a note's menu, or `_` on its title, with room around it in the list
+- On the web, "Move" offers "Top level" to a task, a note or a separator
+
+### Changed
+
+- On the web, a new top-level note lands above the one in sight (the one the bar names, or the selected one on a wide screen) instead of last
+- On the web, the add sheet offers "Top level", and `+` and `a` work in a project with no top-level note
+- On the web, a top-level task or separator dragged in the list stays at the top level: it goes between notes, never into one
+- On the web, the top-level rows page lists tasks and separators too
+- On the web, top-level rows are called "Top level" instead of "Untitled"
+
+### Fixed
+
+- On the web, "Reverse top-level order" reverses every top-level row, instead of dropping tasks and separators to the bottom
 
 ## [0.19.0] - 2026-12-22
 

@@ -42,5 +42,5 @@ test('the bar names the category in sight, where the + adds', async ({ page, app
 	await page.getByRole('button', { name: 'FUTURE, top-level note menu' }).scrollIntoViewIfNeeded();
 	await expect(bar).toContainText('FUTURE');
 	await page.getByRole('button', { name: 'Add a task' }).click();
-	await expect(page.getByRole('dialog', { name: 'New task' }).getByRole('button', { name: 'Top-level note: FUTURE' })).toBeVisible();
+	await expect(page.getByRole('dialog', { name: 'New task' }).getByRole('button', { name: 'Place: FUTURE' })).toBeVisible();
 });

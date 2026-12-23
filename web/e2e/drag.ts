@@ -90,8 +90,8 @@ async function mouse(page: Page, { x, from, to, dx = 0, hold = 300, held }: Drag
 }
 
 /** A finger held on the row until it lifts, then slid to the point, as the browser reports its pointer. */
-async function finger(page: Page, d: Drag) {
-	await page.evaluate(async ({ x, from, to, dx, hold = 300 }) => {
+async function finger(page: Page, { x, from, to, dx = 0, hold = 300, held }: Drag) {
+	await page.evaluate(async ({ x, from, to, dx }) => {
 		const fire = (type: string, y: number, along = 0) =>
 			(document.elementFromPoint(x + along, y) ?? document.body).dispatchEvent(
 				new PointerEvent(type, {
@@ -104,7 +104,7 @@ async function finger(page: Page, d: Drag) {
 					clientX: x + along,
 					clientY: y,
 					button: type === 'pointermove' ? -1 : 0,
-					buttons: type === 'pointerup' ? 0 : 1
+					buttons: 1
 				})
 			);
 		const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
@@ -114,9 +114,13 @@ async function finger(page: Page, d: Drag) {
 			fire('pointermove', from + ((to - from) * i) / 20, (dx * i) / 20);
 			await wait(30);
 		}
-		await wait(hold);
-		fire('pointerup', to, dx);
-	}, { x: d.x, from: d.from, to: d.to, dx: d.dx ?? 0, hold: d.hold });
+	}, { x, from, to, dx });
+	await page.waitForTimeout(hold);
+	await held?.();
+	await page.evaluate(({ x, to }) => {
+		const up = { bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: to };
+		(document.elementFromPoint(x, to) ?? document.body).dispatchEvent(new PointerEvent('pointerup', up));
+	}, { x: x + dx, to });
 }
 
 export const hand = (info: TestInfo) => (phone(info) ? finger : mouse);

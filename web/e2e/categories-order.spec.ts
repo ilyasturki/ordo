@@ -13,11 +13,12 @@ async function addCategory(page: import('@playwright/test').Page, name: string, 
 
 const names = (page: import('@playwright/test').Page) => page.getByRole('button', { name: /, top-level note menu$/ });
 
+/** A new note lands above the one in sight, so the last added reads first. */
 test('reversing the categories is one step, and Undo puts them back', async ({ page, app }, info) => {
 	await page.goto(app());
 	await empty(page);
 	await createProject(page, 'Garden');
-	for (const [i, name] of ['Beds', 'Pots', 'Tools'].entries()) await addCategory(page, name, i === 0);
+	for (const [i, name] of ['Tools', 'Pots', 'Beds'].entries()) await addCategory(page, name, i === 0);
 	await expect(names(page)).toHaveText(['Beds', 'Pots', 'Tools']);
 
 	await page.getByRole('button', { name: 'More options' }).click();
@@ -41,7 +42,7 @@ test('a clash on a numbered name offers the shift, applied as one step', async (
 	await page.goto(app());
 	await empty(page);
 	await createProject(page, 'Sprints');
-	for (const [i, name] of ['Sprint 1', 'Sprint 2', 'Sprint 3'].entries()) await addCategory(page, name, i === 0);
+	for (const [i, name] of ['Sprint 3', 'Sprint 2', 'Sprint 1'].entries()) await addCategory(page, name, i === 0);
 
 	await page.getByRole('button', { name: 'More options' }).click();
 	await page.getByRole('menuitem', { name: 'New top-level note' }).click();
@@ -54,7 +55,7 @@ test('a clash on a numbered name offers the shift, applied as one step', async (
 	await shoot(page, 'clash', info.project.name);
 
 	await choices.first().click();
-	await expect(names(page)).toHaveText(['Sprint 1', 'Sprint 3', 'Sprint 4', 'Sprint 2']);
+	await expect(names(page)).toHaveText(['Sprint 2', 'Sprint 1', 'Sprint 3', 'Sprint 4']);
 
 	await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
 	await expect(names(page)).toHaveText(['Sprint 1', 'Sprint 2', 'Sprint 3']);
@@ -64,7 +65,7 @@ test('renaming into a taken number can shift the others down', async ({ page, ap
 	await page.goto(app());
 	await empty(page);
 	await createProject(page, 'Sprints');
-	for (const [i, name] of ['Sprint 2', 'Sprint 3', 'Sprint 4'].entries()) await addCategory(page, name, i === 0);
+	for (const [i, name] of ['Sprint 4', 'Sprint 3', 'Sprint 2'].entries()) await addCategory(page, name, i === 0);
 
 	await page.getByRole('button', { name: 'Sprint 4, top-level note menu' }).click();
 	await page.getByRole('button', { name: 'Rename' }).click();
@@ -81,7 +82,7 @@ test('the shift offers the core\'s full names, and one Undo takes the whole casc
 	await page.goto(app());
 	await empty(page);
 	await createProject(page, 'Versions');
-	for (const [i, name] of ['0.16.2', '0.16.3'].entries()) await addCategory(page, name, i === 0);
+	for (const [i, name] of ['0.16.3', '0.16.2'].entries()) await addCategory(page, name, i === 0);
 
 	await page.getByRole('button', { name: '0.16.2, top-level note menu' }).click();
 	await page.getByRole('button', { name: 'Rename' }).click();
@@ -99,7 +100,7 @@ test('moving the last number to the first offers the shift up through every name
 	await page.goto(app());
 	await empty(page);
 	await createProject(page, 'Numbers');
-	for (const [i, name] of ['1', '2', '3'].entries()) await addCategory(page, name, i === 0);
+	for (const [i, name] of ['3', '2', '1'].entries()) await addCategory(page, name, i === 0);
 
 	await page.getByRole('button', { name: '3, top-level note menu' }).click();
 	await page.getByRole('button', { name: 'Rename' }).click();
@@ -118,7 +119,7 @@ test('a clash on a rename hides the sheet while it asks, and Cancel brings it ba
 	await page.goto(app());
 	await empty(page);
 	await createProject(page, 'Clashes');
-	for (const [i, name] of ['Beds', 'Pots'].entries()) await addCategory(page, name, i === 0);
+	for (const [i, name] of ['Pots', 'Beds'].entries()) await addCategory(page, name, i === 0);
 
 	await page.getByRole('button', { name: 'Pots, top-level note menu' }).click();
 	await page.getByRole('button', { name: 'Rename' }).click();

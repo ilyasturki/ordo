@@ -7,7 +7,7 @@ import type { Op, Project } from '#lib/core/types.ts';
 import { Local } from '#lib/local.svelte.ts';
 import { lines, unshown } from '#lib/model/board.ts';
 import { noFilter } from '#lib/model/filter.ts';
-import { readProject } from '#lib/model/project.ts';
+import { readProject, separatorAbove, topRows } from '#lib/model/project.ts';
 import { openStore } from '#lib/store.ts';
 
 let stores = 0;
@@ -97,7 +97,7 @@ describe('Local', () => {
 		const second = (await local.perform(pid, { action: 'task.insert', cat: '', title: 'Loose two', ids: [first] })).row!;
 		const groups = local.project(pid)!.categories;
 		expect(groups.map((g) => [g.name, !!g.loose, g.tasks.map((t) => t.title)])).toEqual([
-			['Untitled', true, ['Loose one', 'Loose two']],
+			['Top level', true, ['Loose one', 'Loose two']],
 			['Docs', false, []]
 		]);
 		expect(groups[0].last).toBe(second);
@@ -105,6 +105,20 @@ describe('Local', () => {
 		const pinned = await local.perform(pid, { action: 'row.pin', ids: [first], value: 'true' });
 		expect(pinned.status).toBe('applied');
 		expect(local.project(pid)!.categories[0].tasks.find((t) => t.id === first)?.pinned).toBe(true);
+	});
+
+	it('puts a separator right above a top-level note, pinned or not', async () => {
+		const { local } = await fresh();
+		const pid = (await local.perform('', { action: 'project.create', title: 'Ferry' })).row!;
+		for (const title of ['One', 'Two', 'Three']) await local.perform(pid, { action: 'category.add', title, before: '' });
+		const tops = () => topRows(local.project(pid)!).map((t) => (t.kind === 'separator' ? `—${t.title}` : t.title));
+		const id = (title: string) => topRows(local.project(pid)!).find((t) => t.title === title)!.id;
+		for (const op of separatorAbove(local.project(pid)!, id('Two'), 'a', crypto.randomUUID())) await local.perform(pid, op);
+		expect(tops()).toEqual(['One', '—a', 'Two', 'Three']);
+		await local.perform(pid, { action: 'row.pin', ids: [id('One')], value: 'true' });
+		const above = separatorAbove(local.project(pid)!, id('One'), 'b', crypto.randomUUID());
+		expect(await local.performAll(pid, above, 'Added a separator')).toBe(true);
+		expect(tops()).toEqual(['—b', 'One', '—a', 'Two', 'Three']);
 	});
 
 	it('forgets a deleted project', async () => {

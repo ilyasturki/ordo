@@ -1,7 +1,8 @@
 import { goto } from '$app/navigation';
 import type { Local } from '#lib/local.svelte.ts';
+import { categoryVisible } from '#lib/model/filter.ts';
 import { app } from '#lib/paths.ts';
-import { download } from './ui.svelte';
+import { download, ui } from './ui.svelte';
 
 /** Asks for a project file and adds it as a new project, then shows it. */
 export function importProject(local: Local): void {
@@ -25,4 +26,13 @@ export function importProject(local: Local): void {
 export function exportProject(local: Local, pid: string): void {
 	const raw = local.export(pid);
 	if (raw) download(`${pid}.json`, raw);
+}
+
+/** Asks the label of a separator to put above a top-level note. */
+export function addAbove(local: Local, pid: string, note: string): void {
+	// A category list hides every row under no note.
+	if (!categoryVisible(local.view(pid).filter, { id: '', name: '', created_at: '', tasks: [] })) {
+		ui.sheet = undefined;
+		local.say('Clear the filter to add a separator here');
+	} else ui.sheet = { kind: 'line', pid, cat: '', above: note, type: 'separator' };
 }

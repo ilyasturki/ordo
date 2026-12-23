@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import type { Answer, Op } from '#lib/core/types.ts';
 	import type { Local } from '#lib/local.svelte.ts';
-	import { addedLineShows, lineAfter } from '#lib/model/board.ts';
-	import { category as findCategory, clashOptions, deletedWith, find, groupKey, hasVersion, projectDeletedWith, noteGroups, projectGroups, under, type ClashOption } from '#lib/model/project.ts';
+	import { addedLineShows, lineAfter, noteBelow } from '#lib/model/board.ts';
+	import { category as findCategory, clashOptions, deletedWith, find, groupKey, hasVersion, isSeparator, moveTargets, projectDeletedWith, projectGroups, separatorAbove, topRows, under, type ClashOption } from '#lib/model/project.ts';
 	import { app } from '#lib/paths.ts';
 	import { session } from '#lib/session.svelte.ts';
+	import { addAbove } from './actions';
 	import AddSheet from './AddSheet.svelte';
 	import Dialog from './Dialog.svelte';
 	import FilterSheet from './FilterSheet.svelte';
@@ -15,7 +18,7 @@
 	import SheetAction from './SheetAction.svelte';
 	import SyncSheet from './SyncSheet.svelte';
 	import TextButton from './TextButton.svelte';
-	import { ui } from './ui.svelte';
+	import { gotoInPlace, ui, wide } from './ui.svelte';
 
 	let { local }: { local: Local } = $props();
 
@@ -47,6 +50,43 @@
 		}
 		const ops = pick.renames.map((r): Op => (r.cat && r.cat !== mine.cat ? { action: 'category.rename', cat: r.cat, title: r.to } : edit(r.to)));
 		return local.performAll(pid, ops, ops.length > 1 ? `Renamed ${ops.length} top-level notes` : '');
+	}
+
+	// The note a new one lands above, as the list stood when its sheet opened.
+	let below = '';
+	$effect.pre(() => {
+		const s = sheet;
+		if (s?.kind !== 'newCategory') return;
+		below = untrack(() => {
+			if (s.above !== undefined) return s.above;
+			// The overview names no note on a narrow screen.
+			if (!wide() && page.url.searchParams.get('vue') === 'grille') return '';
+			return noteBelow(local.project(s.pid)!, wide() ? ui.cursor : '', ui.focus);
+		});
+	});
+
+	async function addNote(pid: string, name: string): Promise<boolean> {
+		const had = new Set(topRows(local.held(pid)!).map((t) => t.id));
+		const before = below;
+		if (!(await named(pid, name, (title) => ({ action: 'category.add', title, before })))) return false;
+		const added = topRows(local.held(pid)!).find((t) => !had.has(t.id));
+		if (!added) return true;
+		ui.searching = false;
+		ui.query = '';
+		ui.jump = 'c:' + added.id;
+		if (page.url.searchParams.get('vue') === 'grille') void gotoInPlace(app(`/p/${pid}`));
+		return true;
+	}
+
+	async function addSeparatorAbove(pid: string, note: string, title: string): Promise<boolean> {
+		const id = crypto.randomUUID();
+		const ops = separatorAbove(local.held(pid)!, note, title, id);
+		if (ops.length === 0) return true;
+		if (ops.length === 1) {
+			if (!applied(await local.perform(pid, ops[0], { quiet: true }))) return false;
+		} else if (!(await local.performAll(pid, ops, 'Added a separator'))) return false;
+		ui.cursor = 't:' + id;
+		return true;
 	}
 
 	function applied(a: Answer): boolean {
@@ -185,6 +225,8 @@
 					}}
 				/>
 			{/if}
+			<SheetAction icon="newFolder" label="New top-level note above" onclick={() => (ui.sheet = { kind: 'newCategory', pid, above: cat.id })} />
+			<SheetAction icon="separator" label="Add separator above" onclick={() => addAbove(local, pid, cat.id)} />
 			<SheetAction icon="separator" label="Add a separator" onclick={() => lineSheet(pid, cat.id, 'separator')} />
 			<SheetAction icon="note" label="Add a note" onclick={() => lineSheet(pid, cat.id, 'note')} />
 			<SheetAction
@@ -207,10 +249,10 @@
 		action="Add"
 		paused={!!clash}
 		onclose={close}
-		onDone={(name) => named(pid, name, (title) => ({ action: 'category.add', title }))}
+		onDone={(name) => addNote(pid, name)}
 	/>
 {:else if sheet?.kind === 'line' && local.project(sheet.pid)}
-	{@const { pid, cat, after, type } = sheet}
+	{@const { pid, cat, after, above, type } = sheet}
 	<NameSheet
 		open
 		label={type === 'note' ? 'New note' : 'New separator'}
@@ -219,6 +261,7 @@
 		blankAllowed={type === 'separator'}
 		onclose={close}
 		onDone={async (text) => {
+			if (above) return addSeparatorAbove(pid, above, text);
 			const a = await local.perform(pid, { action: type === 'note' ? 'note.add' : 'separator.add', cat: under(cat), ids: after ? [after] : [], title: text }, { quiet: true });
 			if (!applied(a)) return false;
 			await unfold(pid, cat);
@@ -229,6 +272,41 @@
 			return true;
 		}}
 	/>
+{:else if sheet?.kind === 'row' && local.project(sheet.pid) && find(local.project(sheet.pid)!, sheet.id)}
+	{@const { pid, id } = sheet}
+	{@const task = find(local.project(pid)!, id)!.task}
+	{@const line = isSeparator(task)}
+	<NameSheet
+		open
+		label={line ? 'Separator label' : 'Task title'}
+		initial={task.title}
+		placeholder={line ? 'Separator label' : 'Task title'}
+		action="Rename"
+		plain
+		blankAllowed={line}
+		onclose={close}
+		onDone={async (title) => title === task.title || applied(await local.perform(pid, { action: 'task.title', ids: [id], title, base: task.title }, { quiet: true }))}
+	>
+		{#snippet extra()}
+			<SheetAction
+				icon="pin"
+				label={task.pinned ? 'Unpin' : 'Pin'}
+				onclick={() => {
+					void local.perform(pid, { action: 'row.pin', ids: [id], value: String(!task.pinned) });
+					close();
+				}}
+			/>
+			<SheetAction
+				icon="delete"
+				label={line ? 'Delete separator' : 'Delete task'}
+				danger
+				onclick={() => {
+					void local.perform(pid, { action: 'task.delete', ids: [id] });
+					close();
+				}}
+			/>
+		{/snippet}
+	</NameSheet>
 {:else if sheet?.kind === 'move' && local.project(sheet.pid) && find(local.project(sheet.pid)!, sheet.tid)}
 	{@const p = local.project(sheet.pid)!}
 	{@const { pid, tid } = sheet}
@@ -236,7 +314,7 @@
 	<Sheet open label="Move to" onclose={close}>
 		<h2 class="text-title-large px-6 pt-5 pb-2">Move to</h2>
 		<div class="pb-2">
-			{#each noteGroups(p).filter((c) => c.id !== here.cat.id) as c (c.id)}
+			{#each moveTargets(p, here) as c (c.id)}
 				<button
 					type="button"
 					class="text-body-large flex h-12 w-full cursor-pointer items-center px-6 text-left hover:bg-on-surface/8 focus-visible:bg-on-surface/12 focus-visible:outline-none"
@@ -248,7 +326,7 @@
 					{c.name}
 				</button>
 			{:else}
-				<p class="text-body-medium px-6 py-3 text-on-surface-variant">No other top-level note</p>
+				<p class="text-body-medium px-6 py-3 text-on-surface-variant">No top-level note yet</p>
 			{/each}
 		</div>
 	</Sheet>

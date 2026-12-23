@@ -5,6 +5,7 @@ import { active } from '#lib/model/filter.ts';
 import { carry, cards } from '#lib/model/overview.ts';
 import { find, isLine, isNote, isSeparator, nextStatus, nextTag, priorities, priorityOf } from '#lib/model/project.ts';
 import { app } from '#lib/paths.ts';
+import { addAbove } from './actions';
 import { gotoInPlace, hold, listUrl, openTask, overviewQuery, ui, wide } from './ui.svelte';
 
 /** The TUI's keys the web app takes, as `?` lists them. */
@@ -25,7 +26,7 @@ export const keyHelp: [string, [string, string][]][] = [
 			['enter / e', 'open and edit'],
 			['a', 'add a task below'],
 			['- / o', 'add a note'],
-			['_', 'add a separator'],
+			['_', 'add a separator, above a note from its title'],
 			['A', 'add a top-level note'],
 			['space / x', 'cycle status'],
 			['h / l', 'priority down / up (ctrl+x / ctrl+a too)'],
@@ -39,7 +40,7 @@ export const keyHelp: [string, [string, string][]][] = [
 		[
 			['J / K', 'move down / up'],
 			['> / <', 'nest under the row above / un-nest'],
-			['m', 'move to a top-level note'],
+			['m', 'move to a top-level note or the top level'],
 			['H / L', 'overview: move to the card before / after']
 		]
 	],
@@ -124,18 +125,16 @@ function run(key: string, ctx: KeyContext): boolean {
 			else if (cursor.startsWith('h:')) ui.peek = ui.peek === cursor.slice(2) ? undefined : cursor.slice(2);
 			else return false;
 			return true;
-		case 'a': {
-			const cat = catOf();
-			if (!cat) ui.sheet = { kind: 'newCategory', pid };
-			else ui.sheet = { kind: 'add', pid, cat, after: task?.task.id };
+		case 'a':
+			ui.sheet = { kind: 'add', pid, cat: catOf() ?? '', after: task?.task.id };
 			return true;
-		}
 		case 'o':
 		case '_':
 		case '-': {
 			const cat = catOf();
 			if (!cat) return false;
-			ui.sheet = { kind: 'line', pid, cat, after: task?.task.id, type: key === '_' ? 'separator' : 'note' };
+			if (key === '_' && cursor.startsWith('c:')) addAbove(local, pid, cat);
+			else ui.sheet = { kind: 'line', pid, cat, after: task?.task.id, type: key === '_' ? 'separator' : 'note' };
 			return true;
 		}
 		case 'A':

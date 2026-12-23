@@ -277,8 +277,48 @@ const names = (order: Line[]) =>
 		l.kind === 'header' ? `[${l.category.name}]` : l.kind === 'row' ? '  '.repeat(l.row.depth) + l.row.task.title : l.kind === 'section' ? `${l.row.task.title}·${l.count}` : l.key[0]
 	);
 
+describe('a top-level row dragged', () => {
+	const line: Category['tasks'][number] = task('rule', { kind: 'separator' });
+	const run = (id: string, tasks: Task[], next?: string): Category => ({ id: 'loose-' + id, name: 'Top level', created_at: '', tasks, loose: true, last: tasks.at(-1)!.id, next });
+	const mixed: Project = { ...project, categories: [run('x', [task('x'), task('y')], 'docs'), cat('docs', 'Docs', [task('g')]), run('rule', [line], 'ui'), cat('ui', 'UI', [task('d')])] };
+	const all = () => boardLines(mixed, noFilter);
+	/** Where the lifted line may be set down, named by the line it lands above. */
+	const slots = (id: string) => {
+		const [others, group] = without(all(), 't:' + id);
+		const open: string[] = [];
+		for (let s = 0; s <= others.length; s++) if (slotAllowed(others, s, group[0] as Moving)) open.push(others[s]?.key ?? 'end');
+		return open;
+	};
+
+	it('has every slot between two notes, above the first and at the end, and none inside a note', () => {
+		expect(slots('rule')).toEqual(['t:x', 't:y', 'c:docs', 'c:ui', 'end']);
+		expect(slots('x')).toEqual(['t:y', 'c:docs', 't:rule', 'c:ui', 'end']);
+	});
+
+	it('keeps to the top level wherever it lands', () => {
+		const at = (key: string) => {
+			const [others, group] = without(all(), 't:rule');
+			const slot = key === 'end' ? others.length : others.findIndex((l) => l.key === key);
+			return dropPlace([...others.slice(0, slot), ...group, ...others.slice(slot)], group[0] as Moving, all());
+		};
+		expect(at('t:x')).toEqual({ id: 'rule', cat: '', parent: '', before: 'x', unfold: false });
+		expect(at('c:docs')).toEqual({ id: 'rule', cat: '', parent: '', before: 'docs', unfold: false });
+		expect(at('end')).toEqual({ id: 'rule', cat: '', parent: '', before: '', unfold: false });
+		expect(at('c:ui'), 'where it was').toBeUndefined();
+	});
+
+	it('stays on its side of the pinned rows', () => {
+		const pinned: Project = { ...mixed, categories: [run('x', [{ ...task('x'), pinned: true }], 'docs'), ...mixed.categories.slice(1)] };
+		const lines = boardLines(pinned, noFilter);
+		const [others, group] = without(lines, 't:rule');
+		expect(slotAllowed(others, 0, group[0] as Moving), 'unpinned above the pinned').toBe(false);
+		const [rest, kept] = without(lines, 't:x');
+		expect(rest.map((_, s) => rest[s].key).filter((_, s) => slotAllowed(rest, s, kept[0] as Moving)), 'the pinned, nowhere but back').toEqual(['c:docs']);
+	});
+});
+
 describe('a drop in a group without a header', () => {
-	const loose: Category = { id: 'loose-x', name: 'Untitled', created_at: '', tasks: [task('x'), task('y'), task('z')], loose: true, last: 'z', next: 'docs' };
+	const loose: Category = { id: 'loose-x', name: 'Top level', created_at: '', tasks: [task('x'), task('y'), task('z')], loose: true, last: 'z', next: 'docs' };
 	const tidy: Project = { ...project, categories: [loose, cat('docs', 'Docs', [task('g')])] };
 
 	it('sends the top level as its scope, and the next note for the end of the run', () => {

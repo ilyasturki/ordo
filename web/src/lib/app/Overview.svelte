@@ -32,7 +32,7 @@
 	const title = (card: Card) => (card.cat.loose ? 'Top-level tasks' : card.cat.name);
 
 	function back(card: Card) {
-		ui.jump = card.cat.id;
+		ui.jump = 'c:' + card.cat.id;
 		void gotoInPlace(app(`/p/${pid}`));
 	}
 

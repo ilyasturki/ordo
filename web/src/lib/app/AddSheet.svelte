@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import type { Task } from '#lib/core/types.ts';
+	import type { Category, Op, Task } from '#lib/core/types.ts';
 	import type { Local } from '#lib/local.svelte.ts';
 	import { taskVisible } from '#lib/model/filter.ts';
-	import { priorities, priorityLabel, priorityTone, tagLabel, tags, under } from '#lib/model/project.ts';
+	import { noteGroups, priorities, priorityLabel, priorityTone, tagLabel, tags, TOP_LEVEL } from '#lib/model/project.ts';
 	import Chip from './Chip.svelte';
 	import Icon from './Icon.svelte';
 	import IconButton from './IconButton.svelte';
@@ -33,10 +33,11 @@
 	let field: HTMLTextAreaElement | undefined = $state();
 	let anchors: Record<string, HTMLElement | undefined> = $state({});
 
-	const category = $derived(project.categories.find((c) => c.id === cat));
-	const hidden = $derived(
-		!!category && !taskVisible(local.view(pid).filter, { id: '', title: '', status: 'todo', priority, tag_color: tag } as Task, category)
-	);
+	const notes = $derived(noteGroups(project));
+	// Any other place, a run of top-level rows included, is the top level.
+	const note = $derived(notes.find((c) => c.id === cat));
+	const place = $derived(note ?? ({ id: '', name: TOP_LEVEL } as Category));
+	const hidden = $derived(!taskVisible(local.view(pid).filter, { id: '', title: '', status: 'todo', priority, tag_color: tag } as Task, place));
 
 	$effect(() => {
 		field?.focus();
@@ -44,11 +45,14 @@
 
 	async function save(): Promise<boolean> {
 		const text = title.replace(/\s+/g, ' ').trim();
-		const into = category;
-		if (text === '' || !into) return true;
+		const into = note;
+		if (text === '') return true;
 		if (hidden) return false;
 		title = '';
-		const a = await local.perform(pid, { action: 'task.insert', cat: under(into.id), ids: after ? [after] : into.last ? [into.last] : [], title: text }, { quiet: true });
+		// A note takes it first and the top level last, unless it goes under the row added before.
+		const op: Op =
+			!into && !after ? { action: 'task.add', title: text } : { action: 'task.insert', cat: into?.id ?? '', ids: after ? [after] : [], title: text };
+		const a = await local.perform(pid, op, { quiet: true });
 		if (a.status !== 'applied' || !a.row) {
 			title = text;
 			local.say(a.msg ?? '');
@@ -60,7 +64,7 @@
 		if (priority) await local.perform(pid, { action: 'priority.set', ids: [row], value: priority }, { quiet: true });
 		if (tag) await local.perform(pid, { action: 'tag.set', ids: [row], value: tag }, { quiet: true });
 		details = undefined;
-		await local.setFolded(pid, into.id, false);
+		if (into) await local.setFolded(pid, into.id, false);
 		ui.cursor = 't:' + row;
 		return true;
 	}
@@ -96,7 +100,7 @@
 		<div class="flex items-center gap-1 px-2">
 			<div class="flex min-w-0 flex-1 items-center">
 				<span bind:this={anchors.cat} class="ml-2 inline-flex min-w-0">
-					<Chip label={category?.name ?? 'Top-level note'} trailing="expandMore" name="Top-level note" onclick={() => (menu = menu === 'cat' ? '' : 'cat')} />
+					<Chip label={place.name} trailing="expandMore" name="Place" onclick={() => (menu = menu === 'cat' ? '' : 'cat')} />
 				</span>
 				{#if details === undefined}
 					<IconButton icon="notes" label="Description" onclick={() => (details = '')} />
@@ -124,13 +128,13 @@
 			</button>
 		</div>
 	</form>
-	<Menu open={menu === 'cat'} onclose={() => (menu = '')} anchor={anchors.cat} label="Top-level note">
-		{#each project.categories as c (c.id)}
+	<Menu open={menu === 'cat'} onclose={() => (menu = '')} anchor={anchors.cat} label="Place">
+		{#each [{ id: '', name: TOP_LEVEL }, ...notes] as c (c.id)}
 			<MenuItem
 				label={c.name}
-				checked={c.id === cat}
+				checked={c.id === place.id}
 				onclick={() => {
-					if (c.id !== cat) after = '';
+					if (c.id !== place.id) after = '';
 					cat = c.id;
 					menu = '';
 					field?.focus();

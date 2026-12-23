@@ -1,7 +1,7 @@
 import type { Category, Project, Task } from '#lib/core/types.ts';
 import { display, preview, refs } from './description';
 import { categoryVisible, lineMatches, sectionVisible, taskVisible, type Filter } from './filter';
-import { finished, isLine, isLoose, isSeparator } from './project';
+import { find, finished, isLine, isLoose, isSeparator } from './project';
 
 export type Row = {
 	task: Task;
@@ -276,6 +276,16 @@ export function target(project: Project, filter: Filter, focus: string | undefin
 		project.categories.find((c) => categoryVisible(filter, c)) ??
 		project.categories[0]
 	);
+}
+
+/**
+ * The note a new top-level note lands above: the cursor's when one is given, else the one in focus; a run of
+ * top-level rows gives the note after it. "" for the end, which in an empty project is first.
+ */
+export function noteBelow(project: Project, cursor: string, focus: string | undefined): string {
+	const selected = cursor.startsWith('c:') ? cursor.slice(2) : cursor.startsWith('t:') ? find(project, cursor.slice(2))?.cat.id : undefined;
+	const group = project.categories.find((c) => c.id === selected) ?? project.categories.find((c) => c.id === focus);
+	return !group ? '' : isLoose(group) ? (group.next ?? '') : group.id;
 }
 
 /** The rows a cursor walks, in the order the list draws them: headers, then each row. */

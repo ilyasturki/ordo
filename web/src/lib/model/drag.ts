@@ -1,6 +1,6 @@
 import type { Op } from '#lib/core/types.ts';
 import { blockEnd, type Header, type Line, type RowLine, type Section } from './board';
-import { isSeparator, under } from './project';
+import { isLooseId, isSeparator, under } from './project';
 
 /** A line a drag lifts and drops around: a row, or a hidden section's line. */
 export type Moving = RowLine | Section;
@@ -17,12 +17,36 @@ export function carried(lines: Line[], key: string): Line[] {
 	return lines.slice(i, end);
 }
 
+/** A task or separator under no row and in no note: a drag keeps it at the top level. */
+export const isTop = (line: Moving) => isLooseId(line.cat) && line.row.depth === 0;
+
+/** A line that stands for a top-level row, the one a note's header heads included. */
+function topLine(line: Line): line is Header | Moving {
+	return line.kind === 'header' ? !line.category.loose : moving(line) && isTop(line);
+}
+
+const pinned = (line: Header | Moving) => !!(line.kind === 'header' ? line.category.pinned : line.row.task.pinned);
+
+/** Every slot between two top-level rows, never inside a note, and never across the pinned run's end. */
+function topSlot(others: Line[], slot: number, lifted: Moving): boolean {
+	if (slot < 0 || slot > others.length) return false;
+	const at = others[slot];
+	if (at && !topLine(at) && !(at.kind === 'hidden' && isLooseId(at.cat))) return false;
+	if (lifted.row.task.pinned) {
+		const above = others.slice(0, slot).findLast(topLine);
+		return !above || pinned(above);
+	}
+	const below = others.slice(slot).find(topLine);
+	return !below || !pinned(below);
+}
+
 /**
  * The depths the lifted line can take at a slot, the index in the list without the lifted lines of
  * the line it lands above: from the row below's, so that one keeps its parent, to one under the row
  * above. A separator stays top-level, and nothing goes under a folded row.
  */
 export function reach(others: Line[], slot: number, lifted: Moving): [number, number] | undefined {
+	if (isTop(lifted)) return topSlot(others, slot, lifted) ? [0, 0] : undefined;
 	if (slot < 1 || slot > others.length) return undefined;
 	const above = others[slot - 1];
 	if (above.kind !== 'header' && !moving(above)) return undefined;
@@ -80,12 +104,42 @@ function shape(order: Line[]): string[] {
 	return order.filter((l) => l.kind === 'header' || moving(l)).map((l) => l.key);
 }
 
+/** The top-level row a top-level drag drops above, "" for the end. */
+function topPlace(order: Line[], lifted: Moving, before: Line[]): Drop | undefined {
+	const id = lifted.row.task.id;
+	const from = before.findIndex((l) => l.key === lifted.key);
+	const to = order.findIndex((l) => l.key === lifted.key);
+	if (to === from || to < 0) return undefined;
+	const headers = before.filter((l) => l.kind === 'header');
+	const all = headers.flatMap((h) => (h.category.loose ? h.category.tasks.filter((t) => !t.parent_id).map((t) => t.id) : [h.cat]));
+	const rest = all.filter((x) => x !== id);
+	const rowId = (l: Header | Moving) => (l.kind === 'header' ? l.cat : l.row.task.id);
+	// Rows the filter hides stay below a row moved down and above one moved up, as J and K leave them.
+	let target: string;
+	if (to < from) {
+		const next = order.slice(to + 1).find(topLine);
+		target = next ? rowId(next) : '';
+	} else {
+		const prev = order.slice(0, to).findLast(topLine)!;
+		let last = rowId(prev);
+		if (prev.kind === 'section' && !prev.revealed) {
+			const tasks = headers.find((h) => h.cat === prev.cat)!.category.tasks;
+			const at = tasks.findIndex((t) => t.id === last);
+			last = tasks.slice(at, at + 1 + prev.count).findLast((t) => !t.parent_id)!.id;
+		}
+		target = rest[rest.indexOf(last) + 1] ?? '';
+	}
+	if (target === (all[all.indexOf(id) + 1] ?? '')) return undefined;
+	return { id, cat: '', parent: '', before: target, unfold: false };
+}
+
 /**
  * Where the lifted line lands, under the row above it at depth - 1. Hidden rows among its new
  * siblings stay below a line moved down, as J, and above one moved up, as K; a collapsed section's
  * line stands for its run.
  */
 export function dropPlace(order: Line[], lifted: Moving, before: Line[], depth = level(lifted)): Drop | undefined {
+	if (isTop(lifted)) return topPlace(order, lifted, before);
 	const now = shape(order);
 	const was = shape(before);
 	if (now.join('\n') === was.join('\n') && depth === level(lifted)) return undefined;
