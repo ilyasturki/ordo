@@ -4,20 +4,6 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
-### Changed
-
-- In the terminal, `_` on a top-level note's title puts the separator above the note, not inside it, and `_` on a top-level task with rows under it puts it below the task
-- In the terminal, a top-level separator has a blank line above and below it, in the list and on the board, where separators alone no longer sit under "Top-level tasks"
-
-### Fixed
-
-- `<` on a row directly under a top-level note takes it out to the top level, right below that note, instead of answering "Already at the top level"
-- `J` and `K` at a top-level note's edge go into the next or previous top-level note, past separators and top-level tasks, and never put a row under a task
-- A row turned into a note or moved to the top level is refused when a top-level note already has its name
-- In the terminal, a pinned separator shows the `↑` pin mark, and a cut one keeps its `✂` on a narrow screen
-- In the terminal, `gf` and `gn` on a top-level task say they need a top-level note, instead of acting on another row
-- In the terminal, a filter on one top-level note marks that note `[filtered]`, no longer the project line and the board's title
-- In the terminal, `y`, a visual `y` and `x` on a top-level note's title put its bare title in the system clipboard, with no `>`
 ### Added
 
 - `ordo undo` takes back the last change made from the command line, up to 20, and never one made anywhere else
@@ -30,6 +16,8 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ### Changed
 
+- In the terminal, `_` on a top-level note's title puts the separator above the note, not inside it, and `_` on a top-level task with rows under it puts it below the task
+- In the terminal, a top-level separator has a blank line above and below it, in the list and on the board, where separators alone no longer sit under "Top-level tasks"
 - The command line refuses instead of guessing: a title several rows share lists them, a folder linked to no project takes no write without `-p`, and an unknown command, a stray argument or an edit with no flag is an error
 - `ordo task delete` says how many rows go with the one you delete, and leaves categories to `category delete`
 - An error names what to run next, lists the close names when one isn't found, and is JSON with `--json`
@@ -39,6 +27,13 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- `<` on a row directly under a top-level note takes it out to the top level, right below that note, instead of answering "Already at the top level"
+- `J` and `K` at a top-level note's edge go into the next or previous top-level note, past separators and top-level tasks, and never put a row under a task
+- A row turned into a note or moved to the top level is refused when a top-level note already has its name
+- In the terminal, a pinned separator shows the `↑` pin mark, and a cut one keeps its `✂` on a narrow screen
+- In the terminal, `gf` and `gn` on a top-level task say they need a top-level note, instead of acting on another row
+- In the terminal, a filter on one top-level note marks that note `[filtered]`, no longer the project line and the board's title
+- In the terminal, `y`, a visual `y` and `x` on a top-level note's title put its bare title in the system clipboard, with no `>`
 - `ordo project show` and `project delete` count top-level tasks, and no longer list them as categories
 - `ordo project add`, `edit` and `import` refuse a blank name
 - `ordo category move --first` and `--last` count categories only, and leave top-level tasks where they are
