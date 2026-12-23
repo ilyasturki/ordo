@@ -1,6 +1,7 @@
 package io.github.ilyasturki.ordo.compose
 
 import android.view.KeyEvent
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -149,9 +151,9 @@ class TopLevelTest : AppFixture(seed = "toplevel.json") {
         compose.onNodeWithTag("list").performScrollToNode(hasText("Ideas"))
         header("Ideas").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Add separator above"), 20_000)
-        // Unclipped, as the menu may still be sliding up from under the screen.
+        // Unclipped, as rows still under the screen are all clipped to one place.
         fun y(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInWindow.y
-        assertTrue(y("Add separator above") < y("Add separator inside"))
+        compose.waitUntil(20_000) { y("Add separator above") < y("Add separator inside") }
         compose.onNodeWithText("Pin").performClick()
         compose.waitUntil(20_000) { project.categories.any { it.name == "Ideas" && it.pinned } }
         compose.onNodeWithTag("list").performScrollToNode(hasText("Ideas", substring = true))
@@ -195,7 +197,8 @@ class TopLevelTest : AppFixture(seed = "toplevel.json") {
         sightRun()
         hold("Separator")
         sheetNames(Category.LOOSE_NAME)
-        compose.onNodeWithText("Add").performClick()
+        // Not a tap, which the sheet still rising with the keyboard can dodge.
+        compose.onNodeWithText("Add").performSemanticsAction(SemanticsActions.OnClick)
         awaitTops(with(2 to "—"))
         compose.waitUntilAtLeastOneExists(hasText("Added at the top level"), 20_000)
         waitSheetGone()
