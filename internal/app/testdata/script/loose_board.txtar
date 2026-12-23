@@ -10,10 +10,10 @@ keys right
 keys L
 status "Put the cursor on a row to carry it"
 keys down L
-status "Carried 1 row to the untitled column"
+status "Carried 1 row to the top level"
 saved work row to the second untitled column
 keys u H
-status "Carried 1 row to the untitled column"
+status "Carried 1 row to the top level"
 saved work row to the first untitled column
 keys u left
 keys L

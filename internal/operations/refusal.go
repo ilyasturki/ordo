@@ -47,3 +47,10 @@ func EdgeRefusal(dir int, nested bool) error {
 	}
 	return refuse("Already at the top")
 }
+
+func NoNoteRefusal(dir int) error {
+	if dir > 0 {
+		return refuse("No top-level note below")
+	}
+	return refuse("No top-level note above")
+}

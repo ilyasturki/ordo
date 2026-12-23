@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/ilyasturki/ordo/internal/app/selection"
 	"github.com/ilyasturki/ordo/internal/domain"
+	"github.com/ilyasturki/ordo/internal/operations"
 	"github.com/ilyasturki/ordo/internal/ui"
 )
 
@@ -419,10 +421,11 @@ func (m *model) moveTo(target moveTarget) {
 	}
 	stay := m.stayAnchor(moving)
 	m.recordHistory()
-	rows := m.moveRows(ids, target.categoryID, index, target.noteID)
-	if len(rows) == 0 {
-		m.discardLastHistory()
-		m.ui.Screen.StatusMsg = "Nothing to move: the rows are gone"
+	rows, err := m.moveRows(ids, target.categoryID, index, target.noteID)
+	if errors.Is(err, operations.ErrNoChange) {
+		err = errors.New("Nothing to move: the rows are gone")
+	}
+	if !m.applied(err) {
 		return
 	}
 	m.ui.MovePicker.last = target.key()

@@ -181,6 +181,19 @@ func SetKinds(p *domain.Project, ids []string, kind string) (int, error) {
 	if len(rows) == 0 {
 		return 0, ErrNoChange
 	}
+	if kind == domain.KindNote {
+		var arriving []domain.Task
+		for _, t := range rows {
+			if t.ParentID == "" {
+				note := *t
+				note.Kind = kind
+				arriving = append(arriving, note)
+			}
+		}
+		if err := noteNamesFree(p, arriving, nil); err != nil {
+			return 0, err
+		}
+	}
 	for _, t := range rows {
 		t.Kind, t.Status, t.Priority, t.CompletionDate = kind, "", "", ""
 		if kind == "" {

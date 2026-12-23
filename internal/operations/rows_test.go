@@ -29,12 +29,16 @@ func outline(t *testing.T, specs ...string) *domain.Project {
 			continue
 		}
 		var task domain.Task
+		inside := scope
+		if s[0] == '^' {
+			s, scope, inside, parent = s[1:], "", "", ""
+		}
 		switch {
 		case len(s) > 2 && s[:2] == "--":
 			task, _ = domain.NewSeparator()
 			s = s[2:]
 			task.Title = s
-			task.ParentID = scope
+			task.ParentID = inside
 			parent = ""
 		case s[0] == '>':
 			s = s[1:]
@@ -42,7 +46,7 @@ func outline(t *testing.T, specs ...string) *domain.Project {
 			task.ParentID = parent
 		default:
 			task, _ = domain.NewTask(s)
-			task.ParentID = scope
+			task.ParentID = inside
 			parent = s
 		}
 		task.ID = s
@@ -160,7 +164,7 @@ func TestNestTasksPhrasesItsRefusals(t *testing.T) {
 	wantRefusal(t, err, "Nothing above to nest under")
 	_, err = NestTasks(p, []string{"c"}, true, AllShown)
 	wantRefusal(t, err, "Nothing above to nest under")
-	_, err = NestTasks(p, []string{"x"}, false, AllShown)
+	_, err = NestTasks(p, []string{"a"}, false, AllShown)
 	wantRefusal(t, err, "Already at the top level")
 	_, err = NestTasks(p, []string{"s"}, true, AllShown)
 	wantRefusal(t, err, "A separator doesn't nest")
@@ -409,4 +413,74 @@ func TestMoveRowsKeepsTheOutlineValid(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantLayout(t, p, "cat:a", "y", "x", ">z", ">c", "--s")
+}
+
+func TestNestTasksTakesAChildOutBelowItsNote(t *testing.T) {
+	p := outline(t, "cat:a", "x", ">c", "y", "--s", "cat:b", "z")
+	if _, err := NestTasks(p, []string{"x", "y"}, false, AllShown); err != nil {
+		t.Fatal(err)
+	}
+	wantLayout(t, p, "cat:a", "--s", "cat:x", "c", "cat:y", "cat:b", "z")
+}
+
+func TestShiftTasksPassesTheRowsBetweenTwoNotes(t *testing.T) {
+	p := outline(t, "cat:a", "x", "^--s", "^t", "^--u", "cat:b", "y", "^--z")
+	for _, step := range []struct {
+		dir  int
+		want []string
+	}{
+		{1, []string{"cat:a", "cat:s", "cat:t", "cat:u", "cat:b", "x", "y", "cat:z"}},
+		{-1, []string{"cat:a", "x", "cat:s", "cat:t", "cat:u", "cat:b", "y", "cat:z"}},
+	} {
+		before := Clone(*p)
+		_, wire, err := PerformIn(p, Op{Action: "task.shift", IDs: []string{"x"}, Up: step.dir < 0}, AllShown)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantLayout(t, p, step.want...)
+		if _, err := Apply(&before, wire); err != nil {
+			t.Fatalf("replaying %+v: %v", wire, err)
+		}
+		wantLayout(t, &before, step.want...)
+	}
+	wantRefusal(t, ShiftTasks(p, []string{"x"}, -1, AllShown), "Already at the top")
+	wantRefusal(t, ShiftTasks(p, []string{"y"}, 1, AllShown), "No top-level note below")
+
+	p = outline(t, "^t", "cat:a", "x")
+	wantRefusal(t, ShiftTasks(p, []string{"x"}, -1, AllShown), "No top-level note above")
+}
+
+func TestUnnestOutOfANoteReplays(t *testing.T) {
+	p := outline(t, "cat:a", "x", ">c", "y", "^t", "cat:b")
+	before := Clone(*p)
+	_, wire, err := PerformIn(p, Op{Action: "task.unnest", IDs: []string{"x"}}, AllShown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"cat:a", "y", "cat:x", "c", "cat:t", "cat:b"}
+	wantLayout(t, p, want...)
+	if _, err := Apply(&before, wire); err != nil {
+		t.Fatalf("replaying %+v: %v", wire, err)
+	}
+	wantLayout(t, &before, want...)
+}
+
+func TestRowsReachingTheTopLevelKeepNoteNamesUnique(t *testing.T) {
+	const refusal = `A top-level note named "a" already exists`
+	note := func() *domain.Project {
+		p := outline(t, "cat:a", "cat:b", "a")
+		p.Tasks[2].Kind, p.Tasks[2].Status, p.Tasks[2].ID = domain.KindNote, "", "n"
+		return p
+	}
+	_, err := MoveRows(note(), []string{"n"}, "", 0, "")
+	wantRefusal(t, err, refusal)
+	_, err = NestTasks(note(), []string{"n"}, false, AllShown)
+	wantRefusal(t, err, refusal)
+	_, err = DeleteTasks(note(), []string{"b"}, true)
+	wantRefusal(t, err, refusal)
+
+	p := outline(t, "cat:a", "^a")
+	p.Tasks[1].ID = "t"
+	_, err = SetKinds(p, []string{"t"}, domain.KindNote)
+	wantRefusal(t, err, refusal)
 }

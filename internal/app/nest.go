@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/ilyasturki/ordo/internal/app/modes"
 	"github.com/ilyasturki/ordo/internal/app/selection"
+	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/operations"
 )
 
@@ -19,12 +20,18 @@ func (m *model) nestSelected(in bool) {
 		m.nestTasks([]string{pos.ID}, in)
 	case selection.FocusSeparator:
 		row := m.project.Tasks[pos.Row]
-		if !row.Nests() {
+		// A separator nests nowhere, but `<` still takes it out of its top-level note.
+		if !row.Nests() && (in || !m.underTopRow(row)) {
 			m.ui.Screen.StatusMsg = "A separator doesn't nest"
 			return
 		}
 		m.nestTasks([]string{row.ID}, in)
 	}
+}
+
+func (m model) underTopRow(row domain.Task) bool {
+	i := m.rowIndex(row.ParentID)
+	return i >= 0 && m.project.Tasks[i].ParentID == ""
 }
 
 func (m *model) visualNest(in bool) {

@@ -216,7 +216,6 @@ var helpShortDescs = map[string]string{
 	"pin / unpin a top-level row":                                                         "pin / unpin top-level row",
 	"reverse the top-level order":                                                         "reverse top-level order",
 	"turn the filter off / on, keeping it":                                                "filter off / on, kept",
-	"filter this top-level row alone":                                                     "filter this row alone",
 	"paste (an image attaches to the row)":                                                "paste (image: onto row)",
 	"copy tag (p paints it elsewhere)":                                                    "copy tag (p paints it)",
 	"reload from disk, keeping unsaved edits":                                             "reload, keep unsaved edits",

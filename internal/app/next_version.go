@@ -8,12 +8,11 @@ import (
 
 // startNextVersion adds the next version of the cursor's top-level note and opens its name in the editor.
 func (m *model) startNextVersion() {
-	pos, ok := m.selectedPosition()
-	if !ok || pos.Kind == selection.FocusProject {
+	head, ok := m.cursorHead()
+	if !ok || !head.IsNote() {
 		m.ui.Screen.StatusMsg = "Put the cursor on a top-level note to add its next version"
 		return
 	}
-	head := m.project.Tasks[domain.RootIndex(m.project.Tasks, pos.Row)]
 	m.recordHistory()
 	out, err := operations.Apply(&m.project, operations.Op{Action: "version.next", Cat: head.ID})
 	if !m.applied(err) {
@@ -33,10 +32,15 @@ func (m *model) startNextVersion() {
 
 // onVersion tells whether the cursor's top-level note holds a version gn can go from.
 func (m model) onVersion() bool {
+	head, ok := m.cursorHead()
+	return ok && head.IsNote() && domain.HasVersion(head.Title)
+}
+
+// cursorHead is the top-level row the cursor is on or inside.
+func (m model) cursorHead() (domain.Task, bool) {
 	pos, ok := m.selectedPosition()
 	if !ok || pos.Kind == selection.FocusProject {
-		return false
+		return domain.Task{}, false
 	}
-	head := m.project.Tasks[domain.RootIndex(m.project.Tasks, pos.Row)]
-	return head.IsNote() && domain.HasVersion(head.Title)
+	return m.project.Tasks[domain.RootIndex(m.project.Tasks, pos.Row)], true
 }

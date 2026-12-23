@@ -148,7 +148,7 @@ func ApplyRenames(p *domain.Project, steps []Rename) error {
 			*p = before
 			return err
 		}
-		if domain.CategoryNameConflict(cats, c.Name, i) >= 0 {
+		if !c.Loose && domain.CategoryNameConflict(cats, c.Name, i) >= 0 {
 			*p = before
 			return domain.ErrDuplicateCategoryName
 		}

@@ -1,0 +1,69 @@
+< takes a note's direct child out below the note, and takes back a >. J and K
+pass the separators and lone tasks between two notes and refuse past the last
+one. gf and gn ask for a top-level note.
+-- seed.json --
+{
+  "schema": 6,
+  "id": "moves",
+  "name": "Moves",
+  "tasks": [
+    {"id": "call", "title": "Call Sam", "status": "todo"},
+    {"id": "work", "title": "Work", "status": "", "kind": "note"},
+    {"id": "draft", "parent_id": "work", "title": "Draft", "status": "todo"},
+    {"id": "ship", "parent_id": "work", "title": "Ship", "status": "todo"},
+    {"id": "week", "title": "This week", "status": "", "kind": "separator"},
+    {"id": "rent", "title": "Pay rent", "status": "todo"},
+    {"id": "home", "title": "Home", "status": "", "kind": "note"},
+    {"id": "sweep", "parent_id": "home", "title": "Sweep", "status": "todo"},
+    {"id": "walk", "title": "Walk the dog", "status": "todo"}
+  ]
+}
+-- script --
+keys g g j g f
+status "Put the cursor in a top-level note to filter it alone"
+keys g n
+status "Put the cursor on a top-level note to add its next version"
+keys <
+status "Already at the top level"
+keys K
+status "Already at the top"
+keys j j <
+saved draft out
+keys u j J
+saved ship into Home
+keys K
+saved ship back
+keys j j j j J
+status "No top-level note below"
+keys g g j >
+status "Nothing above to nest under"
+-- saved draft out --
+[ ] Call Sam
+# Work
+  [ ] Ship
+[ ] Draft
+--- This week
+[ ] Pay rent
+# Home
+  [ ] Sweep
+[ ] Walk the dog
+-- saved ship into Home --
+[ ] Call Sam
+# Work
+  [ ] Draft
+--- This week
+[ ] Pay rent
+# Home
+  [ ] Ship
+  [ ] Sweep
+[ ] Walk the dog
+-- saved ship back --
+[ ] Call Sam
+# Work
+  [ ] Draft
+  [ ] Ship
+--- This week
+[ ] Pay rent
+# Home
+  [ ] Sweep
+[ ] Walk the dog

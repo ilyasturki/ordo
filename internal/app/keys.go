@@ -181,7 +181,7 @@ var normalBindings = []keyBinding{
 		action: func(m *model) tea.Cmd { m.ui.Modes.ToFilter(); return nil }},
 	{keys: []string{"F"}, desc: "turn the filter off / on, keeping it", section: sectionOrganise,
 		action: void((*model).toggleFilterOff)},
-	{keys: []string{"f"}, prefix: 'g', display: "gf", desc: "filter this top-level row alone", section: sectionOrganise,
+	{keys: []string{"f"}, prefix: 'g', display: "gf", desc: "filter this note alone", section: sectionOrganise,
 		action: void((*model).openOwnFilter)},
 
 	{keys: []string{"y"}, display: "y / Y", desc: "copy / copy as markdown", section: sectionClipboard,

@@ -658,7 +658,7 @@ func (m *model) carryRows(ids []string, dir int) {
 	}
 	dst := cols[to]
 	tasks := m.project.Tasks
-	scope, index, name := "", 0, "the untitled column"
+	scope, index, name := "", 0, "the top level"
 	if dst.head >= 0 {
 		head := tasks[dst.head]
 		if m.ui.Fold.IsFolded(head.ID) {
@@ -675,9 +675,8 @@ func (m *model) carryRows(ids []string, dir int) {
 		return
 	}
 	m.recordHistory()
-	moved := m.moveRows(ids, scope, index, "")
-	if len(moved) == 0 {
-		m.discardLastHistory()
+	moved, err := m.moveRows(ids, scope, index, "")
+	if !m.applied(err) {
 		return
 	}
 	m.holdFilteredOut(rowIDsOf(moved))

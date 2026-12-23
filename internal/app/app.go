@@ -587,8 +587,8 @@ func (m *model) closeFilter() {
 // openOwnFilter opens the filter of the cursor's category alone.
 func (m *model) openOwnFilter() {
 	cat, ok := m.filterOwnCategory()
-	if !ok {
-		m.ui.Screen.StatusMsg = "No top-level row to filter"
+	if !ok || cat.ID != m.cursorBlockID() {
+		m.ui.Screen.StatusMsg = "Put the cursor in a top-level note to filter it alone"
 		return
 	}
 	m.ui.Filter.enterScope(cat.ID)

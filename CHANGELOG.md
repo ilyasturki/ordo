@@ -6,6 +6,10 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- `<` on a row directly under a top-level note takes it out to the top level, right below that note, instead of answering "Already at the top level"
+- `J` and `K` at a top-level note's edge go into the next or previous top-level note, past separators and top-level tasks, and never put a row under a task
+- A row turned into a note or moved to the top level is refused when a top-level note already has its name
+- In the terminal, `gf` and `gn` on a top-level task say they need a top-level note, instead of acting on another row
 - In the terminal, a filter on one top-level note marks that note `[filtered]`, no longer the project line and the board's title
 - In the terminal, `y`, a visual `y` and `x` on a top-level note's title put its bare title in the system clipboard, with no `>`
 

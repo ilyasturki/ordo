@@ -192,6 +192,17 @@ func MoveRows(p *domain.Project, ids []string, categoryID string, index int, par
 			}
 		}
 	}
+	if categoryID == "" && parentID == "" {
+		var arriving []domain.Task
+		for _, t := range moved {
+			if t.ParentID != "" && !lifted[t.ParentID] {
+				arriving = append(arriving, t)
+			}
+		}
+		if err := noteNamesFree(p, arriving, nil); err != nil {
+			return nil, err
+		}
+	}
 	_, lo, hi, _ := scopeRange(p, categoryID)
 	at := lo + max(0, min(index, hi-lo))
 	before := 0
@@ -232,8 +243,45 @@ func MoveRows(p *domain.Project, ids []string, categoryID string, index int, par
 	return moved, nil
 }
 
+// noteNamesFree refuses rows that would reach the top level as notes under a name a note there has,
+// the rows of leaving aside.
+func noteNamesFree(p *domain.Project, arriving []domain.Task, leaving []string) error {
+	taken := make(map[string]bool)
+	for _, t := range p.Tasks {
+		if t.ParentID == "" && t.IsNote() && !slices.Contains(leaving, t.ID) {
+			taken[domain.NormalizeName(t.Title)] = true
+		}
+	}
+	for _, t := range arriving {
+		if !t.IsNote() {
+			continue
+		}
+		name := domain.NormalizeName(t.Title)
+		if taken[name] {
+			return refuse("A top-level note named %q already exists", t.Title)
+		}
+		taken[name] = true
+	}
+	return nil
+}
+
 // DeleteTasks removes each id with the rows under it, or hands those to its parent when keepChildren.
 func DeleteTasks(p *domain.Project, ids []string, keepChildren bool) ([]domain.Task, error) {
+	if keepChildren {
+		var released []domain.Task
+		for _, id := range ids {
+			if i, err := RowIndex(p, id); err == nil && p.Tasks[i].ParentID == "" {
+				for _, t := range domain.Subtree(p.Tasks, i) {
+					if t.ParentID == id {
+						released = append(released, t)
+					}
+				}
+			}
+		}
+		if err := noteNamesFree(p, released, ids); err != nil {
+			return nil, err
+		}
+	}
 	var removed []domain.Task
 	now := domain.NowTimestamp()
 	for _, id := range ids {
@@ -273,6 +321,9 @@ func NestTasks(p *domain.Project, ids []string, in bool, v View) (string, error)
 	}
 	cat := p.Categories()[catIdx]
 	head := cat.Tasks[lo].ID
+	if !in && cat.Tasks[lo].ParentID == cat.ID {
+		return "", unnestToTop(p, cat, lo, hi)
+	}
 	if target, terr := domain.NestTarget(cat.Tasks, lo, hi); in && terr == nil && v.Filtering() && !v.Shown(cat)[target] {
 		return "", refuse("Can't nest: the filter hides the row above")
 	}
@@ -287,6 +338,16 @@ func NestTasks(p *domain.Project, ids []string, in bool, v View) (string, error)
 	stamp(p, cat.ID, domain.NowTimestamp())
 	at, _ := cat.FindTaskByID(head)
 	return nestParent(cat, cat.Tasks[at]), nil
+}
+
+// unnestToTop takes the children [lo, hi) of the top-level row cat out, right below its block.
+func unnestToTop(p *domain.Project, cat domain.Category, lo, hi int) error {
+	var ids []string
+	for i := lo; i < hi; i = domain.BlockEnd(cat.Tasks, i) {
+		ids = append(ids, cat.Tasks[i].ID)
+	}
+	_, err := MoveRows(p, ids, "", cat.Index+1+len(cat.Tasks), "")
+	return err
 }
 
 func nestTop(p *domain.Project, lo, hi int, in bool) (string, error) {
@@ -374,12 +435,18 @@ func nextShownBlocks(cat domain.Category, shown []bool, lo, hi, dir int) (int, i
 	}
 }
 
-// shiftTasksAcross expects tasks [lo, hi) of category catIdx to be top-level blocks.
+// shiftTasksAcross moves the children [lo, hi) of the top-level row catIdx into the next top-level
+// note in dir, past the separators and tasks between them.
 func shiftTasksAcross(p *domain.Project, v View, catIdx, lo, hi, dir int) error {
 	cats := p.Categories()
 	dstIdx := catIdx + dir
 	if dstIdx < 0 || dstIdx >= len(cats) {
 		return EdgeRefusal(dir, false)
+	}
+	for cats[dstIdx].Loose {
+		if dstIdx += dir; dstIdx < 0 || dstIdx >= len(cats) {
+			return NoNoteRefusal(dir)
+		}
 	}
 	src, dst := cats[catIdx], cats[dstIdx]
 	if v.Folded(dst.ID) {
@@ -387,9 +454,6 @@ func shiftTasksAcross(p *domain.Project, v View, catIdx, lo, hi, dir int) error 
 	}
 	if !v.CategoryVisible(dst) {
 		return refuse("Can't move: the filter would hide it there")
-	}
-	if !p.Tasks[dst.Index].Nests() {
-		return refuse("A separator holds no rows")
 	}
 	block := slices.Clone(src.Tasks[lo:hi])
 	now := domain.NowTimestamp()

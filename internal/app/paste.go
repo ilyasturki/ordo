@@ -177,11 +177,13 @@ func (m *model) pasteTasks() {
 	var rows []domain.Task
 	if clip.IsCut {
 		m.recordHistory()
-		rows = m.moveRows(clip.TaskIDs, spot.scope, spot.index, spot.parentID)
-		if len(rows) == 0 {
-			m.discardLastHistory()
+		var err error
+		rows, err = m.moveRows(clip.TaskIDs, spot.scope, spot.index, spot.parentID)
+		if errors.Is(err, operations.ErrNoChange) {
 			m.ui.Clipboard = ClipboardState{}
-			m.ui.Screen.StatusMsg = "Nothing to move: the cut rows are gone"
+			err = errors.New("Nothing to move: the cut rows are gone")
+		}
+		if !m.applied(err) {
 			return
 		}
 	} else {
@@ -223,15 +225,15 @@ func (m *model) pasteTasks() {
 	m.ui.Screen.StatusMsg = pastedRowsStatus(rows, clip.IsCut)
 }
 
-func (m *model) moveRows(ids []string, scope string, index int, parentID string) []domain.Task {
+func (m *model) moveRows(ids []string, scope string, index int, parentID string) ([]domain.Task, error) {
 	rows, err := operations.MoveRows(&m.project, ids, scope, index, parentID)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	if scope == "" {
 		m.project.SettlePinned()
 	}
-	return rows
+	return rows, nil
 }
 
 func pastedRowsStatus(rows []domain.Task, moved bool) string {

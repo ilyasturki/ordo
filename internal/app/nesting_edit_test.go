@@ -195,11 +195,12 @@ func TestNestKeys(t *testing.T) {
 		m.nestSelected(true)
 		assert.Contains(t, m.ui.Screen.StatusMsg, "Nothing above")
 
+		selectRow(t, m, selection.FocusSeparator, "v2")
 		m.nestSelected(false)
 		assert.Contains(t, m.ui.Screen.StatusMsg, "top level")
 		assert.Equal(t, 0, m.ui.History.UndoDepth(), "a refused nest leaves no undo step")
 	})
-	t.Run("> nests a top-level note under the one above, < says it is at the top", func(t *testing.T) {
+	t.Run("> nests a top-level note under the one above, < takes it back", func(t *testing.T) {
 		m := newNestedModel(t)
 		selectRow(t, m, selection.FocusSeparator, "v1")
 		m, _ = pressKeys(m, ">")
@@ -208,11 +209,8 @@ func TestNestKeys(t *testing.T) {
 		assert.Equal(t, 1, m.ui.History.UndoDepth())
 
 		m, _ = pressKeys(m, "<")
-		assert.Equal(t, "Already at the top level", m.ui.Screen.StatusMsg)
-		assert.Equal(t, 1, m.ui.History.UndoDepth())
-
-		m.undo()
 		assert.Equal(t, []string{"v2", "ui", "api", "v1"}, categoryOrder(m.project))
+		assert.Equal(t, 2, m.ui.History.UndoDepth())
 	})
 	t.Run("visual > nests the selected top-level notes under the one above", func(t *testing.T) {
 		m := newNestedModel(t)

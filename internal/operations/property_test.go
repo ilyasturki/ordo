@@ -248,6 +248,15 @@ func checkFile(t *testing.T, where string, p domain.Project) {
 			seen[id] = true
 		}
 	}
+	names := map[string]bool{}
+	for _, c := range p.Categories() {
+		if !c.Loose {
+			if names[domain.NormalizeName(c.Name)] {
+				t.Fatalf("%s: two notes named %q:\n%s", where, c.Name, plain(t, p))
+			}
+			names[domain.NormalizeName(c.Name)] = true
+		}
+	}
 	normal := operations.Clone(p)
 	domain.NormalizeNesting(&normal)
 	if !reflect.DeepEqual(normal, p) {
