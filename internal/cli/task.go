@@ -34,6 +34,9 @@ reads right; -j leaves those out. -l adds each row's ID, which every <task> argu
   ordo tasks -s completed,cancelled -C "dispatch 6"
   ordo tasks --search "login form" -l`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if open && cmd.Flags().Changed("status") {
+				return errors.New("pass --open or --status, not both")
+			}
 			if open {
 				statuses = []string{domain.StatusTodo, domain.StatusInProgress}
 			}
@@ -82,7 +85,6 @@ reads right; -j leaves those out. -l adds each row's ID, which every <task> argu
 	cmd.Flags().StringVarP(&category, "category", "C", "", "only this category: name or ID")
 	cmd.Flags().StringVar(&priority, "priority", "", "only tasks with this priority (critical, high, medium, low, trivial)")
 	cmd.Flags().StringVar(&search, "search", "", "only rows holding these words in their title or description")
-	cmd.MarkFlagsMutuallyExclusive("status", "open")
 
 	_ = cmd.RegisterFlagCompletionFunc("status", completeStatusList)
 	_ = cmd.RegisterFlagCompletionFunc("category", completeCategories)
@@ -211,10 +213,11 @@ func newTaskAddCmd() *cobra.Command {
 	var f addFlags
 
 	cmd := &cobra.Command{
-		Use:     "add <title>...",
-		Aliases: []string{"ta"},
-		Short:   "Add tasks, notes or a separator",
-		Args:    cobra.ArbitraryArgs,
+		Use:               "add <title>...",
+		Aliases:           []string{"ta"},
+		Short:             "Add tasks, notes or a separator",
+		Args:              cobra.ArbitraryArgs,
+		ValidArgsFunction: cobra.NoFileCompletions,
 		Long: `Add a task, or several in one go, one per <title>: all are added or none is.
 Say where with one of:
   -C <category>        last in that category
@@ -277,10 +280,6 @@ A title that starts with - goes after --, with every flag before it.
 				}
 				var rows []domain.Task
 				for _, title := range titles {
-					if place.cat == "" && place.parent == "" && k == domain.KindNote &&
-						domain.NoteNameConflict(project.Tasks, title, "") >= 0 {
-						return "", fmt.Errorf("a note at the top level is a category, and category %s already exists", asTyped(strings.TrimSpace(title)))
-					}
 					row, err := operations.CreateTask(project, place.cat, operations.TaskFields{
 						Title:       title,
 						Priority:    level,
@@ -857,7 +856,7 @@ func newTaskMoveCmd() *cobra.Command {
   ordo task move <task> --after <row>      just below that row and the rows under it, at its level
 
 ` + subCategoryHelp + "\n\n" + taskIdentifierHelp + "\n" + categoryIdentifierHelp,
-		Args: cobra.RangeArgs(1, 2),
+		Args: atLeast(cobra.RangeArgs(1, 2), "task"),
 		ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 			if len(args) == 0 {
 				return completeTasks(cmd, args, toComplete)
@@ -873,12 +872,10 @@ func newTaskMoveCmd() *cobra.Command {
 				}
 			}
 			switch {
-			case len(args) == 0:
-				return exactArgs("task")(cmd, args)
 			case placed > 1:
 				return errors.New("pass one of --parent, --top, --before and --after")
 			case placed == 0 && len(args) < 2:
-				return exactArgs("task", "category")(cmd, args)
+				return errors.New("say where: a category, --parent <row>, --top, or --before/--after <row>")
 			case len(args) == 2 && placed == 1 && !top:
 				return errors.New("--parent, --before and --after find the category themselves: leave it out")
 			}
@@ -892,6 +889,9 @@ func newTaskMoveCmd() *cobra.Command {
 				moved := *ref.Task
 				id = moved.ID
 				label := rowLabel(*project, moved)
+				if n := rowsUnder(*project, ref); n > 0 {
+					label += fmt.Sprintf(" and the %d row%s under it", n, plural(n, "", "s"))
+				}
 				done := func(where string) (string, error) {
 					return fmt.Sprintf("Moved %s %s%s", label, where, inProject(*project)), nil
 				}
@@ -910,7 +910,7 @@ func newTaskMoveCmd() *cobra.Command {
 							return "", err
 						}
 					case ref.CategoryIndex == idx:
-						return "", fmt.Errorf("task is already in category %s", asTyped(name))
+						return stayed("in " + name)
 					default:
 						if err := project.MoveTask(ref.CategoryIndex, ref.TaskIndex, idx); err != nil {
 							return "", err

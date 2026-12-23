@@ -93,7 +93,7 @@ func newImportCmd() *cobra.Command {
 		Use:     "import <file>",
 		Aliases: []string{"im"},
 		Short:   "Import project from markdown or JSON",
-		Args:    cobra.ExactArgs(1),
+		Args:    exactArgs("input"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			inputPath := args[0]
 

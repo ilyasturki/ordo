@@ -34,6 +34,13 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo task delete` says how many rows go with the one you delete, and leaves categories to `category delete`
 - An error names what to run next, lists the close names when one isn't found, and is JSON with `--json`
 - `ordo category edit` moves a category renamed to a new number to its place in the series
+- `config path`, `serve devices` and `serve pair` answer JSON with `--json`
+
+### Fixed
+
+- `ordo project show` and `project delete` count top-level tasks, and no longer list them as categories
+- `ordo project add` and `edit` refuse a blank name
+- `ordo attachments prune` keeps the images `ordo undo` could bring back
 
 ## [0.19.0] - 2026-12-22
 

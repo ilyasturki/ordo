@@ -20,7 +20,8 @@ sync, a hand edit), so it never drops someone else's change. It puts back the pr
 attached image stays on disk, and a link or a config setting is not a change to a project.`,
 		Example: `  ordo undo
   ordo undo -p Home`,
-		Args: cobra.NoArgs,
+		Args:              noArgs,
+		ValidArgsFunction: cobra.NoFileCompletions,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			selector, err := writeSelector(nil)
 			if err != nil {

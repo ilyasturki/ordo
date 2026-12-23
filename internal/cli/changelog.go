@@ -12,7 +12,7 @@ func newChangelogCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "changelog",
 		Short: "Print the changelog",
-		Args:  cobra.NoArgs,
+		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			_, err := fmt.Fprint(cmd.OutOrStdout(), ordo.Changelog)
 			return err

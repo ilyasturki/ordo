@@ -141,9 +141,9 @@ func newCategoryEditCmd() *cobra.Command {
 	var name string
 
 	cmd := &cobra.Command{
-		Use:               "edit <category>",
-		Aliases:           []string{"ce"},
-		Short:             "Edit category (rename)",
+		Use:     "edit <category>",
+		Aliases: []string{"ce"},
+		Short:   "Edit category (rename)",
 		Long: "Rename a category. A new number (\"dispatch 9\") that joins a series moves it to its place in it, " +
 			"unless it is pinned.\n\n" + categoryIdentifierHelp,
 		Args:              exactArgs("category"),
@@ -267,8 +267,12 @@ func newCategoryDeleteCmd() *cobra.Command {
 				if !force && lockedRows > rows {
 					return "", fmt.Errorf("category %s gained tasks since the prompt; re-run with --yes to confirm", asTyped(locked.Name))
 				}
-				msg := fmt.Sprintf("Deleted category: %s (%s) and the %d row%s in it,%s",
-					locked.Name, shortID(*p, locked.ID), lockedRows, plural(lockedRows, "", "s"), inProject(*p))
+				msg := fmt.Sprintf("Deleted category: %s (%s), which was empty,%s",
+					locked.Name, shortID(*p, locked.ID), inProject(*p))
+				if lockedRows > 0 {
+					msg = fmt.Sprintf("Deleted category: %s (%s) and the %d row%s in it,%s",
+						locked.Name, shortID(*p, locked.ID), lockedRows, plural(lockedRows, "", "s"), inProject(*p))
+				}
 				return msg, p.RemoveCategory(idx)
 			})
 			if err != nil {

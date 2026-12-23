@@ -56,6 +56,11 @@ func newConfigPathCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if getOutputFormat() == FormatJSON {
+				return writeJSON(cmd.OutOrStdout(), struct {
+					Path string `json:"path"`
+				}{configPath})
+			}
 			fmt.Fprintln(cmd.OutOrStdout(), configPath)
 			return nil
 		},
@@ -66,7 +71,8 @@ func newConfigSetCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "set <key> <value>",
 		Short: "Set a configuration value",
-		Args:  cobra.ExactArgs(2),
+		Long:  "Set a configuration value:\n  status_display  text or icons\n  copy_via        osc52 or wl-copy",
+		Args:  exactArgs("key", "value"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			key := args[0]
 			value := args[1]
@@ -96,7 +102,7 @@ func newConfigSetCmd() *cobra.Command {
 					c.CopyVia = value
 				})
 			default:
-				return fmt.Errorf("unknown config key: %s", key)
+				return fmt.Errorf("unknown config key: %s (use status_display or copy_via)", key)
 			}
 
 			if err != nil {

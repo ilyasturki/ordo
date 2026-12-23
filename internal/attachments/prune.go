@@ -1,6 +1,7 @@
 package attachments
 
 import (
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -95,11 +96,37 @@ func mentioned(projectsDir string) (map[string]bool, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, name := range mention.FindAll(data, -1) {
-			names[string(name)] = true
+		addMentions(names, data)
+	}
+	return names, undoMentions(names, filepath.Join(filepath.Dir(projectsDir), "undo"))
+}
+
+func addMentions(names map[string]bool, data []byte) {
+	for _, name := range mention.FindAll(data, -1) {
+		names[string(name)] = true
+	}
+}
+
+// undoMentions keeps what `ordo undo` could bring back: its history holds project files in base64.
+func undoMentions(names map[string]bool, undoDir string) error {
+	entries, err := filepath.Glob(filepath.Join(undoDir, "*", "*.json"))
+	if err != nil {
+		return err
+	}
+	for _, path := range entries {
+		data, err := os.ReadFile(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		var entry struct{ Before []byte }
+		if json.Unmarshal(data, &entry) == nil {
+			addMentions(names, entry.Before)
 		}
 	}
-	return names, nil
+	return nil
 }
 
 // Remove deletes the named files from the store, and nothing else.

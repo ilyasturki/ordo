@@ -25,10 +25,21 @@ func argHint(name string) string {
 		return "category name or ID (full or 4+ char prefix)"
 	case "project":
 		return "project name or ID"
+	case "input":
+		return "a markdown or JSON file written by `ordo export`"
 	case "file":
 		return "png, jpeg, gif or webp image, or - to read it from stdin"
 	}
 	return ""
+}
+
+func atLeast(valid cobra.PositionalArgs, names ...string) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, args []string) error {
+		if len(args) < len(names) {
+			return exactArgs(names...)(cmd, args)
+		}
+		return valid(cmd, args)
+	}
 }
 
 // exactArgs validates positional argument count and produces a clearer error

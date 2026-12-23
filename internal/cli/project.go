@@ -62,6 +62,8 @@ func matchPick(projects []domain.Project, name string) (pickTarget, error) {
 	return pickTarget{}, fmt.Errorf("no project matches %q", name)
 }
 
+var errNoProjectName = errors.New("a project needs a name")
+
 func newPickCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:               "pick [project]",
@@ -111,7 +113,7 @@ func newListProjectsCmd(use, alias string) *cobra.Command {
 		Use:     use,
 		Aliases: []string{alias},
 		Short:   "List all projects, by group as the picker lists them",
-		Args:    cobra.NoArgs,
+		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			store, err := storeFromViper()
 			if err != nil {
@@ -174,6 +176,9 @@ func newProjectAddCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if strings.TrimSpace(args[0]) == "" {
+				return errNoProjectName
+			}
 			store.Change = "Created project: " + args[0]
 			project, err := store.CreateProject(args[0])
 			if errors.Is(err, data.ErrDuplicateProjectName) {
@@ -205,6 +210,9 @@ func newProjectEditCmd() *cobra.Command {
 			if !cmd.Flags().Changed("name") {
 				return errors.New("nothing to edit: pass --name <new name>")
 			}
+			if strings.TrimSpace(name) == "" {
+				return errNoProjectName
+			}
 			store, project, err := loadForWrite(args)
 			if err != nil {
 				return err
@@ -234,7 +242,7 @@ func newProjectGroupCmd() *cobra.Command {
 		Use:               "group <project> [group]",
 		Aliases:           []string{"pg"},
 		Short:             "Show a project's group, or set it (\"\" clears it)",
-		Args:              cobra.RangeArgs(1, 2),
+		Args:              atLeast(cobra.RangeArgs(1, 2), "project"),
 		ValidArgsFunction: completeProjectThenGroup,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			store, project, err := loadStoreAndProject(args[0])
@@ -287,7 +295,7 @@ func newProjectPinCmd(use string, pinned bool) *cobra.Command {
 	return &cobra.Command{
 		Use:               use + " <project>",
 		Short:             short,
-		Args:              cobra.ExactArgs(1),
+		Args:              exactArgs("project"),
 		ValidArgsFunction: completeProjects,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			store, project, err := loadStoreAndProject(args[0])
@@ -315,18 +323,22 @@ func newProjectDeleteCmd() *cobra.Command {
 				return err
 			}
 
-			tasks := 0
-			for _, c := range project.Categories() {
-				tasks += c.TaskCount()
-			}
+			tasks := taskCount(project.Tasks)
 			if !force {
-				if ok, err := confirm(cmd, fmt.Sprintf("Delete project %q with its %d row%s?", project.Name, len(project.Tasks), plural(len(project.Tasks), "", "s"))); !ok || err != nil {
+				prompt := fmt.Sprintf("Delete the empty project %q?", project.Name)
+				if n := len(project.Tasks); n > 0 {
+					prompt = fmt.Sprintf("Delete project %q with its %d row%s?", project.Name, n, plural(n, "", "s"))
+				}
+				if ok, err := confirm(cmd, prompt); !ok || err != nil {
 					return err
 				}
 			}
 
-			msg := fmt.Sprintf("Deleted project: %s and its %d row%s, %d of them tasks",
-				project.Name, len(project.Tasks), plural(len(project.Tasks), "", "s"), tasks)
+			msg := fmt.Sprintf("Deleted project: %s, which was empty", project.Name)
+			if n := len(project.Tasks); n > 0 {
+				msg = fmt.Sprintf("Deleted project: %s and its %d row%s, %d of them tasks",
+					project.Name, n, plural(n, "", "s"), tasks)
+			}
 			store.Change = msg
 			if err := store.DeleteProject(project.ID); err != nil {
 				return err
@@ -377,7 +389,7 @@ func newProjectUnlinkCmd() *cobra.Command {
 		Use:     "unlink",
 		Aliases: []string{"pul"},
 		Short:   "Remove the link between the current directory and its project",
-		Args:    cobra.NoArgs,
+		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			mgr, err := stateManagerFromViper()
 			if err != nil {

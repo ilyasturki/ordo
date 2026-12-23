@@ -129,7 +129,7 @@ func newAttachmentsPathCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "path",
 		Short: "Print the directory the images are stored in",
-		Args:  cobra.NoArgs,
+		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			store, err := attachmentStore()
 			if err != nil {
@@ -153,12 +153,12 @@ func newAttachmentsPruneCmd() *cobra.Command {
 		Use:   "prune",
 		Short: "Remove images no project references any more",
 		Long: fmt.Sprintf("List the images in projects/attachments/ that no project file names, conflict copies\n"+
-			"included, and that are older than %d days; --yes removes them.\n\n"+
+			"included, nor `ordo undo` could bring back, and that are older than %d days; --yes removes them.\n\n"+
 			"Removing an image from a task never deletes its file: undo, a cut waiting to be pasted or\n"+
 			"another device can bring the reference back. Syncthing carries a delete to every device,\n"+
 			"so prune leaves a file younger than %d days alone, in case another device has just\n"+
 			"referenced it in an edit this one hasn't received.", days, days),
-		Args: cobra.NoArgs,
+		Args: noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			store, err := attachmentStore()
 			if err != nil {

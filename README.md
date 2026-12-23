@@ -172,7 +172,7 @@ ordo import ferry.json -n ferry-copy           # load it back as a new project
 wl-paste -t image/png | ordo task attach <id> - # attach a screenshot (or a file instead of -)
 ordo task show <id>                            # its images, by absolute path
 ordo attachments path                          # the directory the images live in
-ordo attachments prune                         # images no task references (--yes removes them)
+ordo attachments prune                         # images no task references nor `ordo undo` could bring back (--yes removes them)
 ```
 
 Categories read top to bottom. A numbered series (`v1.4.0`, `dispatch 5`) keeps the direction it has: `category add` puts a new number beside it, and any other name just above the first numbered one; `category edit` moves a category renamed to a new number to its place; `category move` warns when a move breaks a series, with the command that puts it back.

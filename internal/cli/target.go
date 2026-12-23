@@ -125,6 +125,9 @@ func projectNotFound(selector string, err error) error {
 	if selector == "" {
 		return err
 	}
+	if mgr, e := stateManagerFromViper(); e == nil && mgr.GetProjectForDir() == selector {
+		return fmt.Errorf("%w: %s is linked to a project that is gone: pass -p <project>, or run `ordo project link <project>` here\nProjects: %s", err, here(), strings.Join(names, ", "))
+	}
 	return fmt.Errorf("%w: no project is named %q\nProjects: %s", err, selector, strings.Join(names, ", "))
 }
 
@@ -166,6 +169,9 @@ func write(cmd *cobra.Command, store *data.Store, id string, fn func(*domain.Pro
 	_, err = store.WithProjectLocked(id, func(p *domain.Project) error {
 		var err error
 		msg, err = fn(p)
+		if err == nil {
+			err = noteClash(*p)
+		}
 		if msg != "" {
 			store.Change = msg
 		}
@@ -176,6 +182,17 @@ func write(cmd *cobra.Command, store *data.Store, id string, fn func(*domain.Pro
 		err = nil
 	}
 	return after, msg, err
+}
+
+// noteClash refuses what a later load would settle by renaming a note.
+func noteClash(p domain.Project) error {
+	for _, i := range domain.TopLevel(p.Tasks) {
+		row := p.Tasks[i]
+		if row.IsNote() && domain.NoteNameConflict(p.Tasks, row.Title, row.ID) >= 0 {
+			return fmt.Errorf("a note at the top level is a category, and project %s already has one named %s: pick another name", p.Name, asTyped(row.Title))
+		}
+	}
+	return nil
 }
 
 // writeProject is write on the project -p or the folder names.

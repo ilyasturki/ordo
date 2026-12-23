@@ -20,9 +20,21 @@ func strict(cmd *cobra.Command) {
 		cmd.Args = noArgs
 	case cmd.Args == nil:
 		cmd.Args = noArgs
+	default:
+		cmd.Args = withUsage(cmd.Args)
 	}
 	for _, sub := range cmd.Commands() {
 		strict(sub)
+	}
+}
+
+func withUsage(valid cobra.PositionalArgs) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, args []string) error {
+		err := valid(cmd, args)
+		if err != nil && strings.HasPrefix(err.Error(), "accepts ") {
+			return fmt.Errorf("too many arguments: got %d\n\nUsage:\n  %s", len(args), cmd.UseLine())
+		}
+		return err
 	}
 }
 

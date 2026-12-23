@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"errors"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -26,8 +28,13 @@ Zsh:
 Fish:
   $ ordo completion fish > ~/.config/fish/completions/ordo.fish
 `,
-		ValidArgs:             []string{"bash", "zsh", "fish"},
-		Args:                  cobra.MatchAll(cobra.ExactArgs(1), cobra.OnlyValidArgs),
+		ValidArgs: []string{"bash", "zsh", "fish"},
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) != 1 || !slices.Contains(cmd.ValidArgs, args[0]) {
+				return errors.New("say which shell: `ordo completion bash`, `zsh` or `fish`")
+			}
+			return nil
+		},
 		DisableFlagsInUseLine: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			switch args[0] {
@@ -82,6 +89,8 @@ func completeProjectThenGroup(cmd *cobra.Command, args []string, toComplete stri
 func completeStatusList(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 	statuses, directive := completeStatuses(cmd, args, toComplete)
 	if i := strings.LastIndex(toComplete, ","); i >= 0 {
+		taken := strings.Split(toComplete[:i], ",")
+		statuses = slices.DeleteFunc(statuses, func(s string) bool { return slices.Contains(taken, s) })
 		for j := range statuses {
 			statuses[j] = toComplete[:i+1] + statuses[j]
 		}

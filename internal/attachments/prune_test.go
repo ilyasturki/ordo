@@ -1,6 +1,7 @@
 package attachments
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -85,6 +86,22 @@ func TestUnreferenced_KeepsEveryFileAnyProjectFileNames(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(f.projects, "r.json"),
 		[]byte(`{"description":"![e](attachments\/`+escaped+`)"}`), 0o644))
 	f.projectFile("p (copy).json", inTitleOfRenamedCopy)
+
+	assert.Equal(t, []string{orphan}, f.orphanNames())
+}
+
+func TestUnreferenced_KeepsWhatUndoCouldBringBack(t *testing.T) {
+	data := t.TempDir()
+	projects := filepath.Join(data, "projects")
+	require.NoError(t, os.MkdirAll(filepath.Join(projects, DirName), 0o755))
+	f := &pruneFixture{t: t, projects: projects, store: NewStore(projects)}
+	deleted := f.image(old)
+	orphan := f.image(old)
+	history := filepath.Join(data, "undo", "p")
+	require.NoError(t, os.MkdirAll(history, 0o755))
+	entry, err := json.Marshal(map[string]any{"what": "Deleted task", "before": []byte("![a](attachments/" + deleted + ")")})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(history, "000000001.json"), entry, 0o644))
 
 	assert.Equal(t, []string{orphan}, f.orphanNames())
 }

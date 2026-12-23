@@ -168,6 +168,11 @@ func writeCategories(w io.Writer, project domain.Project) error {
 	return tw.Flush()
 }
 
+func taskCount(rows []domain.Task) int {
+	c := domain.Category{Tasks: rows}
+	return c.TaskCount()
+}
+
 func noteCount(c domain.Category) int {
 	n := 0
 	for _, t := range c.Tasks {
@@ -425,12 +430,13 @@ type ProjectDetail struct {
 }
 
 func writeProjectDetail(w io.Writer, project domain.Project) error {
-	taskCount, notes := 0, 0
+	notes := 0
 	categories := make([]string, 0, len(project.Categories()))
 	for _, c := range project.Categories() {
-		taskCount += c.TaskCount()
 		notes += noteCount(c)
-		categories = append(categories, c.Name)
+		if !c.Loose {
+			categories = append(categories, c.Name)
+		}
 	}
 
 	detail := ProjectDetail{
@@ -440,8 +446,8 @@ func writeProjectDetail(w io.Writer, project domain.Project) error {
 		Pinned:        project.Pinned,
 		CreatedAt:     project.CreatedAt,
 		UpdatedAt:     project.UpdatedAt,
-		CategoryCount: len(project.Categories()),
-		TaskCount:     taskCount,
+		CategoryCount: len(categories),
+		TaskCount:     taskCount(project.Tasks),
 		NoteCount:     notes,
 		Categories:    categories,
 	}

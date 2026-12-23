@@ -47,7 +47,7 @@ func newServeCmd() *cobra.Command {
 			"Listen on loopback (or a unix socket with unix:/path) behind a TLS reverse proxy, then\n" +
 			"pair each device once with `ordo serve pair`, or from Devices on a device already paired.\n" +
 			"Devices are kept in web.json beside state.json.",
-		Args: cobra.NoArgs,
+		Args: noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			auth, dataDir, err := webAuth()
 			if err != nil {
@@ -127,7 +127,7 @@ func newServePairCmd() *cobra.Command {
 			"Scan the code or paste the link on the sign-in screen of the Ordo app.\n\n" +
 			"The link starts with the address `ordo serve --base-url` remembered. Pass --base-url when\n" +
 			"serve has none, or the device reaches the server another way.",
-		Args: cobra.NoArgs,
+		Args: noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			auth, _, err := webAuth()
 			if err != nil {
@@ -147,6 +147,12 @@ func newServePairCmd() *cobra.Command {
 			}
 			link := base + "/pair/" + token
 			out := cmd.OutOrStdout()
+			if getOutputFormat() == FormatJSON {
+				return writeJSON(out, struct {
+					Link    string `json:"link"`
+					Minutes int    `json:"minutes"`
+				}{link, int(web.PairTTL.Minutes())})
+			}
 			if f, ok := out.(*os.File); ok && term.IsTerminal(f.Fd()) {
 				if err := writeQR(out, link); err != nil {
 					return err
@@ -196,7 +202,7 @@ func newServePassphraseCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "passphrase",
 		Short: "Set the passphrase that signs a device in without a pairing link",
-		Args:  cobra.NoArgs,
+		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			auth, _, err := webAuth()
 			if err != nil {
@@ -212,7 +218,7 @@ func newServePassphraseCmd() *cobra.Command {
 			if err := auth.SetPassphrase(phrase); err != nil {
 				return err
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), "Passphrase set.")
+			writeSuccess(cmd.OutOrStdout(), "Passphrase set.")
 			return nil
 		},
 	}
@@ -249,7 +255,7 @@ func newServeDevicesCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "devices",
 		Short: "List the paired devices",
-		Args:  cobra.NoArgs,
+		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			auth, _, err := webAuth()
 			if err != nil {
@@ -258,6 +264,9 @@ func newServeDevicesCmd() *cobra.Command {
 			devs, err := auth.Devices()
 			if err != nil {
 				return err
+			}
+			if getOutputFormat() == FormatJSON {
+				return writeJSON(cmd.OutOrStdout(), devicesOutput(devs))
 			}
 			if len(devs) == 0 {
 				fmt.Fprintln(cmd.OutOrStdout(), "No paired devices. Pair one with `ordo serve pair`.")
@@ -277,6 +286,25 @@ func newServeDevicesCmd() *cobra.Command {
 	}
 }
 
+type deviceOutput struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Paired   time.Time `json:"paired_at"`
+	LastUsed time.Time `json:"last_used_at"`
+	PairedBy string    `json:"paired_by,omitempty"`
+}
+
+// Not web.Device itself: it carries the token's hash.
+func devicesOutput(devs []web.Device) any {
+	out := []deviceOutput{}
+	for _, d := range devs {
+		out = append(out, deviceOutput{d.ID, d.Name, d.CreatedAt, d.LastSeen, d.PairedBy})
+	}
+	return struct {
+		Devices []deviceOutput `json:"devices"`
+	}{out}
+}
+
 func newServeRevokeCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "revoke <device>",
@@ -294,10 +322,11 @@ func newServeRevokeCmd() *cobra.Command {
 			if len(gone) == 0 {
 				return fmt.Errorf("no device %q: see `ordo serve devices`", args[0])
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Revoked %s.\n", gone[0].Name)
+			msg := fmt.Sprintf("Revoked %s.", gone[0].Name)
 			for _, d := range gone[1:] {
-				fmt.Fprintf(cmd.OutOrStdout(), "Also revoked %s (%s), which it paired.\n", d.Name, d.ID)
+				msg += fmt.Sprintf("\nAlso revoked %s (%s), which it paired.", d.Name, d.ID)
 			}
+			writeSuccess(cmd.OutOrStdout(), msg)
 			return nil
 		},
 	}
