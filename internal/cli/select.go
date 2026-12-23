@@ -225,13 +225,29 @@ func resolveCategory(project domain.Project, selector string) (*domain.Category,
 		}
 		return nil, -1, notFound(fmt.Sprintf("category %s %%w%s", asTyped(selector), inProject(project)), list)
 	}
+	what := "categories"
 	lines := make([]string, len(found))
 	for j, i := range found {
 		c := cats[i]
+		if c.Loose {
+			what = "rows"
+		}
 		lines[j] = fmt.Sprintf("  %s  %s  (%d rows)", shortID(project, c.ID), c.Name, len(c.Tasks))
 	}
-	return nil, -1, fmt.Errorf("%d categories match %s%s; pass an ID instead:\n%s",
-		len(found), asTyped(selector), inProject(project), strings.Join(lines, "\n"))
+	return nil, -1, fmt.Errorf("%d %s match %s%s; pass an ID instead:\n%s",
+		len(found), what, asTyped(selector), inProject(project), strings.Join(lines, "\n"))
+}
+
+// ownCategory is resolveCategory for a command that acts on the category itself: a top-level task
+// is refused, naming the `task` command that does the same to it.
+func ownCategory(project domain.Project, selector, instead string) (*domain.Category, int, error) {
+	cat, i, err := resolveCategory(project, selector)
+	if err != nil || !cat.Loose {
+		return cat, i, err
+	}
+	row := project.Tasks[cat.Index]
+	return nil, -1, fmt.Errorf("%s is a top-level %s, not a category: run `ordo task %s -p %s`",
+		asTyped(clip(rowTitle(row))), rowNoun(row), fmt.Sprintf(instead, shortID(project, row.ID)), quoteArg(project.Name))
 }
 
 // asTyped quotes a category name without %q's escapes, which double the backslash of \/.

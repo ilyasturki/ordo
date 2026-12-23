@@ -55,7 +55,7 @@ func newCategoryShowCmd() *cobra.Command {
 		ValidArgsFunction: completeCategories,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return viewProject(projectSelector(cmd, nil), func(project domain.Project) error {
-				_, idx, err := resolveCategory(project, args[0])
+				_, idx, err := ownCategory(project, args[0], "show %s")
 				if err != nil {
 					return err
 				}
@@ -158,7 +158,7 @@ func newCategoryEditCmd() *cobra.Command {
 
 			var id string
 			result, msg, err := writeProject(cmd, func(project *domain.Project) (string, error) {
-				cat, _, err := resolveCategory(*project, args[0])
+				cat, _, err := ownCategory(*project, args[0], "edit %s --title "+quoteArg(name))
 				if err != nil {
 					return "", err
 				}
@@ -237,7 +237,7 @@ func newCategoryDeleteCmd() *cobra.Command {
 				return err
 			}
 
-			cat, _, err := resolveCategory(project, args[0])
+			cat, _, err := ownCategory(project, args[0], "delete %s")
 			if err != nil {
 				return err
 			}
@@ -266,7 +266,7 @@ func newCategoryDeleteCmd() *cobra.Command {
 
 			// The category confirmed is the one written, by ID, under the project lock.
 			_, msg, err := write(cmd, store, project.ID, func(p *domain.Project) (string, error) {
-				locked, idx, err := resolveCategory(*p, cat.ID)
+				locked, idx, err := ownCategory(*p, cat.ID, "delete %s")
 				if err != nil {
 					return "", err
 				}
@@ -374,7 +374,14 @@ A pinned category stays among the pinned ones at the top, and an unpinned one am
 			var id, warning string
 			result, msg, err := writeProject(cmd, func(project *domain.Project) (string, error) {
 				warning = ""
-				cat, _, err := resolveCategory(*project, args[0])
+				instead := "move %s --before <row>"
+				switch {
+				case before != "":
+					instead = "move %s --before " + quoteArg(before)
+				case after != "":
+					instead = "move %s --after " + quoteArg(after)
+				}
+				cat, _, err := ownCategory(*project, args[0], instead)
 				if err != nil {
 					return "", err
 				}

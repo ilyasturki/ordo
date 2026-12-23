@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
@@ -94,6 +96,21 @@ func rowName(t domain.Task) string {
 		return rowNoun(t)
 	}
 	return fmt.Sprintf("%s %q", rowNoun(t), t.Title)
+}
+
+// rowTitle is what names a row in a message, its noun when it has no title.
+func rowTitle(t domain.Task) string {
+	return cmp.Or(strings.TrimSpace(t.Title), rowNoun(t))
+}
+
+const titleMax = 100
+
+// clip is a title cut to titleMax characters, so that one long title doesn't bury a listing or an error.
+func clip(title string) string {
+	if utf8.RuneCountInString(title) <= titleMax {
+		return title
+	}
+	return string([]rune(title)[:titleMax-1]) + "…"
 }
 
 func parseKind(name string) (string, error) {

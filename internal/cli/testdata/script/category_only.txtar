@@ -1,0 +1,49 @@
+`category show|edit|delete|move` leave a top-level task or separator to `task`.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+ordo project link Board
+ordo task add --kind separator Later --top
+! ordo category show "Buy milk"
+! ordo category delete "Buy milk"
+! ordo category delete "Buy milk" -y
+! ordo category delete 1111aaaa -y
+! ordo category edit "Buy milk" --name "Buy oat milk"
+! ordo category move "Buy milk" --last
+! ordo category delete Later -y -j
+ordo tasks --search "buy milk"
+# -C still names a top-level row by its id.
+ordo task add "Semi-skimmed" -C 1111aaaa
+-- output --
+$ ordo project link Board
+Linked directory to project: Board
+$ ordo task add --kind separator Later --top
+Created separator: Later ({id:001}), top level, in project Board
+$ ! ordo category show "Buy milk"
+2> Error: "Buy milk" is a top-level task, not a category: run `ordo task show 1111aaaa -p Board`
+[exit 1]
+$ ! ordo category delete "Buy milk"
+2> Error: "Buy milk" is a top-level task, not a category: run `ordo task delete 1111aaaa -p Board`
+[exit 1]
+$ ! ordo category delete "Buy milk" -y
+2> Error: "Buy milk" is a top-level task, not a category: run `ordo task delete 1111aaaa -p Board`
+[exit 1]
+$ ! ordo category delete 1111aaaa -y
+2> Error: "Buy milk" is a top-level task, not a category: run `ordo task delete 1111aaaa -p Board`
+[exit 1]
+$ ! ordo category edit "Buy milk" --name "Buy oat milk"
+2> Error: "Buy milk" is a top-level task, not a category: run `ordo task edit 1111aaaa --title 'Buy oat milk' -p Board`
+[exit 1]
+$ ! ordo category move "Buy milk" --last
+2> Error: "Buy milk" is a top-level task, not a category: run `ordo task move 1111aaaa --before <row> -p Board`
+[exit 1]
+$ ! ordo category delete Later -y -j
+2> {
+2>   "error": "\"Later\" is a top-level separator, not a category: run `ordo task delete {id:001} -p Board`"
+2> }
+[exit 1]
+$ ordo tasks --search "buy milk"
+CATEGORY     STATUS  PRIORITY  TITLE
+(top level)  todo    medium    Buy milk
+$ ordo task add "Semi-skimmed" -C 1111aaaa
+Created task: Semi-skimmed ({id:002}), under Buy milk, in project Board
