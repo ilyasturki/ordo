@@ -59,8 +59,8 @@ import io.github.ilyasturki.ordo.compose.ui.rememberDescribed
 
 // The chevron is a target of its own: a tap or a long press anywhere else on the header is the header's, and a drag never starts from either.
 @Composable
-fun CategoryHeader(header: Header, onLongClick: () -> Unit, onFold: (() -> Unit)?, onClick: () -> Unit) {
-    if (header.category.loose) {
+fun CategoryHeader(header: Header, titled: Boolean, onLongClick: () -> Unit, onFold: (() -> Unit)?, onClick: () -> Unit) {
+    if (header.category.loose && !titled) {
         Spacer(Modifier.fillMaxWidth().height(16.dp))
         return
     }
@@ -68,7 +68,7 @@ fun CategoryHeader(header: Header, onLongClick: () -> Unit, onFold: (() -> Unit)
     Row(
         Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .then(if (header.category.loose) Modifier else Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick))
             .padding(start = 20.dp, end = 4.dp, top = 4.dp)
             .defaultMinSize(minHeight = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -334,7 +334,7 @@ private fun NoteRow(row: Row, onOpen: () -> Unit, modifier: Modifier, onFold: ((
 }
 
 @Composable
-private fun SeparatorRule(modifier: Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
+internal fun SeparatorRule(modifier: Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
     Box(modifier.height(3.dp).background(color, CircleShape))
 }
 

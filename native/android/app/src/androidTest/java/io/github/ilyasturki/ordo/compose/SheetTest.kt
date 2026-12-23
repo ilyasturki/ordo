@@ -287,20 +287,20 @@ class SheetTest : AppFixture() {
     }
 
     @Test
-    fun aProjectWithoutCategoriesKeepsThePlusForANewCategory() {
+    fun anEmptyProjectsPlusAddsATopLevelTask() {
         hold()
         compose.onNodeWithText("Project").performClick()
         compose.waitUntilAtLeastOneExists(field, 20_000)
         compose.onNode(field).performTextInput("Garden")
         compose.onNodeWithText("Add").performClick()
         waitGone()
-        compose.waitUntilAtLeastOneExists(hasContentDescription("New top-level note"), 20_000)
-        compose.onNodeWithContentDescription("New top-level note").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("No top-level notes yet"), 20_000)
+        compose.onNodeWithContentDescription("Add a task").performClick()
         compose.waitUntilAtLeastOneExists(field, 20_000)
+        compose.onNodeWithText("Top level").assertExists()
         compose.onNode(field).performTextInput("Beds")
-        compose.onNodeWithText("Add").performClick()
-        compose.waitUntil(20_000) { engine.state.value.projects.first { it.name == "Garden" }.project.categories.any { it.name == "Beds" } }
-        compose.waitUntilAtLeastOneExists(hasContentDescription("Add a task"), 20_000)
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(20_000) { engine.state.value.projects.first { it.name == "Garden" }.project.tops.any { it.title == "Beds" && !it.note } }
     }
 
     private fun openTask(title: String) {

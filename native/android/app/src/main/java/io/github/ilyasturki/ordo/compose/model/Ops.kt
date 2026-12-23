@@ -85,7 +85,7 @@ object Ops {
     fun move(id: String, cat: String) = op("task.move", "ids" to listOf(id), "cat" to under(cat))
     fun place(id: String, cat: String, before: String, parent: String = "") =
         op("task.place", "ids" to listOf(id), "cat" to under(cat), "parent" to parent, "before" to before)
-    fun categoryAdd(title: String) = op("category.add", "title" to title)
+    fun categoryAdd(title: String, before: String = "") = op("category.add", "title" to title, "before" to before)
     fun versionNext(cat: String) = op("version.next", "cat" to cat)
     fun categoryRename(cat: String, title: String) = op("category.rename", "cat" to cat, "title" to title)
     fun categoryRenames(ids: List<String>, lines: List<String>) = op("category.renames", "ids" to ids, "lines" to lines)

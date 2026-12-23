@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -259,6 +260,7 @@ fun ProjectList(
                 when (line) {
                     is Header -> CategoryHeader(
                         line,
+                        titled = searching,
                         onLongClick = onCategories,
                         onFold = if (searching || line.category.loose) null else ({ fold(line.category.id, line.folded) }),
                     ) { onHeader(line.category) }
@@ -275,7 +277,10 @@ fun ProjectList(
                             onDragStopped = { dropped(line) },
                             dragGestureDetector = pull,
                         )
+                        // A separator at the top level stands apart; the header of its run already gives 16 of the 24 above.
+                        val aired = line.cat.startsWith(Category.LOOSE) && line.row.task.separator && line.row.depth == 0
                         Surface(
+                            modifier = if (aired) Modifier.padding(top = if (shown.getOrNull(i - 1) is Header) 8.dp else 24.dp, bottom = 16.dp) else Modifier,
                             tonalElevation = elevation,
                             shadowElevation = elevation,
                             color = if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,

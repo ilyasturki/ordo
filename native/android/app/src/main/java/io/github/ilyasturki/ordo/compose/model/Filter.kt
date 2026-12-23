@@ -38,7 +38,7 @@ data class Filter(
     val active: Boolean get() = hasValues && !off
 
     fun categoryVisible(cat: Category): Boolean =
-        off || categories.isEmpty() || cat.id in categories
+        off || categories.isEmpty() || cat.id in categories || cat.loose && allLoose
 
     fun taskVisible(task: Task, cat: Category): Boolean {
         if (!active) return true
@@ -58,11 +58,15 @@ data class Filter(
         return line.tagColor != "" && Tags.dot(line.tagColor) in tags
     }
 
+    // Category.LOOSE among the categories stands for every run of top-level rows.
+    val allLoose: Boolean get() = Category.LOOSE in categories
+
     // Whether the section a row stands in, by its separator's ID or "" above the first, is one the filter keeps.
     fun sectionVisible(section: String): Boolean = !active || sections.isEmpty() || section in sections
 
     fun pruned(project: Project): Filter {
         val ids = project.categories.mapTo(HashSet()) { it.id }
+        if (project.categories.any { it.loose }) ids += Category.LOOSE
         val rows = project.categories.flatMapTo(HashSet()) { c -> c.tasks.map { it.id } }
         if (categories.all { it in ids } && sections.all { it in rows }) return this
         return copy(categories = categories.filterTo(HashSet()) { it in ids }, sections = sections.filterTo(HashSet()) { it in rows })

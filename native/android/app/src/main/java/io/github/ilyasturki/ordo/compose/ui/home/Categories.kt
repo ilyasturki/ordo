@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,7 +79,9 @@ sealed interface CategorySheet {
     @Serializable
     data class Menu(val cat: String) : CategorySheet
     @Serializable
-    data object New : CategorySheet
+    data class New(val before: String = "") : CategorySheet
+    @Serializable
+    data class SeparatorAbove(val cat: String) : CategorySheet
     @Serializable
     data class NewSeparator(val cat: String) : CategorySheet
     @Serializable
@@ -97,6 +102,7 @@ fun CategorySheets(
     sheet: CategorySheet,
     lastLine: String = "",
     onAdded: (String) -> Unit = {},
+    onNewNote: (String) -> Unit = {},
     onSheet: (CategorySheet?) -> Unit,
 ) {
     val engine = LocalEngine.current
@@ -139,6 +145,8 @@ fun CategorySheets(
         }
         return a.applied
     }
+    // Read off the file once it landed: a name clash can rename others and the note on the way.
+    fun noteIds() = engine.state.value.project(pid)?.project?.categories.orEmpty().filter { !it.loose }.map { it.id }
     when (sheet) {
         is CategorySheet.Menu -> {
             val cat = entry.project.category(sheet.cat) ?: return TopTaskSheet(entry, sheet.cat, dismiss, onSheet)
@@ -155,6 +163,22 @@ fun CategorySheets(
                     }
                 }
                 SheetAction(Icons.Separator, "Add a separator") { leave { onSheet(CategorySheet.NewSeparator(cat.id)) } }
+                // A separator is never pinned: above a pinned note it would settle below the pinned rows.
+                if (!cat.pinned) {
+                    SheetAction(Icons.Separator, "Add separator above") {
+                        leave {
+                            val i = entry.project.categories.indexOf(cat)
+                            val run = entry.project.categories.getOrNull(i - 1)?.takeIf { it.loose } ?: Category(Category.LOOSE, "", loose = true)
+                            if (!filter.categoryVisible(run)) {
+                                onSheet(null)
+                                feedback.reject()
+                                engine.say("Clear the filter to add a separator here")
+                            } else {
+                                onSheet(CategorySheet.SeparatorAbove(cat.id))
+                            }
+                        }
+                    }
+                }
                 SheetAction(Icons.Note, "Add a note") {
                     leave {
                         if (!Board.noteShows(cat, filter, Board.lineAfter(cat, lastLine))) {
@@ -177,7 +201,20 @@ fun CategorySheets(
             }
         }
         is CategorySheet.New -> NameSheet("", "New top-level note", "Add", onDismiss = dismiss, onDone = { name, quiet ->
-            named(name, quiet) { Ops.categoryAdd(it) }.also { if (it) feedback.commit() }
+            val had = noteIds().toSet()
+            named(name, quiet) { Ops.categoryAdd(it, sheet.before) }.also {
+                if (it) {
+                    feedback.commit()
+                    noteIds().firstOrNull { id -> id !in had }?.let(onNewNote)
+                }
+            }
+        })
+        is CategorySheet.SeparatorAbove -> NameSheet("", "Separator label", "Add", blankAllowed = true, onDismiss = dismiss, onDone = { label, quiet ->
+            val tops = entry.project.tops
+            val above = tops.getOrNull(tops.indexOfFirst { it.id == sheet.cat } - 1)?.id.orEmpty()
+            val a = engine.edit(pid, Ops.separator("", above, label), quiet = quiet)
+            if (a.applied) onAdded(a.row)
+            a.applied
         })
         is CategorySheet.NewSeparator -> NameSheet("", "Separator label", "Add", blankAllowed = true, onDismiss = dismiss, onDone = { label, quiet ->
             addLine(sheet.cat, quiet) { Ops.separator(sheet.cat, it, label) }
@@ -200,14 +237,14 @@ fun CategorySheets(
     }
 }
 
-// A top-level task has no category menu: it renames, pins and deletes.
+// A top-level task or separator has no category menu: it renames, pins and deletes.
 @Composable
 private fun TopTaskSheet(entry: Entry, id: String, dismiss: () -> Unit, onSheet: (CategorySheet?) -> Unit) {
     val engine = LocalEngine.current
     val scope = LocalAppScope.current
     val feedback = rememberFeedback()
     val task = entry.project.tops.firstOrNull { it.id == id } ?: return
-    NameSheet(task.title, "Task title", "Rename", onDismiss = dismiss, onDone = { name, quiet ->
+    NameSheet(task.title, if (task.separator) "Separator label" else "Task title", "Rename", blankAllowed = task.separator, onDismiss = dismiss, onDone = { name, quiet ->
         name == task.title || engine.edit(entry.id, Ops.title(id, name, task.title), quiet = quiet).applied
     }) { leave ->
         SheetAction(Icons.Pin, if (task.pinned) "Unpin" else "Pin") {
@@ -217,7 +254,7 @@ private fun TopTaskSheet(entry: Entry, id: String, dismiss: () -> Unit, onSheet:
                 scope.launch { engine.edit(entry.id, Ops.pin(id, !task.pinned)) }
             }
         }
-        SheetAction(Icons.Delete, "Delete task", danger = true) { onSheet(CategorySheet.Delete(id)) }
+        SheetAction(Icons.Delete, if (task.separator) "Delete separator" else "Delete task", danger = true) { onSheet(CategorySheet.Delete(id)) }
     }
 }
 
@@ -226,7 +263,8 @@ private fun TopTaskDelete(entry: Entry, id: String, dismiss: () -> Unit) {
     val engine = LocalEngine.current
     val scope = LocalAppScope.current
     val task = entry.project.tops.firstOrNull { it.id == id } ?: return
-    ConfirmDialog("Delete task “${task.title}”?", "", "Delete", dismiss) {
+    val what = if (task.separator) "separator" else "task"
+    ConfirmDialog(if (task.title == "") "Delete $what?" else "Delete $what “${task.title}”?", "", "Delete", dismiss) {
         scope.launch { engine.edit(entry.id, Ops.delete(id)) }
     }
 }
@@ -256,6 +294,8 @@ fun CategoriesScreen(pid: String, back: () -> Unit) {
         }
     }
 
+    val listState = rememberLazyListState()
+    var added by remember { mutableStateOf("") }
     val bar = TopAppBarDefaults.pinnedScrollBehavior()
     SnackScaffold(
         modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
@@ -267,24 +307,40 @@ fun CategoriesScreen(pid: String, back: () -> Unit) {
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { sheet = CategorySheet.New }) { Icon(Icons.Add, "New top-level note") }
+            FloatingActionButton(
+                onClick = {
+                    val first = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.offset + it.size / 2 > 0 }
+                    sheet = CategorySheet.New(first?.key as? String ?: "")
+                },
+            ) { Icon(Icons.Add, "New top-level note") }
         },
     ) { pad ->
         if (entry.project.tops.isEmpty()) {
             EmptyState("Nothing at the top level yet", Modifier.padding(pad))
         } else {
-            CategoryList(entry, pad, onGo = go, onMenu = { sheet = CategorySheet.Menu(it) })
+            CategoryList(entry, listState, pad, added, onShown = { added = "" }, onGo = go, onMenu = { sheet = CategorySheet.Menu(it) })
         }
     }
 
     var lastLine by rememberSaveable { mutableStateOf("") }
     sheet?.let { s ->
-        CategorySheets(entry, filter, s, lastLine, onAdded = { lastLine = it }) { sheet = it }
+        CategorySheets(entry, filter, s, lastLine, onAdded = {
+            lastLine = it
+            added = it
+        }, onNewNote = { added = it }) { sheet = it }
     }
 }
 
 @Composable
-private fun CategoryList(entry: Entry, pad: PaddingValues, onGo: (Task) -> Unit, onMenu: (String) -> Unit) {
+private fun CategoryList(
+    entry: Entry,
+    listState: LazyListState,
+    pad: PaddingValues,
+    added: String,
+    onShown: () -> Unit,
+    onGo: (Task) -> Unit,
+    onMenu: (String) -> Unit,
+) {
     val engine = LocalEngine.current
     val appScope = LocalAppScope.current
     val scope = rememberCoroutineScope()
@@ -321,7 +377,6 @@ private fun CategoryList(entry: Entry, pad: PaddingValues, onGo: (Task) -> Unit,
         }
     }
 
-    val listState = rememberLazyListState()
     val reorder = rememberReorderableLazyListState(listState) { from, to ->
         val order = dragOrder ?: landing ?: tops
         val f = order.indexOfFirst { it.id == from.key }
@@ -330,11 +385,15 @@ private fun CategoryList(entry: Entry, pad: PaddingValues, onGo: (Task) -> Unit,
         dragOrder = order.toMutableList().apply { add(t, removeAt(f)) }
         feedback.slot()
     }
-    val ids = tops.map { it.id }
-    var known by remember { mutableStateOf(ids.toSet()) }
-    LaunchedEffect(ids) {
-        if (ids.isNotEmpty() && ids.last() !in known) listState.animateScrollToItem(ids.lastIndex)
-        known = ids.toSet()
+    val at = tops.indexOfFirst { it.id == added }
+    LaunchedEffect(at >= 0) {
+        if (at < 0) return@LaunchedEffect
+        val info = listState.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.key == added }
+        if (item == null || item.offset < 0 || item.offset + item.size > info.viewportEndOffset - info.afterContentPadding) {
+            listState.animateScrollToItem(at)
+        }
+        onShown()
     }
 
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
@@ -359,6 +418,7 @@ private fun CategoryList(entry: Entry, pad: PaddingValues, onGo: (Task) -> Unit,
                     CategoryLine(
                         top.title,
                         top.pinned,
+                        top.separator,
                         rowDrag = Modifier.longPressDraggableHandle(onDragStarted = { lift() }, onDragStopped = stopped),
                         handleDrag = Modifier.draggableHandle(onDragStarted = { lift() }, onDragStopped = stopped),
                         onClick = { if (tapping()) onGo(top) },
@@ -382,7 +442,7 @@ private fun Lifted(dragging: Boolean, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun CategoryLine(name: String, pinned: Boolean, rowDrag: Modifier, handleDrag: Modifier, onClick: () -> Unit, onMenu: () -> Unit) {
+private fun CategoryLine(name: String, pinned: Boolean, separator: Boolean, rowDrag: Modifier, handleDrag: Modifier, onClick: () -> Unit, onMenu: () -> Unit) {
     Row(
         rowDrag
             .fillMaxWidth()
@@ -391,20 +451,25 @@ private fun CategoryLine(name: String, pinned: Boolean, rowDrag: Modifier, handl
             .defaultMinSize(minHeight = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            buildAnnotatedString {
-                append(name)
-                if (pinned) pinMark()
-            },
-            inlineContent = pinContent(MaterialTheme.colorScheme.onSurfaceVariant),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f).padding(vertical = 12.dp),
-        )
+        val called = name.ifEmpty { if (separator) "separator" else "" }
+        if (separator && name == "") {
+            SeparatorRule(Modifier.weight(1f).padding(end = 12.dp).semantics { contentDescription = "Separator" })
+        } else {
+            Text(
+                buildAnnotatedString {
+                    append(name)
+                    if (pinned) pinMark()
+                },
+                inlineContent = pinContent(MaterialTheme.colorScheme.onSurfaceVariant),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+            )
+        }
         IconButton(onClick = onMenu) {
-            Icon(Icons.More, "Edit $name", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.More, "Edit $called", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box(handleDrag.size(48.dp), contentAlignment = Alignment.Center) {
-            Icon(Icons.DragHandle, "Move $name", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.DragHandle, "Move $called", tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

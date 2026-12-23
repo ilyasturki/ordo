@@ -50,7 +50,7 @@ data class Category(
 ) {
     companion object {
         const val LOOSE = "loose-"
-        const val LOOSE_NAME = "Untitled"
+        const val LOOSE_NAME = "Top level"
     }
 }
 
@@ -85,7 +85,7 @@ data class Project(
 ) {
     // The order category.reverse carries: the pinned run and the unpinned run each flipped.
     fun reversedCategories(): List<String> =
-        categories.filter { !it.loose }.partition { it.pinned }.let { (pinned, rest) -> pinned.reversed() + rest.reversed() }.map { it.id }
+        tops.partition { it.pinned }.let { (pinned, rest) -> pinned.reversed() + rest.reversed() }.map { it.id }
 
     fun category(id: String): Category? = categories.firstOrNull { it.id == id }
 

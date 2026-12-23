@@ -286,7 +286,7 @@ fun OverviewPage(
 private fun ColumnCard(col: Overview.Column, target: Boolean, onZoom: () -> Unit, onList: () -> Unit, onOpen: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(12.dp)
-    val name = if (col.cat.loose) "Top-level tasks" else col.cat.name
+    val name = col.cat.name
     Box(
         Modifier
             .offset(col.x.dp, col.y.dp)

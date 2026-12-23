@@ -235,24 +235,27 @@ fun <T> Picker(
 
 // Save keeps the sheet open for the next task; a dismissal saves what is typed, with its Undo, and a refused save keeps the sheet up once.
 @Composable
-fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> Unit, onAdded: (String) -> Unit) {
+fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> Unit, onAdded: (cat: String, row: String) -> Unit) {
     val engine = LocalEngine.current
     val appScope = LocalAppScope.current
     val feedback = rememberFeedback()
     val focus = remember { FocusRequester() }
     val categories = entry.project.categories
+    // "" is the top level, one place for every run of top-level rows.
+    val places = listOf(Category("", Category.LOOSE_NAME, loose = true)) + categories.filter { !it.loose }
     var title by rememberSaveable { mutableStateOf("") }
     var details by rememberSaveable { mutableStateOf<String?>(null) }
     var detailsSelection by rememberSaveable { mutableStateOf(0 to 0) }
     var detailsFocused by remember { mutableStateOf(false) }
     val markdown = rememberMarkdownTransformation()
-    var cat by rememberSaveable { mutableStateOf(initialCat) }
+    var cat by rememberSaveable { mutableStateOf(initialCat.takeUnless { it.startsWith(Category.LOOSE) }.orEmpty()) }
     var priority by rememberSaveable { mutableStateOf("") }
     var tag by rememberSaveable { mutableStateOf("") }
     var after by rememberSaveable { mutableStateOf("") }
     val pid = entry.id
     // A new task lands last in its category, in the section of its last separator.
-    val hidden = categories.firstOrNull { it.id == cat }?.let {
+    val target = if (cat != "") categories.firstOrNull { it.id == cat } else categories.lastOrNull()?.takeIf { it.loose } ?: Category("", "", loose = true)
+    val hidden = target?.let {
         !filter.taskVisible(Task(id = "", priority = priority, tagColor = tag), it) ||
             !filter.sectionVisible(it.tasks.lastOrNull { t -> t.separator }?.id.orEmpty())
     } == true
@@ -270,7 +273,7 @@ fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> 
     suspend fun commit(leaving: Boolean): Boolean {
         if (left) return true
         val text = title.replace(space, " ").trim()
-        if (text.isEmpty() || cat.isEmpty()) {
+        if (text.isEmpty()) {
             if (details.isNullOrBlank()) return true
             feedback.reject()
             return false
@@ -281,7 +284,8 @@ fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> 
         }
         if (leaving) left = true else title = ""
         val shown = if (text.length > 40) text.take(39) + "…" else text
-        val a = engine.edit(pid, Ops.insert(cat, after.ifEmpty { categories.firstOrNull { it.id == cat }?.last.orEmpty() }, text), quiet = !leaving, said = "Added “$shown”")
+        val op = if (cat == "") Ops.add("", text) else Ops.insert(cat, after, text)
+        val a = engine.edit(pid, op, quiet = !leaving, said = "Added “$shown”")
         if (!a.applied) {
             left = false
             title = text
@@ -295,7 +299,7 @@ fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> 
         if (priority != "") engine.edit(pid, Ops.priority(row, priority), quiet = true)
         if (tag != "") engine.edit(pid, Ops.tag(row, tag), quiet = true)
         if (!leaving) details = null
-        onAdded(cat)
+        onAdded(cat, row)
         return true
     }
     val save: () -> Unit = { appScope.launch(Dispatchers.Main) { commit(leaving = false) } }
@@ -341,7 +345,7 @@ fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> 
                 if (detailsFocused) FormatBar(value, set)
             }
             AddBar(
-                categories, cat, details != null, priority, tag,
+                places, cat, details != null, priority, tag,
                 canSave = title.isNotBlank() && !hidden,
                 onCategory = { c ->
                     if (c != cat) after = ""
@@ -439,7 +443,13 @@ fun FilterSheet(project: Project, filter: Filter, onChange: (Filter) -> Unit, on
             }
             if (project.categories.isNotEmpty()) {
                 Section("Top-level rows") {
-                    for (c in project.categories) {
+                    if (project.categories.any { it.loose }) {
+                        val runs = filter.categories.filterTo(HashSet()) { it.startsWith(Category.LOOSE) }
+                        Toggle(Category.LOOSE_NAME, runs.isNotEmpty()) {
+                            onChange(filter.copy(off = false, categories = if (runs.isEmpty()) filter.categories + Category.LOOSE else filter.categories - runs))
+                        }
+                    }
+                    for (c in project.categories.filter { !it.loose }) {
                         Toggle(c.name, c.id in filter.categories) {
                             onChange(filter.copy(off = false, categories = filter.categories.flip(c.id)))
                         }

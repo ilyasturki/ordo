@@ -285,6 +285,28 @@ class BoardTest {
     }
 
     @Test
+    fun aLineAddedToARunOfTopLevelRowsGoesBelowIt() {
+        val run = Category("loose-a", "Top level", tasks = listOf(task("a"), task("b")), loose = true, last = "b")
+        assertEquals("b", Board.lineAfter(run, ""))
+    }
+
+    @Test
+    fun theTopLevelFilterKeepsEveryRunAndOutlivesTheOneItWasSetOn() {
+        val runs = project.copy(categories = listOf(Category("loose-t", "Top level", tasks = listOf(task("t")), loose = true)) + project.categories)
+        val f = Filter(categories = setOf(Category.LOOSE))
+        assertEquals(listOf(true, false, false, false), runs.categories.map { f.categoryVisible(it) })
+        assertEquals(setOf(Category.LOOSE), f.pruned(runs).categories)
+        assertEquals(emptySet<String>(), f.pruned(project).categories)
+    }
+
+    @Test
+    fun aSearchForTheTopLevelLabelMatchesNoRun() {
+        val run = Category("loose-t", "Top level", tasks = listOf(task("t")), loose = true)
+        val lines = Board.lines(project.copy(categories = listOf(run)), Filter.NONE)
+        assertEquals(emptyList<String>(), shape(Board.search(lines, "Top level")))
+    }
+
+    @Test
     fun aSelectedCategoryShowsItselfAlone() {
         val f = Filter(categories = setOf("feat"))
         assertFalse(f.categoryVisible(project.categories[1]))

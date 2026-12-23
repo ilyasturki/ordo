@@ -191,11 +191,14 @@ fun HomeScreen(open: (NavKey) -> Unit) {
         }
     }
 
+    // A new top-level note lands above the one in sight, or above the run of top-level rows in sight.
+    fun newNote(e: Entry) = HomeSheet.OfCategory(e.id, CategorySheet.New(targetOf(e)?.let { if (it.loose) it.tasks.first().id else it.id }.orEmpty()))
+
     // Each kind in the focused category, a note refused as the header's sheet refuses one the filter would hide.
     fun sheetFor(e: Entry, kind: AddKind): HomeSheet? {
         val cat = targetOf(e)
         return when (kind) {
-            AddKind.TASK -> cat?.let { HomeSheet.Add(e.id, it.id) }
+            AddKind.TASK -> HomeSheet.Add(e.id, cat?.id.orEmpty())
             AddKind.NOTE -> when {
                 cat == null -> null
                 !Board.noteShows(cat, filterOf(e), Board.lineAfter(cat, lastLine)) -> {
@@ -206,7 +209,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                 else -> HomeSheet.OfCategory(e.id, CategorySheet.NewNote(cat.id))
             }
             AddKind.SEPARATOR -> cat?.let { HomeSheet.OfCategory(e.id, CategorySheet.NewSeparator(it.id)) }
-            AddKind.CATEGORY -> HomeSheet.OfCategory(e.id, CategorySheet.New)
+            AddKind.CATEGORY -> newNote(e)
             AddKind.PROJECT -> HomeSheet.NewProject
         }
     }
@@ -306,7 +309,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                                     onGroup = { sheet = HomeSheet.Group(it) },
                                     onPin = { e -> scope.launch { engine.edit(e.id, Ops.projectPin(!e.project.pinned), quiet = true) } },
                                     onReverse = { e -> scope.launch { engine.edit(e.id, Ops.categoryReverse(e.project.reversedCategories())) } },
-                                    onNewCategory = { sheet = HomeSheet.OfCategory(it, CategorySheet.New) },
+                                    onNewCategory = { pid -> all.firstOrNull { it.id == pid }?.let { sheet = newNote(it) } },
                                     onCategories = { open(CategoriesKey(it)) },
                                     onOverview = { e -> scope.launch { engine.setOverview(e.id, e.id !in state.prefs.overview) } },
                                     overview = current?.id in state.prefs.overview,
@@ -349,11 +352,11 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                 if (!searching && current != null) {
                     val empty = current.project.categories.isEmpty()
                     AddButton(
-                        if (empty) "New top-level note" else "Add a task",
-                        if (empty) listOf(AddKind.CATEGORY, AddKind.PROJECT) else AddKind.entries.reversed(),
+                        "Add a task",
+                        if (empty) listOf(AddKind.PROJECT, AddKind.CATEGORY, AddKind.TASK) else AddKind.entries.reversed(),
                         adding,
                         onOpen = { adding = it },
-                        onTap = { sheet = if (empty) HomeSheet.OfCategory(current.id, CategorySheet.New) else HomeSheet.Add(current.id, targetOf(current)?.id.orEmpty()) },
+                        onTap = { sheet = HomeSheet.Add(current.id, targetOf(current)?.id.orEmpty()) },
                         onPick = { kind -> sheet = sheetFor(current, kind) },
                     )
                 }
@@ -398,7 +401,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                         onOpen = { open(TaskKey(entry.id, it)) },
                         onHeader = { sheet = HomeSheet.OfCategory(entry.id, CategorySheet.Menu(it.id)) },
                         onCategories = { open(CategoriesKey(entry.id)) },
-                        onNewCategory = { sheet = HomeSheet.OfCategory(entry.id, CategorySheet.New) },
+                        onNewCategory = { sheet = newNote(entry) },
                         onFocus = { focus[entry.id] = it },
                         onScrolled = { scrolled[entry.id] = it },
                         jump = landing[entry.id],
@@ -429,7 +432,9 @@ fun HomeScreen(open: (NavKey) -> Unit) {
     when (val s = sheet) {
         null -> {}
         is HomeSheet.Add -> entry(s.pid)?.let { e ->
-            AddSheet(e, filterOf(e), s.cat, onDismiss = { sheet = null }) { cat -> scope.launch { reveal(e, cat) } }
+            AddSheet(e, filterOf(e), s.cat, onDismiss = { sheet = null }) { cat, row ->
+                if (cat == "") added[e.id] = row else scope.launch { reveal(e, cat) }
+            }
         }
         is HomeSheet.Filters -> entry(s.pid)?.let { e ->
             FilterSheet(e.project, filterOf(e), onChange = { f ->
@@ -449,7 +454,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                     }
                 }
                 SheetAction(Icons.Group, "Workspace") { leave { sheet = HomeSheet.Group(e.id) } }
-                SheetAction(Icons.NewFolder, "New top-level note") { leave { sheet = HomeSheet.OfCategory(e.id, CategorySheet.New) } }
+                SheetAction(Icons.NewFolder, "New top-level note") { leave { sheet = newNote(e) } }
                 SheetAction(Icons.Delete, "Delete project", danger = true) {
                     sheet = null
                     confirm = Confirm.DeleteProject(e.id)
@@ -471,6 +476,9 @@ fun HomeScreen(open: (NavKey) -> Unit) {
             CategorySheets(e, filterOf(e), s.sheet, lastLine, onAdded = { id ->
                 lastLine = id
                 added[e.id] = id
+            }, onNewNote = { id ->
+                focus[e.id] = id
+                landing[e.id] = id
             }) { next -> sheet = next?.let { HomeSheet.OfCategory(e.id, it) } }
         }
         HomeSheet.NewProject -> NameSheet("", "New project", "Add", onDismiss = { sheet = null }, onDone = { name, _ ->

@@ -296,13 +296,13 @@ class CategoriesTest : AppFixture() {
     }
 
     @Test
-    fun thePlusAddsACategoryLast() {
+    fun thePlusAddsACategoryAboveTheFirstRowOnScreen() {
         openPage()
         compose.onNodeWithContentDescription("New top-level note").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Add"), 20_000)
         compose.onNode(hasSetTextAction()).performTextInput("Backlog")
         compose.onNodeWithText("Add").performClick()
-        compose.waitUntil(20_000) { order().last() == "Backlog" }
+        compose.waitUntil(20_000) { order().first() == "Backlog" }
         // The closing sheet's field still reads "Backlog" until it is gone.
         compose.waitUntilExactlyOneExists(hasText("Backlog"), 20_000)
         compose.onNodeWithText("Backlog").assertIsDisplayed()

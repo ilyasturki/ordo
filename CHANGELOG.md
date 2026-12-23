@@ -80,6 +80,16 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo task move` onto a nested row's own category takes it out from under its parent
 - `--description -` with nothing piped is refused instead of clearing the description
 - A project file that can't be read, or comes from a newer ordo, no longer breaks commands on other projects
+- On the phone, "Add separator above" in a top-level note's menu puts a separator between two notes, with space around it
+
+### Changed
+
+- On the phone, a task needs no top-level note: the add sheet and Move offer "Top level", in an empty project too, and nothing reads "Untitled" any more
+- On the phone, a new top-level note lands above the one in sight instead of always last
+
+### Fixed
+
+- On the phone, a separator or note added from a held + with top-level tasks in sight lands below them, and "Reverse top-level order" reverses tasks too
 
 ## [0.19.0] - 2026-12-22
 

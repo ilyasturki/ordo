@@ -206,7 +206,7 @@ object Board {
             when (line) {
                 is Header -> {
                     header = line
-                    named = contains(line.category.name, q)
+                    named = !line.category.loose && contains(line.category.name, q)
                     if (named) out += line
                 }
                 is Block -> if (named || line.key in kept) {
@@ -270,8 +270,9 @@ object Board {
         return shown
     }
 
-    // Where a separator or a note the category's menu adds goes: after the line it added last while only lines stand above that one, so lines added in a row keep their order; first otherwise.
+    // Where an added separator or note goes: below a run of top-level rows; in a note, after the line added last while only lines stand above that one, so lines added in a row keep their order, first otherwise.
     fun lineAfter(cat: Category, last: String): String {
+        if (cat.loose) return cat.last
         val at = cat.tasks.indexOfFirst { it.id == last }
         return if (at >= 0 && (0..at).all { cat.tasks[it].line }) last else ""
     }

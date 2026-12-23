@@ -1,0 +1,130 @@
+{
+  "schema": 6,
+  "id": "0rd0-web-fixture",
+  "name": "Ordo",
+  "created_at": "2026-12-20T09:00:00Z",
+  "updated_at": "2026-12-20T09:00:00Z",
+  "tasks": [
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000001",
+      "title": "Renew the ferry pass",
+      "status": "todo",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000002",
+      "title": "Call the garage about the roof rack",
+      "status": "todo",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z",
+      "priority": "high"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000003",
+      "title": "v1.2",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z",
+      "kind": "note"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000004",
+      "title": "Sync after a restart",
+      "status": "todo",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z",
+      "parent_id": "aaaaaaaa-0000-4000-8000-000000000003"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000005",
+      "title": "Drag a row past the screen edge",
+      "status": "todo",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z",
+      "parent_id": "aaaaaaaa-0000-4000-8000-000000000003"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000006",
+      "title": "Dark theme contrast on chips",
+      "status": "todo",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z",
+      "parent_id": "aaaaaaaa-0000-4000-8000-000000000003"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000007",
+      "title": "Export keeps separators",
+      "status": "todo",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z",
+      "parent_id": "aaaaaaaa-0000-4000-8000-000000000003"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000008",
+      "title": "Write the release post",
+      "status": "todo",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000009",
+      "title": "",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z",
+      "kind": "separator"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000010",
+      "title": "Buy a second charger",
+      "status": "todo",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000011",
+      "title": "Ideas",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z",
+      "kind": "note"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000012",
+      "title": "Calendar view",
+      "status": "todo",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z",
+      "parent_id": "aaaaaaaa-0000-4000-8000-000000000011"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000013",
+      "title": "Share a list by link",
+      "status": "todo",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z",
+      "parent_id": "aaaaaaaa-0000-4000-8000-000000000011"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000014",
+      "title": "Later",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z",
+      "kind": "note"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000015",
+      "title": "Watch app",
+      "status": "todo",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z",
+      "parent_id": "aaaaaaaa-0000-4000-8000-000000000014"
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000016",
+      "title": "Widgets",
+      "status": "todo",
+      "created_at": "2026-12-20T09:00:00Z",
+      "updated_at": "2026-12-20T09:00:00Z",
+      "parent_id": "aaaaaaaa-0000-4000-8000-000000000014"
+    }
+  ]
+}

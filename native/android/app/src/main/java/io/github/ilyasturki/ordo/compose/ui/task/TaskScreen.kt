@@ -119,6 +119,7 @@ import io.github.ilyasturki.ordo.compose.data.ImageRefused
 import io.github.ilyasturki.ordo.compose.data.Images
 import io.github.ilyasturki.ordo.compose.data.Kept
 import io.github.ilyasturki.ordo.compose.model.Board
+import io.github.ilyasturki.ordo.compose.model.Category
 import io.github.ilyasturki.ordo.compose.model.Description
 import io.github.ilyasturki.ordo.compose.model.ImageRef
 import io.github.ilyasturki.ordo.compose.model.Ops
@@ -474,7 +475,8 @@ fun TaskScreen(pid: String, tid: String, open: (NavKey) -> Unit, back: () -> Uni
                             Text(cat.name, style = MaterialTheme.typography.titleMedium)
                             Icon(Icons.ExpandMore, null, Modifier.size(20.dp))
                         }
-                        Picker(menu == "move", { menu = "" }, project.categories.filter { it.id != cat.id && !it.loose }, { it.name }, { c -> edit(Ops.move(tid, c.id), quiet = false) }, properties = menuProperties)
+                        val top = listOf(Category("", Category.LOOSE_NAME, loose = true)).filter { !cat.loose || task.parentId != "" }
+                        Picker(menu == "move", { menu = "" }, top + project.categories.filter { it.id != cat.id && !it.loose }, { it.name }, { c -> edit(Ops.move(tid, c.id), quiet = false) }, properties = menuProperties)
                     }
                 },
                 actions = {

@@ -44,6 +44,15 @@ class ProjectTest {
     }
 
     @Test
+    fun reversingSendsEveryTopLevelRowAndPinnedOnesStayFirst() {
+        val p = Project.parse(file(
+            row("t1"), row("p", kind = "note", pinned = true), row("s", kind = "separator"),
+            row("n", kind = "note"), row("x", "n"), row("t2"),
+        ))
+        assertEquals(listOf("p", "t2", "n", "s", "t1"), p.reversedCategories())
+    }
+
+    @Test
     fun aCopyCachedBeforeRowsStillReadsAsCategories() {
         val raw = """{"schema":5,"id":"p","name":"P","categories":[{"id":"c","name":"Docs","pinned":true,"tasks":[{"id":"a","title":"A","status":"todo"}]}]}"""
         val p = Project.parse(raw)
@@ -60,6 +69,8 @@ class ProjectTest {
         assertEquals("""{"action":"task.insert","ids":["x"],"title":"T"}""", Ops.insert("loose-a", "x", "T").toString())
         assertEquals("""{"action":"task.insert","cat":"n","ids":[],"title":"T"}""", Ops.insert("n", "", "T").toString())
         assertEquals("""{"action":"task.place","ids":["a"],"before":"b"}""", Ops.place("a", "loose-t", "b").toString())
+        assertEquals("""{"action":"category.add","title":"v2","before":"n"}""", Ops.categoryAdd("v2", "n").toString())
+        assertEquals("""{"action":"category.add","title":"v2"}""", Ops.categoryAdd("v2").toString())
         assertEquals("""{"action":"row.pin","ids":["n"],"value":"true"}""", Ops.pin("n", true).toString())
     }
 }

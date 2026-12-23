@@ -1,0 +1,208 @@
+package io.github.ilyasturki.ordo.compose
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.ilyasturki.ordo.compose.model.Category
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class TopLevelTest : AppFixture(seed = "toplevel.json") {
+    private val start = listOf("Renew the ferry pass", "Call the garage about the roof rack", "v1.2", "Write the release post", "—", "Buy a second charger", "Ideas", "Later")
+
+    private val project get() = engine.state.value.project(PID)!!.project
+
+    private fun tops() = project.tops.map { if (it.separator && it.title == "") "—" else it.title }
+
+    private fun awaitTops(expected: List<String>) {
+        runCatching { compose.waitUntil(20_000) { tops() == expected } }
+        assertEquals(expected, tops())
+    }
+
+    private fun with(vararg added: Pair<Int, String>) = start.toMutableList().apply { for ((at, t) in added) add(at, t) }
+
+    private val field = hasSetTextAction()
+
+    private fun header(name: String) = compose.onNode(hasText(name) and hasClickAction())
+
+    private fun menuItem(text: String) = run {
+        compose.waitUntilAtLeastOneExists(isPopup(), 20_000)
+        compose.onNode(hasText(text) and hasAnyAncestor(isPopup()))
+    }
+
+    private fun ready() {
+        compose.waitUntilAtLeastOneExists(hasTestTag("list"), 20_000)
+    }
+
+    private fun hold(kind: String) {
+        ready()
+        compose.onNodeWithContentDescription("Add a task").performTouchInput { longClick() }
+        compose.waitUntilAtLeastOneExists(hasText("Project"), 20_000)
+        compose.onNodeWithText(kind).performClick()
+        compose.waitUntilAtLeastOneExists(field, 20_000)
+    }
+
+    private fun typeAndAdd(text: String, button: String = "Add") {
+        compose.waitUntilAtLeastOneExists(field, 20_000)
+        compose.onNode(field).performTextInput(text)
+        compose.onNodeWithText(button).performClick()
+    }
+
+    private fun shows(text: String) {
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithText(text).assertIsDisplayed() }.isSuccess }
+    }
+
+    private fun openPage(header: String) {
+        ready()
+        compose.onNodeWithTag("list").performScrollToNode(hasText(header))
+        header(header).performTouchInput { longClick() }
+        compose.waitUntil(20_000) { pageHasFocus() }
+        compose.waitUntilAtLeastOneExists(hasTestTag("categories"), 20_000)
+    }
+
+    // The notes outweigh a run of two rows: only a jump to one of them leaves the bar naming the run.
+    private fun sightRun() {
+        openPage("v1.2")
+        compose.onNode(hasText("Renew the ferry pass") and hasAnyAncestor(hasTestTag("categories"))).performClick()
+        compose.waitUntil(20_000) { runCatching { compose.onNodeWithTag("focus").assertTextEquals(Category.LOOSE_NAME) }.isSuccess }
+    }
+
+    @Test
+    fun runsOfTopLevelRowsHaveNoTitleInTheListAndSayTopLevelInTheSearch() {
+        ready()
+        shows("Renew the ferry pass")
+        compose.onNodeWithText("Untitled").assertDoesNotExist()
+        compose.onNode(hasText("Top level") and hasAnyAncestor(hasTestTag("list"))).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.waitUntilAtLeastOneExists(field, 20_000)
+        compose.onNode(field).performTextInput("ferry")
+        compose.waitUntilAtLeastOneExists(hasText("Top level") and hasAnyAncestor(hasTestTag("list")), 20_000)
+    }
+
+    @Test
+    fun thePickerOffersTopLevelFromANoteAndTheTaskLandsLast() {
+        openPage("v1.2")
+        compose.onNodeWithText("Ideas").performClick()
+        compose.waitUntil(20_000) { runCatching { compose.onNodeWithTag("focus").assertTextEquals("Ideas") }.isSuccess }
+        compose.onNodeWithContentDescription("Add a task").performClick()
+        compose.waitUntilAtLeastOneExists(field, 20_000)
+        compose.onNode(hasText("Ideas") and hasClickAction() and hasAnyAncestor(sheetPane)).performClick()
+        menuItem(Category.LOOSE_NAME).performClick()
+        typeAndAdd("TEST last", button = "Save")
+        awaitTops(start + "TEST last")
+    }
+
+    @Test
+    fun moveOffersTopLevelFromInsideANote() {
+        ready()
+        compose.onNodeWithText("Sync after a restart").performClick()
+        compose.waitUntil(20_000) { pageHasFocus() }
+        compose.waitUntilAtLeastOneExists(hasContentDescription("More"), 20_000)
+        compose.onNode(hasText("v1.2") and hasClickAction()).performClick()
+        menuItem("Top level").performClick()
+        awaitTops(start + "Sync after a restart")
+        compose.waitUntilAtLeastOneExists(hasText("Top level") and hasClickAction(), 20_000)
+        compose.onNode(hasText("Top level") and hasClickAction()).performClick()
+        menuItem("Ideas").assertIsDisplayed()
+        compose.onNode(hasText("Top level") and hasAnyAncestor(isPopup())).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSeparatorFromTheHeldPlusLandsBelowTheRunInSight() {
+        sightRun()
+        hold("Separator")
+        compose.onNodeWithText("Add").performClick()
+        awaitTops(with(2 to "—"))
+    }
+
+    @Test
+    fun aNoteFromTheHeldPlusLandsBelowTheRunInSight() {
+        sightRun()
+        hold("Note")
+        typeAndAdd("TEST note")
+        awaitTops(with(2 to "TEST note"))
+    }
+
+    @Test
+    fun reverseSendsEveryTopLevelRow() {
+        ready()
+        compose.onNodeWithContentDescription("More options").performClick()
+        menuItem("Reverse top-level order").performClick()
+        awaitTops(start.reversed())
+    }
+
+    @Test
+    fun aNoteMenuAddsASeparatorAboveIt() {
+        ready()
+        compose.onNodeWithTag("list").performScrollToNode(hasText("Ideas"))
+        header("Ideas").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Add separator above"), 20_000)
+        compose.onNodeWithText("Add separator above").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Separator label"), 20_000)
+        typeAndAdd("TEST break")
+        awaitTops(with(6 to "TEST break"))
+        shows("TEST break")
+    }
+
+    @Test
+    fun theTopLevelRowsPageDrawsAnUnnamedSeparatorsBar() {
+        openPage("v1.2")
+        compose.onNodeWithContentDescription("Separator").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit separator").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Delete separator"), 20_000)
+        compose.onNodeWithText("Delete separator").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Delete separator?"), 20_000)
+        compose.onNodeWithText("Delete").performClick()
+        awaitTops(start - "—")
+    }
+
+    @Test
+    fun aNewNoteLandsAboveTheNoteInSightAndIsOnScreen() {
+        openPage("v1.2")
+        compose.onNodeWithText("Later").performClick()
+        compose.waitUntil(20_000) { runCatching { compose.onNodeWithTag("focus").assertTextEquals("Later") }.isSuccess }
+        compose.onNodeWithContentDescription("More options").performClick()
+        menuItem("New top-level note").performClick()
+        typeAndAdd("TEST above Later")
+        awaitTops(with(7 to "TEST above Later"))
+        compose.waitUntil(20_000) { runCatching { header("TEST above Later").assertIsDisplayed() }.isSuccess }
+        compose.waitUntil(20_000) { runCatching { compose.onNodeWithTag("focus").assertTextEquals("TEST above Later") }.isSuccess }
+    }
+
+    @Test
+    fun aNewNoteFromTheTopLevelRowsPageLandsAboveTheFirstRowOnScreen() {
+        openPage("v1.2")
+        compose.onNodeWithContentDescription("New top-level note").performClick()
+        typeAndAdd("TEST first")
+        awaitTops(with(0 to "TEST first"))
+        shows("TEST first")
+    }
+
+    @Test
+    fun theFilterHasOneTopLevelEntry() {
+        ready()
+        compose.onNodeWithContentDescription("Filter").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Top-level rows"), 20_000)
+        compose.onNodeWithText(Category.LOOSE_NAME).performClick()
+        compose.waitUntil(20_000) { engine.state.value.views[PID]?.filter?.categories == setOf(Category.LOOSE) }
+    }
+}
