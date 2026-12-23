@@ -4,30 +4,19 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-23
+
 ### Added
 
-- `ordo undo` takes back the last change made from the command line, up to 20, and never one made anywhere else
+- On the web and the phone, a task needs no top-level note: the add sheet and "Move" offer "Top level", in an empty project too
+- On the web and the phone, "Add separator above" in a top-level note's menu puts a separator between two notes (`_` on its title on the web); "Add a separator" there is now "Add separator inside"
+- `ordo undo` takes back the last change made from the command line, up to 20
 - `ordo tasks --search` searches titles and descriptions, `--open` lists what's to do or in progress, and `-s` takes several statuses
-- `ordo task status`, `add` and `delete` take several rows at once, all or nothing
-- `ordo task add` adds at the top level (`--top`) and at a chosen place (`--before`, `--after`)
-- `ordo tasks -l` shows a short ID on every line, and every success message gives it
-- `ordo category show` lists its rows
-- `ordo category move` warns when the category ends out of the order of its numbered series, with a command that puts it right when there is one
-- `ordo categories --rows` lists every top-level row in order: categories with their open tasks, tasks and separators
-- `ordo task add --first` puts the row first, at the top level or in its category
-- `ordo projects` and `ordo project show` count the open tasks
-- `ordo categories` shows the open tasks of each category beside the total
-- On the phone, "Add separator above" in a top-level note's menu puts a separator between two notes, with space around it; "Add a separator" there is now "Add separator inside"
+- `ordo task add` takes several titles, at the top level (`--top`) or at a chosen place (`--before`, `--after`, `--first`), and reads a description from stdin with `--description -`; `task status` and `task delete` take several rows, all or nothing
+- `ordo categories --rows` lists every top-level row, `category show` lists its rows, projects and categories count their open tasks, and `tasks -l` shows a short ID
 
 ### Changed
 
-- In the terminal, `_` on a top-level note's title puts the separator above the note, not inside it, and `_` on a top-level task with rows under it puts it below the task
-- In the terminal, a top-level separator has a blank line above and below it, in the list
-- In the terminal, `<` on a row of a pinned note says where it landed when other pinned rows keep it from landing right below the note
-- In the terminal, `Y` on a top-level task copies the task and its subtasks, with no "Untitled" heading
-- The terminal board's title line no longer cuts its width message: it takes shorter words, or shortens the names
-- In a light terminal, `[filtered]` is a darker amber instead of yellow
-- The terminal board leaves top-level separators out: they take no column and split no "Top-level tasks" one
 - The command line refuses instead of guessing: a title several rows share lists them, a folder linked to no project takes no write without `-p`, and an unknown command, a stray argument or an edit with no flag is an error
 - `ordo task delete` says how many rows go with the one you delete, and leaves categories to `category delete`
 - An error names what to run next, lists the close names when one isn't found, and is JSON with `--json`
@@ -93,6 +82,29 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - On the phone, a row being reordered stays inside the list instead of sliding under the top bar, lands where it is dropped even past an edge, and a finger resting on the grip no longer stops the list from scrolling
 - A markdown import no longer drops the rows between two `---`: only a block of `key: value` metadata at the top is skipped
 - On the phone, a row held on the top bar or in the last row of the "Top-level rows" page scrolls the list to its first or last place
+- On the web and the phone, "Untitled" is gone: rows with no note above them are at the "Top level", stand clear of the notes around them and stay there when dragged; the web's top-level rows page lists them too
+- On the web and the phone, a new top-level note lands above the one in sight instead of last, a row added at the top level is brought into view with an Undo, and an empty project offers "New task" first
+- In the terminal, `_` on a top-level note's title puts the separator above the note, not inside it (on a top-level task with rows under it, below the task), and top-level separators have a blank line above and below
+- On the phone, the drawer is as wide as its longest project name instead of covering most of the screen, and the new separator and note sheets name the note they will land in
+- Commands say what they did (which rows a move or an add landed between, what goes with a delete), errors name what to run next, and `--json` covers errors, `changelog`, `attachments`, `config path` and `serve`
+- A numbered series is read as it stands, so `category add` and `move` follow one you turned round; `category edit` places a renamed number, and `category move` warns when it breaks the order
+- `ordo task delete` leaves categories to `category delete`, `ordo tasks` cuts titles at 100 characters unless `--full`, and `project add` keeps a folder's existing link
+- In the terminal, the board leaves top-level separators out and fits its title line, `Y` on a top-level task copies it with no "Untitled" heading, `<` says where a row landed when pins move it, and `[filtered]` is easier to read on a light background
+
+### Fixed
+
+- `<` on a row right under a top-level note takes it to the top level, instead of answering "Already at the top level"
+- `J` and `K` at a top-level note's edge go to the next or previous note, and never put a row under a task
+- On the phone, a dragged row stays inside the list and lands where it is dropped, even past an edge, and a finger resting on the grip no longer stops the scrolling
+- On the phone and the web, "Reverse top-level order" reverses every top-level row, tasks and separators included, and undoing a deleted note brings back its details and tag
+- On the phone, a separator or note added from a held + with top-level tasks in sight lands below them
+- On the web, `Escape` closes the add sheet under a filter, menus open again after a choice and give focus back, and a blank separator's menu has a title
+- Two top-level notes can no longer get the same name, from any app or the command line
+- A Markdown export imports back with its top-level tasks, separators and category descriptions
+- In the terminal, a filter on one note marks only that note `[filtered]`, `y` and `x` on a note's title copy the bare title, `gf` and `gn` on a top-level task say they need a note, and pinned and cut separators keep their marks
+- `ordo project show` and `delete` count top-level tasks instead of listing them as categories, and the `category` commands leave them alone
+- `ordo export -o` no longer empties the file on an unknown format, `ordo task move` to a nested row's own category takes it out from under its parent, and blank project names are refused
+- A project file that can't be read, or comes from a newer ordo, no longer breaks commands on other projects, and its name stays taken
 
 ## [0.19.0] - 2026-12-22
 
@@ -961,7 +973,8 @@ phasionary is now ordo. The binary, the Go module, the `ORDO_*` variables and th
 
 First tagged release: a TUI and CLI over one JSON file per project, with categories, priorities, statuses, time estimates, a project picker, markdown import and export, and a Nix flake.
 
-[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/ilyasturki/ordo/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/ilyasturki/ordo/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/ilyasturki/ordo/compare/v0.18.1...v0.19.0
 [0.18.1]: https://github.com/ilyasturki/ordo/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/ilyasturki/ordo/compare/v0.17.1...v0.18.0
