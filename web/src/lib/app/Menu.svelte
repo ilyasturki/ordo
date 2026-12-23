@@ -25,8 +25,9 @@
 	}
 
 	function close(refocus: boolean) {
-		open = false;
 		onclose?.();
+		// Writing an unbound prop its parent has already closed leaves it stuck closed.
+		if (open) open = false;
 		if (refocus) anchor?.focus();
 	}
 

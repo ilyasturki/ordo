@@ -53,6 +53,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - On the web, "Reverse top-level order" reverses every top-level row, instead of dropping tasks and separators to the bottom
+- On the web, the menus of the add sheet and the task page open again after a choice
 
 ## [0.19.0] - 2026-12-22
 
