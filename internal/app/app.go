@@ -119,7 +119,7 @@ type model struct {
 }
 
 func (m model) Init() tea.Cmd {
-	return tea.Batch(m.listenSaveErrors(), diskTick())
+	return tea.Batch(m.listenSaveErrors(), diskTick(), tea.RequestBackgroundColor)
 }
 
 // listenSaveErrors subscribes to the async saver's error channel so a failed
@@ -220,6 +220,10 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.FocusMsg:
 		m.ui.Screen.WindowFocused = true
 		m.ui.FocusReported = true
+		// The desktop may have switched between light and dark while the terminal was away.
+		return m, tea.RequestBackgroundColor
+	case tea.BackgroundColorMsg:
+		ui.SetLightGround(!msg.IsDark())
 	case tea.BlurMsg:
 		m.ui.Screen.WindowFocused = false
 		m.ui.FocusReported = true

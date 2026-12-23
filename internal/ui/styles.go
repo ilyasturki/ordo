@@ -70,6 +70,15 @@ var (
 )
 
 // ANSI 0–6 so it tracks the terminal theme; 16–255 and hex do not.
+// SetLightGround picks the colours that the terminal's own yellow makes unreadable on a light ground.
+func SetLightGround(light bool) {
+	c := "3"
+	if light {
+		c = "94"
+	}
+	FilterTagStyle = FilterTagStyle.Foreground(lipgloss.Color(c))
+}
+
 var dialogKeyColor = lipgloss.Color("6")
 
 // Focused rows are Reverse; a foreground color inside that band renders as a
