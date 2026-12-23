@@ -121,6 +121,8 @@ test('nothing reads Untitled: the runs have no title, and pages, search and filt
 });
 
 test('a top-level task or separator stays at the top level wherever it is dragged', async ({ page, app, build, served }, info) => {
+	// A mouse reaches no line scrolled off the top, and the drags below cross the whole list.
+	if (!phone(info)) await page.setViewportSize({ width: 1440, height: 1400 });
 	await withHouse(page, app, build, served);
 	const row = (id: string) => list(page).locator(`[data-key="t:${id}"]`);
 	const dragTo = async (id: string, over: ReturnType<typeof line>, by: number, held?: () => Promise<void>) => {
