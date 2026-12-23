@@ -40,10 +40,11 @@ class OverviewTest {
     @Test
     fun theFirstNoteOnScreenSkipsThoseScrolledAway() {
         val l = Overview.layout(four, Filter.NONE)
-        assertEquals(l.columns.first().cat.id, Overview.firstNote(l, 0f, 0f, l.width, l.height))
-        val last = l.columns.last()
+        val notes = l.columns.filter { !it.cat.loose }
+        assertEquals(notes.first().cat.id, Overview.firstNote(l, 0f, 0f, l.width, l.height))
+        val last = notes.last()
         assertEquals(last.cat.id, Overview.firstNote(l, last.x, last.y, Overview.COLUMN, last.height))
-        assertEquals(l.columns.first().cat.id, Overview.firstNote(l, l.width * 2, l.height * 2, 10f, 10f))
+        assertEquals(notes.first().cat.id, Overview.firstNote(l, l.width * 2, l.height * 2, 10f, 10f))
     }
 
     @Test
