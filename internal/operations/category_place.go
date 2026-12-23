@@ -106,3 +106,69 @@ func seriesPlace(all []domain.Category, want numbered, isNumbered bool) string {
 	}
 	return nextCategory(cats, members[len(members)-1])
 }
+
+// RenamePlace is the category a rename from old lands above, empty for last. ok is false when the
+// category stays: it is pinned, its number is the same, or no other member shares the new name's series.
+func RenamePlace(all []domain.Category, id, old, name string) (before string, ok bool) {
+	others := slices.DeleteFunc(slices.Clone(all), func(c domain.Category) bool { return c.ID == id })
+	if len(others) == len(all) || slices.ContainsFunc(all, func(c domain.Category) bool { return c.ID == id && c.Pinned }) {
+		return "", false
+	}
+	series := wholeSeries(others)
+	want, isNumbered := numberOf(name, series)
+	if !isNumbered {
+		return "", false
+	}
+	if was, wasNumbered := numberOf(old, series); wasNumbered && was.at == want.at {
+		return "", false
+	}
+	if !slices.ContainsFunc(others, func(c domain.Category) bool {
+		n, ok := numberOf(c.Name, series)
+		return ok && n.series == want.series && !c.Loose && !c.Pinned
+	}) {
+		return "", false
+	}
+	return seriesPlace(others, want, true), true
+}
+
+// SeriesBreak reports that the categories went from before to after by putting id further from
+// the order its numbered series had, newest on top or not.
+func SeriesBreak(before, after []domain.Category, id string) (newestOnTop, broke bool) {
+	series := wholeSeries(before)
+	members := func(cats []domain.Category) (at [][3]int) {
+		var own string
+		for _, c := range cats {
+			if c.ID == id && !c.Pinned && !c.Loose {
+				n, _ := numberOf(c.Name, series)
+				own = n.series
+			}
+		}
+		for _, c := range cats {
+			if n, ok := numberOf(c.Name, series); ok && own != "" && n.series == own && !c.Pinned && !c.Loose {
+				at = append(at, n.at)
+			}
+		}
+		return at
+	}
+	// Every pair counts, so one misplaced member doesn't turn the series around.
+	pairs := func(at [][3]int) (down, up int) {
+		for i := range at {
+			for _, below := range at[i+1:] {
+				switch d := slices.Compare(at[i][:], below[:]); {
+				case d > 0:
+					down++
+				case d < 0:
+					up++
+				}
+			}
+		}
+		return down, up
+	}
+	down, up := pairs(members(before))
+	nowDown, nowUp := pairs(members(after))
+	newestOnTop = down >= up
+	if newestOnTop {
+		return true, nowUp > up
+	}
+	return false, nowDown > down
+}
