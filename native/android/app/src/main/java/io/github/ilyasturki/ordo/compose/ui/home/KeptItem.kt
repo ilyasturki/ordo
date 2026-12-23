@@ -1,5 +1,7 @@
 package io.github.ilyasturki.ordo.compose.ui.home
 
+import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
@@ -27,10 +29,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.max
 import kotlin.math.min
 
@@ -69,6 +74,15 @@ internal class Aim(private val list: LazyListState) : ScrollableState by list {
 
     fun letGo() {
         held = false
+    }
+
+    // A swap's requestScrollToItem interrupts the autoscroll, and the library's Scroller never starts again after that.
+    override suspend fun scroll(scrollPriority: MutatePriority, block: suspend ScrollScope.() -> Unit) {
+        try {
+            list.scroll(scrollPriority, block)
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+        }
     }
 }
 
