@@ -1,5 +1,6 @@
 package io.github.ilyasturki.ordo.compose
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -14,13 +15,18 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.ilyasturki.ordo.compose.model.Ops
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -128,6 +134,56 @@ class WorkspaceTest : AppFixture(NAMES) {
         openDrawer()
         compose.waitForIdle()
         assertEquals(closed, drawer().fetchSemanticsNode().size.width)
+    }
+
+    private fun rename(project: String, to: String) {
+        runBlocking { engine.edit(id(project), Ops.projectRename(to), quiet = true) }
+        compose.waitForIdle()
+    }
+
+    private fun widthDp() = with(compose.density) { drawer().fetchSemanticsNode().size.width.toDp().value }
+
+    private fun widest() = minOf(300f, with(compose.density) { compose.onRoot().fetchSemanticsNode().size.width.toDp().value } - 56f)
+
+    private fun cut(name: String): Boolean {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNode(hasText(name) and hasAnyAncestor(hasTestTag("drawer")), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        return layouts.single().let { it.isLineEllipsized(0) }
+    }
+
+    @Test
+    fun theDrawerFollowsTheLongestNameOfAnyWorkspaceAndStaysOffScreenClosed() {
+        compose.waitUntilAtLeastOneExists(hasTestTag("indicator"), 20_000)
+        assertEquals(240f, widthDp(), 0.5f)
+
+        // Garden is in the workspace not shown.
+        val long = "Garden and orchard plan 27"
+        rename("Garden", long)
+        val width = drawer().fetchSemanticsNode().size.width
+        assertTrue("${widthDp()}dp", widthDp() > 250f && widthDp() < widest())
+        val closed = drawer().fetchSemanticsNode().let { it.positionInRoot.x + it.size.width }
+        assertTrue("closed, none of it shows: $closed", closed <= 0.5f)
+
+        openDrawer()
+        assertWhole(width)
+        compose.onNodeWithTag("workspace").performClick()
+        compose.waitUntilAtLeastOneExists(row("Work"), 20_000)
+        compose.onNode(row("Work")).performClick()
+        compose.waitUntilAtLeastOneExists(row(long), 20_000)
+        assertEquals(width, drawer().fetchSemanticsNode().size.width)
+        assertFalse(cut(long))
+    }
+
+    @Test
+    fun aNameTooLongIsCutAtTheWidestDrawer() {
+        val long = "A project whose name goes on far past what any phone drawer could hold"
+        rename("Home", long)
+        compose.waitUntilAtLeastOneExists(hasTestTag("indicator"), 20_000)
+        openDrawer()
+        compose.waitForIdle()
+        assertEquals(widest(), widthDp(), 0.5f)
+        assertTrue(cut(long))
     }
 
     @Test

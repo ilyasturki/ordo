@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -30,10 +32,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.ilyasturki.ordo.compose.sync.Entry
 import io.github.ilyasturki.ordo.compose.sync.Workspace
@@ -61,7 +69,11 @@ fun WorkspaceDrawer(
     LaunchedEffect(show) { if (!show) choosing = false }
     val projects = tabsOf(all, workspace)
     val now = remember(all) { Instant.now() }
-    ModalDrawerSheet(Modifier.testTag("drawer")) {
+    // Every workspace's projects, so that one width serves them all; held while shown, so a sync never moves the sheet.
+    val fit = drawerWidth(all, now)
+    var width by remember { mutableStateOf(fit) }
+    if (!show) width = fit
+    ModalDrawerSheet(Modifier.width(width).testTag("drawer")) {
         // As wide empty as full: a narrower sheet parks closer to the edge, and shows a strip when its content lands.
         Column(Modifier.fillMaxWidth().statusBarsPadding().navigationBarsPadding()) {
             if (!show) return@Column
@@ -98,6 +110,36 @@ fun WorkspaceDrawer(
         }
     }
 }
+
+// The longest project row, between 240 and 300dp, leaving 56dp of screen beside it.
+@Composable
+private fun drawerWidth(all: List<Entry>, now: Instant): Dp {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val name = nameStyle(on = true)
+    val time = MaterialTheme.typography.bodySmall
+    val inset = DrawerDefaults.windowInsets.getLeft(density, LocalLayoutDirection.current)
+    val screen = LocalWindowInfo.current.containerSize.width
+    return remember(all, now, density, name, time, inset, screen) {
+        with(density) {
+            fun wide(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1).size.width
+            val row = all.maxOfOrNull {
+                val pin = if (it.project.pinned) RowGap.roundToPx() + PinSize.roundToPx() else 0
+                wide(it.name, name) + RowGap.roundToPx() + wide(ago(it.project.updatedAt, now), time) + pin
+            } ?: 0
+            val wanted = inset + row + 2 * (RowMargin.roundToPx() + RowPadding.roundToPx())
+            wanted.toDp().coerceIn(240.dp, 300.dp).coerceAtMost(screen.toDp() - 56.dp)
+        }
+    }
+}
+
+private val RowMargin = 12.dp
+private val RowPadding = 16.dp
+private val RowGap = 8.dp
+private val PinSize = 16.dp
+
+@Composable
+private fun nameStyle(on: Boolean) = MaterialTheme.typography.labelLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
 
 @Composable
 private fun Avatar(name: String, on: Boolean) {
@@ -161,25 +203,25 @@ private fun Label(text: String) {
 private fun ProjectRow(e: Entry, on: Boolean, now: Instant, onClick: (Entry) -> Unit, onMenu: (Entry) -> Unit) {
     Row(
         Modifier
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = RowMargin)
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
             .combinedClickable(onClick = { onClick(e) }, onLongClick = { onMenu(e) }, role = Role.Button)
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = RowPadding)
             .defaultMinSize(minHeight = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(RowGap),
     ) {
         Text(
             e.name,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
+            style = nameStyle(on),
             color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(ago(e.project.updatedAt, now), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (e.project.pinned) Icon(Icons.Pin, "Pinned", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (e.project.pinned) Icon(Icons.Pin, "Pinned", Modifier.size(PinSize), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
