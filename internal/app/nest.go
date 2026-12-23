@@ -21,7 +21,7 @@ func (m *model) nestSelected(in bool) {
 	case selection.FocusSeparator:
 		row := m.project.Tasks[pos.Row]
 		// A separator nests nowhere, but `<` still takes it out of its top-level note.
-		if !row.Nests() && (in || !m.underTopRow(row)) {
+		if !row.Nests() && (in || row.ParentID != "" && !m.underTopRow(row)) {
 			m.ui.Screen.StatusMsg = "A separator doesn't nest"
 			return
 		}

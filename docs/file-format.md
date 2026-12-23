@@ -114,7 +114,7 @@ Images change no field, so they need no schema bump: an older ordo keeps the ref
 
 ## Nesting
 
-A task or a note can hold tasks and notes, to any depth. A separator is a leaf: it holds nothing, and it may sit only directly under a top-level row, where it still splits that row's rows into sections.
+A task or a note can hold tasks and notes, to any depth. A separator is a leaf: it holds nothing, and it sits at the top level, as a mark between top-level rows, or directly under a top-level row, where it splits that row's rows into sections.
 
 - A child names its parent in `parent_id`; nothing marks the parent itself. A row with no `parent_id` is top-level, a task as well as a note.
 - A row's children follow it directly, each followed by its own, before the row's next sibling: the array reads top to bottom as the tree shows.

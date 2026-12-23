@@ -109,8 +109,24 @@ func (m model) boardColumns() []boardColumn {
 
 const looseTitle = "Top-level tasks"
 
+// onlyRules is true for a column of nothing but top-level separators, which goes without a header.
+func (m model) onlyRules(c boardColumn) bool {
+	if c.head >= 0 {
+		return false
+	}
+	for _, p := range m.positions()[c.first : c.last+1] {
+		if !m.project.Tasks[p.Row].IsSeparator() {
+			return false
+		}
+	}
+	return true
+}
+
 // columnName is the title of a column; the loose rows have none.
 func (m model) columnName(c boardColumn) string {
+	if m.onlyRules(c) {
+		return "separator"
+	}
 	if c.head < 0 {
 		return looseTitle
 	}
@@ -187,6 +203,7 @@ func (b boardBody) rangeOf(posIndex int) (int, int, bool) {
 
 func boardBodies(layout *Layout, cols []boardColumn) map[int]*boardBody {
 	bodies := make(map[int]*boardBody)
+	afterRule := make(map[int]bool)
 	for _, it := range layout.Items {
 		switch it.Kind {
 		case LayoutProject, LayoutCategory, LayoutSpacing:
@@ -206,11 +223,19 @@ func boardBodies(layout *Layout, cols []boardColumn) map[int]*boardBody {
 			b = &boardBody{}
 			bodies[col] = b
 		}
-		b.items = append(b.items, it)
-		b.starts = append(b.starts, b.total)
-		b.total += it.Height
+		if len(b.items) > 0 && (it.Rule || afterRule[col]) {
+			b.add(LayoutItem{Kind: LayoutSpacing, Height: 1, PositionIndex: -1, Row: -1})
+		}
+		afterRule[col] = it.Rule
+		b.add(it)
 	}
 	return bodies
+}
+
+func (b *boardBody) add(it LayoutItem) {
+	b.items = append(b.items, it)
+	b.starts = append(b.starts, b.total)
+	b.total += it.Height
 }
 
 // boardTopFor is the first body row that shows [start, end), moving the view as little as it can.
@@ -274,6 +299,9 @@ func (m *model) ensureBoardVisible() {
 }
 
 func (m model) renderBoardHeader(col boardColumn, cell boardCell, selected, inRange, isCursor bool) string {
+	if m.onlyRules(col) {
+		return ""
+	}
 	if col.head < 0 {
 		return strings.Repeat(" ", textColumn) + ui.MutedStyle.Render(looseTitle)
 	}
@@ -338,7 +366,11 @@ func (m model) boardCellLines(g boardGrid, cell boardCell, bodies map[int]*board
 			}
 		}
 	}
-	lines = append(lines, padCell(m.boardRule(cell.w, cell.col == focusCol, above), cell.w))
+	rule := ""
+	if !m.onlyRules(col) {
+		rule = m.boardRule(cell.w, cell.col == focusCol, above)
+	}
+	lines = append(lines, padCell(rule, cell.w))
 	rows := make([]string, 0, g.body)
 	more := 0
 	if body != nil && !cell.thin {
@@ -449,7 +481,9 @@ func (m model) boardBandNames(g boardGrid, from, to int) string {
 	var names []string
 	for b := from; b < to && b < len(g.bands); b++ {
 		for _, cell := range g.bands[b] {
-			names = append(names, m.columnName(g.cols[cell.col]))
+			if col := g.cols[cell.col]; !m.onlyRules(col) {
+				names = append(names, m.columnName(col))
+			}
 		}
 	}
 	return strings.Join(names, " · ")

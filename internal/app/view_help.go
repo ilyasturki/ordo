@@ -76,7 +76,7 @@ var helpModeSections = []helpSection{
 			{keys: "j / k", desc: "extend the selection"},
 			{keys: "J / K", desc: "move the selection down / up"},
 			{keys: "> / <", desc: "nest / un-nest the selection one level"},
-			{keys: "L / H", desc: "list: nest / un-nest like > / <; board: carry the selection under the next / previous column's row (the untitled column is the top level)"},
+			{keys: "L / H", desc: "list: nest / un-nest like > / <; board: carry the selection under the next / previous column's row (a “Top-level tasks” column is the top level)"},
 			{keys: "h / l", desc: "priority down / up on every selected task (ctrl+x / ctrl+a too)"},
 			{keys: "g / G", desc: "jump to the top / bottom (the version bump g+ / g- is not here)"},
 			{keys: "o", desc: "swap which end moves"},
@@ -241,7 +241,7 @@ var helpShortDescs = map[string]string{
 	"close the path list, a second esc saves":                                             "close paths, again: save",
 	"move the selection down / up":                                                        "move selection down / up",
 	"nest / un-nest the selection one level":                                              "nest / un-nest selection",
-	"list: nest / un-nest like > / <; board: carry the selection under the next / previous column's row (the untitled column is the top level)": "nest; board: move column",
+	"list: nest / un-nest like > / <; board: carry the selection under the next / previous column's row (a “Top-level tasks” column is the top level)": "nest; board: move column",
 
 	"jump to the top / bottom (the version bump g+ / g- is not here)":                          "top / bottom (no g+/g-)",
 	"turn the tasks into notes, or the notes into tasks":                                       "tasks ↔ notes",

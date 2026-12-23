@@ -434,9 +434,16 @@ func layoutSeparator(prefix, label, dot string, width int) separatorLayout {
 // band. hidden, the tasks of its section the filter hides, reads after the label.
 func (m model) renderSeparatorLine(sep domain.Task, guide rowGuide, hidden, indent int, selected, focused, visualMode, isCursor, cut bool, width int, searchQuery string, searchMatch lipgloss.Style) string {
 	prefix := strings.Repeat(" ", indent)
+	marks := ""
+	if sep.Pinned {
+		marks += ui.PinMark
+	}
+	if cut {
+		marks += ui.CutMark
+	}
 	avail := 0
 	if width > 0 {
-		avail = safeWidth(width, indent)
+		avail = safeWidth(width, indent+ansi.StringWidth(marks))
 	}
 	title := strings.TrimSpace(sep.Title)
 	label := title
@@ -463,12 +470,10 @@ func (m model) renderSeparatorLine(sep domain.Task, guide rowGuide, hidden, inde
 		case visualMode:
 			style = ui.GetVisualSelectedStyle(focused)
 		}
-		cutBadge := ""
 		if cut {
 			style = ui.ApplyCut(style)
-			cutBadge = style.Render(ui.CutMark)
 		}
-		line := style.Render(lead+head+layout.label) + lineTagSegment(sep, layout.dot, style, true, visualMode && !isCursor, cut) + style.Render(layout.right) + cutBadge
+		line := style.Render(lead+head+layout.label) + lineTagSegment(sep, layout.dot, style, true, visualMode && !isCursor, cut) + style.Render(layout.right+marks)
 		if width > 0 {
 			line = ui.PadToStyle(line, width, style)
 		}
@@ -477,14 +482,17 @@ func (m model) renderSeparatorLine(sep domain.Task, guide rowGuide, hidden, inde
 
 	ruleStyle := ui.SeparatorStyle
 	labelStyle := lipgloss.NewStyle()
-	cutBadge := ""
+	badges := ""
+	if sep.Pinned {
+		badges += ui.MutedStyle.Render(ui.PinMark)
+	}
 	if cut {
 		ruleStyle = ui.ApplyCut(ruleStyle)
 		labelStyle = ui.ApplyCut(labelStyle)
-		cutBadge = ui.CutBadgeStyle.Render(ui.CutMark)
+		badges += ui.CutBadgeStyle.Render(ui.CutMark)
 	}
 	styledLabel := ui.HighlightMatches(ownLabel, searchQuery, labelStyle, searchMatch) + ui.MutedStyle.Render(count)
-	return fainted(lead) + ruleStyle.Render(head) + styledLabel + lineTagSegment(sep, layout.dot, ruleStyle, false, false, cut) + ruleStyle.Render(layout.right) + cutBadge
+	return fainted(lead) + ruleStyle.Render(head) + styledLabel + lineTagSegment(sep, layout.dot, ruleStyle, false, false, cut) + ruleStyle.Render(layout.right) + badges
 }
 
 // lineTagSegment draws a separator's " ●", its blank in gap and the dot as a task's mark.

@@ -410,14 +410,17 @@ func TestAddNeverEditsAnotherRow(t *testing.T) {
 		assert.Equal(t, "api", api.Name)
 		assert.Equal(t, "Login", api.Tasks[0].Title)
 	})
-	t.Run("a folded category unfolds for a new separator", func(t *testing.T) {
+	t.Run("a new separator lands above a top-level note, which stays folded", func(t *testing.T) {
 		m := newNestedModel(t)
 		m.ui.Fold.Toggle("api")
 		m.rebuildPositions()
 		selectRow(t, m, selection.FocusSeparator, "api")
 		m.startAddingSeparator()
-		assert.False(t, m.ui.Fold.IsFolded("api"))
-		assert.Equal(t, "separator:"+catByID(t, m, "api").Tasks[0].ID, cursorItem(t, m))
+		assert.True(t, m.ui.Fold.IsFolded("api"))
+		at := m.rowIndex("api")
+		sep := m.project.Tasks[at-1]
+		assert.Equal(t, "", sep.ParentID)
+		assert.Equal(t, "separator:"+sep.ID, cursorItem(t, m))
 	})
 }
 

@@ -1,0 +1,194 @@
+_ on a top-level note's title puts the separator above the note; on a row inside
+it stays inside, and on a top-level task it lands below. A top-level separator
+takes the keys of any row, gp marking it, with a blank line on each side of it, and the board
+gives a run of separators alone a column with no header.
+-- seed.json --
+{
+  "schema": 6,
+  "id": "house",
+  "name": "House",
+  "tasks": [
+    {"id": "call", "title": "Call Sam", "status": "todo"},
+    {"id": "work", "title": "Work", "status": "", "kind": "note"},
+    {"id": "draft", "parent_id": "work", "title": "Draft", "status": "todo"},
+    {"id": "home", "title": "Home", "status": "", "kind": "note"},
+    {"id": "sweep", "parent_id": "home", "title": "Sweep", "status": "todo"}
+  ]
+}
+-- script --
+keys g g j j _
+status ""
+keys enter
+type "Week"
+keys enter
+saved above Work
+keys u u g g _
+saved first
+keys u g g j _
+saved below a task
+keys u g g j j j _
+saved inside Work
+keys u G k k _ enter
+type "Later"
+keys enter
+keys <
+saved out below Work
+keys <
+status "Already at the top level"
+keys >
+status "A separator doesn't nest"
+keys K
+saved moved up
+keys J J
+saved moved down
+keys K d
+saved deleted
+keys u y p
+saved copied
+keys u x g g j p
+status "Moved!"
+saved cut and pasted
+keys u S
+saved reversed
+keys u esc g g j j _
+keys g p
+saved pinned
+keys z c
+frame folded
+keys B
+frame board
+-- saved above Work --
+[ ] Call Sam
+--- Week
+# Work
+  [ ] Draft
+# Home
+  [ ] Sweep
+-- saved first --
+---
+[ ] Call Sam
+# Work
+  [ ] Draft
+# Home
+  [ ] Sweep
+-- saved below a task --
+[ ] Call Sam
+---
+# Work
+  [ ] Draft
+# Home
+  [ ] Sweep
+-- saved inside Work --
+[ ] Call Sam
+# Work
+  [ ] Draft
+  ---
+# Home
+  [ ] Sweep
+-- saved out below Work --
+[ ] Call Sam
+# Work
+  [ ] Draft
+--- Later
+# Home
+  [ ] Sweep
+-- saved moved up --
+[ ] Call Sam
+--- Later
+# Work
+  [ ] Draft
+# Home
+  [ ] Sweep
+-- saved moved down --
+[ ] Call Sam
+# Work
+  [ ] Draft
+# Home
+  [ ] Sweep
+--- Later
+-- saved deleted --
+[ ] Call Sam
+# Work
+  [ ] Draft
+# Home
+  [ ] Sweep
+-- saved copied --
+[ ] Call Sam
+# Work
+  [ ] Draft
+--- Later
+--- Later
+# Home
+  [ ] Sweep
+-- saved cut and pasted --
+[ ] Call Sam
+--- Later
+# Work
+  [ ] Draft
+# Home
+  [ ] Sweep
+-- saved reversed --
+# Home
+  [ ] Sweep
+--- Later
+# Work
+  [ ] Draft
+[ ] Call Sam
+-- saved pinned --
+---
+[ ] Call Sam
+# Work
+  [ ] Draft
+--- Later
+# Home
+  [ ] Sweep
+-- frame folded --
+■   House
+
+┄┄┄>┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ↑
+
+[ ] Call Sam
+
+▶   Work
+
+┄┄┄ Later ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+
+▶   Home
+
+
+
+
+
+
+
+
+
+
+
+
+? help  a add  A top note  m move  f filter  / search  gj jump  v visual
+-- frame board --
+  ■ House   board · Top-level tasks · column 1/4 Narrow terminal: 2 columns per
+
+      Top-level tasks                    ▶   Work
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ──────────────────
+  ┄┄┄>┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ↑
+
+  [ ] Call Sam
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  band 1 of 2   ▼ Home                                                2 per band
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter

@@ -4,11 +4,17 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- In the terminal, `_` on a top-level note's title puts the separator above the note, not inside it, and `_` on a top-level task with rows under it puts it below the task
+- In the terminal, a top-level separator has a blank line above and below it, in the list and on the board, where separators alone no longer sit under "Top-level tasks"
+
 ### Fixed
 
 - `<` on a row directly under a top-level note takes it out to the top level, right below that note, instead of answering "Already at the top level"
 - `J` and `K` at a top-level note's edge go into the next or previous top-level note, past separators and top-level tasks, and never put a row under a task
 - A row turned into a note or moved to the top level is refused when a top-level note already has its name
+- In the terminal, a pinned separator shows the `↑` pin mark, and a cut one keeps its `✂` on a narrow screen
 - In the terminal, `gf` and `gn` on a top-level task say they need a top-level note, instead of acting on another row
 - In the terminal, a filter on one top-level note marks that note `[filtered]`, no longer the project line and the board's title
 - In the terminal, `y`, a visual `y` and `x` on a top-level note's title put its bare title in the system clipboard, with no `>`

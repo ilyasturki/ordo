@@ -132,7 +132,6 @@ func (m *model) startAddingNote() {
 	m.ensureVisible()
 }
 
-// insertLineRow puts an empty row of kind below the selection: a note beside it, a separator after its top-level block.
 // startAddingHeading adds a note like - does, and once it is named, enter
 // types the rows that go inside it.
 func (m *model) startAddingHeading() {
@@ -171,6 +170,8 @@ func (m *model) startAddingInside(parentID string) {
 	m.ui.Edit.fills = parentID
 }
 
+// insertLineRow puts an empty row of kind below the selection: a note beside it, a separator after
+// its top-level block, or above a top-level note when the cursor is on its title.
 func (m *model) insertLineRow(kind string) (domain.Task, bool) {
 	position, ok := m.selectedPosition()
 	if !ok || hiddenRowKind(position.Kind) {
@@ -186,8 +187,15 @@ func (m *model) insertLineRow(kind string) (domain.Task, bool) {
 	case selection.FocusTask, selection.FocusSeparator, selection.FocusDescription:
 		root := domain.RootIndex(tasks, position.Row)
 		if position.Row == root && headed(tasks, root) {
-			at, row.ParentID = root+1, tasks[root].ID
-			break
+			if kind != domain.KindSeparator {
+				at, row.ParentID = root+1, tasks[root].ID
+				break
+			}
+			if head := tasks[root]; head.IsNote() {
+				// Unpinned, it would settle below the pinned rows, away from a pinned note.
+				at, row.Pinned = root, head.Pinned
+				break
+			}
 		}
 		anchor := position.Row
 		if kind == domain.KindSeparator {

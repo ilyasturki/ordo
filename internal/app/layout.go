@@ -29,6 +29,8 @@ type LayoutItem struct {
 	// Row is the place of the row in the project's rows, -1 when the item is no row's.
 	Row   int
 	Guide rowGuide
+	// Rule marks a top-level separator.
+	Rule bool
 }
 
 type Layout struct {
@@ -133,7 +135,7 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 	}
 
 	guides := treeGuides(tasks, positions, b.statusDisplay)
-	seenCard, afterLoose, afterFolded := false, false, false
+	seenCard, afterLoose, afterFolded, afterRule := false, false, false, false
 	// emptyHead is the header of an open card holding no row, whose placeholder waits for the header's description.
 	emptyHead := -1
 	for posIndex, pos := range positions {
@@ -167,13 +169,15 @@ func (b *LayoutBuilder) Build(project domain.Project, positions []selection.Posi
 		default:
 			top := tasks[pos.Row].ParentID == ""
 			if top {
+				item.Rule = tasks[pos.Row].IsSeparator()
 				titled := headed(tasks, pos.Row)
 				// Folded top-level notes stack with no blank line between them.
 				foldedNote := titled && tasks[pos.Row].IsNote() && b.fold != nil && b.fold.IsFolded(tasks[pos.Row].ID)
-				if seenCard && (titled || !afterLoose) && !(foldedNote && afterFolded) {
+				// A top-level separator keeps a blank line on each side, whatever it stands between.
+				if seenCard && (item.Rule || afterRule || (titled || !afterLoose) && !(foldedNote && afterFolded)) {
 					spacing(b.config.BlankBetweenCats)
 				}
-				seenCard, afterLoose, afterFolded = true, !titled, foldedNote
+				seenCard, afterLoose, afterFolded, afterRule = true, !titled, foldedNote, item.Rule
 			}
 			switch {
 			case headed(tasks, pos.Row):
