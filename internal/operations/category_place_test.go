@@ -1,6 +1,9 @@
 package operations
 
 import (
+	"math/rand/v2"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -32,6 +35,9 @@ func TestNewCategoryPlace(t *testing.T) {
 		{"no number", "backlog|v2.0|v1.0", "ideas", "v2.0"},
 		{"no numbered category", "inbox|i18n|3D", "gaming", ""},
 		{"empty project", "", "inbox", ""},
+		{"a member moved last keeps oldest first", "dispatch 2|dispatch 3|dispatch 4|dispatch 1|x", "dispatch 5", "dispatch 1"},
+		{"a member moved first keeps newest first", "dispatch 1|dispatch 4|dispatch 3|dispatch 2", "dispatch 5", "dispatch 4"},
+		{"a tie follows the other series", "v0.1.0|v0.2.0|dispatch 2|dispatch 3|dispatch 1", "dispatch 4", "dispatch 1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var cats []domain.Category
@@ -43,4 +49,56 @@ func TestNewCategoryPlace(t *testing.T) {
 			assert.Equal(t, tc.want, NewCategoryPlace(cats, tc.add))
 		})
 	}
+}
+
+// Every move taking a series out of the order it was sorted in is reported, alone or after others,
+// and no move that brings it back or keeps it is.
+func TestSeriesBreak_ReportsMovesAwayFromTheSortedOrder(t *testing.T) {
+	rng := rand.New(rand.NewPCG(1, 2))
+	for trial := range 5000 {
+		size, newestOnTop := 2+rng.IntN(5), rng.IntN(2) == 0
+		var cats []domain.Category
+		for n := 1; n <= size; n++ {
+			cats = append(cats, domain.Category{ID: strconv.Itoa(n), Name: "dispatch " + strconv.Itoa(n)})
+		}
+		if newestOnTop {
+			slices.Reverse(cats)
+		}
+		cats = slices.Insert(cats, rng.IntN(len(cats)+1), domain.Category{ID: "other", Name: "ideas"})
+		start := slices.Clone(cats)
+
+		against := func(cats []domain.Category) (n int) {
+			var seen []int
+			for _, c := range cats {
+				if at, err := strconv.Atoi(c.ID); err == nil {
+					for _, above := range seen {
+						if above < at == newestOnTop {
+							n++
+						}
+					}
+					seen = append(seen, at)
+				}
+			}
+			return n
+		}
+		for range 8 {
+			from, to := rng.IntN(len(cats)), rng.IntN(len(cats))
+			moved := cats[from]
+			after := slices.Insert(slices.Delete(slices.Clone(cats), from, from+1), to, moved)
+			direction, broke := SeriesBreak(cats, after, moved.ID, start)
+			want := moved.ID != "other" && against(after) > against(cats)
+			if broke != want || broke && direction != newestOnTop {
+				t.Fatalf("trial %d: %v -> %v moving %s: broke %v newest on top %v, want %v %v",
+					trial, names(cats), names(after), moved.ID, broke, direction, want, newestOnTop)
+			}
+			cats = after
+		}
+	}
+}
+
+func names(cats []domain.Category) (out []string) {
+	for _, c := range cats {
+		out = append(out, c.Name)
+	}
+	return out
 }
