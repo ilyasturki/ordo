@@ -57,6 +57,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - On the phone, top-level rows stand further from the notes around them
 - On the phone, the drawer is as wide as its longest project name asks, instead of covering most of the screen
 - On the phone, a dragged top-level task or separator stays at the top level: notes close to their titles while it moves, and it lands between them, never inside one
+- On the phone, the new separator and new note sheets name the top-level note they will land in
 
 ### Fixed
 

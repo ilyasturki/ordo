@@ -99,6 +99,13 @@ sealed interface CategorySheet {
     data class Delete(val cat: String) : CategorySheet
 }
 
+// Where a line added from this sheet lands, named before it is saved.
+@Composable
+private fun Place(entry: Entry, cat: String) {
+    val name = entry.project.category(cat)?.name ?: return
+    MarkChip(name, Modifier.padding(start = 16.dp, top = 8.dp))
+}
+
 private val categorySheetSaver = Saver<CategorySheet?, String>(
     save = { it?.let { s -> Json.encodeToString(CategorySheet.serializer(), s) } },
     restore = { Json.decodeFromString(CategorySheet.serializer(), it) },
@@ -231,10 +238,10 @@ fun CategorySheets(
         })
         is CategorySheet.NewSeparator -> NameSheet("", "Separator label", "Add", blankAllowed = true, onDismiss = dismiss, onDone = { label, quiet ->
             addLine(sheet.cat, quiet) { Ops.separator(sheet.cat, it, label) }
-        })
+        }) { Place(entry, sheet.cat) }
         is CategorySheet.NewNote -> NameSheet("", "Note", "Add", onDismiss = dismiss, onDone = { text, quiet ->
             addLine(sheet.cat, quiet) { Ops.note(sheet.cat, it, text) }
-        })
+        }) { Place(entry, sheet.cat) }
         is CategorySheet.Delete -> {
             val cat = entry.project.category(sheet.cat) ?: return TopTaskDelete(entry, sheet.cat, dismiss)
             ConfirmDialog("Delete top-level note “${cat.name}”?", deletedWith(cat), "Delete", dismiss) {
