@@ -29,7 +29,7 @@ saved run
  ←/→      board: prev / next column      -/o          add note
  tab/za   fold / unfold                  gA           add note, enter adds
  zc       fold every top-level row                    inside
- zo       unfold everything              _            add separator
+ zo       unfold everything              _            add separator by cursor
  zz       center on screen               c            task ↔ note
  zt       scroll to top                  enter        edit
  zb       scroll to bottom               ⇧enter       edit description

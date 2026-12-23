@@ -196,6 +196,7 @@ func (m model) helpShortcutCount() int {
 // The sheet's wording where the full one would not fit a column; search matches both.
 var helpShortDescs = map[string]string{
 	"add a top-level note: above from a title, else below": "add top note by cursor",
+	"add a separator: above from a title, else below":      "add separator by cursor",
 	"priority down / up (ctrl+x / ctrl+a too)":             "priority ↓/↑ (ctrl+x/a)",
 
 	"priority down / up on every selected task (ctrl+x / ctrl+a too)": "priority down / up, all",
