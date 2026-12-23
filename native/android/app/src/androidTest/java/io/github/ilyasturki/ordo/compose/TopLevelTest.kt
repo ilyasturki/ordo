@@ -115,6 +115,7 @@ class TopLevelTest : AppFixture(seed = "toplevel.json") {
         awaitTops(start + "TEST last")
 
         back()
+        waitSheetGone()
         val said = "Added “TEST last” at the top level"
         compose.waitUntilAtLeastOneExists(hasText(said), 20_000)
         shows("TEST last")
@@ -191,6 +192,7 @@ class TopLevelTest : AppFixture(seed = "toplevel.json") {
         compose.onNodeWithText("Add").performClick()
         awaitTops(with(2 to "—"))
         compose.waitUntilAtLeastOneExists(hasText("Added at the top level"), 20_000)
+        waitSheetGone()
         compose.onNodeWithText("Undo").performClick()
         awaitTops(start)
     }
