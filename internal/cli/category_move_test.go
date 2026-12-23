@@ -21,17 +21,17 @@ func TestCategoryMove(t *testing.T) {
 		want string
 		says string
 	}{
-		{[]string{"Ops", "--first"}, "Ops Feature Fix Docs", "Moved category Ops to place 1 of"},
-		{[]string{"Ops", "--first"}, "Ops Feature Fix Docs", "Category Ops is already there, at place 1 of"},
-		{[]string{"Ops", "--last"}, "Feature Fix Docs Ops", "Moved category Ops"},
-		{[]string{"Feature", "--after", "Docs"}, "Fix Docs Feature Ops", "Moved category Feature"},
-		{[]string{"Ops", "--before", "Fix"}, "Ops Fix Docs Feature", "Moved category Ops"},
-		{[]string{"Feature", "--up=2"}, "Ops Feature Fix Docs", "Moved category Feature"},
-		{[]string{"Ops", "--down"}, "Feature Ops Fix Docs", "Moved category Ops"},
-		{[]string{"Fix", "--up=9"}, "Fix Feature Ops Docs", "Moved category Fix to place 1 of"},
-		{[]string{"Ops", "--down=9"}, "Fix Feature Docs Ops", "Moved category Ops to place 4 of"},
-		{[]string{"Ops", "--up", "2"}, "Fix Ops Feature Docs", "Moved category Ops to place 2 of"},
-		{[]string{"--down", "2", "Ops"}, "Fix Feature Docs Ops", "Moved category Ops to place 4 of"},
+		{[]string{"Ops", "--first"}, "Ops Feature Fix Docs", "Moved category Ops ("},
+		{[]string{"Ops", "--first"}, "Ops Feature Fix Docs", "category Ops ("},
+		{[]string{"Ops", "--last"}, "Feature Fix Docs Ops", "Moved category Ops ("},
+		{[]string{"Feature", "--after", "Docs"}, "Fix Docs Feature Ops", "Moved category Feature ("},
+		{[]string{"Ops", "--before", "Fix"}, "Ops Fix Docs Feature", "Moved category Ops ("},
+		{[]string{"Feature", "--up=2"}, "Ops Feature Fix Docs", "Moved category Feature ("},
+		{[]string{"Ops", "--down"}, "Feature Ops Fix Docs", "Moved category Ops ("},
+		{[]string{"Fix", "--up=9"}, "Fix Feature Ops Docs", "Moved category Fix ("},
+		{[]string{"Ops", "--down=9"}, "Fix Feature Docs Ops", "Moved category Ops ("},
+		{[]string{"Ops", "--up", "2"}, "Fix Ops Feature Docs", "Moved category Ops ("},
+		{[]string{"--down", "2", "Ops"}, "Fix Feature Docs Ops", "Moved category Ops ("},
 	} {
 		out, err := runCLI(t, dir, append([]string{"category", "move", "--project", "Default"}, step.args...)...)
 		if err != nil || !strings.Contains(out, step.says) {

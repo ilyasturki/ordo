@@ -1,0 +1,94 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/spf13/cobra"
+
+	"github.com/ilyasturki/ordo/internal/data"
+	"github.com/ilyasturki/ordo/internal/domain"
+)
+
+func newUndoCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "undo",
+		Short: "Take back the last change the command line made to a project",
+		Long: `Take back the last change an ordo command made to the project, and again to go one further,
+up to the last 20. It refuses once anything else has written the project since (the TUI, the app,
+sync, a hand edit), so it never drops someone else's change. It puts back the project's file; an
+attached image stays on disk, and a link or a config setting is not a change to a project.`,
+		Example: `  ordo undo
+  ordo undo -p Home`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			selector, err := writeSelector(nil)
+			if err != nil {
+				return err
+			}
+			store, err := storeFromViper()
+			if err != nil {
+				return err
+			}
+			id, err := undoTarget(store, selector)
+			if err != nil {
+				return err
+			}
+
+			undone, err := store.Undo(id)
+			name := undone.Project.Name
+			if name == "" {
+				if p, lerr := store.LoadProject(id); lerr == nil {
+					name = p.Name
+				} else {
+					name = selector
+				}
+			}
+			switch {
+			case errors.Is(err, data.ErrNothingToUndo):
+				return fmt.Errorf("nothing to undo in project %s: undo only takes back changes made with ordo commands", name)
+			case errors.Is(err, data.ErrChangedSince):
+				return fmt.Errorf("project %s was changed by something else after this command line change, so nothing was undone:\n  %s\nUndo would drop that newer change; put this one back by hand", name, undone.What)
+			case err != nil:
+				return err
+			}
+
+			if undone.Removed {
+				if mgr, err := stateManagerFromViper(); err == nil && mgr.GetProjectForDir() == id {
+					_, _ = mgr.UnlinkDir()
+				}
+			}
+			msg := fmt.Sprintf("Undid: %s", undone.What)
+			if undone.Removed {
+				msg += fmt.Sprintf("\nProject %s is gone again.", name)
+			}
+			switch {
+			case undone.Removed:
+			case undone.Left == 0:
+				msg += "\nNothing more to undo."
+			default:
+				msg += fmt.Sprintf("\n%d more to undo.", undone.Left)
+			}
+			writeSuccess(cmd.OutOrStdout(), msg)
+			return nil
+		},
+	}
+}
+
+// undoTarget is the ID of the project selector names, a deleted one included.
+func undoTarget(store *data.Store, selector string) (string, error) {
+	project, err := store.LoadProject(selector)
+	if err == nil {
+		return project.ID, nil
+	}
+	if !errors.Is(err, data.ErrProjectNotFound) {
+		return "", err
+	}
+	if id, ok := store.DeletedProject(selector); ok {
+		return id, nil
+	}
+	if domain.ValidateID(selector) == nil && store.HasUndo(selector) {
+		return selector, nil
+	}
+	return "", projectNotFound(selector, err)
+}

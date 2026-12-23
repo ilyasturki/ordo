@@ -12,8 +12,14 @@ import (
 	"github.com/ilyasturki/ordo/internal/version"
 )
 
+// Execute runs the command line, printing its error.
 func Execute() error {
-	return newRootCmd().Execute()
+	cmd := newRootCmd()
+	err := cmd.Execute()
+	if err != nil {
+		reportError(cmd.ErrOrStderr(), os.Args[1:], err)
+	}
+	return err
 }
 
 func newRootCmd() *cobra.Command {
@@ -47,6 +53,8 @@ func newRootCmd() *cobra.Command {
 	cmd.SetOut(os.Stdout)
 	cmd.SetErr(os.Stderr)
 	cmd.SilenceUsage = true
+	cmd.SilenceErrors = true
+	cmd.SetFlagErrorFunc(flagError)
 
 	cmd.Flags().BoolP("version", "v", false, "Print version information")
 	cmd.Flags().StringVar(&task, "task", "", "open on this task (ID, 4+ char ID prefix or title)")
@@ -89,6 +97,7 @@ func newRootCmd() *cobra.Command {
 		fmt.Fprintln(os.Stderr, err)
 	}
 
+	cmd.AddCommand(newUndoCmd())
 	cmd.AddCommand(newInitCmd())
 	cmd.AddCommand(newProjectCmd())
 	cmd.AddCommand(newProjectsCmd())
@@ -105,6 +114,8 @@ func newRootCmd() *cobra.Command {
 	cmd.AddCommand(newChangelogCmd())
 	cmd.AddCommand(newCompletionCmd())
 	cmd.AddCommand(newServeCmd())
+	cmd.SetHelpCommand(newHelpCmd())
+	strict(cmd)
 
 	return cmd
 }

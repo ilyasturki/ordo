@@ -1,0 +1,188 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
+
+	"github.com/ilyasturki/ordo/internal/config"
+	"github.com/ilyasturki/ordo/internal/data"
+	"github.com/ilyasturki/ordo/internal/domain"
+	"github.com/ilyasturki/ordo/internal/operations"
+)
+
+// stateManagerFromViper builds a StateManager scoped to the current working
+// directory, using the same paths the root command resolves.
+func stateManagerFromViper() (*data.StateManager, error) {
+	dataDir, err := config.ResolveDataDir(viper.GetString("data"))
+	if err != nil {
+		return nil, err
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return nil, err
+	}
+	mgr := data.NewStateManager(filepath.Dir(dataDir), cwd)
+	if err := mgr.Load(); err != nil {
+		return nil, err
+	}
+	return mgr, nil
+}
+
+// namedProject is the project the arguments, -p or the folder's link name, empty when none does.
+func namedProject(args []string) string {
+	if len(args) > 0 {
+		return args[0]
+	}
+	if flag := viper.GetString("project"); flag != "" {
+		return flag
+	}
+	if mgr, err := stateManagerFromViper(); err == nil {
+		return mgr.GetProjectForDir()
+	}
+	return ""
+}
+
+// A read in a folder linked to no project takes the first by name; cmd, when set, says so on stderr.
+func projectSelector(cmd *cobra.Command, args []string) string {
+	if selector := namedProject(args); selector != "" || cmd == nil {
+		return selector
+	}
+	store, err := storeFromViper()
+	if err != nil {
+		return ""
+	}
+	fallback, err := store.LoadProject("")
+	if err != nil {
+		return ""
+	}
+	fmt.Fprintf(cmd.ErrOrStderr(), "ordo: %s is not linked to a project, so this reads %q: pass -p <project>, or run `ordo project link <project>` here\n", here(), fallback.Name)
+	return fallback.ID
+}
+
+func here() string {
+	if where, err := os.Getwd(); err == nil {
+		return where
+	}
+	return "this folder"
+}
+
+// writeSelector refuses to guess which project a write is for.
+func writeSelector(args []string) (string, error) {
+	if selector := namedProject(args); selector != "" {
+		return selector, nil
+	}
+	names := projectNames()
+	if len(names) == 0 {
+		return "", errors.New("there is no project yet: run `ordo project add <name>`")
+	}
+	return "", fmt.Errorf("%s is not linked to a project, so nothing was written: pass -p <project>, or run `ordo project link <project>` here first\nProjects: %s",
+		here(), strings.Join(names, ", "))
+}
+
+func projectNames() []string {
+	store, err := storeFromViper()
+	if err != nil {
+		return nil
+	}
+	projects, err := store.ListProjects()
+	if err != nil {
+		return nil
+	}
+	names := make([]string, len(projects))
+	for i, p := range projects {
+		names[i] = quoteArg(p.Name)
+	}
+	return names
+}
+
+var plainArg = regexp.MustCompile(`^[\p{L}\p{N}_./:-]+$`)
+
+// quoteArg is s as a shell reads it back, for the commands a message suggests.
+func quoteArg(s string) string {
+	if plainArg.MatchString(s) {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+func inProject(p domain.Project) string { return " in project " + p.Name }
+
+func projectNotFound(selector string, err error) error {
+	if !errors.Is(err, data.ErrProjectNotFound) {
+		return err
+	}
+	names := projectNames()
+	if len(names) == 0 {
+		return fmt.Errorf("%w: there is no project yet: run `ordo project add <name>`", err)
+	}
+	if selector == "" {
+		return err
+	}
+	return fmt.Errorf("%w: no project is named %q\nProjects: %s", err, selector, strings.Join(names, ", "))
+}
+
+func loadStoreAndProject(selector string) (*data.Store, domain.Project, error) {
+	store, err := storeFromViper()
+	if err != nil {
+		return nil, domain.Project{}, err
+	}
+	project, err := store.LoadProject(selector)
+	if err != nil {
+		return nil, domain.Project{}, projectNotFound(selector, err)
+	}
+	return store, project, nil
+}
+
+func loadForWrite(args []string) (*data.Store, domain.Project, error) {
+	selector, err := writeSelector(args)
+	if err != nil {
+		return nil, domain.Project{}, err
+	}
+	return loadStoreAndProject(selector)
+}
+
+func viewProject(selector string, fn func(domain.Project) error) error {
+	_, project, err := loadStoreAndProject(selector)
+	if err != nil {
+		return err
+	}
+	return fn(project)
+}
+
+// errUnchanged keeps a command that changes nothing from writing the file.
+var errUnchanged = errors.New("nothing to change")
+
+// write runs fn on the project under its lock. The message fn returns is what `ordo undo` will name.
+// fn runs again when the file is swapped under it, so it sets what it captures afresh.
+func write(cmd *cobra.Command, store *data.Store, id string, fn func(*domain.Project) (string, error)) (after domain.Project, msg string, err error) {
+	store.Change = cmd.CommandPath()
+	_, err = store.WithProjectLocked(id, func(p *domain.Project) error {
+		var err error
+		msg, err = fn(p)
+		if msg != "" {
+			store.Change = msg
+		}
+		after = operations.Clone(*p)
+		return err
+	})
+	if errors.Is(err, errUnchanged) {
+		err = nil
+	}
+	return after, msg, err
+}
+
+// writeProject is write on the project -p or the folder names.
+func writeProject(cmd *cobra.Command, fn func(*domain.Project) (string, error)) (domain.Project, string, error) {
+	store, project, err := loadForWrite(nil)
+	if err != nil {
+		return domain.Project{}, "", err
+	}
+	return write(cmd, store, project.ID, fn)
+}

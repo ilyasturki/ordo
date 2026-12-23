@@ -130,8 +130,11 @@ func TestUnlinkedFolderWarnsOfItsFallback(t *testing.T) {
 	t.Chdir(home)
 
 	out, err := runCLI(t, dir, "categories")
-	if err != nil || !strings.Contains(out, `is not linked to a project, so this uses "Default"`) || !strings.Contains(out, "ordo project link") {
+	if err != nil || !strings.Contains(out, `is not linked to a project, so this reads "Default"`) || !strings.Contains(out, "ordo project link") {
 		t.Fatalf("no warning: %v\n%s", err, out)
+	}
+	if out, err := runCLI(t, dir, "category", "add", "Nope"); err == nil || !strings.Contains(err.Error(), "nothing was written") {
+		t.Fatalf("a write in an unlinked folder goes through: %v\n%s", err, out)
 	}
 	for _, args := range [][]string{{"categories", "-p", "Default"}, {"project", "link", "Default"}, {"categories"}} {
 		out, err := runCLI(t, dir, args...)

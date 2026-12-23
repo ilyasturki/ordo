@@ -86,7 +86,7 @@ func TestTaskAddParentAtAnyDepth(t *testing.T) {
 	}{
 		{[]string{"task", "add", "x", "--parent", "Rest timer", "-C", "v0.1.0"}, "is in category"},
 		{[]string{"task", "add", "x", "--parent", "Nowhere"}, "not found"},
-		{[]string{"task", "add", "x"}, "--category is required"},
+		{[]string{"task", "add", "x"}, "say where: --category"},
 	} {
 		if out, err := runCLI(t, dir, append(tc.args, "--project", "Nested")...); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%v: err = %v, want %q\n%s", tc.args, err, tc.want, out)
@@ -140,7 +140,7 @@ func TestListingsShowNesting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, `"path": "ui"`) || strings.Contains(out, "parent_id") || strings.Contains(out, "sub_categories") {
+	if !strings.Contains(out, `"path": "ui"`) || !strings.Contains(out, `"rows": [`) || strings.Contains(out, "sub_categories") {
 		t.Fatalf("category show json:\n%s", out)
 	}
 

@@ -34,6 +34,7 @@ func newInitCmd() *cobra.Command {
 				project domain.Project
 				created bool
 			)
+			store.Change = "Created a project with `ordo init`"
 			if name == "" {
 				project, err = store.InitDefault()
 				if err != nil {
@@ -46,6 +47,7 @@ func newInitCmd() *cobra.Command {
 				if existing, lookupErr := store.LoadProject(name); lookupErr == nil {
 					project = existing
 				} else if errors.Is(lookupErr, data.ErrProjectNotFound) {
+					store.Change = "Created project: " + name
 					project, err = store.CreateProject(name)
 					if err != nil {
 						return err

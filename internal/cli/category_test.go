@@ -86,7 +86,7 @@ func TestResolveCategory_RefusesAmbiguousName(t *testing.T) {
 	})}
 
 	_, _, err := resolveCategory(p, "v0.2.0")
-	if err == nil || !strings.Contains(err.Error(), "aaaa-1111") || !strings.Contains(err.Error(), "bbbb-2222") {
+	if err == nil || !strings.Contains(err.Error(), "aaaa-111") || !strings.Contains(err.Error(), "bbbb-222") {
 		t.Fatalf("ambiguous name: err = %v, want it to list both IDs", err)
 	}
 
@@ -115,7 +115,7 @@ func TestCategoryErrorsQuoteTheNameAsTyped(t *testing.T) {
 		{[]string{"task", "add", "x", "-C", `CD\/CI`}, `category "CD\/CI" not found`},
 	} {
 		_, err := runCLI(t, dir, append(step.args, "--project", "Default")...)
-		if err == nil || err.Error() != step.want {
+		if err == nil || !strings.HasPrefix(err.Error(), step.want) {
 			t.Errorf("%v: got %v, want %s", step.args, err, step.want)
 		}
 	}

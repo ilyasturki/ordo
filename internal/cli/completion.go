@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -75,6 +76,17 @@ func completeProjectThenGroup(cmd *cobra.Command, args []string, toComplete stri
 		return nil, cobra.ShellCompDirectiveError
 	}
 	return app.ProjectGroups(projects), cobra.ShellCompDirectiveNoFileComp
+}
+
+// completeStatusList completes the status after the last comma of -s.
+func completeStatusList(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	statuses, directive := completeStatuses(cmd, args, toComplete)
+	if i := strings.LastIndex(toComplete, ","); i >= 0 {
+		for j := range statuses {
+			statuses[j] = toComplete[:i+1] + statuses[j]
+		}
+	}
+	return statuses, directive
 }
 
 func completeTasks(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {

@@ -154,7 +154,10 @@ func TestTaskCommandsResolveTopLevelRows(t *testing.T) {
 	if got, want := topLevelShape(t, dir), "inbox<|two<inbox|loose1<"; got != want {
 		t.Fatalf("deleting a top-level task takes its rows with it:\n got %s\nwant %s", got, want)
 	}
-	run("task", "delete", "Inbox 2", "--yes")
+	if _, err := runCLI(t, dir, "task", "delete", "Inbox 2", "--yes", "--project", "TopRows"); err == nil || !strings.Contains(err.Error(), "ordo category delete inbox") {
+		t.Fatalf("task delete of a category points at category delete: %v", err)
+	}
+	run("category", "delete", "Inbox 2", "--yes")
 	if got, want := topLevelShape(t, dir), "loose1<"; got != want {
 		t.Fatalf("deleting a top-level note takes its rows with it:\n got %s\nwant %s", got, want)
 	}

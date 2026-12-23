@@ -142,13 +142,20 @@ On a keyboard the web app takes the TUI's keys: `j`/`k` or the arrows move, `gg`
 
 ## CLI
 
-Most of what the TUI does has a command, for scripts and quick edits. Every command that reads or changes a project takes `-j` for JSON output, and an add or an edit then prints the row, category or project it made, with its `id`.
+Most of what the TUI does has a command, for scripts, agents and quick edits. Every command that reads or changes a project takes `-j` for JSON output, errors included, and an add or an edit then prints the row, category or project it made, with its `id`.
+
+A command names a row by its ID, its title or the first 4 characters or more of its ID, and `tasks -l` shows a short ID for each; when several rows match, it lists them and changes nothing. A project is named with `-p` or by linking the directory (`ordo project link`): without either, a command that writes refuses, and one that reads says which project it reads. `ordo undo` takes back the last change a command made, up to 20, as long as nothing else has written the project since.
 
 ```bash
 ordo task add -C next "Retry uploads on a flaky connection"   # capture
-ordo tasks -s todo -C v1.3.0                   # what's left, with the rows it sits under
+ordo tasks --open -C v1.3.0                    # what's left, with the rows it sits under
+ordo tasks -s todo,completed --search upload   # by status, and by words in titles and descriptions
+ordo tasks -l                                  # with short IDs
 ordo task add --parent <id> "Decrypt on apply" # under a task or a note
 ordo task add --kind note "Standup" -C next    # a note; --kind separator adds a separator, its label optional
+ordo task add --top "Renew the domain" "Call Sam" # several at once, at the top level
+ordo task add --before <id> "Write the test"   # where: --before/--after a row
+printf 'Why\nHow\n' | ordo task add -C next "Retry" --description - # a description from stdin
 ordo task edit <id> --kind note                # a task becomes a note heading its rows, and back with --kind task
 ordo task move <id> v1.3.0                     # plan it
 ordo task move <id> --parent <id>              # nest it; --top lifts it out, --before/--after <id> place it
@@ -156,8 +163,10 @@ ordo category add "dispatch 5"                 # placed by its name, and says wh
 ordo category move v1.3.0 --first              # or --last, --before/--after <name>, --up/--down [n]
 ordo task add -C 'CI\/CD' "Cache the runner"   # a category whose name holds a "/"
 ordo tasks -C <id>                            # -C also names a top-level task or note by its id, with the rows under it
-ordo task delete <id> -y                       # without --yes, a script gets an error instead of a prompt
-ordo task status <id> in_progress              # start it
+ordo task delete <id> <id> -y                  # without --yes, a script gets an error instead of a prompt
+ordo task status <id> <id> completed           # several rows, all or none
+ordo category show v1.3.0 -l                   # a category and its rows
+ordo undo                                      # take the last change back
 ordo export -f json -o ferry.json              # snapshot
 ordo import ferry.json -n ferry-copy           # load it back as a new project
 wl-paste -t image/png | ordo task attach <id> - # attach a screenshot (or a file instead of -)
@@ -166,7 +175,7 @@ ordo attachments path                          # the directory the images live i
 ordo attachments prune                         # images no task references (--yes removes them)
 ```
 
-Categories read top to bottom, newest or next work first. `category add` puts a numbered name (`v1.4.0`, `dispatch 5`) beside its series, following its direction, and any other just above the first numbered one.
+Categories read top to bottom. A numbered series (`v1.4.0`, `dispatch 5`) keeps the direction it has: `category add` puts a new number beside it, and any other name just above the first numbered one; `category edit` moves a category renamed to a new number to its place; `category move` warns when a move breaks a series, with the command that puts it back.
 
 Run `ordo --help` for the rest: projects, categories, config and completions.
 

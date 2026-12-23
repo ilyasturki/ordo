@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/export"
 )
@@ -28,9 +30,10 @@ func newExportCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			project, err := store.LoadProject(projectSelector(cmd, nil))
+			selector := projectSelector(cmd, nil)
+			project, err := store.LoadProject(selector)
 			if err != nil {
-				return err
+				return projectNotFound(selector, err)
 			}
 
 			var w io.Writer = cmd.OutOrStdout()
@@ -66,7 +69,7 @@ func newExportCmd() *cobra.Command {
 			}
 
 			if output != "" {
-				writeSuccess(cmd.OutOrStdout(), fmt.Sprintf("Exported to %s", output))
+				writeSuccess(cmd.OutOrStdout(), fmt.Sprintf("Exported project %s to %s", project.Name, output))
 			}
 			return nil
 		},
@@ -118,31 +121,27 @@ func newImportCmd() *cobra.Command {
 			}
 
 			format = strings.ToLower(format)
+			var project domain.Project
 			switch format {
 			case "json":
-				project, err := importJSON(f, name)
-				if err != nil {
-					return err
-				}
-				saved, err := store.ImportProject(project)
-				if err != nil {
-					return err
-				}
-				writeSuccess(cmd.OutOrStdout(), fmt.Sprintf("Imported project: %s (%s)", saved.Name, saved.ID))
+				project, err = importJSON(f, name)
 			case "markdown", "md":
-				project, err := export.ImportMarkdown(f, name)
-				if err != nil {
-					return err
-				}
-				saved, err := store.ImportProject(project)
-				if err != nil {
-					return err
-				}
-				writeSuccess(cmd.OutOrStdout(), fmt.Sprintf("Imported project: %s (%s)", saved.Name, saved.ID))
+				project, err = export.ImportMarkdown(f, name)
 			default:
 				return fmt.Errorf("unsupported format: %s (use json or markdown)", format)
 			}
-
+			if err != nil {
+				return err
+			}
+			store.Change = "Imported project: " + project.Name
+			saved, err := store.ImportProject(project)
+			if errors.Is(err, data.ErrDuplicateProjectName) {
+				return fmt.Errorf("%w: pass --name <another name>", err)
+			}
+			if err != nil {
+				return err
+			}
+			writeSuccess(cmd.OutOrStdout(), fmt.Sprintf("Imported project: %s (%s)", saved.Name, saved.ID))
 			return nil
 		},
 	}

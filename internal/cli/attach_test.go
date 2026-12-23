@@ -56,7 +56,8 @@ func TestTaskAttach_StoresTheFileAndReferencesIt(t *testing.T) {
 	assert.Equal(t, "crash.png", m[1])
 	stored := filepath.Join(dir, "projects", m[2])
 	assert.FileExists(t, stored)
-	assert.Contains(t, out, "Attached crash.png to Crash on save: "+stored)
+	assert.Contains(t, out, "Attached crash.png to Crash on save (")
+	assert.Contains(t, out, stored)
 }
 
 func TestTaskAttach_ReadsStdin(t *testing.T) {

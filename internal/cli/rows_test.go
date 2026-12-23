@@ -114,7 +114,7 @@ func TestSeparatorsAndNotesAnswerByID(t *testing.T) {
 	if err != nil || !strings.Contains(out, "Kind:     separator") || strings.Contains(out, "Status:") {
 		t.Fatalf("show a separator by an ID prefix: %v\n%s", err, out)
 	}
-	if out, err := runCLI(t, dir, "task", "edit", sep.ID, "--title", "", "--project", "Nested"); err != nil || !strings.Contains(out, "Updated separator\n") {
+	if out, err := runCLI(t, dir, "task", "edit", sep.ID, "--title", "", "--project", "Nested"); err != nil || !strings.Contains(out, `title was "Later"`) {
 		t.Fatalf("clear the label: %v\n%s", err, out)
 	}
 	if got := rowIn(t, loadNested(t, dir), sep.ID); got.Title != "" {

@@ -174,14 +174,19 @@ func newProjectAddCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			store.Change = "Created project: " + args[0]
 			project, err := store.CreateProject(args[0])
+			if errors.Is(err, data.ErrDuplicateProjectName) {
+				return fmt.Errorf("%w: link this folder to it with `ordo project link %s`", err, quoteArg(args[0]))
+			}
 			if err != nil {
 				return err
 			}
-			if mgr, err := stateManagerFromViper(); err == nil {
-				_ = mgr.SetProjectForDir(project.ID)
+			linked := ""
+			if mgr, err := stateManagerFromViper(); err == nil && mgr.SetProjectForDir(project.ID) == nil {
+				linked = ", linked to this folder"
 			}
-			return writeProjectResult(cmd.OutOrStdout(), project, fmt.Sprintf("Created project: %s (%s)", project.Name, project.ID))
+			return writeProjectResult(cmd.OutOrStdout(), project, fmt.Sprintf("Created project: %s (%s)%s", project.Name, project.ID, linked))
 		},
 	}
 	return cmd
@@ -197,20 +202,25 @@ func newProjectEditCmd() *cobra.Command {
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: completeProjects,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if name == "" {
-				return fmt.Errorf("--name is required")
+			if !cmd.Flags().Changed("name") {
+				return errors.New("nothing to edit: pass --name <new name>")
 			}
-			store, project, err := loadStoreAndProject(projectSelector(cmd, args))
+			store, project, err := loadForWrite(args)
 			if err != nil {
 				return err
 			}
+			if project.Name == name {
+				return writeProjectResult(cmd.OutOrStdout(), project, fmt.Sprintf("Nothing to change: project %s already has that name", name))
+			}
+			msg := fmt.Sprintf("Renamed project to: %s, was %s", name, project.Name)
+			store.Change = msg
 			// RenameProject takes the global lock so the duplicate-name
 			// check + save are atomic across processes.
 			renamed, err := store.RenameProject(project.ID, name)
 			if err != nil {
 				return err
 			}
-			return writeProjectResult(cmd.OutOrStdout(), renamed, fmt.Sprintf("Renamed project to: %s", name))
+			return writeProjectResult(cmd.OutOrStdout(), renamed, msg)
 		},
 	}
 
@@ -244,22 +254,29 @@ func newProjectGroupCmd() *cobra.Command {
 				}
 				return nil
 			}
-			var out operations.Outcome
-			_, err = store.WithProjectLocked(project.ID, func(p *domain.Project) error {
-				out, err = operations.Apply(p, operations.Op{Action: "project.group", Value: args[1]})
-				return err
-			})
-			switch {
-			case errors.Is(err, operations.ErrNoChange):
-				return nil
-			case err != nil:
-				return err
-			}
-			writeSuccess(cmd.OutOrStdout(), out.Msg)
-			return nil
+			return setProject(cmd, store, project.ID, operations.Op{Action: "project.group", Value: args[1]}, "its group")
 		},
 	}
 	return cmd
+}
+
+// setProject applies a setting of the project, saying so when it already holds.
+func setProject(cmd *cobra.Command, store *data.Store, id string, op operations.Op, setting string) error {
+	_, msg, err := write(cmd, store, id, func(p *domain.Project) (string, error) {
+		out, err := operations.Apply(p, op)
+		if errors.Is(err, operations.ErrNoChange) {
+			return fmt.Sprintf("Nothing to change: project %s already has %s set that way", p.Name, setting), errUnchanged
+		}
+		if err != nil {
+			return "", err
+		}
+		return out.Msg + inProject(*p), nil
+	})
+	if err != nil {
+		return err
+	}
+	writeSuccess(cmd.OutOrStdout(), msg)
+	return nil
 }
 
 func newProjectPinCmd(use string, pinned bool) *cobra.Command {
@@ -277,19 +294,7 @@ func newProjectPinCmd(use string, pinned bool) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var out operations.Outcome
-			_, err = store.WithProjectLocked(project.ID, func(p *domain.Project) error {
-				out, err = operations.Apply(p, operations.Op{Action: "project.pin", Value: strconv.FormatBool(pinned)})
-				return err
-			})
-			switch {
-			case errors.Is(err, operations.ErrNoChange):
-				return nil
-			case err != nil:
-				return err
-			}
-			writeSuccess(cmd.OutOrStdout(), out.Msg)
-			return nil
+			return setProject(cmd, store, project.ID, operations.Op{Action: "project.pin", Value: strconv.FormatBool(pinned)}, "its pin")
 		},
 	}
 }
@@ -301,26 +306,33 @@ func newProjectDeleteCmd() *cobra.Command {
 		Use:               "delete [name-or-id]",
 		Aliases:           []string{"pd"},
 		Short:             "Delete a project",
-		Long:              "Delete a project. It asks first, unless --yes; with no terminal to ask on, it refuses.",
+		Long:              "Delete a project. It asks first, unless --yes; with no terminal to ask on, it refuses. `ordo undo -p <name>` brings it back.",
 		Args:              cobra.MaximumNArgs(1),
 		ValidArgsFunction: completeProjects,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			store, project, err := loadStoreAndProject(projectSelector(cmd, args))
+			store, project, err := loadForWrite(args)
 			if err != nil {
 				return err
 			}
 
+			tasks := 0
+			for _, c := range project.Categories() {
+				tasks += c.TaskCount()
+			}
 			if !force {
-				if ok, err := confirm(cmd, fmt.Sprintf("Delete project %q?", project.Name)); !ok || err != nil {
+				if ok, err := confirm(cmd, fmt.Sprintf("Delete project %q with its %d row%s?", project.Name, len(project.Tasks), plural(len(project.Tasks), "", "s"))); !ok || err != nil {
 					return err
 				}
 			}
 
+			msg := fmt.Sprintf("Deleted project: %s and its %d row%s, %d of them tasks",
+				project.Name, len(project.Tasks), plural(len(project.Tasks), "", "s"), tasks)
+			store.Change = msg
 			if err := store.DeleteProject(project.ID); err != nil {
 				return err
 			}
 
-			writeSuccess(cmd.OutOrStdout(), fmt.Sprintf("Deleted project: %s", project.Name))
+			writeSuccess(cmd.OutOrStdout(), msg)
 			return nil
 		},
 	}
@@ -344,7 +356,7 @@ func newProjectLinkCmd() *cobra.Command {
 			}
 			project, err := store.LoadProject(args[0])
 			if err != nil {
-				return err
+				return projectNotFound(args[0], err)
 			}
 			mgr, err := stateManagerFromViper()
 			if err != nil {

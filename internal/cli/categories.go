@@ -9,7 +9,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/operations"
 )
@@ -50,8 +49,8 @@ func newCategoryShowCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:               "show <category>",
 		Aliases:           []string{"c"},
-		Short:             "Show category details",
-		Long:              "Show category details.\n\n" + categoryIdentifierHelp,
+		Short:             "Show a category and its rows",
+		Long:              "Show a category's details and its rows; -l adds their IDs.\n\n" + categoryIdentifierHelp,
 		Args:              exactArgs("category"),
 		ValidArgsFunction: completeCategories,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -60,14 +59,14 @@ func newCategoryShowCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				return writeCategoryDetail(cmd.OutOrStdout(), project, idx)
+				return writeCategoryDetail(cmd.OutOrStdout(), project, idx, listRows(project, idx, idx+1, nil), "")
 			})
 		},
 	}
 	return cmd
 }
 
-const categoryOrderHelp = "Categories read top to bottom, newest or next work first."
+const categoryOrderHelp = "Categories read top to bottom. A numbered series (\"dispatch 5\", \"v0.20.0\") keeps the direction it already has."
 
 func newCategoryAddCmd() *cobra.Command {
 	var (
@@ -81,8 +80,8 @@ func newCategoryAddCmd() *cobra.Command {
 		Short:   "Add a category",
 		Long: "Add a category. " + categoryOrderHelp + `
 
-It is placed by its name: a number ("dispatch 5", "v0.20.0") goes beside its series, in the
-direction the series already has, newest on top when that can't be told. The first of a series,
+It is placed by its name: a number ("dispatch 5", "v0.20.0") goes beside its series, which keeps
+the direction it has, newest on top when that can't be told. The first of a series,
 and any other name, go just above the first numbered category, last when there is none.
 --before, --after, --first and --last place it yourself.
 
@@ -90,40 +89,38 @@ and any other name, go just above the first numbered category, last when there i
 		Args: exactArgs("name"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[0]
-			var created domain.Category
-			var result domain.Project
-			err := withProject(projectSelector(cmd, nil), func(_ *data.Store, project *domain.Project) error {
+			var id string
+			result, msg, err := writeProject(cmd, func(project *domain.Project) (string, error) {
 				if parent != "" {
-					return operations.ErrSubCategories
+					return "", operations.ErrSubCategories
 				}
 				place := operations.NewCategoryPlace(project.Categories(), name)
 				cat, err := operations.CreateCategory(project, name)
 				if err != nil {
 					if errors.Is(err, domain.ErrDuplicateCategoryName) {
-						return fmt.Errorf("category %s already exists", asTyped(strings.TrimSpace(name)))
+						return "", categoryExists(*project, name)
 					}
-					return err
+					return "", err
 				}
+				id = cat.ID
 				if before != "" || after != "" || first || last {
 					err = placeCategory(project, cat.ID, before, after, first, last, 0)
 				} else {
 					_, err = operations.PlaceCategory(project, cat.ID, place)
 				}
-				if err != nil {
-					return err
+				if err != nil && !errors.Is(err, operations.ErrNoChange) {
+					return "", err
 				}
-				created, result = cat, operations.Clone(*project)
-				return nil
+				ci, err := project.FindCategoryByID(cat.ID)
+				if err != nil {
+					return "", err
+				}
+				return fmt.Sprintf("Created category: %s (%s), %s,%s", cat.Name, shortID(*project, cat.ID), placeText(project.Categories(), ci), inProject(*project)), nil
 			})
 			if err != nil {
 				return err
 			}
-			ci, err := result.FindCategoryByID(created.ID)
-			if err != nil {
-				return err
-			}
-			msg := fmt.Sprintf("Created category: %s (%s), %s", created.Name, created.ID, placeText(result.Categories(), ci))
-			return writeCategoryResult(cmd.OutOrStdout(), result, created.ID, msg)
+			return writeCategoryResult(cmd.OutOrStdout(), result, id, msg)
 		},
 	}
 
@@ -147,38 +144,62 @@ func newCategoryEditCmd() *cobra.Command {
 		Use:               "edit <category>",
 		Aliases:           []string{"ce"},
 		Short:             "Edit category (rename)",
-		Long:              "Rename a category.\n\n" + categoryIdentifierHelp,
+		Long: "Rename a category. A new number (\"dispatch 9\") that joins a series moves it to its place in it, " +
+			"unless it is pinned.\n\n" + categoryIdentifierHelp,
 		Args:              exactArgs("category"),
 		ValidArgsFunction: completeCategories,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if name == "" {
-				return fmt.Errorf("--name is required")
+			if !cmd.Flags().Changed("name") {
+				return errors.New("nothing to edit: pass --name <new name>")
 			}
 
-			var renamed domain.Category
-			var after domain.Project
-			err := withProject(projectSelector(cmd, nil), func(_ *data.Store, project *domain.Project) error {
+			var id string
+			result, msg, err := writeProject(cmd, func(project *domain.Project) (string, error) {
 				cat, _, err := resolveCategory(*project, args[0])
 				if err != nil {
-					return err
+					return "", err
 				}
-				renamed, err = operations.RenameCategory(project, cat.ID, name)
+				old := cat.Name
+				id = cat.ID
+				renamed, err := operations.RenameCategory(project, id, name)
 				if errors.Is(err, domain.ErrDuplicateCategoryName) {
-					return fmt.Errorf("category %s already exists", asTyped(strings.TrimSpace(name)))
+					return "", categoryExists(*project, name)
 				}
-				after = operations.Clone(*project)
-				return err
+				if err != nil {
+					return "", err
+				}
+				if renamed.Name == old {
+					return fmt.Sprintf("Nothing to change: category %s (%s) already has that name%s", old, shortID(*project, id), inProject(*project)), errUnchanged
+				}
+				msg := fmt.Sprintf("Renamed category to: %s (%s), was %s", renamed.Name, shortID(*project, id), asTyped(old))
+				if before, ok := operations.RenamePlace(project.Categories(), id, old, renamed.Name); ok {
+					if _, err := operations.PlaceCategory(project, id, before); err != nil && !errors.Is(err, operations.ErrNoChange) {
+						return "", err
+					}
+					ci, err := project.FindCategoryByID(id)
+					if err != nil {
+						return "", err
+					}
+					msg += ", " + placeText(project.Categories(), ci)
+				}
+				return msg + "," + inProject(*project), nil
 			})
 			if err != nil {
 				return err
 			}
-			return writeCategoryResult(cmd.OutOrStdout(), after, renamed.ID, fmt.Sprintf("Renamed category to: %s", renamed.Name))
+			return writeCategoryResult(cmd.OutOrStdout(), result, id, msg)
 		},
 	}
 
 	cmd.Flags().StringVarP(&name, "name", "n", "", "new category name")
+	_ = cmd.RegisterFlagCompletionFunc("name", cobra.NoFileCompletions)
 
 	return cmd
+}
+
+func categoryExists(p domain.Project, name string) error {
+	return fmt.Errorf("category %s already exists%s: see it with `ordo category show %s -p %s`",
+		asTyped(strings.TrimSpace(name)), inProject(p), quoteArg(strings.TrimSpace(name)), quoteArg(p.Name))
 }
 
 func categoryLoad(cat domain.Category) (rows, tasks, notes int) {
@@ -208,7 +229,7 @@ func newCategoryDeleteCmd() *cobra.Command {
 		Args:              exactArgs("category"),
 		ValidArgsFunction: completeCategories,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			store, project, err := loadStoreAndProject(projectSelector(cmd, nil))
+			store, project, err := loadForWrite(nil)
 			if err != nil {
 				return err
 			}
@@ -220,7 +241,7 @@ func newCategoryDeleteCmd() *cobra.Command {
 
 			rows, tasks, notes := categoryLoad(*cat)
 			if rows > 0 && !force {
-				parts := []string{fmt.Sprintf("%d tasks", tasks)}
+				parts := []string{fmt.Sprintf("%d task%s", tasks, plural(tasks, "", "s"))}
 				if seps := rows - tasks - notes; seps > 0 {
 					parts = append(parts, fmt.Sprintf("%d separator%s", seps, plural(seps, "", "s")))
 				}
@@ -236,27 +257,25 @@ func newCategoryDeleteCmd() *cobra.Command {
 				}
 			}
 
-			// Re-resolve under the project flock so a concurrent writer can't
-			// shift indices between the prompt and the actual delete, and
-			// re-check the task count so the destructive guard isn't bypassed
-			// by tasks added between the unlocked load and the locked delete.
-			var deletedName string
-			_, err = store.WithProjectLocked(project.ID, func(p *domain.Project) error {
-				lockedCat, idx, rerr := resolveCategory(*p, args[0])
-				if rerr != nil {
-					return rerr
+			// The category confirmed is the one written, by ID, under the project lock.
+			_, msg, err := write(cmd, store, project.ID, func(p *domain.Project) (string, error) {
+				locked, idx, err := resolveCategory(*p, cat.ID)
+				if err != nil {
+					return "", err
 				}
-				if lockedRows, _, _ := categoryLoad(*lockedCat); !force && lockedRows > rows {
-					return fmt.Errorf("category %s gained tasks since the prompt; re-run with --yes to confirm", asTyped(lockedCat.Name))
+				lockedRows, _, _ := categoryLoad(*locked)
+				if !force && lockedRows > rows {
+					return "", fmt.Errorf("category %s gained tasks since the prompt; re-run with --yes to confirm", asTyped(locked.Name))
 				}
-				deletedName = lockedCat.Name
-				return p.RemoveCategory(idx)
+				msg := fmt.Sprintf("Deleted category: %s (%s) and the %d row%s in it,%s",
+					locked.Name, shortID(*p, locked.ID), lockedRows, plural(lockedRows, "", "s"), inProject(*p))
+				return msg, p.RemoveCategory(idx)
 			})
 			if err != nil {
 				return err
 			}
 
-			writeSuccess(cmd.OutOrStdout(), fmt.Sprintf("Deleted category: %s", deletedName))
+			writeSuccess(cmd.OutOrStdout(), msg)
 			return nil
 		},
 	}
@@ -341,32 +360,46 @@ A pinned category stays among the pinned ones at the top, and an unpinned one am
 				return errors.New("--up and --down take a number of places, 1 or more")
 			}
 
-			var moved domain.Category
-			var result domain.Project
-			var stayed bool
-			err := withProject(projectSelector(cmd, nil), func(_ *data.Store, project *domain.Project) error {
+			var id, warning string
+			result, msg, err := writeProject(cmd, func(project *domain.Project) (string, error) {
+				warning = ""
 				cat, _, err := resolveCategory(*project, args[0])
 				if err != nil {
-					return err
+					return "", err
 				}
-				moved = *cat
+				moved := *cat
+				id = moved.ID
+				was := operations.Clone(*project)
 				order := categoryOrder(*project)
-				if err := placeCategory(project, cat.ID, before, after, first, last, down-up); err != nil {
-					return err
+				if err := placeCategory(project, id, before, after, first, last, down-up); err != nil && !errors.Is(err, operations.ErrNoChange) {
+					return "", err
 				}
-				stayed = slices.Equal(order, categoryOrder(*project))
-				result = operations.Clone(*project)
-				return nil
+				at, err := project.FindCategoryByID(id)
+				if err != nil {
+					return "", err
+				}
+				position, count := listedPlace(project.Categories(), at)
+				label := fmt.Sprintf("%s (%s)", moved.Name, shortID(*project, id))
+				if slices.Equal(order, categoryOrder(*project)) {
+					return fmt.Sprintf("Nothing to change: category %s is already there, at place %d of %d%s", label, position, count, inProject(*project)), errUnchanged
+				}
+				if newestOnTop, broke := operations.SeriesBreak(was.Categories(), project.Categories(), id); broke {
+					direction := "newest on top (highest number first)"
+					if !newestOnTop {
+						direction = "oldest on top (lowest number first)"
+					}
+					warning = fmt.Sprintf("%s is now out of order in its numbered series, which ran %s. To put it back:\n  ordo category move %s %s -p %s",
+						moved.Name, direction, shortID(*project, id), putBack(was, id), quoteArg(project.Name))
+				}
+				return fmt.Sprintf("Moved category %s to place %d of %d%s", label, position, count, inProject(*project)), nil
 			})
 			if err != nil {
 				return err
 			}
-			at, _ := result.FindCategoryByID(moved.ID)
-			msg := fmt.Sprintf("Moved category %s to place %d of %d", moved.Name, at+1, len(result.Categories()))
-			if stayed {
-				msg = fmt.Sprintf("Category %s is already there, at place %d of %d", moved.Name, at+1, len(result.Categories()))
+			if warning != "" && getOutputFormat() != FormatJSON {
+				fmt.Fprintln(cmd.ErrOrStderr(), "warning: "+warning)
 			}
-			return writeCategoryResult(cmd.OutOrStdout(), result, moved.ID, msg)
+			return writeCategoryResult(cmd.OutOrStdout(), result, id, msg, warning)
 		},
 	}
 
@@ -383,6 +416,23 @@ A pinned category stays among the pinned ones at the top, and an unpinned one am
 	_ = cmd.RegisterFlagCompletionFunc("after", completeCategories)
 
 	return cmd
+}
+
+// putBack is the move flag that returns category id to where it is in p.
+func putBack(p domain.Project, id string) string {
+	cats := p.Categories()
+	i, err := p.FindCategoryByID(id)
+	switch {
+	case err != nil:
+		return "--last"
+	case i+1 < len(cats) && !cats[i+1].Loose:
+		return "--before " + shortID(p, cats[i+1].ID)
+	case i == 0:
+		return "--first"
+	case !cats[i-1].Loose:
+		return "--after " + shortID(p, cats[i-1].ID)
+	}
+	return "--last"
 }
 
 func categoryOrder(p domain.Project) []string {

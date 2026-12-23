@@ -18,6 +18,22 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - In the terminal, `gf` and `gn` on a top-level task say they need a top-level note, instead of acting on another row
 - In the terminal, a filter on one top-level note marks that note `[filtered]`, no longer the project line and the board's title
 - In the terminal, `y`, a visual `y` and `x` on a top-level note's title put its bare title in the system clipboard, with no `>`
+### Added
+
+- `ordo undo` takes back the last change made from the command line, up to 20, and never one made anywhere else
+- `ordo tasks --search` searches titles and descriptions, `--open` lists what's to do or in progress, and `-s` takes several statuses
+- `ordo task status`, `add` and `delete` take several rows at once, all or nothing
+- `ordo task add` adds at the top level (`--top`) and at a chosen place (`--before`, `--after`)
+- `ordo tasks -l` shows a short ID on every line, and every success message gives it
+- `ordo category show` lists its rows
+- `ordo category move` warns when it breaks the order of a numbered series, with the command that puts it back
+
+### Changed
+
+- The command line refuses instead of guessing: a title several rows share lists them, a folder linked to no project takes no write without `-p`, and an unknown command, a stray argument or an edit with no flag is an error
+- `ordo task delete` says how many rows go with the one you delete, and leaves categories to `category delete`
+- An error names what to run next, lists the close names when one isn't found, and is JSON with `--json`
+- `ordo category edit` moves a category renamed to a new number to its place in the series
 
 ## [0.19.0] - 2026-12-22
 

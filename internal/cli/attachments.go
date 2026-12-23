@@ -13,7 +13,6 @@ import (
 
 	"github.com/ilyasturki/ordo/internal/attachments"
 	"github.com/ilyasturki/ordo/internal/config"
-	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/operations"
 )
@@ -75,33 +74,31 @@ func newTaskAttachCmd() *cobra.Command {
 			if strings.TrimSpace(name) == "" {
 				name = defaultName
 			}
-			var title, path string
-			err = withProject(projectSelector(cmd, nil), func(_ *data.Store, project *domain.Project) error {
+			_, msg, err := writeProject(cmd, func(project *domain.Project) (string, error) {
 				ref, err := resolveTask(*project, args[0])
 				if err != nil {
-					return fmt.Errorf("task %q not found", args[0])
+					return "", err
 				}
 				target, err := store.Add(image)
 				if err != nil {
-					return err
+					return "", err
 				}
 				description := strings.TrimRight(ref.Task.Description, "\n")
 				if description != "" {
 					description += "\n"
 				}
 				description += attachments.Line(name, target)
-				if _, err := operations.UpdateTask(project, project.Categories()[ref.CategoryIndex].ID, ref.Task.ID,
-					operations.TaskUpdate{Description: &description}); err != nil {
-					return err
+				row := *ref.Task
+				if _, err := operations.UpdateTask(project, "", row.ID, operations.TaskUpdate{Description: &description}); err != nil {
+					return "", err
 				}
-				title = ref.Task.Title
-				path, _ = store.Path(target)
-				return nil
+				path, _ := store.Path(target)
+				return fmt.Sprintf("Attached %s to %s (%s)%s: %s", name, row.Title, shortID(*project, row.ID), inProject(*project), path), nil
 			})
 			if err != nil {
 				return err
 			}
-			writeSuccess(cmd.OutOrStdout(), fmt.Sprintf("Attached %s to %s: %s", name, title, path))
+			writeSuccess(cmd.OutOrStdout(), msg)
 			return nil
 		},
 	}

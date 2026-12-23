@@ -160,7 +160,7 @@ func writeCategories(w io.Writer, project domain.Project) error {
 		status := formatAggregateStatus(c.AggregateStatus())
 		tasks, notes := c.TaskCount(), noteCount(c)
 		if isLong() {
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\n", name, c.ID, status, tasks, notes)
+			fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\n", name, shortID(project, c.ID), status, tasks, notes)
 		} else {
 			fmt.Fprintf(tw, "%s\t%s\t%d\t%d\n", name, status, tasks, notes)
 		}
@@ -235,7 +235,7 @@ type TasksOutput struct {
 	Tasks []TaskListItem `json:"tasks"`
 }
 
-func writeTaskList(w io.Writer, tasks []TaskListItem) error {
+func writeTaskList(w io.Writer, project domain.Project, tasks []TaskListItem) error {
 	if getOutputFormat() == FormatJSON {
 		output := TasksOutput{Tasks: make([]TaskListItem, 0, len(tasks))}
 		for _, t := range tasks {
@@ -248,26 +248,32 @@ func writeTaskList(w io.Writer, tasks []TaskListItem) error {
 
 	if len(tasks) == 0 {
 		if !isQuiet() {
-			fmt.Fprintln(w, "No tasks found.")
+			fmt.Fprintf(w, "No tasks found%s.\n", inProject(project))
 		}
 		return nil
 	}
 
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	if isLong() {
-		fmt.Fprintln(tw, "ID\tCATEGORY\tSTATUS\tPRIORITY\tTITLE")
-		for _, t := range tasks {
-			priority := t.Priority
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", t.ID, t.Category, listStatus(t), priority, listTitle(t))
-		}
-	} else {
-		fmt.Fprintln(tw, "CATEGORY\tSTATUS\tPRIORITY\tTITLE")
-		for _, t := range tasks {
-			priority := t.Priority
-			fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", t.Category, listStatus(t), priority, listTitle(t))
-		}
-	}
+	writeRows(tw, project, tasks, "")
 	return tw.Flush()
+}
+
+// writeRows prints the table of tasks, each line after indent.
+func writeRows(tw io.Writer, project domain.Project, tasks []TaskListItem, indent string) {
+	id := func(s string) string {
+		if isLong() {
+			return s + "\t"
+		}
+		return ""
+	}
+	fmt.Fprintf(tw, "%s%sCATEGORY\tSTATUS\tPRIORITY\tTITLE\n", indent, id("ID"))
+	for _, t := range tasks {
+		category := t.Category
+		if category == "" {
+			category = "(top level)"
+		}
+		fmt.Fprintf(tw, "%s%s%s\t%s\t%s\t%s\n", indent, id(shortID(project, t.ID)), category, listStatus(t), t.Priority, listTitle(t))
+	}
 }
 
 type TaskDetailOutput struct {
@@ -288,6 +294,7 @@ type TaskDetail struct {
 	CompletionDate string      `json:"completion_date,omitempty"`
 	Description    string      `json:"description,omitempty"`
 	Images         []TaskImage `json:"images,omitempty"`
+	Project        string      `json:"project"`
 }
 
 type TaskImage struct {
@@ -308,20 +315,20 @@ func taskImages(store *attachments.Store, task domain.Task) []TaskImage {
 	return images
 }
 
-func writeTaskDetail(w io.Writer, project domain.Project, catIdx, taskIdx int, store *attachments.Store) error {
+func taskDetail(project domain.Project, catIdx, taskIdx int, store *attachments.Store) TaskDetail {
 	cat := project.Categories()[catIdx]
 	task := project.Tasks[cat.Index]
-	rows := domain.Category{Tasks: project.Tasks}
-	parent, progress := "", func() (int, int) { return rows.ChildProgress(cat.Index) }
-	category := cat.Name
+	parent, category := "", cat.Name
 	if taskIdx >= 0 {
 		task = cat.Tasks[taskIdx]
 		parent = rowParent(cat, task)
-		progress = func() (int, int) { return cat.ChildProgress(taskIdx) }
+		if cat.Loose {
+			category = ""
+		}
 	} else {
 		category = ""
 	}
-	detail := TaskDetail{
+	return TaskDetail{
 		ID:             task.ID,
 		ParentID:       parent,
 		Kind:           task.Kind,
@@ -335,7 +342,20 @@ func writeTaskDetail(w io.Writer, project domain.Project, catIdx, taskIdx int, s
 		CompletionDate: task.CompletionDate,
 		Description:    task.Description,
 		Images:         taskImages(store, task),
+		Project:        project.Name,
 	}
+}
+
+func writeTaskDetail(w io.Writer, project domain.Project, catIdx, taskIdx int, store *attachments.Store) error {
+	cat := project.Categories()[catIdx]
+	task := project.Tasks[cat.Index]
+	rows := domain.Category{Tasks: project.Tasks}
+	progress := func() (int, int) { return rows.ChildProgress(cat.Index) }
+	if taskIdx >= 0 {
+		task = cat.Tasks[taskIdx]
+		progress = func() (int, int) { return cat.ChildProgress(taskIdx) }
+	}
+	detail := taskDetail(project, catIdx, taskIdx, store)
 
 	if getOutputFormat() == FormatJSON {
 		output := TaskDetailOutput{Task: detail}
@@ -345,7 +365,9 @@ func writeTaskDetail(w io.Writer, project domain.Project, catIdx, taskIdx int, s
 	fmt.Fprintf(w, "Title:    %s\n", detail.Title)
 	fmt.Fprintf(w, "ID:       %s\n", detail.ID)
 	if taskIdx >= 0 {
-		fmt.Fprintf(w, "Category: %s\n", detail.Category)
+		if detail.Category != "" {
+			fmt.Fprintf(w, "Category: %s\n", detail.Category)
+		}
 		if parent := domain.ParentIndex(cat.Tasks, taskIdx); parent >= 0 {
 			fmt.Fprintf(w, "Parent:   %s\n", cat.Tasks[parent].Title)
 		}
@@ -464,9 +486,13 @@ type CategoryDetail struct {
 	Count    int    `json:"count"`
 	Above    string `json:"above,omitempty"`
 	Below    string `json:"below,omitempty"`
+	// Rows is filled by `category show` alone.
+	Rows    []TaskListItem `json:"rows,omitempty"`
+	Warning string         `json:"warning,omitempty"`
+	Project string         `json:"project"`
 }
 
-func writeCategoryDetail(w io.Writer, project domain.Project, i int) error {
+func writeCategoryDetail(w io.Writer, project domain.Project, i int, rows []TaskListItem, warning string) error {
 	cat := project.Categories()[i]
 	detail := CategoryDetail{
 		ID:        cat.ID,
@@ -476,6 +502,9 @@ func writeCategoryDetail(w io.Writer, project domain.Project, i int) error {
 		UpdatedAt: cat.UpdatedAt,
 		TaskCount: cat.TaskCount(),
 		NoteCount: noteCount(cat),
+		Rows:      rows,
+		Warning:   warning,
+		Project:   project.Name,
 	}
 	detail.Position, detail.Count = listedPlace(project.Categories(), i)
 	detail.Above, detail.Below = neighbours(project.Categories(), i)
@@ -487,13 +516,20 @@ func writeCategoryDetail(w io.Writer, project domain.Project, i int) error {
 
 	fmt.Fprintf(w, "Name:    %s\n", detail.Name)
 	fmt.Fprintf(w, "ID:      %s\n", detail.ID)
+	fmt.Fprintf(w, "Project: %s\n", detail.Project)
 	fmt.Fprintf(w, "Tasks:   %d\n", detail.TaskCount)
 	fmt.Fprintf(w, "Notes:   %d\n", detail.NoteCount)
 	fmt.Fprintf(w, "Created: %s\n", detail.CreatedAt)
 	if detail.UpdatedAt != "" {
 		fmt.Fprintf(w, "Updated: %s\n", detail.UpdatedAt)
 	}
-	return nil
+	if len(rows) == 0 {
+		return nil
+	}
+	fmt.Fprintln(w, "\nRows:")
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	writeRows(tw, project, rows, "  ")
+	return tw.Flush()
 }
 
 func writeJSON(w io.Writer, v any) error {
@@ -530,7 +566,34 @@ func writeRowResult(w io.Writer, project domain.Project, id, msg string) error {
 	return writeTaskDetail(w, project, ci, ti, images)
 }
 
-func writeCategoryResult(w io.Writer, project domain.Project, id, msg string) error {
+// writeRowsResult is writeRowResult for several rows, which JSON lists under "tasks".
+func writeRowsResult(w io.Writer, project domain.Project, ids []string, msg string) error {
+	if len(ids) == 1 {
+		return writeRowResult(w, project, ids[0], msg)
+	}
+	if getOutputFormat() != FormatJSON {
+		writeSuccess(w, msg)
+		return nil
+	}
+	images, err := attachmentStore()
+	if err != nil {
+		return err
+	}
+	out := struct {
+		Tasks []TaskDetail `json:"tasks"`
+	}{make([]TaskDetail, 0, len(ids))}
+	for _, id := range ids {
+		ci, ti, err := locateRow(&project, id)
+		if err != nil {
+			return err
+		}
+		out.Tasks = append(out.Tasks, taskDetail(project, ci, ti, images))
+	}
+	return writeJSON(w, out)
+}
+
+// writeCategoryResult takes a warning for JSON to carry; a terminal has it on stderr already.
+func writeCategoryResult(w io.Writer, project domain.Project, id, msg string, warning ...string) error {
 	if getOutputFormat() != FormatJSON {
 		writeSuccess(w, msg)
 		return nil
@@ -539,7 +602,7 @@ func writeCategoryResult(w io.Writer, project domain.Project, id, msg string) er
 	if err != nil {
 		return err
 	}
-	return writeCategoryDetail(w, project, ci)
+	return writeCategoryDetail(w, project, ci, nil, strings.Join(warning, "\n"))
 }
 
 func writeProjectResult(w io.Writer, project domain.Project, msg string) error {

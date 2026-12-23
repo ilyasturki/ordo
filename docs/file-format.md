@@ -19,12 +19,13 @@ Version 0.9.0, released as phasionary, carried its own sync, made of a change jo
 │       └── .<hash>.<ext>.*.tmp      a write in progress
 ├── writes/<id>                  the versions local writers made of one project, see Edits from outside
 ├── recovery/                    versions a merge could discard, see Edits from outside
+├── undo/<id>/                   what `ordo undo` can take back, see Command line undo
 ├── state.json                   this device's UI state
 ├── state.json.lock              flock for that file
 └── web.json                     devices paired with `ordo serve` and who paired them, mode 0600
 ```
 
-Only `projects/` travels between devices, `attachments/` included, and with it each project's folds and filter and the directory links. `state.json` holds cursor positions, when each project was last opened there and which projects this device shows as a board (`boards`); it belongs to one device and stays there, and so do `writes/`, `recovery/` and `web.json`, which holds hashes of the paired devices' tokens and of the pending pairing codes, and which device paired which so that revoking one revokes those it paired. The config file, `~/.config/ordo/config.json`, is per device too.
+Only `projects/` travels between devices, `attachments/` included, and with it each project's folds and filter and the directory links. `state.json` holds cursor positions, when each project was last opened there and which projects this device shows as a board (`boards`); it belongs to one device and stays there, and so do `writes/`, `recovery/`, `undo/` and `web.json`, which holds hashes of the paired devices' tokens and of the pending pairing codes, and which device paired which so that revoking one revokes those it paired. The config file, `~/.config/ordo/config.json`, is per device too.
 
 A file in `projects/` is a project only when its name is `<id>.json`, `<id>` is a valid ID, and the `id` inside the file is that same `<id>`. An ID holds no dot, so `<id>.view.json` and `.directories.json` are never projects. Ordo reads those two by their exact names and ignores every other file in the directory, from the `.tmp` and `.lock` sidecars to renamed and conflict copies.
 
@@ -321,6 +322,18 @@ A snapshot queued before a reload keeps the note of the load it came from, so it
 The TUI checks the note again just before each rename, so a file Syncthing swapped in while a snapshot was being written refuses that snapshot and merges like any other change.
 
 The CLI and `ordo serve` do each change as one read, change and write under the lock, so they always start from the current file. When the file was replaced between their read and their rename, they read it again and redo the change on it, for up to three tries in all, then fail. The app queues its edits and `ordo serve` replays them under the lock, see [sync.md](sync.md). A title or details edit carries the text it was typed over, and the server refuses it when the file holds other text: the app shows the file's text and offers Keep mine, which sends the edit again over it. Another client should do the same: re-read before writing, or check that the file is still the one it loaded.
+
+## Command line undo
+
+`undo/<id>/<sequence>.json` holds one write the command line made to that project, the nine-digit sequence rising, at most 20:
+
+```json
+{"what": "Deleted task: Ship it (1f0c2a9b) in project Home", "after": "<stamp>", "before": "<base64>"}
+```
+
+`before` is the whole project file as it was, absent when the write created the project. `after` is the stamp of the bytes the write left, absent when it deleted the project. The entry is written under `<id>.json.lock`, after the rename, and only by the `ordo` commands: the TUI, `ordo serve` and other apps add none.
+
+`ordo undo` takes the newest entry, checks under the lock that the file is still what `after` names (gone, when there is no `after`), writes `before` back as [Writing a file](#writing-a-file) says, or removes the project when there is no `before`, then deletes the entry. Any other writer's change fails that check, so an undo never drops it. An entry lost to a crash leaves the check failing in the same way. Another client has no need to write here.
 
 ## Conflict copies
 
