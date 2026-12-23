@@ -140,6 +140,16 @@ func addYesFlag(cmd *cobra.Command, yes *bool) {
 	_ = cmd.Flags().MarkHidden("force")
 }
 
+// An empty value, an unset shell variable most often, would read as the flag left out.
+func emptyFlag(cmd *cobra.Command, names ...string) error {
+	for _, name := range names {
+		if f := cmd.Flags().Lookup(name); f.Changed && strings.TrimSpace(f.Value.String()) == "" {
+			return fmt.Errorf("--%s is empty: give it a name or an ID, or leave it out", name)
+		}
+	}
+	return nil
+}
+
 // readText is value, or stdin's content when value is "-".
 func readText(cmd *cobra.Command, value string) (string, error) {
 	if value != "-" {

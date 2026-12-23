@@ -63,3 +63,17 @@ func TestUndo_KeepsTheLastWritesOnly(t *testing.T) {
 	}
 	assert.Len(t, s.undoStack(p.ID), undoKept)
 }
+
+func TestUndo_LeavesAFileReplacedBeforeItsRename(t *testing.T) {
+	s, _, p := twoStores(t)
+	rename(t, s, p.ID, "from the command line")
+	syncthingSwaps(t, s, p.ID, func(p *domain.Project) { p.Name = "from another device" })
+
+	_, err := s.Undo(p.ID)
+
+	assert.ErrorIs(t, err, ErrChangedSince)
+	kept, err := s.LoadProjectByID(p.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "from another device", kept.Name)
+	assert.Len(t, s.undoStack(p.ID), 1)
+}

@@ -88,6 +88,9 @@ and any other name, go just above the first numbered category, last when there i
 ` + categoryIdentifierHelp,
 		Args: exactArgs("name"),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := emptyFlag(cmd, "before", "after"); err != nil {
+				return err
+			}
 			name := args[0]
 			var id string
 			result, msg, err := writeProject(cmd, func(project *domain.Project) (string, error) {
@@ -240,6 +243,10 @@ func newCategoryDeleteCmd() *cobra.Command {
 			}
 
 			rows, tasks, notes := categoryLoad(*cat)
+			confirmed := map[string]bool{}
+			for _, t := range cat.Tasks {
+				confirmed[t.ID] = true
+			}
 			if rows > 0 && !force {
 				parts := []string{fmt.Sprintf("%d task%s", tasks, plural(tasks, "", "s"))}
 				if seps := rows - tasks - notes; seps > 0 {
@@ -264,7 +271,7 @@ func newCategoryDeleteCmd() *cobra.Command {
 					return "", err
 				}
 				lockedRows, _, _ := categoryLoad(*locked)
-				if !force && lockedRows > rows {
+				if !force && slices.ContainsFunc(locked.Tasks, func(t domain.Task) bool { return !confirmed[t.ID] }) {
 					return "", fmt.Errorf("category %s gained tasks since the prompt; re-run with --yes to confirm", asTyped(locked.Name))
 				}
 				msg := fmt.Sprintf("Deleted category: %s (%s), which was empty,%s",

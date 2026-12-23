@@ -1,0 +1,89 @@
+What a command refuses, or lets through, on a file or a value it could guess wrong about.
+
+-- file data/projects/aaaa0000-0000-4000-8000-000000000000.json --
+{"schema":6,"id":"aaaa0000-0000-4000-8000-000000000000","name":"Home","tasks":[{"id":"t-older","title":"Older home","status":"todo"}]}
+-- file data/projects/bbbb0000-0000-4000-8000-000000000000.json --
+{"schema":6,"id":"bbbb0000-0000-4000-8000-000000000000","name":"Home","tasks":[{"id":"t-newer","title":"Newer home","status":"todo"}]}
+-- file data/projects/cccc0000-0000-4000-8000-000000000000.json --
+{"schema":6,"id":"cccc0000-0000-4000-8000-000000000000","name":"Board","tasks":[{"id":"n-pinned","kind":"note","title":"Pinned","status":"","pinned":true},{"id":"n-web","kind":"note","title":"Web","status":""},{"id":"t-one","parent_id":"n-web","title":"One","status":"todo"},{"id":"n-web-again","kind":"note","title":"web","status":""},{"id":"t-loose","title":"Loose","status":"todo"}]}
+-- script --
+# Two categories already share a name: other writes still go through, a third one doesn't.
+ordo task status One completed -p Board
+! ordo task add WEB --kind note --top -p Board
+
+! ordo task add Above --top --before Pinned -p Board
+! ordo task move Loose --before Pinned -p Board
+! ordo task add Empty -C n-web --before "" -p Board
+! ordo task add Empty -C n-web --after "" -p Board
+! ordo task add Empty -C n-web --parent "" -p Board
+! ordo task move One n-web-again --before "" -p Board
+! ordo category add Empty --before "" -p Board
+ordo tasks -p Board
+
+write home/keep.txt "kept\n"
+! ordo export -p Board -f yaml -o keep.txt
+cat home/keep.txt
+
+# The latest of two deleted projects of one name comes back.
+ordo project delete aaaa0000-0000-4000-8000-000000000000 -y
+ordo project delete bbbb0000-0000-4000-8000-000000000000 -y
+ordo undo -p Home
+ordo tasks -p Home
+
+ordo project delete -p Home -y
+ordo project delete -p Board -y
+! ordo undo
+-- output --
+$ ordo task status One completed -p Board
+Updated task One (t-one) to completed (was todo) in project Board
+$ ! ordo task add WEB --kind note --top -p Board
+2> Error: a note at the top level is a category, and project Board already has one named "WEB": pick another name
+[exit 1]
+$ ! ordo task add Above --top --before Pinned -p Board
+2> Error: note: Pinned (n-pinned) is pinned and pinned rows stay first, so nothing unpinned goes above it
+[exit 1]
+$ ! ordo task move Loose --before Pinned -p Board
+2> Error: note: Pinned (n-pinned) is pinned and pinned rows stay first, so nothing unpinned goes above it
+[exit 1]
+$ ! ordo task add Empty -C n-web --before "" -p Board
+2> Error: --before is empty: give it a name or an ID, or leave it out
+[exit 1]
+$ ! ordo task add Empty -C n-web --after "" -p Board
+2> Error: --after is empty: give it a name or an ID, or leave it out
+[exit 1]
+$ ! ordo task add Empty -C n-web --parent "" -p Board
+2> Error: --parent is empty: give it a name or an ID, or leave it out
+[exit 1]
+$ ! ordo task move One n-web-again --before "" -p Board
+2> Error: --before is empty: give it a name or an ID, or leave it out
+[exit 1]
+$ ! ordo category add Empty --before "" -p Board
+2> Error: --before is empty: give it a name or an ID, or leave it out
+[exit 1]
+$ ordo tasks -p Board
+CATEGORY     STATUS     PRIORITY  TITLE
+Web          completed  medium    One
+(top level)  todo       medium    Loose
+$ write home/keep.txt "kept\n"
+$ ! ordo export -p Board -f yaml -o keep.txt
+2> Error: unsupported format: yaml (use json or markdown)
+[exit 1]
+$ cat home/keep.txt
+kept
+$ ordo project delete aaaa0000-0000-4000-8000-000000000000 -y
+Deleted project: Home and its 1 row (1 task)
+$ ordo project delete bbbb0000-0000-4000-8000-000000000000 -y
+Deleted project: Home and its 1 row (1 task)
+$ ordo undo -p Home
+Undid: Deleted project: Home and its 1 row (1 task)
+Nothing more to undo.
+$ ordo tasks -p Home
+CATEGORY     STATUS  PRIORITY  TITLE
+(top level)  todo    medium    Newer home
+$ ordo project delete -p Home -y
+Deleted project: Home and its 1 row (1 task)
+$ ordo project delete -p Board -y
+Deleted project: Board and its 5 rows (2 tasks)
+$ ! ordo undo
+2> Error: there is no project: to bring back a deleted one, run `ordo undo -p <name>`
+[exit 1]

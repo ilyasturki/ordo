@@ -43,6 +43,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo project add`, `edit` and `import` refuse a blank name
 - `ordo category move --first` and `--last` count categories only, and leave top-level tasks where they are
 - `ordo attachments prune` keeps the images `ordo undo` could bring back
+- `ordo export -o` no longer empties the file when the format is unknown
 
 ## [0.19.0] - 2026-12-22
 

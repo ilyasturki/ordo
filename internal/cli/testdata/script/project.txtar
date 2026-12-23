@@ -261,7 +261,7 @@ $ ! ordo project show
 [exit 1]
 $ ordo project delete Home --yes -j
 {
-  "message": "Deleted project: Home and its 1 row, 1 of them tasks"
+  "message": "Deleted project: Home and its 1 row (1 task)"
 }
 $ ordo project add Gone
 Created project: Gone ({uuid:006}), linked to this folder

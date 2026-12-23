@@ -167,10 +167,11 @@ var errUnchanged = errors.New("nothing to change")
 func write(cmd *cobra.Command, store *data.Store, id string, fn func(*domain.Project) (string, error)) (after domain.Project, msg string, err error) {
 	store.Change = cmd.CommandPath()
 	_, err = store.WithProjectLocked(id, func(p *domain.Project) error {
+		had := noteClashes(*p)
 		var err error
 		msg, err = fn(p)
 		if err == nil {
-			err = noteClash(*p)
+			err = noteClash(*p, had)
 		}
 		if msg != "" {
 			store.Change = msg
@@ -184,18 +185,28 @@ func write(cmd *cobra.Command, store *data.Store, id string, fn func(*domain.Pro
 	return after, msg, err
 }
 
-// noteClash refuses what a later load would settle by renaming a note.
-func noteClash(p domain.Project) error {
+// noteClashes is the top-level notes sharing their name with another, keyed by ID and name.
+func noteClashes(p domain.Project) map[[2]string]string {
+	found := map[[2]string]string{}
 	for _, i := range domain.TopLevel(p.Tasks) {
 		row := p.Tasks[i]
 		if row.IsNote() && domain.NoteNameConflict(p.Tasks, row.Title, row.ID) >= 0 {
-			return fmt.Errorf("a note at the top level is a category, and project %s already has one named %s: pick another name", p.Name, asTyped(row.Title))
+			found[[2]string{row.ID, domain.NormalizeName(row.Title)}] = row.Title
+		}
+	}
+	return found
+}
+
+// A clash the file already held is let through: refusing it would block every write to the project.
+func noteClash(p domain.Project, had map[[2]string]string) error {
+	for key, title := range noteClashes(p) {
+		if _, ok := had[key]; !ok {
+			return fmt.Errorf("a note at the top level is a category, and project %s already has one named %s: pick another name", p.Name, asTyped(title))
 		}
 	}
 	return nil
 }
 
-// writeProject is write on the project -p or the folder names.
 func writeProject(cmd *cobra.Command, fn func(*domain.Project) (string, error)) (domain.Project, string, error) {
 	store, project, err := loadForWrite(nil)
 	if err != nil {

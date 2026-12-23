@@ -24,6 +24,9 @@ attached image stays on disk, and a link or a config setting is not a change to 
 		ValidArgsFunction: cobra.NoFileCompletions,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			selector, err := writeSelector(nil)
+			if err != nil && len(projectNames()) == 0 {
+				return errors.New("there is no project: to bring back a deleted one, run `ordo undo -p <name>`")
+			}
 			if err != nil {
 				return err
 			}

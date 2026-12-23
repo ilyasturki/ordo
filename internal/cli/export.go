@@ -30,6 +30,10 @@ func newExportCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			format = strings.ToLower(format)
+			if format != "json" && format != "markdown" && format != "md" {
+				return fmt.Errorf("unsupported format: %s (use json or markdown)", format)
+			}
 			selector := projectSelector(cmd, nil)
 			project, err := store.LoadProject(selector)
 			if err != nil {
@@ -46,7 +50,6 @@ func newExportCmd() *cobra.Command {
 				w = f
 			}
 
-			format = strings.ToLower(format)
 			switch format {
 			case "json":
 				raw, err := domain.FileBytes(project)
@@ -64,8 +67,6 @@ func newExportCmd() *cobra.Command {
 				if err := export.ExportMarkdown(project, w, export.Options{Rewrite: images.Absolute}); err != nil {
 					return err
 				}
-			default:
-				return fmt.Errorf("unsupported format: %s (use json or markdown)", format)
 			}
 
 			if output != "" {

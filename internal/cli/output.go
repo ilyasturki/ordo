@@ -264,7 +264,6 @@ func writeTaskList(w io.Writer, project domain.Project, tasks []TaskListItem) er
 	return tw.Flush()
 }
 
-// writeRows prints the table of tasks, each line after indent.
 func writeRows(tw io.Writer, project domain.Project, tasks []TaskListItem, indent string) {
 	id := func(s string) string {
 		if isLong() {

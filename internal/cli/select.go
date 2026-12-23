@@ -99,7 +99,6 @@ type TaskRef struct {
 
 func (r TaskRef) Top() bool { return r.TaskIndex < 0 }
 
-// refAt is the TaskRef of the row at place i among the project's rows.
 func refAt(p domain.Project, i int) TaskRef {
 	cats := p.Categories()
 	ci := 0

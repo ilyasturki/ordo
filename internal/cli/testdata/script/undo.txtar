@@ -187,9 +187,9 @@ $ ! ordo undo
 2> Undo would drop that newer change; put this one back by hand
 [exit 1]
 $ ordo project delete -y
-Deleted project: Board and its 8 rows, 6 of them tasks
+Deleted project: Board and its 8 rows (6 tasks)
 $ ordo undo -p Board
-Undid: Deleted project: Board and its 8 rows, 6 of them tasks
+Undid: Deleted project: Board and its 8 rows (6 tasks)
 1 more to undo.
 $ ordo tasks -p Board --search Mine
 CATEGORY     STATUS  PRIORITY  TITLE

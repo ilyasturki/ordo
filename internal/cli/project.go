@@ -336,8 +336,8 @@ func newProjectDeleteCmd() *cobra.Command {
 
 			msg := fmt.Sprintf("Deleted project: %s, which was empty", project.Name)
 			if n := len(project.Tasks); n > 0 {
-				msg = fmt.Sprintf("Deleted project: %s and its %d row%s, %d of them tasks",
-					project.Name, n, plural(n, "", "s"), tasks)
+				msg = fmt.Sprintf("Deleted project: %s and its %d row%s (%d task%s)",
+					project.Name, n, plural(n, "", "s"), tasks, plural(tasks, "", "s"))
 			}
 			store.Change = msg
 			if err := store.DeleteProject(project.ID); err != nil {

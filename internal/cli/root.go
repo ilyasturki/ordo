@@ -12,7 +12,6 @@ import (
 	"github.com/ilyasturki/ordo/internal/version"
 )
 
-// Execute runs the command line, printing its error.
 func Execute() error {
 	cmd := newRootCmd()
 	err := cmd.Execute()

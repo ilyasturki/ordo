@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/fsutil"
@@ -75,6 +76,14 @@ func (s *Store) readUndo(id string, seq int) (undoEntry, error) {
 	return e, json.Unmarshal(raw, &e)
 }
 
+// leaves reports whether current, nil for no file, is what the entry's write left.
+func (e undoEntry) leaves(current []byte) bool {
+	if current == nil || e.After == "" {
+		return current == nil && e.After == ""
+	}
+	return StampOf(current) == e.After
+}
+
 // record runs under the project flock, after the write landed: an entry that fails to
 // land leaves the file differing from the last one, so Undo refuses rather than guesses.
 func (s *Store) record(id string, before, after []byte) {
@@ -135,15 +144,23 @@ func (s *Store) Undo(id string) (Undone, error) {
 	}
 	out := Undone{What: e.What, Left: len(stack) - 1}
 
-	current, err := os.ReadFile(s.projectPath(id))
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		current = nil
-	case err != nil:
-		return out, err
+	var current []byte
+	unchanged := func() error {
+		raw, err := os.ReadFile(s.projectPath(id))
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			raw = nil
+		case err != nil:
+			return err
+		}
+		if !e.leaves(raw) {
+			return ErrChangedSince
+		}
+		current = raw
+		return nil
 	}
-	if (current == nil) != (e.After == "") || (current != nil && StampOf(current) != e.After) {
-		return out, ErrChangedSince
+	if err := unchanged(); err != nil {
+		return out, err
 	}
 
 	if e.Before == nil {
@@ -167,7 +184,7 @@ func (s *Store) Undo(id string) (Undone, error) {
 		}
 		change := s.Change
 		s.Change = ""
-		err = s.saveBytes(id, e.Before, nil)
+		err = s.saveBytes(id, e.Before, unchanged)
 		s.Change = change
 		if err != nil {
 			return out, err
@@ -176,13 +193,15 @@ func (s *Store) Undo(id string) (Undone, error) {
 	return out, os.Remove(s.undoPath(id, top))
 }
 
-// DeletedProject is the ID of a project a recorded delete removed, matched by ID or name.
+// DeletedProject is the ID of the project a recorded delete removed, matched by ID or name,
+// the latest delete when several match.
 func (s *Store) DeletedProject(selector string) (string, bool) {
 	entries, err := os.ReadDir(filepath.Join(filepath.Dir(s.Dir), "undo"))
 	if err != nil {
 		return "", false
 	}
 	needle := domain.NormalizeName(selector)
+	found, at := "", time.Time{}
 	for _, dir := range entries {
 		id := dir.Name()
 		stack := s.undoStack(id)
@@ -194,9 +213,13 @@ func (s *Store) DeletedProject(selector string) (string, bool) {
 			continue
 		}
 		p, err := decodeProject(e.Before, id)
-		if err == nil && (strings.EqualFold(id, selector) || domain.NormalizeName(p.Name) == needle) {
-			return id, true
+		if err != nil || (!strings.EqualFold(id, selector) && domain.NormalizeName(p.Name) != needle) {
+			continue
+		}
+		info, err := os.Stat(s.undoPath(id, stack[len(stack)-1]))
+		if err == nil && info.ModTime().After(at) {
+			found, at = id, info.ModTime()
 		}
 	}
-	return "", false
+	return found, found != ""
 }

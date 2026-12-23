@@ -234,6 +234,9 @@ A title that starts with - goes after --, with every flag before it.
   ordo task add "Reply to Ana" --top --priority high
   printf 'first line\nsecond line\n' | ordo task add "Fix login" -C Web --description -`,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := emptyFlag(cmd, "before", "after", "parent"); err != nil {
+				return err
+			}
 			k, err := parseKind(f.kind)
 			if err != nil {
 				return err
@@ -351,6 +354,9 @@ func (f addFlags) place(project domain.Project, kind string) (addPlace, error) {
 	beside := ref.Task.Title
 	if strings.TrimSpace(beside) == "" {
 		beside = fmt.Sprintf("the %s (%s)", rowNoun(*ref.Task), shortID(project, ref.Task.ID))
+	}
+	if f.before != "" && ref.Top() && ref.Task.Pinned {
+		return addPlace{}, pinnedStaysFirst(project, *ref.Task)
 	}
 	place := addPlace{beside: ", above " + beside}
 	if f.after != "" {
@@ -887,6 +893,9 @@ func newTaskMoveCmd() *cobra.Command {
 			return completeCategories(cmd, args, toComplete)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := emptyFlag(cmd, "before", "after", "parent"); err != nil {
+				return err
+			}
 			selector := args[0]
 			placed := 0
 			for _, set := range []bool{parent != "", top, before != "", after != ""} {
@@ -972,6 +981,10 @@ func newTaskMoveCmd() *cobra.Command {
 	return cmd
 }
 
+func pinnedStaysFirst(p domain.Project, row domain.Task) error {
+	return fmt.Errorf("%s is pinned and pinned rows stay first, so nothing unpinned goes above it", rowLabel(p, row))
+}
+
 // rowsUnder counts the rows a row holds, at every depth.
 func rowsUnder(project domain.Project, ref TaskRef) int {
 	cat := project.Categories()[ref.CategoryIndex]
@@ -1031,6 +1044,9 @@ func placeOp(project domain.Project, ref TaskRef, parent string, top bool, befor
 		b, err := anchor(before)
 		if err != nil {
 			return op, "", err
+		}
+		if b.Top() && b.Task.Pinned && !(ref.Top() && ref.Task.Pinned) {
+			return op, "", pinnedStaysFirst(project, *b.Task)
 		}
 		op.Before = b.Task.ID
 		return op, "above " + rowName(*b.Task), nil

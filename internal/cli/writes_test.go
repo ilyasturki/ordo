@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -144,5 +145,42 @@ func TestUnlinkedFolderWarnsOfItsFallback(t *testing.T) {
 		if args[0] == "categories" && strings.Contains(out, "not linked") {
 			t.Fatalf("%v still warns:\n%s", args, out)
 		}
+	}
+}
+
+type answerAfter struct {
+	meanwhile func()
+	answer    io.Reader
+}
+
+func (a *answerAfter) Read(p []byte) (int, error) {
+	if a.meanwhile != nil {
+		a.meanwhile()
+		a.meanwhile = nil
+	}
+	return a.answer.Read(p)
+}
+
+func TestCategoryDeleteKeepsARowSwappedInDuringThePrompt(t *testing.T) {
+	dir := initDefault(t)
+	if out, err := runCLI(t, dir, "task", "add", "Seen", "-C", "Feature", "--project", "Default"); err != nil {
+		t.Fatalf("task add: %v\n%s", err, out)
+	}
+	cmd := newRootCmd()
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetIn(&answerAfter{answer: strings.NewReader("y\n"), meanwhile: func() {
+		for _, args := range [][]string{{"task", "delete", "Seen", "-y"}, {"task", "add", "Unseen", "-C", "Feature"}} {
+			if out, err := runCLI(t, dir, append(args, "--project", "Default")...); err != nil {
+				t.Fatalf("%v: %v\n%s", args, err, out)
+			}
+		}
+	}})
+	cmd.SetArgs([]string{"--data", dir, "category", "delete", "Feature", "--project", "Default"})
+
+	err := cmd.Execute()
+
+	if got := firstCategoryTasks(t, loadDefault(t, dir), "Feature"); err == nil || len(got) != 1 {
+		t.Fatalf("err = %v, rows = %+v", err, got)
 	}
 }
