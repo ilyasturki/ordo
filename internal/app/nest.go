@@ -65,7 +65,14 @@ func dirOf(forward bool) int {
 
 func (m *model) nestTasks(ids []string, in bool) {
 	m.recordHistory()
-	parentID, err := operations.NestTasks(&m.project, ids, in, tuiView{m})
+	var parentID string
+	var err error
+	if above := m.boardRowOverSeparator(ids); in && above != "" {
+		parentID = above
+		_, err = operations.MoveRows(&m.project, ids, "", len(m.project.Tasks), above)
+	} else {
+		parentID, err = operations.NestTasks(&m.project, ids, in, tuiView{m})
+	}
 	if !m.applied(err) {
 		return
 	}
@@ -82,4 +89,20 @@ func (m *model) revealChildrenOf(parentID string) {
 		m.ui.Fold.Toggle(parentID)
 		m.saveFoldState()
 	}
+}
+
+// boardRowOverSeparator is the lone row the board draws right above the top-level run ids when
+// only separators part them, "" otherwise.
+func (m model) boardRowOverSeparator(ids []string) string {
+	tasks := m.project.Tasks
+	at := m.rowIndex(ids[0])
+	if !m.boardOn() || at <= 0 || tasks[at].ParentID != "" || !topRule(tasks[at-1]) {
+		return ""
+	}
+	for at--; at >= 0 && topRule(tasks[at]); at-- {
+	}
+	if at < 0 || tasks[at].ParentID != "" || headed(tasks, at) {
+		return ""
+	}
+	return tasks[at].ID
 }

@@ -1,0 +1,14 @@
+A project holding nothing but separators has nothing to lay out: the list stays.
+-- seed.json --
+{
+  "schema": 6,
+  "id": "house",
+  "name": "House",
+  "tasks": [
+    {"id": "top", "title": "Today", "status": "", "kind": "separator"}
+  ]
+}
+-- script --
+keys g g B
+status "Nothing but separators to lay out"
+keys V esc j

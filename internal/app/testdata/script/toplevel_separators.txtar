@@ -1,7 +1,7 @@
 _ on a top-level note's title puts the separator above the note; on a row inside
 it stays inside, and on a top-level task it lands below. A top-level separator
-takes the keys of any row, gp marking it, with a blank line on each side of it, and the board
-gives a run of separators alone a column with no header.
+takes the keys of any row, gp marking it, with a blank line on each side of it. The board
+leaves it out.
 -- seed.json --
 {
   "schema": 6,
@@ -168,13 +168,13 @@ frame board
 
 ? help  a add  A top note  m move  f filter  / search  gj jump  v visual
 -- frame board --
-  ■ House   board · Top-level tasks · column 1/4 Narrow terminal: 2 columns per
+  ■ House   board · Top-level tasks · column 1/3 Narrow terminal: 2 columns per
 
       Top-level tasks                    ▶   Work
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ──────────────────
-  ┄┄┄>┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ↑
+  [ ]>Call Sam
 
-  [ ] Call Sam
+
 
 
 

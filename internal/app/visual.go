@@ -57,7 +57,7 @@ func countRealTasks(positions []selection.Position) int {
 
 // inVisualDomain reports whether row p belongs to the visual selection.
 func (m model) inVisualDomain(p selection.Position) bool {
-	return visualTaskLevel(p.Kind)
+	return visualTaskLevel(p.Kind) && !m.offBoard(p)
 }
 
 func (m *model) enterVisualMode() {
@@ -144,7 +144,7 @@ func (m *model) visualMoveCursor(delta int) {
 	if m.boardOn() {
 		cols := m.boardColumns()
 		col := cols[m.cursorColumn(cols)]
-		lo, hi = col.first, col.last
+		lo, hi = col.first(), col.last()
 	}
 	for i := 0; i < abs(delta); i++ {
 		next := nextVisualPosition(positions, cur, step, m.inVisualDomain)

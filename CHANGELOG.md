@@ -21,7 +21,8 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 ### Changed
 
 - In the terminal, `_` on a top-level note's title puts the separator above the note, not inside it, and `_` on a top-level task with rows under it puts it below the task
-- In the terminal, a top-level separator has a blank line above and below it, in the list and on the board, where separators alone no longer sit under "Top-level tasks"
+- In the terminal, a top-level separator has a blank line above and below it, in the list
+- The terminal board leaves top-level separators out: they take no column and split no "Top-level tasks" one
 - The command line refuses instead of guessing: a title several rows share lists them, a folder linked to no project takes no write without `-p`, and an unknown command, a stray argument or an edit with no flag is an error
 - `ordo task delete` says how many rows go with the one you delete, and leaves categories to `category delete`
 - An error names what to run next, lists the close names when one isn't found, and is JSON with `--json`

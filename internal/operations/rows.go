@@ -476,6 +476,73 @@ func shiftTasksAcross(p *domain.Project, v View, catIdx, lo, hi, dir int) error 
 	return nil
 }
 
+// ShiftOverSeparators moves the top-level blocks ids cover past one block in dir while the
+// top-level separators keep their places, as the board, which draws none, moves them. A lone row
+// stops at a note or a row holding rows, which heads a column of its own.
+func ShiftOverSeparators(p *domain.Project, ids []string, dir int) error {
+	var blocks [][]domain.Task
+	var slots []int
+	picked := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		picked[id] = true
+	}
+	lo, hi, found := -1, -1, 0
+	heads := domain.TopLevel(p.Tasks)
+	for _, h := range heads {
+		block := p.Tasks[h:domain.BlockEnd(p.Tasks, h)]
+		if !block[0].IsSeparator() {
+			if picked[block[0].ID] {
+				if lo < 0 {
+					lo = len(slots)
+				}
+				hi, found = len(slots)+1, found+1
+			}
+			slots = append(slots, len(blocks))
+		}
+		blocks = append(blocks, slices.Clone(block))
+	}
+	if found == 0 || found != hi-lo {
+		return refuse("Can't: selection isn't contiguous (rows hidden by filter)")
+	}
+	if dir > 0 && hi == len(slots) || dir < 0 && lo == 0 {
+		return EdgeRefusal(dir, false)
+	}
+	next := hi
+	if dir < 0 {
+		next = lo - 1
+	}
+	lone := func(i int) bool { b := blocks[slots[i]]; return len(b) == 1 && !b[0].IsNote() }
+	pinned := blocks[slots[next]][0].Pinned
+	for i := lo; i < hi; i++ {
+		switch {
+		case blocks[slots[i]][0].Pinned == pinned:
+		case dir > 0:
+			return refuse("Already at the bottom of the pinned ones")
+		default:
+			return refuse("Already at the top of the unpinned ones")
+		}
+		if lone(i) && !lone(next) {
+			return EdgeRefusal(dir, false)
+		}
+	}
+	from, to := min(lo, next), max(hi, next+1)
+	order := make([][]domain.Task, 0, to-from)
+	for _, at := range slots[from:to] {
+		order = append(order, blocks[at])
+	}
+	if dir > 0 {
+		order = append(order[len(order)-1:], order[:len(order)-1]...)
+	} else {
+		order = append(order[1:], order[0])
+	}
+	for i, at := range slots[from:to] {
+		blocks[at] = order[i]
+	}
+	p.Tasks = slices.Concat(blocks...)
+	p.UpdatedAt = domain.NowTimestamp()
+	return nil
+}
+
 // shiftTopLevel moves the top-level blocks [from, to) one top-level block in dir, never taking
 // an unpinned row into the pinned run.
 func shiftTopLevel(p *domain.Project, from, to, dir int) error {

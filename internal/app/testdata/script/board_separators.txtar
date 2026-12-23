@@ -1,0 +1,184 @@
+The board leaves top-level separators out: they take no column and split none, keys that
+move rows step over them, and the list keeps them where they were.
+-- seed.json --
+{
+  "schema": 6,
+  "id": "house",
+  "name": "House",
+  "tasks": [
+    {"id": "top", "title": "Today", "status": "", "kind": "separator"},
+    {"id": "call", "title": "Call Sam", "status": "todo"},
+    {"id": "mid", "title": "", "status": "", "kind": "separator"},
+    {"id": "pay", "title": "Pay rent", "status": "todo"},
+    {"id": "gap", "title": "", "status": "", "kind": "separator"},
+    {"id": "work", "title": "Work", "status": "", "kind": "note"},
+    {"id": "draft", "parent_id": "work", "title": "Draft", "status": "todo"},
+    {"id": "send", "parent_id": "work", "title": "Send", "status": "todo"},
+    {"id": "end", "title": "Later", "status": "", "kind": "separator"},
+    {"id": "home", "title": "Home", "status": "", "kind": "note"},
+    {"id": "sweep", "parent_id": "home", "title": "Sweep", "status": "todo"}
+  ]
+}
+-- script --
+keys g g B
+frame opened
+keys j J
+status "Already at the bottom of the column"
+keys K
+saved up over a separator
+keys J
+saved down over a separator
+keys _
+status "A top-level separator shows in the list (B)"
+keys >
+saved nested over a separator
+keys u g g V j J
+status "Already at the bottom of the column"
+keys esc right H
+saved carried left
+keys u left g g A
+type "Errands"
+keys enter
+saved note above the first task
+keys u /
+type "Later"
+keys enter
+frame no match
+keys esc B G k k B
+frame from a separator
+-- frame opened --
+  ■ House   board · Top-level tasks · column 1/3 Narrow terminal: 2 columns per
+
+      Top-level tasks                    ▼   Work
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
+  [ ]>Call Sam                           [ ] Draft
+  [ ] Pay rent                           [ ] Send
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  band 1 of 2   ▼ Home                                                2 per band
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter
+-- saved up over a separator --
+--- Today
+[ ] Pay rent
+---
+[ ] Call Sam
+---
+# Work
+  [ ] Draft
+  [ ] Send
+--- Later
+# Home
+  [ ] Sweep
+-- saved down over a separator --
+--- Today
+[ ] Call Sam
+---
+[ ] Pay rent
+---
+# Work
+  [ ] Draft
+  [ ] Send
+--- Later
+# Home
+  [ ] Sweep
+-- saved nested over a separator --
+--- Today
+[ ] Call Sam
+  [ ] Pay rent
+---
+---
+# Work
+  [ ] Draft
+  [ ] Send
+--- Later
+# Home
+  [ ] Sweep
+-- saved carried left --
+--- Today
+[ ] Call Sam
+---
+[ ] Pay rent
+[ ] Draft
+---
+# Work
+  [ ] Send
+--- Later
+# Home
+  [ ] Sweep
+-- saved note above the first task --
+--- Today
+# Errands
+[ ] Call Sam
+---
+[ ] Pay rent
+---
+# Work
+  [ ] Draft
+  [ ] Send
+--- Later
+# Home
+  [ ] Sweep
+-- frame no match --
+  ■ House   board · Top-level tasks · column 1/3          No matches for "Later"
+
+      Top-level tasks                    ▼   Work
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
+  [ ]>Call Sam                           [ ] Draft
+  [ ] Pay rent                           [ ] Send
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  band 1 of 2   ▼ Home                                                2 per band
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter
+-- frame from a separator --
+  ■ House   board · Home · column 3/3        Narrow terminal: 2 columns per band
+
+  ▼  >Home
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  [ ] Sweep
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  band 2 of 2   ▲ Top-level tasks · Work                              2 per band
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filter

@@ -45,8 +45,25 @@ type boardColumn struct {
 	// head is the row of the top-level row titling the column, -1 for a column of loose rows.
 	head int
 	key  string
-	// first is the column's first position (its header's for a titled one), last its final one.
-	first, last int
+	// rows are the column's positions in order, its header's first for a titled one. A column of
+	// loose rows skips the top-level separators, which the board leaves out.
+	rows []int
+}
+
+func (c boardColumn) first() int { return c.rows[0] }
+
+func (c boardColumn) last() int { return c.rows[len(c.rows)-1] }
+
+// step is the column's position delta rows away from from, bounded by the column.
+func (c boardColumn) step(from, delta int) int {
+	at, _ := slices.BinarySearch(c.rows, from)
+	return c.rows[min(max(at+delta, 0), len(c.rows)-1)]
+}
+
+func topRule(t domain.Task) bool { return t.ParentID == "" && t.IsSeparator() }
+
+func (m model) offBoard(p selection.Position) bool {
+	return p.Kind != selection.FocusProject && m.boardOn() && topRule(m.project.Tasks[p.Row])
 }
 
 type boardCell struct {
@@ -73,7 +90,8 @@ func boardFit(screen int) (perBand, colW int) {
 }
 
 func (m model) boardOn() bool {
-	return m.ui.Board.On && m.ui.Screen.Width >= boardMinWidth && len(m.project.Tasks) > 0
+	return m.ui.Board.On && m.ui.Screen.Width >= boardMinWidth &&
+		slices.ContainsFunc(m.project.Tasks, func(t domain.Task) bool { return !topRule(t) })
 }
 
 // contentWidth is the width a row is laid out in.
@@ -89,7 +107,7 @@ func (m model) boardColumns() []boardColumn {
 	tasks := m.project.Tasks
 	var cols []boardColumn
 	for i, p := range m.positions() {
-		if p.Kind == selection.FocusProject {
+		if p.Kind == selection.FocusProject || topRule(tasks[p.Row]) {
 			continue
 		}
 		root := domain.RootIndex(tasks, p.Row)
@@ -98,35 +116,19 @@ func (m model) boardColumns() []boardColumn {
 		if !headed(tasks, root) {
 			head, key = -1, "loose:"+key
 		}
-		if n := len(cols); n > 0 && cols[n-1].head == head && (head >= 0 || cols[n-1].last == i-1) {
-			cols[n-1].last = i
+		if n := len(cols); n > 0 && cols[n-1].head == head {
+			cols[n-1].rows = append(cols[n-1].rows, i)
 			continue
 		}
-		cols = append(cols, boardColumn{head: head, key: key, first: i, last: i})
+		cols = append(cols, boardColumn{head: head, key: key, rows: []int{i}})
 	}
 	return cols
 }
 
 const looseTitle = "Top-level tasks"
 
-// onlyRules is true for a column of nothing but top-level separators, which goes without a header.
-func (m model) onlyRules(c boardColumn) bool {
-	if c.head >= 0 {
-		return false
-	}
-	for _, p := range m.positions()[c.first : c.last+1] {
-		if !m.project.Tasks[p.Row].IsSeparator() {
-			return false
-		}
-	}
-	return true
-}
-
 // columnName is the title of a column; the loose rows have none.
 func (m model) columnName(c boardColumn) string {
-	if m.onlyRules(c) {
-		return "separator"
-	}
 	if c.head < 0 {
 		return looseTitle
 	}
@@ -173,7 +175,7 @@ func (m model) cursorColumn(cols []boardColumn) int {
 	}
 	cur := m.selected()
 	for i, c := range cols {
-		if cur >= c.first && cur <= c.last {
+		if cur >= c.first() && cur <= c.last() {
 			return i
 		}
 	}
@@ -211,7 +213,8 @@ func boardBodies(layout *Layout, cols []boardColumn) map[int]*boardBody {
 		}
 		col := slices.IndexFunc(cols, func(c boardColumn) bool {
 			if it.PositionIndex >= 0 {
-				return it.PositionIndex >= c.first && it.PositionIndex <= c.last
+				_, ok := slices.BinarySearch(c.rows, it.PositionIndex)
+				return ok
 			}
 			return c.head == it.Row
 		})
@@ -291,7 +294,7 @@ func (m *model) ensureBoardVisible() {
 	if !ok {
 		start, end = 0, 0
 	}
-	if m.selected() == col.first {
+	if m.selected() == col.first() {
 		m.setColTop(id, 0)
 		return
 	}
@@ -299,9 +302,6 @@ func (m *model) ensureBoardVisible() {
 }
 
 func (m model) renderBoardHeader(col boardColumn, cell boardCell, selected, inRange, isCursor bool) string {
-	if m.onlyRules(col) {
-		return ""
-	}
 	if col.head < 0 {
 		return strings.Repeat(" ", textColumn) + ui.MutedStyle.Render(looseTitle)
 	}
@@ -350,8 +350,8 @@ func (m model) boardRule(w int, focus bool, above int) string {
 // boardCellLines is a cell's header, rule and g.body body rows, each cell wide.
 func (m model) boardCellLines(g boardGrid, cell boardCell, bodies map[int]*boardBody, focusCol int) []string {
 	col := g.cols[cell.col]
-	hdrSelected := col.head >= 0 && m.selected() == col.first
-	inRange := col.head >= 0 && m.isInVisualRange(col.first)
+	hdrSelected := col.head >= 0 && m.selected() == col.first()
+	inRange := col.head >= 0 && m.isInVisualRange(col.first())
 	lines := []string{padCell(m.renderBoardHeader(col, cell, hdrSelected || inRange, inRange, hdrSelected), cell.w)}
 	body := bodies[cell.col]
 	top := 0
@@ -366,11 +366,7 @@ func (m model) boardCellLines(g boardGrid, cell boardCell, bodies map[int]*board
 			}
 		}
 	}
-	rule := ""
-	if !m.onlyRules(col) {
-		rule = m.boardRule(cell.w, cell.col == focusCol, above)
-	}
-	lines = append(lines, padCell(rule, cell.w))
+	lines = append(lines, padCell(m.boardRule(cell.w, cell.col == focusCol, above), cell.w))
 	rows := make([]string, 0, g.body)
 	more := 0
 	if body != nil && !cell.thin {
@@ -481,9 +477,7 @@ func (m model) boardBandNames(g boardGrid, from, to int) string {
 	var names []string
 	for b := from; b < to && b < len(g.bands); b++ {
 		for _, cell := range g.bands[b] {
-			if col := g.cols[cell.col]; !m.onlyRules(col) {
-				names = append(names, m.columnName(col))
-			}
+			names = append(names, m.columnName(g.cols[cell.col]))
 		}
 	}
 	return strings.Join(names, " · ")
@@ -522,6 +516,12 @@ func (m model) boardFitStatus(announce bool) string {
 	if !m.ui.Board.On {
 		return ""
 	}
+	if m.ui.Screen.Width >= boardMinWidth && len(m.project.Tasks) > 0 && !m.boardOn() {
+		if !announce {
+			return ""
+		}
+		return "Nothing but separators to lay out"
+	}
 	var fit, msg string
 	switch perBand, _ := boardFit(m.ui.Screen.Width); {
 	case m.ui.Screen.Width < boardMinWidth:
@@ -536,23 +536,40 @@ func (m model) boardFitStatus(announce bool) string {
 	return msg
 }
 
-// settleBoardCursor keeps the cursor on a column row: the project row has no place on the board.
+// settleBoardCursor keeps the cursor on a column row: neither the project row nor a top-level
+// separator has a place on the board.
 func (m *model) settleBoardCursor() {
-	if !m.boardOn() || m.ui.Selection.IsEmpty() {
+	if !m.boardOn() || m.ui.Selection.IsEmpty() || m.editorOpen() {
 		return
 	}
-	if pos, ok := m.selectedPosition(); ok && pos.Kind != selection.FocusProject {
+	pos, ok := m.selectedPosition()
+	if ok && pos.Kind != selection.FocusProject && !m.offBoard(pos) {
 		return
 	}
-	if cols := m.boardColumns(); len(cols) > 0 {
-		m.ui.Selection.MoveTo(cols[0].first)
-		m.ensureVisible()
+	cols := m.boardColumns()
+	if len(cols) == 0 {
+		return
 	}
+	to := cols[0].first()
+	if ok && pos.Kind != selection.FocusProject {
+		// The nearest column row, the one below on a tie.
+		from := m.selected()
+		for _, c := range cols {
+			for _, row := range c.rows {
+				if d, best := abs(row-from), abs(to-from); d < best || d == best && row > to {
+					to = row
+				}
+			}
+		}
+	}
+	m.ui.Selection.MoveTo(to)
+	m.ensureVisible()
 }
 
 // boardRank is the cursor's row index in its column, the header being 0.
 func (m model) boardRank(cols []boardColumn, c int) int {
-	return max(m.selected()-cols[c].first, 0)
+	at, _ := slices.BinarySearch(cols[c].rows, m.selected())
+	return at
 }
 
 func (m *model) boardMoveColumn(delta int) {
@@ -577,7 +594,7 @@ func (m *model) boardGoTo(cols []boardColumn, from, to int) {
 		return
 	}
 	target := cols[to]
-	m.ui.Selection.MoveTo(min(target.first+rank, target.last))
+	m.ui.Selection.MoveTo(target.step(target.first(), rank))
 	m.ui.Board.wantRank, m.ui.Board.wantAt = rank, m.selected()
 	m.ensureVisible()
 }
@@ -588,7 +605,7 @@ func (m *model) boardStep(delta int) {
 		return
 	}
 	col := cols[m.cursorColumn(cols)]
-	m.ui.Selection.MoveTo(min(max(m.selected()+delta, col.first), col.last))
+	m.ui.Selection.MoveTo(col.step(m.selected(), delta))
 	m.ui.Board.wantAt = -1
 	m.ensureVisible()
 }
@@ -600,9 +617,9 @@ func (m *model) boardJump(last bool) {
 	}
 	col := cols[m.cursorColumn(cols)]
 	if last {
-		m.ui.Selection.MoveTo(col.last)
+		m.ui.Selection.MoveTo(col.last())
 	} else {
-		m.ui.Selection.MoveTo(col.first)
+		m.ui.Selection.MoveTo(col.first())
 	}
 	m.ui.Board.wantAt = -1
 	m.ensureVisible()
@@ -701,7 +718,7 @@ func (m *model) carryRows(ids []string, dir int) {
 		}
 		scope, index, name = head.ID, domain.BlockEnd(tasks, dst.head)-dst.head-1, head.Title
 	} else {
-		last := m.positions()[dst.last]
+		last := m.positions()[dst.last()]
 		index = domain.BlockEnd(tasks, domain.RootIndex(tasks, last.Row))
 	}
 	rows := m.movedRows(ids)

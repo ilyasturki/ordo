@@ -179,7 +179,8 @@ func (m *model) restoreFolds(fold FoldState) {
 // search row model stays in lockstep with the main list.
 func (m model) searchRows() []selection.Position {
 	positions := rebuildPositions(m.project.Tasks, &m.ui.Filter, nil, m.ui.Screen.ExpandDescriptions, "")
-	return positions[1:] // positions[0] is always the FocusProject row
+	// positions[0] is always the FocusProject row
+	return slices.DeleteFunc(positions[1:], m.offBoard)
 }
 
 func (m model) rowMatcher(query string) func(selection.Position) bool {

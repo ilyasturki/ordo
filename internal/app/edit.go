@@ -205,6 +205,10 @@ func (m *model) insertLineRow(kind string) (domain.Task, bool) {
 		}
 		at, row.ParentID = domain.BlockEnd(tasks, anchor), tasks[anchor].ParentID
 	}
+	if m.boardOn() && kind == domain.KindSeparator && row.ParentID == "" {
+		m.ui.Screen.StatusMsg = "A top-level separator shows in the list (B)"
+		return domain.Task{}, false
+	}
 	m.recordHistory()
 	m.project.InsertRows(at, row)
 	if row.ParentID == "" {
@@ -246,7 +250,7 @@ func (m *model) startAddingCategory() {
 	tasks := m.project.Tasks
 	at := 0
 	if position.Kind != selection.FocusProject {
-		at = newHeadingPlace(tasks, position)
+		at = newHeadingPlace(tasks, position, m.boardOn())
 	}
 	m.recordHistory()
 	m.project.InsertRows(at, note)
@@ -259,8 +263,9 @@ func (m *model) startAddingCategory() {
 }
 
 // newHeadingPlace is above the card from its title, below it from a row inside; a run of loose
-// rows is never split: above it from its first row, below it from the others.
-func newHeadingPlace(tasks []domain.Task, pos selection.Position) int {
+// rows is never split: above it from its first row, below it from the others. On the board the
+// run's first row is its first task, the separators above being left out.
+func newHeadingPlace(tasks []domain.Task, pos selection.Position, board bool) int {
 	root := domain.RootIndex(tasks, pos.Row)
 	onHead := pos.Row == root && pos.Kind != selection.FocusDescription && pos.Kind != selection.FocusHidden
 	if headed(tasks, root) {
@@ -276,8 +281,12 @@ func newHeadingPlace(tasks []domain.Task, pos selection.Position) int {
 	for end < len(tasks) && !headed(tasks, end) {
 		end = domain.BlockEnd(tasks, end)
 	}
-	if onHead && root == start {
-		return start
+	first := start
+	for board && first < root && topRule(tasks[first]) {
+		first++
+	}
+	if onHead && root == first {
+		return first
 	}
 	return end
 }

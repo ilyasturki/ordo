@@ -64,7 +64,12 @@ func (m *model) shiftTasks(ids []string, dir int) {
 	if m.boardOn() {
 		view = columnView{view, &left}
 	}
-	err := operations.ShiftTasks(&m.project, ids, dir, view)
+	var err error
+	if m.boardOn() && slices.ContainsFunc(moved, func(t domain.Task) bool { return t.ParentID == "" }) {
+		err = operations.ShiftOverSeparators(&m.project, ids, dir)
+	} else {
+		err = operations.ShiftTasks(&m.project, ids, dir, view)
+	}
 	if err != nil && m.boardOn() && (left || err.Error() == operations.EdgeRefusal(dir, false).Error() ||
 		err.Error() == operations.NoNoteRefusal(dir).Error()) {
 		err = errors.New(map[bool]string{true: "Already at the bottom of the column", false: "Already at the top of the column"}[dir > 0])
