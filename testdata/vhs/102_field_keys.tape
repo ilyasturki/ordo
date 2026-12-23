@@ -7,7 +7,7 @@ Env ORDO_DATA_PATH "/tmp/ordo-vt/data"
 Env ORDO_CONFIG_PATH "/tmp/ordo-vt/cfg"
 
 Hide
-Type `clear && ./ordo task add "Fix the login form today" -C Ergonomy -q`
+Type `clear && ./ordo task add "Fix the login form today" -C Ergonomy -p Default -q`
 Enter
 Sleep 800ms
 Type "clear && ./ordo -p Default"

@@ -8,7 +8,7 @@ Env ORDO_DATA_PATH "/tmp/ordo-vt/data"
 Env ORDO_CONFIG_PATH "/tmp/ordo-vt/cfg"
 
 Hide
-Type `clear && ./ordo task add "Rewrite the ferry timetable parser so it handles daylight saving, Sunday services, the winter schedule and every late boat the harbour adds without notice" -C Ergonomy --description "$(seq -f 'Step %g of the plan' 1 60)" -q`
+Type `clear && ./ordo task add "Rewrite the ferry timetable parser so it handles daylight saving, Sunday services, the winter schedule and every late boat the harbour adds without notice" -C Ergonomy --description "$(seq -f 'Step %g of the plan' 1 60)" -p Default -q`
 Enter
 Type "clear && ./ordo -p Default"
 Enter

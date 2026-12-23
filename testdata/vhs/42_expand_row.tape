@@ -10,7 +10,7 @@ Env ORDO_CONFIG_PATH "/tmp/ordo-vt/cfg"
 # leaves it. Seed a long title, and grow the dashboard description past a
 # screenful: 9 seeded lines + 40.
 Hide
-Type `clear && ./ordo task add "$(for i in $(seq 1 150); do printf 'w%03d ' $i; done)END" -C Ergonomy -q`
+Type `clear && ./ordo task add "$(for i in $(seq 1 150); do printf 'w%03d ' $i; done)END" -C Ergonomy -p Default -q`
 Enter
 Sleep 500ms
 Type `clear && sed -i 's/how much history to keep"/how much history to keep'"$(for i in $(seq -w 1 40); do printf '\\\\n- note %s' $i; done)"'"/' /tmp/ordo-vt/data/projects/*.json`

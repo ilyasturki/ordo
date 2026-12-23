@@ -8,7 +8,7 @@ Env ORDO_DATA_PATH "/tmp/ordo-vt/data"
 Env ORDO_CONFIG_PATH "/tmp/ordo-vt/cfg"
 
 Hide
-Type `clear && ./ordo task add "Ship the dashboard" -C Ergonomy --description "$(printf '# Plan\n\nShip **now**, _later_ with \x60go\x60 and [docs](https://ordo.dev)\n- [x] design the screen\n- [ ] build it and wrap the line onto a second row of the dialog\n1. first\n> a quote\n---\n![shot](ordo-image:none)')" -q && ./ordo task add "Call the harbour office" -C Ergonomy --description "Ask for the winter PDF" -q`
+Type `clear && ./ordo task add "Ship the dashboard" -C Ergonomy --description "$(printf '# Plan\n\nShip **now**, _later_ with \x60go\x60 and [docs](https://ordo.dev)\n- [x] design the screen\n- [ ] build it and wrap the line onto a second row of the dialog\n1. first\n> a quote\n---\n![shot](ordo-image:none)')" -p Default -q && ./ordo task add "Call the harbour office" -C Ergonomy --description "Ask for the winter PDF" -p Default -q`
 Enter
 Type "clear && ./ordo -p Default"
 Enter

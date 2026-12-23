@@ -13,7 +13,7 @@ Env ORDO_CONFIG_PATH "/tmp/ordo-vt/cfg"
 # ui.MaxLineRows clamp. Up/down walk the wrapped rows, and a buffer taller than
 # the terminal scrolls a row at a time.
 Hide
-Type `clear && ./ordo task add "$(for i in $(seq 1 150); do printf 'w%03d ' $i; done)END" -C Ergonomy -q && ./ordo task add "$(for i in $(seq 1 900); do printf 'x%03d ' $i; done)TAIL" -C Ergonomy -q`
+Type `clear && ./ordo task add "$(for i in $(seq 1 150); do printf 'w%03d ' $i; done)END" -C Ergonomy -p Default -q && ./ordo task add "$(for i in $(seq 1 900); do printf 'x%03d ' $i; done)TAIL" -C Ergonomy -p Default -q`
 Enter
 Sleep 800ms
 Type "clear && ./ordo -p Default"

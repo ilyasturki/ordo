@@ -7,7 +7,7 @@ Env ORDO_DATA_PATH "/tmp/ordo-vt/data"
 Env ORDO_CONFIG_PATH "/tmp/ordo-vt/cfg"
 
 Hide
-Type `clear && ./ordo task add "Plan the trip" -C Ergonomy --description "$(printf 'Book the ~~night train~~ **~~and~~** the flight\n- [x] ~~passports~~ renewed\nA single ~ stays text')" -q`
+Type `clear && ./ordo task add "Plan the trip" -C Ergonomy --description "$(printf 'Book the ~~night train~~ **~~and~~** the flight\n- [x] ~~passports~~ renewed\nA single ~ stays text')" -p Default -q`
 Enter
 Type "clear && ./ordo -p Default"
 Enter

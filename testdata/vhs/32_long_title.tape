@@ -11,7 +11,7 @@ Env ORDO_CONFIG_PATH "/tmp/ordo-vt/cfg"
 # match, and the info dialog scrolls so the whole title stays readable
 # somewhere. The inline editor is 38_multiline_title_edit.
 Hide
-Type `clear && ./ordo task add "$(for i in $(seq 1 150); do printf 'w%03d ' $i; done)END" -C Ergonomy -q`
+Type `clear && ./ordo task add "$(for i in $(seq 1 150); do printf 'w%03d ' $i; done)END" -C Ergonomy -p Default -q`
 Enter
 Sleep 500ms
 Type "clear && ./ordo -p Default"
