@@ -1,0 +1,109 @@
+Markdown export then import gives top-level tasks and separators back where they were.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+ordo project link Board
+ordo task add "Before all" --before v1.3.0 --description "Line one"
+ordo task add --kind separator Between --before v1.2.0
+ordo task add "Under it" --parent "Before all"
+ordo task add "After all" --top
+ordo task add --kind separator --top
+ordo export -o out.md
+cat home/out.md
+ordo import out.md -n Copy
+ordo export -p Copy
+ordo categories --rows -p Copy
+# An export from before keeps its Untitled category.
+write home/old.md "# Old\n\n## Untitled\n\n- [ ] Loose\n"
+ordo import old.md
+ordo categories --rows -p Old
+-- output --
+$ ordo project link Board
+Linked directory to project: Board
+$ ordo task add "Before all" --before v1.3.0 --description "Line one"
+Created task: Before all ({id:001}), top level, between Buy milk and v1.3.0, in project Board
+$ ordo task add --kind separator Between --before v1.2.0
+Created separator: Between ({id:002}), top level, between v1.3.0 and v1.2.0, in project Board
+$ ordo task add "Under it" --parent "Before all"
+Created task: Under it ({id:003}), under Before all, in project Board
+$ ordo task add "After all" --top
+Created task: After all ({id:004}), last at the top level, in project Board
+$ ordo task add --kind separator --top
+Created separator ({id:005}), last at the top level, in project Board
+$ ordo export -o out.md
+Exported project Board to out.md
+$ cat home/out.md
+# Board
+
+- [ ] Buy milk
+- [ ] Before all
+    Line one
+  - [ ] Under it
+
+## v1.3.0
+
+- [~] Encrypt secrets (high)
+    Use age.
+    See the key file.
+  - [x] Old keys
+- [ ] Fix login
+
+***
+
+### Between
+
+## v1.2.0
+
+- [-] Fix login
+
+***
+
+- [ ] After all
+
+---
+$ ordo import out.md -n Copy
+Imported project: Copy ({uuid:006})
+$ ordo export -p Copy
+# Copy
+
+- [ ] Buy milk
+- [ ] Before all
+    Line one
+  - [ ] Under it
+
+## v1.3.0
+
+- [~] Encrypt secrets (high)
+    Use age.
+    See the key file.
+  - [x] Old keys
+- [ ] Fix login
+
+***
+
+### Between
+
+## v1.2.0
+
+- [-] Fix login
+
+***
+
+- [ ] After all
+
+---
+$ ordo categories --rows -p Copy
+ID        KIND       NAME        STATUS       OPEN
+{id:007}  task       Buy milk    todo         -
+{id:008}  task       Before all  todo         -
+{id:009}  category   v1.3.0      in_progress  2
+{id:010}  separator  Between     -            -
+{id:011}  category   v1.2.0      completed    0
+{id:012}  task       After all   todo         -
+{id:013}  separator              -            -
+$ write home/old.md "# Old\n\n## Untitled\n\n- [ ] Loose\n"
+$ ordo import old.md
+Imported project: Old ({uuid:014})
+$ ordo categories --rows -p Old
+ID        KIND      NAME      STATUS  OPEN
+{id:015}  category  Untitled  todo    1

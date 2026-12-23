@@ -25,7 +25,12 @@ var (
 	separatorBreakRe = regexp.MustCompile(`^-{3,}\s*$`)
 	// A note is a blockquote at a row's indent, so a description's quote stays in the description.
 	noteLineRe = regexp.MustCompile(`^( *)>\s?(.*)$`)
+	// A rule that is no separator ends a category: the rows under it sit at the top level.
+	topLevelRe = regexp.MustCompile(`^\*{3,}\s*$`)
 )
+
+// pinnedMark, on the line above a heading or a top-level row, pins it without showing once rendered.
+const pinnedMark = "<!-- pinned -->"
 
 func statusToMarker(status string) string {
 	switch status {
@@ -107,8 +112,15 @@ func LineMarkdown(task domain.Task) string {
 
 func writeCategory(sb *strings.Builder, heading string, cat domain.Category, opts Options) {
 	fmt.Fprintf(sb, "## %s\n\n", heading)
-	depths := domain.Depths(cat.Tasks)
-	for i, task := range cat.Tasks {
+	writeRows(sb, cat.Tasks, opts)
+}
+
+func writeRows(sb *strings.Builder, tasks []domain.Task, opts Options) {
+	depths := domain.Depths(tasks)
+	for i, task := range tasks {
+		if task.Pinned && task.ParentID == "" {
+			sb.WriteString(pinnedMark + "\n")
+		}
 		indent := strings.Repeat(levelIndent, depths[i])
 		if task.IsTask() {
 			line := fmt.Sprintf("%s- [%s] %s", indent, statusToMarker(task.Status), opts.text(task.Title))
@@ -138,22 +150,52 @@ func ExportMarkdown(project domain.Project, w io.Writer, opts Options) error {
 	if _, err := fmt.Fprintf(w, "# %s\n", project.Name); err != nil {
 		return err
 	}
-	for _, cat := range domain.LegacyShape(project) {
-		var sb strings.Builder
-		writeCategory(&sb, domain.EscapeSlashes(cat.Name), cat, opts)
-		if _, err := fmt.Fprintf(w, "\n%s", sb.String()); err != nil {
-			return err
+	var sb strings.Builder
+	afterCategory, inRows := false, false
+	for _, c := range project.Categories() {
+		head := project.Tasks[c.Index]
+		if !c.Loose {
+			sb.WriteByte('\n')
+			if c.Pinned {
+				sb.WriteString(pinnedMark + "\n")
+			}
+			writeCategory(&sb, domain.EscapeSlashes(c.Name), c, opts)
+			afterCategory, inRows = true, false
+			continue
 		}
+		if !inRows {
+			if afterCategory {
+				sb.WriteString("\n***\n")
+			}
+			sb.WriteByte('\n')
+			inRows = true
+		}
+		// A "---" right under a line of text would read as a heading.
+		if head.IsSeparator() && strings.TrimSpace(head.Title) == "" && !strings.HasSuffix(sb.String(), "\n\n") {
+			sb.WriteByte('\n')
+		}
+		writeRows(&sb, project.Tasks[c.Index:c.Index+1+len(c.Tasks)], opts)
 	}
-	return nil
+	_, err := io.WriteString(w, sb.String())
+	return err
 }
 
 func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 	scanner := bufio.NewScanner(r)
 
 	var parsedName string
-	var categories []categoryData
-	var currentCategory *categoryData
+	var sections []categoryData
+	// What comes before the first heading is at the top level.
+	section := categoryData{top: true}
+	pin := false
+	open := func(next categoryData) {
+		sections = append(sections, section)
+		section = next
+	}
+	add := func(td taskData) {
+		td.pinned, pin = pin && section.top && td.depth == 0, false
+		section.tasks = append(section.tasks, td)
+	}
 
 	// Blank lines between description chunks are buffered so trailing blanks
 	// (which aren't part of the description) don't accidentally extend it.
@@ -173,8 +215,26 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 		pendingBlanks = 0
 	}
 
-	for scanner.Scan() {
+	frontMatter := false
+	for first := true; scanner.Scan(); first = false {
 		line := scanner.Text()
+
+		if frontMatter || first && strings.TrimRight(line, " ") == "---" {
+			frontMatter = first || strings.TrimRight(line, " ") != "---"
+			continue
+		}
+
+		if line == pinnedMark {
+			flushDescription()
+			pin = true
+			continue
+		}
+
+		if topLevelRe.MatchString(line) {
+			flushDescription()
+			open(categoryData{top: true})
+			continue
+		}
 
 		if m := projectHeaderRe.FindStringSubmatch(line); m != nil {
 			flushDescription()
@@ -184,25 +244,23 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 
 		if m := categoryHeaderRe.FindStringSubmatch(line); m != nil {
 			flushDescription()
-			if currentCategory != nil {
-				categories = append(categories, *currentCategory)
-			}
-			currentCategory = &categoryData{name: strings.TrimSpace(m[1])}
+			open(categoryData{name: strings.TrimSpace(m[1]), pinned: pin})
+			pin = false
 			continue
 		}
 
-		if m := separatorLabelRe.FindStringSubmatch(line); m != nil && currentCategory != nil {
+		if m := separatorLabelRe.FindStringSubmatch(line); m != nil {
 			flushDescription()
-			currentCategory.tasks = append(currentCategory.tasks, taskData{
+			add(taskData{
 				kind:  domain.KindSeparator,
 				title: strings.TrimSpace(m[1]),
 			})
 			continue
 		}
 
-		if separatorBreakRe.MatchString(line) && currentCategory != nil {
+		if separatorBreakRe.MatchString(line) {
 			flushDescription()
-			currentCategory.tasks = append(currentCategory.tasks, taskData{kind: domain.KindSeparator})
+			add(taskData{kind: domain.KindSeparator})
 			continue
 		}
 
@@ -210,19 +268,19 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 			return currentTask != nil && len(indent) >= len(levelIndent)*currentTask.depth+len(descriptionIndent)
 		}
 
-		if m := noteLineRe.FindStringSubmatch(line); m != nil && currentCategory != nil && !inDescription(m[1]) {
+		if m := noteLineRe.FindStringSubmatch(line); m != nil && !inDescription(m[1]) {
+			depth := section.depthOf(m[1])
 			flushDescription()
-			if text := strings.TrimSpace(m[2]); text != "" {
-				currentCategory.tasks = append(currentCategory.tasks, taskData{
-					kind: domain.KindNote, title: text, depth: currentCategory.depthOf(m[1]),
-				})
-				currentTask = &currentCategory.tasks[len(currentCategory.tasks)-1]
+			// A quote at the top level is prose, not a category without a heading.
+			if text := strings.TrimSpace(m[2]); text != "" && !(section.top && depth == 0) {
+				add(taskData{kind: domain.KindNote, title: text, depth: depth})
+				currentTask = &section.tasks[len(section.tasks)-1]
 			}
 			continue
 		}
 
-		if m := taskLineRe.FindStringSubmatch(line); m != nil && currentCategory != nil && !inDescription(m[1]) {
-			depth := currentCategory.depthOf(m[1])
+		if m := taskLineRe.FindStringSubmatch(line); m != nil && !inDescription(m[1]) {
+			depth := section.depthOf(m[1])
 			flushDescription()
 			marker := m[2]
 			title := strings.TrimSpace(m[3])
@@ -231,13 +289,13 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 				priority = pm[1]
 				title = strings.TrimSpace(prioritySuffixRe.ReplaceAllString(title, ""))
 			}
-			currentCategory.tasks = append(currentCategory.tasks, taskData{
+			add(taskData{
 				title:    title,
 				status:   markerToStatus(marker),
 				priority: priority,
 				depth:    depth,
 			})
-			currentTask = &currentCategory.tasks[len(currentCategory.tasks)-1]
+			currentTask = &section.tasks[len(section.tasks)-1]
 			continue
 		}
 
@@ -261,9 +319,7 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 	if err := scanner.Err(); err != nil {
 		return domain.Project{}, err
 	}
-	if currentCategory != nil {
-		categories = append(categories, *currentCategory)
-	}
+	sections = append(sections, section)
 
 	name := projectName
 	if name == "" {
@@ -279,7 +335,24 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 	}
 
 	var legacy []domain.Category
-	for _, cd := range categories {
+	// Top-level rows, each run kept with the ID of the category it was written above.
+	type run struct {
+		rows  []domain.Task
+		above string
+	}
+	var runs []run
+	waiting := 0
+	for _, cd := range sections {
+		rows, err := cd.rows()
+		if err != nil {
+			return domain.Project{}, err
+		}
+		if cd.top {
+			if len(rows) > 0 {
+				runs = append(runs, run{rows: rows})
+			}
+			continue
+		}
 		// A repeated heading continues the category it names.
 		parentID, name := headingParent(legacy, cd.name)
 		at := slices.IndexFunc(legacy, func(c domain.Category) bool {
@@ -290,55 +363,75 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 			if err != nil {
 				return domain.Project{}, err
 			}
-			fresh.LegacyParentID = parentID
+			fresh.LegacyParentID, fresh.Pinned = parentID, cd.pinned
 			legacy = append(legacy, fresh)
 			at = len(legacy) - 1
-		}
-		cat := &legacy[at]
-		// The row each depth last held, so a row finds its parent one level up.
-		var open []string
-		for _, td := range cd.tasks {
-			var row domain.Task
-			if td.kind != "" {
-				line, err := domain.NewLine(td.kind, td.title)
-				if err != nil {
-					return domain.Project{}, err
+			if parentID == "" {
+				for ; waiting < len(runs); waiting++ {
+					runs[waiting].above = fresh.ID
 				}
-				line.Description = td.description
-				row = line
-			} else {
-				task, err := domain.NewTask(td.title)
-				if err != nil {
-					return domain.Project{}, err
-				}
-				if err := task.SetStatus(td.status); err != nil {
-					return domain.Project{}, err
-				}
-				if td.priority != "" {
-					if err := task.SetPriority(td.priority); err != nil {
-						return domain.Project{}, err
-					}
-				}
-				task.Description = td.description
-				row = task
 			}
-			if !row.Nests() {
-				open = nil
-			} else {
-				depth := min(td.depth, len(open))
-				if depth > 0 {
-					row.ParentID = open[depth-1]
-				}
-				open = append(open[:depth], row.ID)
-			}
-			cat.Tasks = append(cat.Tasks, row)
 		}
+		legacy[at].Tasks = append(legacy[at].Tasks, rows...)
 	}
 	// An export older than the row tree headed a sub-category "parent / name": it folds into a note.
 	project.LegacyCategories = legacy
 	domain.NormalizeNesting(&project)
+	for _, r := range runs {
+		at := slices.IndexFunc(project.Tasks, func(t domain.Task) bool { return t.ID == r.above })
+		if at < 0 {
+			at = len(project.Tasks)
+		}
+		project.Tasks = slices.Insert(project.Tasks, at, r.rows...)
+	}
+	project.SettlePinned()
 
 	return project, nil
+}
+
+// rows builds the section's rows, each under the row one level up.
+func (c categoryData) rows() ([]domain.Task, error) {
+	rows := make([]domain.Task, 0, len(c.tasks))
+	// The row each depth last held, so a row finds its parent one level up.
+	var open []string
+	for _, td := range c.tasks {
+		var row domain.Task
+		if td.kind != "" {
+			line, err := domain.NewLine(td.kind, td.title)
+			if err != nil {
+				return nil, err
+			}
+			line.Description = td.description
+			row = line
+		} else {
+			task, err := domain.NewTask(td.title)
+			if err != nil {
+				return nil, err
+			}
+			if err := task.SetStatus(td.status); err != nil {
+				return nil, err
+			}
+			if td.priority != "" {
+				if err := task.SetPriority(td.priority); err != nil {
+					return nil, err
+				}
+			}
+			task.Description = td.description
+			row = task
+		}
+		row.Pinned = td.pinned
+		if !row.Nests() {
+			open = nil
+		} else {
+			depth := min(td.depth, len(open))
+			if depth > 0 {
+				row.ParentID = open[depth-1]
+			}
+			open = append(open[:depth], row.ID)
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
 }
 
 func headingParent(cats []domain.Category, heading string) (parentID, name string) {
@@ -369,8 +462,9 @@ func dedentDescription(line string, depth int) string {
 }
 
 type categoryData struct {
-	name  string
-	tasks []taskData
+	name        string
+	top, pinned bool
+	tasks       []taskData
 }
 
 // depthOf reads a row's level off its indent: at most one deeper than the row above, none below a separator.
@@ -392,4 +486,5 @@ type taskData struct {
 	description string
 	kind        string
 	depth       int
+	pinned      bool
 }

@@ -2,6 +2,7 @@ package export
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -71,7 +72,7 @@ func TestNoteRoundTrip(t *testing.T) {
 	}
 }
 
-func TestALooseTopLevelTaskExportsUnderUntitled(t *testing.T) {
+func TestALooseTopLevelTaskExportsAfterARule(t *testing.T) {
 	project := domain.Project{Name: "N", Tasks: []domain.Task{
 		{ID: "n", Title: "Notes", Kind: domain.KindNote},
 		{ID: "a", Title: "Loose", Status: domain.StatusTodo},
@@ -80,6 +81,53 @@ func TestALooseTopLevelTaskExportsUnderUntitled(t *testing.T) {
 
 	var buf bytes.Buffer
 	require.NoError(t, ExportMarkdown(project, &buf, Options{}))
-	assert.Equal(t, "# N\n\n## Notes\n\n\n## Untitled\n\n- [ ] Loose\n  - [ ] Sub\n", buf.String())
+	assert.Equal(t, "# N\n\n## Notes\n\n\n***\n\n- [ ] Loose\n  - [ ] Sub\n", buf.String())
 	assert.Equal(t, "## Untitled\n\n- [ ] Loose\n  - [ ] Sub\n", CategoryMarkdown(project, 1, Options{}))
+}
+
+func TestRoundTripKeepsTopLevelRows(t *testing.T) {
+	note := func(id, title string, pinned bool) domain.Task {
+		return domain.Task{ID: id, Title: title, Kind: domain.KindNote, Pinned: pinned}
+	}
+	task := func(id, parent, title string) domain.Task {
+		return domain.Task{ID: id, ParentID: parent, Title: title, Status: domain.StatusTodo, Priority: domain.PriorityMedium}
+	}
+	rule := func(id, label string) domain.Task {
+		return domain.Task{ID: id, Title: label, Kind: domain.KindSeparator}
+	}
+	pinned := task("p", "", "Pinned task")
+	pinned.Pinned = true
+	described := task("a", "", "Before")
+	described.Description = "two lines\n\n---\n***\n## no heading\n<!-- pinned -->"
+	bar := rule("s0", "")
+	bar.Pinned = true
+	project := domain.Project{Name: "N", Tasks: []domain.Task{
+		pinned, note("pn", "Pinned category", true), task("p1", "pn", "Inside pinned"), bar,
+		described, task("a1", "a", "Sub"), rule("s1", ""), rule("s2", "Label"),
+		note("c1", "One", false), task("t1", "c1", "In one"), rule("s3", ""),
+		task("b", "", "Between"), rule("s4", ""),
+		note("c2", "Untitled", false), task("t2", "c2", "In two"),
+		rule("s5", "Last label"), task("z", "", "After"), rule("s6", ""),
+	}}
+
+	shape := func(p domain.Project) []string {
+		out := make([]string, len(p.Tasks))
+		for i, depth := range domain.Depths(p.Tasks) {
+			r := p.Tasks[i]
+			out[i] = fmt.Sprintf("%d %q %q %q %q %v", depth, r.Kind, r.Title, r.Status, r.Description, r.Pinned)
+		}
+		return out
+	}
+	var buf bytes.Buffer
+	require.NoError(t, ExportMarkdown(project, &buf, Options{}))
+	back, err := ImportMarkdown(strings.NewReader(buf.String()), "")
+	require.NoError(t, err)
+	assert.Equal(t, shape(project), shape(back), buf.String())
+}
+
+func TestImportSkipsFrontMatter(t *testing.T) {
+	back, err := ImportMarkdown(strings.NewReader("---\ntags: [x]\n---\n# N\n\n- [ ] Only\n"), "")
+	require.NoError(t, err)
+	require.Len(t, back.Tasks, 1)
+	assert.Equal(t, "Only", back.Tasks[0].Title)
 }

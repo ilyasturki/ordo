@@ -271,7 +271,7 @@ Some notes here.
 		assert.Equal(t, "Tasks", project.Categories()[0].Name)
 	})
 
-	t.Run("ignores tasks outside categories", func(t *testing.T) {
+	t.Run("keeps tasks outside categories at the top level", func(t *testing.T) {
 		md := `# Test
 
 - [ ] Orphan task
@@ -283,9 +283,11 @@ Some notes here.
 		project, err := ImportMarkdown(strings.NewReader(md), "")
 		require.NoError(t, err)
 
-		require.Len(t, project.Categories(), 1)
-		require.Len(t, project.Categories()[0].Tasks, 1)
-		assert.Equal(t, "Valid task", project.Categories()[0].Tasks[0].Title)
+		require.Len(t, project.Categories(), 2)
+		assert.True(t, project.Categories()[0].Loose)
+		assert.Equal(t, "Orphan task", project.Tasks[0].Title)
+		require.Len(t, project.Categories()[1].Tasks, 1)
+		assert.Equal(t, "Valid task", project.Categories()[1].Tasks[0].Title)
 	})
 }
 
