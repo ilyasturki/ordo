@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -79,7 +81,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import sh.calvin.reorderable.DragGestureDetector
-import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import sh.calvin.reorderable.rememberScroller
 
@@ -183,19 +184,25 @@ fun ProjectList(
     })
     val pull = remember(listState) { Pull(listState, { swaps.intValue }, dx, { gather() }) { finish() } }
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navPx = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+    val trade = trade@{ from: LazyListItemInfo, to: LazyListItemInfo ->
+        // A swap asked as the finger lets go would leave its order on screen, never saved.
+        if (carried == null) return@trade false
+        val order = dragOrder ?: landing ?: lines
+        val next = moved(order, from.key.toString(), to.key.toString(), up = to.index < from.index) ?: return@trade false
+        if (next.map { it.key } == order.map { it.key }) return@trade false
+        dragOrder = next
+        swaps.intValue++
+        feedback.slot()
+        true
+    }
+    val area = remember { Placed() }
     val reorder = rememberReorderableLazyListState(
         listState,
         scrollThresholdPadding = remember(navBar) { PaddingValues(bottom = navBar) },
         // The library's own pace: a twentieth of the list each tenth of a second.
         scroller = rememberScroller(pull, { listState.layoutInfo.viewportSize.height * 0.05f }),
-    ) { from, to ->
-        val order = dragOrder ?: landing ?: lines
-        val next = moved(order, from.key.toString(), to.key.toString(), up = to.index < from.index) ?: return@rememberReorderableLazyListState
-        if (next.map { it.key } == order.map { it.key }) return@rememberReorderableLazyListState
-        dragOrder = next
-        swaps.intValue++
-        feedback.slot()
-    }
+    ) { from, to -> trade(from, to) }
     val onScreen by rememberUpdatedState(shown)
     val drop: (Movable) -> Unit = drop@{ line ->
         lifting = false
@@ -205,6 +212,7 @@ fun ProjectList(
         val drop = landed ?: order?.let { dropPlace(it, line, lifted, depthOf(it, line, dx.floatValue)) }
         landed = null
         carried = null
+        if (order != null) scope.launch { listState.reveal(line.key, order.indexOfFirst { it.key == line.key }, navPx) }
         if (order == null || drop == null) return@drop
         if (holds(line)) onUi(ui.copy(held = ui.held + entry.project.lineage(drop.id)))
         landing = order
@@ -280,9 +288,13 @@ fun ProjectList(
     LaunchedEffect(query) { if (searching) listState.scrollToItem(0) }
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
     val blank = remember(shown) { entered(shown) }
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().testTag("list"), contentPadding = PaddingValues(bottom = bottom)) {
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize().onPlaced { area.at = it }.testTag("list"), contentPadding = PaddingValues(bottom = bottom)) {
         itemsIndexed(shown, key = { _, it -> it.key }) { i, line ->
-            ReorderableItem(reorder, key = line.key, enabled = swappable(line, i, carried?.top == true)) { dragging ->
+            val top = carried?.top == true
+            val past = { from: LazyListItemInfo, to: LazyListItemInfo ->
+                onScreen.getOrNull(to.index)?.let { swappable(it, to.index, top) } == true && trade(from, to)
+            }
+            KeptItem(reorder, listState, area, line.key, swappable(line, i, top), past) { dragging ->
                 when (line) {
                     is Header -> CategoryHeader(
                         line,

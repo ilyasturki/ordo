@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -40,7 +41,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -71,7 +74,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Serializable
@@ -377,14 +379,21 @@ private fun CategoryList(
         }
     }
 
-    val reorder = rememberReorderableLazyListState(listState) { from, to ->
+    // Pinned rows stay first, so a row only trades places with rows pinned like itself.
+    var carried by remember { mutableStateOf<Task?>(null) }
+    val free = { top: Task -> carried?.let { it.pinned == top.pinned } != false }
+    val trade = trade@{ from: LazyListItemInfo, to: LazyListItemInfo ->
         val order = dragOrder ?: landing ?: tops
         val f = order.indexOfFirst { it.id == from.key }
         val t = order.indexOfFirst { it.id == to.key }
-        if (f < 0 || t < 0) return@rememberReorderableLazyListState
+        // A swap asked as the finger lets go would leave its order on screen, never saved.
+        if (carried == null || f < 0 || t < 0 || !free(order[t])) return@trade false
         dragOrder = order.toMutableList().apply { add(t, removeAt(f)) }
         feedback.slot()
+        true
     }
+    val area = remember { Placed() }
+    val reorder = rememberReorderableLazyListState(listState) { from, to -> trade(from, to) }
     val at = tops.indexOfFirst { it.id == added }
     LaunchedEffect(at >= 0) {
         if (at < 0) return@LaunchedEffect
@@ -397,17 +406,20 @@ private fun CategoryList(
     }
 
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
+    val navPx = WindowInsets.navigationBars.getBottom(LocalDensity.current)
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize().testTag("categories"),
+        modifier = Modifier.fillMaxSize().onPlaced { area.at = it }.testTag("categories"),
         contentPadding = PaddingValues(top = pad.calculateTopPadding(), bottom = bottom),
     ) {
         items(shown, key = { it.id }) { top ->
-            ReorderableItem(reorder, key = top.id) { dragging ->
+            KeptItem(reorder, listState, area, top.id, free(top), trade) { dragging ->
                 val stopped = {
                     letGo()
+                    carried = null
                     val order = dragOrder
                     dragOrder = null
+                    if (order != null) scope.launch { listState.reveal(top.id, order.indexOfFirst { it.id == top.id }, navPx) }
                     if (order != null && order.map { it.id } != lifted.map { it.id }) {
                         landing = order
                         val at = order.indexOfFirst { it.id == top.id }
@@ -419,8 +431,8 @@ private fun CategoryList(
                         top.title,
                         top.pinned,
                         top.separator,
-                        rowDrag = Modifier.longPressDraggableHandle(onDragStarted = { lift() }, onDragStopped = stopped),
-                        handleDrag = Modifier.draggableHandle(onDragStarted = { lift() }, onDragStopped = stopped),
+                        rowDrag = Modifier.longPressDraggableHandle(onDragStarted = { carried = top; lift() }, onDragStopped = stopped),
+                        handleDrag = Modifier.draggableHandle(onDragStarted = { carried = top; lift() }, onDragStopped = stopped),
                         onClick = { if (tapping()) onGo(top) },
                         onMenu = { if (tapping()) onMenu(top.id) },
                     )
@@ -444,25 +456,25 @@ private fun Lifted(dragging: Boolean, content: @Composable () -> Unit) {
 @Composable
 private fun CategoryLine(name: String, pinned: Boolean, separator: Boolean, rowDrag: Modifier, handleDrag: Modifier, onClick: () -> Unit, onMenu: () -> Unit) {
     Row(
-        rowDrag
+        Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(start = 24.dp, end = 4.dp)
-            .defaultMinSize(minHeight = 56.dp),
+            .padding(end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val called = name.ifEmpty { if (separator) "separator" else "" }
-        if (separator && name == "") {
-            SeparatorRule(Modifier.weight(1f).padding(end = 12.dp).semantics { contentDescription = "Separator" })
-        } else {
-            Text(
+        // Not over the grip: a finger resting there would start both drags, which fight.
+        Box(Modifier.weight(1f).then(rowDrag).padding(start = 24.dp).defaultMinSize(minHeight = 56.dp), Alignment.CenterStart) {
+            if (separator && name == "") {
+                SeparatorRule(Modifier.fillMaxWidth().padding(end = 12.dp).semantics { contentDescription = "Separator" })
+            } else Text(
                 buildAnnotatedString {
                     append(name)
                     if (pinned) pinMark()
                 },
                 inlineContent = pinContent(MaterialTheme.colorScheme.onSurfaceVariant),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
             )
         }
         IconButton(onClick = onMenu) {

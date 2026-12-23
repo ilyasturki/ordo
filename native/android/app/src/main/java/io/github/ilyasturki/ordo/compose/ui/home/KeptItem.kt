@@ -1,0 +1,156 @@
+package io.github.ilyasturki.ordo.compose.ui.home
+
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListItemInfo
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.delay
+import sh.calvin.reorderable.ReorderableCollectionItemScope
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.ReorderableLazyListState
+import kotlin.math.max
+import kotlin.math.min
+
+private const val SETTLE_NANOS = 1_000_000_000L
+private const val RECHECK_MILLIS = 50L
+
+internal class Placed {
+    var at: LayoutCoordinates? = null
+}
+
+// A reorderable row that stays in its list's area while lifted and while it slides back. The library
+// only swaps with what the row covers, so `past` takes a row thrown beyond an end that can't scroll.
+@Composable
+internal fun LazyItemScope.KeptItem(
+    reorder: ReorderableLazyListState,
+    list: LazyListState,
+    area: Placed,
+    key: Any,
+    enabled: Boolean,
+    past: (from: LazyListItemInfo, to: LazyListItemInfo) -> Boolean,
+    content: @Composable ReorderableCollectionItemScope.(dragging: Boolean) -> Unit,
+) {
+    val slot = remember { Placed() }
+    val row = remember { Placed() }
+    val navBar = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+    val take by rememberUpdatedState(past)
+    ReorderableItem(reorder, key = key, modifier = Modifier.onPlaced { slot.at = it }, enabled = enabled) { dragging ->
+        var lifted by remember { mutableStateOf(false) }
+        var frame by remember { mutableLongStateOf(0L) }
+        // Timed, not every frame, so the list still counts as idle: the library only looks again when the finger moves.
+        var tick by remember { mutableIntStateOf(0) }
+        LaunchedEffect(dragging) {
+            if (dragging) {
+                lifted = true
+                while (true) {
+                    delay(RECHECK_MILLIS)
+                    tick++
+                    list.takePast(key, row.at, area.at, take)
+                }
+            } else if (lifted) {
+                val since = withFrameNanos { it }
+                while (frame - since < SETTLE_NANOS) frame = withFrameNanos { it }
+                lifted = false
+            }
+        }
+        // The library moves the row on the finger's events: drawn from them too, the clamp is never one behind.
+        var moves by remember { mutableIntStateOf(0) }
+        val scope = this
+        Box(
+            Modifier
+                .onPlaced { row.at = it }
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(PointerEventPass.Initial)
+                            moves++
+                        }
+                    }
+                }
+                // Drawn moved, not a layer: drawing comes after the scroll has placed everything, a layer can lag it by a frame.
+                .drawWithContent {
+                    frame
+                    moves
+                    tick
+                    list.layoutInfo
+                    val y = if (lifted) row.at.topIn(area.at) else null
+                    if (y == null) {
+                        drawContent()
+                        return@drawWithContent
+                    }
+                    var top = (-list.layoutInfo.viewportStartOffset).toFloat()
+                    var bottom = max(top, list.layoutInfo.viewportSize.height - navBar - size.height)
+                    // Let go, it may settle in a slot the area cuts.
+                    val rest = slot.at.topIn(area.at)
+                    if (!dragging && rest != null) {
+                        top = min(top, rest)
+                        bottom = max(bottom, rest)
+                    }
+                    translate(top = y.coerceIn(top, bottom) - y) { this@drawWithContent.drawContent() }
+                },
+            propagateMinConstraints = true,
+        ) { scope.content(dragging) }
+    }
+}
+
+// A release mid-scroll can leave the slot past an edge, where the row would settle out of sight.
+internal suspend fun LazyListState.reveal(key: Any, index: Int, navBar: Int) {
+    withFrameNanos {}
+    withFrameNanos {}
+    val item = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
+    if (item == null) {
+        if (index >= 0) animateScrollToItem(index)
+        return
+    }
+    val over = item.offset + item.size - (layoutInfo.viewportEndOffset - navBar)
+    if (item.offset < 0) animateScrollBy(item.offset.toFloat()) else if (over > 0) animateScrollBy(min(over, item.offset).toFloat())
+}
+
+private fun LayoutCoordinates?.topIn(area: LayoutCoordinates?): Float? =
+    if (this == null || area == null || !isAttached || !area.isAttached) null else area.localPositionOf(this, Offset.Zero).y
+
+private fun LazyListState.takePast(key: Any, row: LayoutCoordinates?, area: LayoutCoordinates?, past: (LazyListItemInfo, LazyListItemInfo) -> Boolean) {
+    val y = row.topIn(area) ?: return
+    val items = layoutInfo.visibleItemsInfo
+    val from = items.firstOrNull { it.key == key } ?: return
+    val center = y + row!!.size.height / 2f + layoutInfo.viewportStartOffset
+    val beyond = { to: LazyListItemInfo -> center - (to.offset + to.size / 2f) }
+    val ends = when {
+        !canScrollBackward -> items.filter { it.index < from.index && beyond(it) < 0 }
+        else -> emptyList()
+    } + when {
+        !canScrollForward -> items.asReversed().filter { it.index > from.index && beyond(it) > 0 }
+        else -> emptyList()
+    }
+    if (ends.isEmpty()) return
+    val first = firstVisibleItemIndex
+    val offset = firstVisibleItemScrollOffset
+    for (to in ends) {
+        if (past(from, to)) {
+            if (from.index == first || to.index == first) requestScrollToItem(first, offset)
+            return
+        }
+    }
+}
