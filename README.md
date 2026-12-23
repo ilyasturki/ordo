@@ -144,17 +144,18 @@ On a keyboard the web app takes the TUI's keys: `j`/`k` or the arrows move, `gg`
 
 Most of what the TUI does has a command, for scripts, agents and quick edits. Every command that reads or changes a project takes `-j` for JSON output, errors included, and an add or an edit then prints the row, category or project it made, with its `id`.
 
-A command names a row by its ID, its title or the first 4 characters or more of its ID, and `tasks -l` shows a short ID for each; when several rows match, it lists them and changes nothing. A project is named with `-p` or by linking the directory (`ordo project link`): without either, a command that writes refuses, and one that reads says which project it reads. `ordo undo` takes back the last change a command made, up to 20, as long as nothing else has written the project since.
+A command names a row by its ID, its title or the first 4 characters or more of its ID, and `tasks -l` shows a short ID for each; when several rows match, it lists them and changes nothing. A project is named with `-p` or by linking the directory (`ordo project link`): without either, a command that writes refuses, and one that reads says which project it reads. `ordo undo` takes back the last change a command made, up to 20, as long as nothing else has written the project since; `ordo undo -p <project>` brings back a deleted one, its folder link included.
 
 ```bash
 ordo task add -C next "Retry uploads on a flaky connection"   # capture
 ordo tasks --open -C v1.3.0                    # what's left, with the rows it sits under
 ordo tasks -s todo,completed --search upload   # by status, and by words in titles and descriptions
-ordo tasks -l                                  # with short IDs
+ordo tasks -l                                  # with short IDs; long titles are cut unless --full
+ordo categories --rows                         # every top-level row in order: categories, tasks, separators
 ordo task add --parent <id> "Decrypt on apply" # under a task or a note
 ordo task add --kind note "Standup" -C next    # a note; --kind separator adds a separator, its label optional
 ordo task add --top "Renew the domain" "Call Sam" # several at once, at the top level
-ordo task add --before <id> "Write the test"   # where: --before/--after a row
+ordo task add --before <id> "Write the test"   # where: --before/--after a row, or --first in the list
 printf 'Why\nHow\n' | ordo task add -C next "Retry" --description - # a description from stdin
 ordo task edit <id> --kind note                # a task becomes a note heading its rows, and back with --kind task
 ordo task move <id> v1.3.0                     # plan it
@@ -175,7 +176,9 @@ ordo attachments path                          # the directory the images live i
 ordo attachments prune                         # images no task references nor `ordo undo` could bring back (--yes removes them)
 ```
 
-Categories read top to bottom. A numbered series (`v1.4.0`, `dispatch 5`) keeps the direction it has: `category add` puts a new number beside it, and any other name just above the first numbered one; `category edit` moves a category renamed to a new number to its place; `category move` warns when a move breaks a series, with the command that puts it back.
+Categories read top to bottom. A numbered series (`v1.4.0`, `dispatch 5`) keeps the direction it has: `category add` puts a new number beside it, and any other name just above the first numbered one; `category edit` moves a category renamed to a new number to its place; `category move` warns when a move breaks a series, with the command that puts it back, and stays quiet when a move repairs one.
+
+The Markdown `ordo export` writes reads back with `ordo import` as the same rows: a `##` heading per category, the tasks and separators outside them as they are, a `***` line closing a category before them, and `<!-- pinned -->` above a pinned heading or row. It carries no category description; the JSON export holds everything.
 
 Run `ordo --help` for the rest: projects, categories, config and completions.
 

@@ -13,6 +13,9 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `ordo tasks -l` shows a short ID on every line, and every success message gives it
 - `ordo category show` lists its rows
 - `ordo category move` warns when it breaks the order of a numbered series, with the command that puts it back
+- `ordo categories --rows` lists every top-level row in order: categories with their open tasks, tasks and separators
+- `ordo task add --first` puts the row first, at the top level or in its category
+- `ordo projects` and `ordo project show` count the open tasks
 
 ### Changed
 
@@ -23,7 +26,10 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - An error names what to run next, lists the close names when one isn't found, and is JSON with `--json`
 - `ordo category edit` moves a category renamed to a new number to its place in the series
 - `ordo task show` lists the rows under a task, `task delete` names them, and `task add --before`/`--after` says where the row landed
-- `config path`, `serve devices` and `serve pair` answer JSON with `--json`
+- `changelog`, `attachments`, `config path`, `serve devices` and `serve pair` answer JSON with `--json`
+- `ordo tasks` cuts a title at 100 characters, unless `--full`, and so does an error
+- A command that moves or adds says which rows it landed between
+- `ordo project add` in a folder already linked keeps that link and says so
 
 ### Fixed
 
@@ -54,6 +60,11 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 - On the web, "Reverse top-level order" reverses every top-level row, instead of dropping tasks and separators to the bottom
 - On the web, the menus of the add sheet and the task page open again after a choice
+- A Markdown export imports back with its top-level tasks and separators, no longer as notes named "Untitled"
+- `ordo category show`, `edit`, `move` and `delete` refuse a top-level task, and name the `task` command that does the same
+- `ordo task move` onto a nested row's own category takes it out from under its parent
+- `--description -` with nothing piped is refused instead of clearing the description
+- A project file that can't be read, or comes from a newer ordo, no longer breaks commands on other projects
 
 ## [0.19.0] - 2026-12-22
 
