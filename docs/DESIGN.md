@@ -18,4 +18,4 @@ The Android app's settled look decisions, one line each. Later work starts from 
 - **Keyboard sheets**: the add sheet and the name sheets sit in the page's own window, placed by the keyboard alone, so they rise and leave on its frames as one motion. Back, a swipe down or a tap outside saves what was typed, with an Undo; an empty new row adds nothing, and a save the app refuses keeps the sheet up until the next dismissal.
 - **Title fields**: every one wraps and grows to five lines, then scrolls (the task page's own title isn't capped); Enter or Done saves, and a title holds no line break.
 - **Sheet actions**: 56dp list items (`SheetAction`), icon and label, red for a destructive one.
-- **Empty screens**: one centred line in `onSurfaceVariant` (`EmptyState`), with a tonal button when there is a way out the screen doesn't already offer.
+- **Empty screens**: one centred line in `onSurfaceVariant` (`EmptyState`), with a tonal button when there is a way out the screen doesn't already offer, and a text button under it for a second one.

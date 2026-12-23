@@ -101,6 +101,7 @@ fun ProjectList(
     onOpen: (String) -> Unit,
     onHeader: (Category) -> Unit,
     onCategories: () -> Unit,
+    onNewTask: () -> Unit,
     onNewCategory: () -> Unit,
     onFocus: (String?) -> Unit,
     onScrolled: (Boolean) -> Unit = {},
@@ -277,7 +278,7 @@ fun ProjectList(
     }
 
     if (entry.project.categories.isEmpty()) {
-        EmptyState("No top-level notes yet", action = "New top-level note", onAction = onNewCategory)
+        EmptyState("This project is empty", action = "New task", onAction = onNewTask, other = "New top-level note", onOther = onNewCategory)
         return
     }
 

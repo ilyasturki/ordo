@@ -294,7 +294,7 @@ class SheetTest : AppFixture() {
         compose.onNode(field).performTextInput("Garden")
         compose.onNodeWithText("Add").performClick()
         waitGone()
-        compose.waitUntilAtLeastOneExists(hasText("No top-level notes yet"), 20_000)
+        compose.waitUntilAtLeastOneExists(hasText("This project is empty"), 20_000)
         compose.onNodeWithContentDescription("Add a task").performClick()
         compose.waitUntilAtLeastOneExists(field, 20_000)
         compose.onNodeWithText("Top level").assertExists()

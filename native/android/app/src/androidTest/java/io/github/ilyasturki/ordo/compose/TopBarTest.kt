@@ -140,7 +140,7 @@ class TopBarTest : AppFixture() {
     @Test
     fun aProjectWithNoCategoryNamesNothing() {
         runBlocking { engine.setCurrent(engine.createProject("Bare")!!) }
-        compose.waitUntilAtLeastOneExists(hasText("No top-level notes yet"), 20_000)
+        compose.waitUntilAtLeastOneExists(hasText("This project is empty"), 20_000)
         assertEquals("", compose.onNodeWithTag("focus").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString(""))
     }
 

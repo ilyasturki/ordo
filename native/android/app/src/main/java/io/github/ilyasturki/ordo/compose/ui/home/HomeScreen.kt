@@ -387,7 +387,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                     userScrollEnabled = !searching,
                 ) { page ->
                     val entry = projects.getOrNull(page) ?: return@HorizontalPager
-                    if (entry.id in state.prefs.overview && !searching) {
+                    if (entry.id in state.prefs.overview && !searching && entry.project.categories.isNotEmpty()) {
                         OverviewPage(
                             pid = entry.id,
                             project = entry.project,
@@ -411,6 +411,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                         onOpen = { open(TaskKey(entry.id, it)) },
                         onHeader = { sheet = HomeSheet.OfCategory(entry.id, CategorySheet.Menu(it.id)) },
                         onCategories = { open(CategoriesKey(entry.id)) },
+                        onNewTask = { sheet = HomeSheet.Add(entry.id, "") },
                         onNewCategory = { sheet = newNote(entry) },
                         onFocus = { focus[entry.id] = it },
                         onScrolled = { scrolled[entry.id] = it },
