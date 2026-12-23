@@ -18,7 +18,7 @@ ordo task add "Semi-skimmed" -C 1111aaaa
 $ ordo project link Board
 Linked directory to project: Board
 $ ordo task add --kind separator Later --top
-Created separator: Later ({id:001}), top level, in project Board
+Created separator: Later ({id:001}), last at the top level, in project Board
 $ ! ordo category show "Buy milk"
 2> Error: "Buy milk" is a top-level task, not a category: run `ordo task show 1111aaaa -p Board`
 [exit 1]

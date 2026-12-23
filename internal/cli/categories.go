@@ -9,21 +9,29 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/ilyasturki/ordo/internal/data"
 	"github.com/ilyasturki/ordo/internal/domain"
 	"github.com/ilyasturki/ordo/internal/operations"
 )
 
 func newCategoriesCmd() *cobra.Command {
+	var rows bool
 	cmd := &cobra.Command{
 		Use:     "categories",
 		Aliases: []string{"cs"},
 		Short:   "List categories",
+		Long:    "List categories.\n\n--rows lists every top-level row in order: the categories with their open tasks, the tasks outside any category and the separators.",
+		Args:    noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return viewProject(projectSelector(cmd, nil), func(project domain.Project) error {
+				if rows {
+					return writeTopRows(cmd.OutOrStdout(), project)
+				}
 				return writeCategories(cmd.OutOrStdout(), project)
 			})
 		},
 	}
+	cmd.Flags().BoolVar(&rows, "rows", false, "list every top-level row, not only the categories")
 	return cmd
 }
 
@@ -66,7 +74,7 @@ func newCategoryShowCmd() *cobra.Command {
 	return cmd
 }
 
-const categoryOrderHelp = "Categories read top to bottom. A numbered series (\"dispatch 5\", \"v0.20.0\") keeps the direction it already has."
+const categoryOrderHelp = "Categories read top to bottom. A numbered series (\"dispatch 5\", \"v0.20.0\") keeps the direction it was in when last sorted, which the undo history remembers."
 
 func newCategoryAddCmd() *cobra.Command {
 	var (
@@ -81,7 +89,7 @@ func newCategoryAddCmd() *cobra.Command {
 		Long: "Add a category. " + categoryOrderHelp + `
 
 It is placed by its name: a number ("dispatch 5", "v0.20.0") goes beside its series, which keeps
-the direction it has, newest on top when that can't be told. The first of a series,
+the direction it has, or the other series have when that can't be told, else newest on top. The first of a series,
 and any other name, go just above the first numbered category, last when there is none.
 --before, --after, --first and --last place it yourself.
 
@@ -92,12 +100,16 @@ and any other name, go just above the first numbered category, last when there i
 				return err
 			}
 			name := args[0]
+			store, held, err := loadForWrite(nil)
+			if err != nil {
+				return err
+			}
 			var id string
-			result, msg, err := writeProject(cmd, func(project *domain.Project) (string, error) {
+			result, msg, err := write(cmd, store, held.ID, func(project *domain.Project) (string, error) {
 				if parent != "" {
 					return "", operations.ErrSubCategories
 				}
-				place := operations.NewCategoryPlace(project.Categories(), name)
+				place := operations.NewCategoryPlace(project.Categories(), name, pastOrders(*project, store.History(project.ID))...)
 				cat, err := operations.CreateCategory(project, name)
 				if err != nil {
 					if errors.Is(err, domain.ErrDuplicateCategoryName) {
@@ -156,8 +168,12 @@ func newCategoryEditCmd() *cobra.Command {
 				return errors.New("nothing to edit: pass --name <new name>")
 			}
 
+			store, held, err := loadForWrite(nil)
+			if err != nil {
+				return err
+			}
 			var id string
-			result, msg, err := writeProject(cmd, func(project *domain.Project) (string, error) {
+			result, msg, err := write(cmd, store, held.ID, func(project *domain.Project) (string, error) {
 				cat, _, err := ownCategory(*project, args[0], "edit %s --title "+quoteArg(name))
 				if err != nil {
 					return "", err
@@ -175,7 +191,7 @@ func newCategoryEditCmd() *cobra.Command {
 					return fmt.Sprintf("Nothing to change: category %s (%s) already has that name%s", old, shortID(*project, id), inProject(*project)), errUnchanged
 				}
 				msg := fmt.Sprintf("Renamed category to: %s (%s), was %s", renamed.Name, shortID(*project, id), asTyped(old))
-				if before, ok := operations.RenamePlace(project.Categories(), id, old, renamed.Name); ok {
+				if before, ok := operations.RenamePlace(project.Categories(), id, old, renamed.Name, pastOrders(*project, store.History(project.ID))...); ok {
 					if _, err := operations.PlaceCategory(project, id, before); err != nil && !errors.Is(err, operations.ErrNoChange) {
 						return "", err
 					}
@@ -201,8 +217,8 @@ func newCategoryEditCmd() *cobra.Command {
 }
 
 func categoryExists(p domain.Project, name string) error {
-	return fmt.Errorf("category %s already exists%s: see it with `ordo category show %s -p %s`",
-		asTyped(strings.TrimSpace(name)), inProject(p), quoteArg(strings.TrimSpace(name)), quoteArg(p.Name))
+	return fmt.Errorf("category %s already exists%s: see it with `ordo category show -p %s %s`",
+		asTyped(strings.TrimSpace(name)), inProject(p), quoteArg(p.Name), operand(strings.TrimSpace(name)))
 }
 
 func categoryLoad(cat domain.Category) (rows, tasks, notes int) {
@@ -371,8 +387,12 @@ A pinned category stays among the pinned ones at the top, and an unpinned one am
 				return errors.New("--up and --down take a number of places, 1 or more")
 			}
 
+			store, held, err := loadForWrite(nil)
+			if err != nil {
+				return err
+			}
 			var id, warning string
-			result, msg, err := writeProject(cmd, func(project *domain.Project) (string, error) {
+			result, msg, err := write(cmd, store, held.ID, func(project *domain.Project) (string, error) {
 				warning = ""
 				instead := "move %s --before <row>"
 				switch {
@@ -397,27 +417,36 @@ A pinned category stays among the pinned ones at the top, and an unpinned one am
 					return "", err
 				}
 				position, count := listedPlace(project.Categories(), at)
+				where := placeText(project.Categories(), at)
 				label := fmt.Sprintf("%s (%s)", moved.Name, shortID(*project, id))
 				if slices.Equal(order, categoryOrder(*project)) {
 					return fmt.Sprintf("Nothing to change: category %s is already there, at place %d of %d%s", label, position, count, inProject(*project)), errUnchanged
 				}
-				if newestOnTop, broke := operations.SeriesBreak(was.Categories(), project.Categories(), id); broke {
+				past := pastOrders(was, store.History(was.ID))
+				if newestOnTop, broke := operations.SeriesBreak(was.Categories(), project.Categories(), id, past...); broke {
 					direction := "newest on top (highest number first)"
 					if !newestOnTop {
 						direction = "oldest on top (lowest number first)"
 					}
-					warning = fmt.Sprintf("%s is now out of order in its numbered series, which ran %s. To put it back:\n  ordo category move %s %s -p %s",
-						moved.Name, direction, shortID(*project, id), putBack(was, id), quoteArg(project.Name))
+					from, err := was.FindCategoryByID(id)
+					if err != nil {
+						return "", err
+					}
+					warning = fmt.Sprintf("%s is now out of order in its numbered series, which ran %s. To put it back %s:\n  ordo category move %s %s -p %s",
+						moved.Name, direction, between(neighbours(was.Categories(), from)), shortID(*project, id), putBack(was, id), quoteArg(project.Name))
 				}
-				return fmt.Sprintf("Moved category %s to place %d of %d%s", label, position, count, inProject(*project)), nil
+				return fmt.Sprintf("Moved category %s to place %s,%s", label, where, inProject(*project)), nil
 			})
 			if err != nil {
+				return err
+			}
+			if err := writeCategoryResult(cmd.OutOrStdout(), result, id, msg, warning); err != nil {
 				return err
 			}
 			if warning != "" && getOutputFormat() != FormatJSON {
 				fmt.Fprintln(cmd.ErrOrStderr(), "warning: "+warning)
 			}
-			return writeCategoryResult(cmd.OutOrStdout(), result, id, msg, warning)
+			return nil
 		},
 	}
 
@@ -461,6 +490,28 @@ func categoryOrder(p domain.Project) []string {
 	return ids
 }
 
+// pastOrders is the orders the categories have had, oldest first: what SeriesBreak and the
+// placing by number read a series' direction from. It stops before the latest run of category moves,
+// whose own orders are half way through whatever the run is doing.
+func pastOrders(now domain.Project, history []data.Past) [][]domain.Category {
+	run := len(history)
+	for run > 0 && history[run-1].Command == categoryMove {
+		run--
+	}
+	before := history[:min(run+1, len(history))]
+	orders := make([][]domain.Category, 0, len(before)+1)
+	for _, past := range before {
+		orders = append(orders, past.Project.Categories())
+	}
+	if run == len(history) {
+		orders = append(orders, now.Categories())
+	}
+	return orders
+}
+
+// categoryMove is the command path an undo entry of `category move` names.
+const categoryMove = "ordo category move"
+
 // neighbours are the titled categories around i, empty where there is none.
 func neighbours(cats []domain.Category, i int) (above, below string) {
 	for _, c := range cats[i+1:] {
@@ -492,16 +543,27 @@ func listedPlace(cats []domain.Category, i int) (position, count int) {
 	return position, count
 }
 
-// placeText says where category i sits: "2 of 9, above dispatch 4".
+// placeText says where category i sits: "2 of 9, between dispatch 6 and dispatch 4".
 func placeText(cats []domain.Category, i int) string {
 	position, count := listedPlace(cats, i)
 	text := fmt.Sprintf("%d of %d", position, count)
-	if above, below := neighbours(cats, i); above != "" {
-		text += ", above " + above
-	} else if below != "" {
-		text += ", below " + below
+	if above, below := neighbours(cats, i); above != "" || below != "" {
+		text += ", " + between(above, below)
 	}
 	return text
+}
+
+// between names a place by neighbours' names: above is the one it sits above, below the one under which it sits.
+func between(above, below string) string {
+	switch {
+	case above != "" && below != "":
+		return "between " + clip(below) + " and " + clip(above)
+	case above != "":
+		return "above " + clip(above)
+	case below != "":
+		return "below " + clip(below)
+	}
+	return "where it was"
 }
 
 // placeCategory moves id by one of move's flags; steps counts places down, negative up.

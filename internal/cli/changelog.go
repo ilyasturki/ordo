@@ -14,6 +14,11 @@ func newChangelogCmd() *cobra.Command {
 		Short: "Print the changelog",
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if getOutputFormat() == FormatJSON {
+				return writeJSON(cmd.OutOrStdout(), struct {
+					Changelog string `json:"changelog"`
+				}{ordo.Changelog})
+			}
 			_, err := fmt.Fprint(cmd.OutOrStdout(), ordo.Changelog)
 			return err
 		},

@@ -221,7 +221,7 @@ func TestTaskMovePlacesAndNests(t *testing.T) {
 
 func TestTaskMoveRefuses(t *testing.T) {
 	dir := nestedDir(t)
-	if out, err := runCLI(t, dir, "task", "move", "Fix sets", "ui", "--top", "--project", "Nested"); err != nil || !strings.Contains(out, "already at the top level of ui") {
+	if out, err := runCLI(t, dir, "task", "move", "Fix sets", "ui", "--top", "--project", "Nested"); err != nil || !strings.Contains(out, "already at the top level of category ui") {
 		t.Fatalf("a move that changes nothing says so: %v\n%s", err, out)
 	}
 	sep := addJSON(t, dir, "-C", "ui", "--kind", "separator")

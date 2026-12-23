@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -95,9 +96,15 @@ func reportError(w io.Writer, args []string, err error) {
 	}
 	// A line refused before its flags were read has not set "json" yet.
 	if viper.GetBool("json") || slices.Contains(args, "--json") || slices.Contains(args, "-j") {
+		var ambiguous *ambiguousError
+		var matches []Match
+		if errors.As(err, &ambiguous) {
+			matches = ambiguous.matches
+		}
 		_ = writeJSON(w, struct {
-			Error string `json:"error"`
-		}{err.Error()})
+			Error   string  `json:"error"`
+			Matches []Match `json:"matches,omitempty"`
+		}{err.Error(), matches})
 		return
 	}
 	fmt.Fprintln(w, "Error:", err.Error())

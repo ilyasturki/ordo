@@ -1,0 +1,83 @@
+Every top-level row in order, and the open counts.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+ordo project link Board
+ordo task add --kind separator Later --top
+ordo categories --rows
+ordo categories --rows -j
+ordo cs --rows -p Board
+ordo projects
+ordo project show
+ordo project add Empty
+ordo categories --rows -p Empty
+ordo categories --rows -p Empty -j
+-- output --
+$ ordo project link Board
+Linked directory to project: Board
+$ ordo task add --kind separator Later --top
+Created separator: Later ({id:001}), last at the top level, in project Board
+$ ordo categories --rows
+ID        KIND       NAME      STATUS       OPEN
+1111aaaa  task       Buy milk  todo         -
+2222bbbb  category   v1.3.0    in_progress  2
+6666aaaa  category   v1.2.0    completed    0
+{id:001}  separator  Later     -            -
+$ ordo categories --rows -j
+{
+  "rows": [
+    {
+      "id": "1111aaaa-0000-4000-8000-000000000001",
+      "kind": "task",
+      "title": "Buy milk",
+      "status": "todo"
+    },
+    {
+      "id": "2222bbbb-0000-4000-8000-000000000002",
+      "kind": "category",
+      "title": "v1.3.0",
+      "status": "in_progress",
+      "open": 2,
+      "tasks": 3
+    },
+    {
+      "id": "6666aaaa-0000-4000-8000-000000000007",
+      "kind": "category",
+      "title": "v1.2.0",
+      "status": "completed",
+      "open": 0,
+      "tasks": 1
+    },
+    {
+      "id": "{uuid:001}",
+      "kind": "separator",
+      "title": "Later"
+    }
+  ]
+}
+$ ordo cs --rows -p Board
+ID        KIND       NAME      STATUS       OPEN
+1111aaaa  task       Buy milk  todo         -
+2222bbbb  category   v1.3.0    in_progress  2
+6666aaaa  category   v1.2.0    completed    0
+{id:001}  separator  Later     -            -
+$ ordo projects
+NAME   OPEN
+Board  3
+$ ordo project show
+Name:       Board
+Categories: 2
+Tasks:      5, 3 open
+Notes:      0
+Created:    {date}
+Updated:    {date}
+
+Categories: v1.3.0, v1.2.0
+$ ordo project add Empty
+Created project: Empty ({uuid:002}); this folder stays linked to Board: `ordo project link Empty` switches it
+$ ordo categories --rows -p Empty
+No rows found.
+$ ordo categories --rows -p Empty -j
+{
+  "rows": []
+}

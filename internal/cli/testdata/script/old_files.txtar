@@ -48,9 +48,9 @@ $ ! ordo task status x completed -p Empty
 2> Run `ordo tasks -p Empty -l` to list every row and its ID.
 [exit 1]
 $ ordo task add "First" --top -p Empty
-Created task: First ({id:001}), top level, in project Empty
+Created task: First ({id:001}), last at the top level, in project Empty
 $ ordo undo -p Empty
-Undid: Created task: First ({id:001}), top level, in project Empty
+Undid: Created task: First ({id:001}), last at the top level, in project Empty
 Nothing more to undo.
 $ ordo tasks -p One -l
 ID       CATEGORY  STATUS  PRIORITY  TITLE
@@ -80,6 +80,7 @@ Nothing more to undo.
 $ cat data/projects/55555555-0000-4000-8000-000000000000.json
 {"schema":5,"id":"55555555-0000-4000-8000-000000000000","name":"Five","created_at":"{time}","updated_at":"{time}","categories":[{"id":"c-ui","name":"ui","created_at":"{time}","tasks":[{"id":"t-note","kind":"note","title":"Group","status":""},{"id":"t-deep","parent_id":"t-note","title":"Deep task","status":"todo"}]}]}
 $ ordo projects
-Empty
-Five
-One
+NAME   OPEN
+Empty  0
+Five   1
+One    1

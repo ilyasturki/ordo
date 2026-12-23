@@ -137,7 +137,7 @@ func newImportCmd() *cobra.Command {
 			if strings.TrimSpace(project.Name) == "" {
 				return fmt.Errorf("%w: pass --name <name>", errNoProjectName)
 			}
-			store.Change = "Imported project: " + project.Name
+			named(cmd, store, "Imported project: "+project.Name)
 			saved, err := store.ImportProject(project)
 			if errors.Is(err, data.ErrDuplicateProjectName) {
 				return fmt.Errorf("%w: pass --name <another name>", err)

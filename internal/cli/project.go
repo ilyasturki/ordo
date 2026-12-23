@@ -29,8 +29,8 @@ func resolvePick(store *data.Store, name string) (pickTarget, error) {
 	} else if !errors.Is(err, data.ErrProjectNotFound) {
 		return pickTarget{}, err
 	}
-	projects, err := store.ListProjects()
-	if err != nil {
+	projects, err := store.ReadableProjects()
+	if projects == nil {
 		return pickTarget{}, err
 	}
 	return matchPick(projects, name)
@@ -119,7 +119,7 @@ func newListProjectsCmd(use, alias string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			projects, err := store.ListProjects()
+			projects, err := readableProjects(cmd, store)
 			if err != nil {
 				return err
 			}
@@ -179,17 +179,27 @@ func newProjectAddCmd() *cobra.Command {
 			if strings.TrimSpace(args[0]) == "" {
 				return errNoProjectName
 			}
-			store.Change = "Created project: " + args[0]
+			named(cmd, store, "Created project: "+args[0])
 			project, err := store.CreateProject(args[0])
 			if errors.Is(err, data.ErrDuplicateProjectName) {
-				return fmt.Errorf("%w: link this folder to it with `ordo project link %s`", err, quoteArg(args[0]))
+				return fmt.Errorf("%w: link this folder to it with `ordo project link %s`", err, operand(args[0]))
 			}
 			if err != nil {
 				return err
 			}
 			linked := ""
-			if mgr, err := stateManagerFromViper(); err == nil && mgr.SetProjectForDir(project.ID) == nil {
-				linked = ", linked to this folder"
+			if mgr, err := stateManagerFromViper(); err == nil {
+				// A link to a project that is gone is no link to keep.
+				switch held := mgr.GetProjectForDir(); {
+				case held != "" && store.HasProject(held):
+					other := held
+					if p, err := store.LoadProject(held); err == nil {
+						other = p.Name
+					}
+					linked = fmt.Sprintf("; this folder stays linked to %s: `ordo project link %s` switches it", other, operand(project.Name))
+				case mgr.SetProjectForDir(project.ID) == nil:
+					linked = ", linked to this folder"
+				}
 			}
 			return writeProjectResult(cmd.OutOrStdout(), project, fmt.Sprintf("Created project: %s (%s)%s", project.Name, project.ID, linked))
 		},
@@ -221,7 +231,7 @@ func newProjectEditCmd() *cobra.Command {
 				return writeProjectResult(cmd.OutOrStdout(), project, fmt.Sprintf("Nothing to change: project %s already has that name", name))
 			}
 			msg := fmt.Sprintf("Renamed project to: %s, was %s", name, project.Name)
-			store.Change = msg
+			named(cmd, store, msg)
 			// RenameProject takes the global lock so the duplicate-name
 			// check + save are atomic across processes.
 			renamed, err := store.RenameProject(project.ID, name)
@@ -339,12 +349,12 @@ func newProjectDeleteCmd() *cobra.Command {
 				msg = fmt.Sprintf("Deleted project: %s and its %d row%s (%d task%s)",
 					project.Name, n, plural(n, "", "s"), tasks, plural(tasks, "", "s"))
 			}
-			store.Change = msg
+			named(cmd, store, msg)
 			if err := store.DeleteProject(project.ID); err != nil {
 				return err
 			}
 
-			writeSuccess(cmd.OutOrStdout(), msg)
+			writeSuccess(cmd.OutOrStdout(), fmt.Sprintf("%s. `ordo undo -p %s` brings it back.", msg, quoteArg(project.Name)))
 			return nil
 		},
 	}
@@ -423,5 +433,7 @@ func storeFromViper() (*data.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return data.NewStore(dataDir), nil
+	store := data.NewStore(dataDir)
+	store.Folder, _ = os.Getwd()
+	return store, nil
 }

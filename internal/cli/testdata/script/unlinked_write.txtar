@@ -1,0 +1,29 @@
+A write in an unlinked folder with several projects names none by itself.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+ordo project add Home
+ordo project unlink
+! ordo task add x --top
+! ordo category add x
+! ordo task status "Buy milk" completed
+ordo tasks -p Home
+-- output --
+$ ordo project add Home
+Created project: Home ({uuid:001}), linked to this folder
+$ ordo project unlink
+Unlinked directory from project: Home
+$ ! ordo task add x --top
+2> Error: $WORK/home is not linked to a project, so nothing was written: pass -p <project>, or run `ordo project link <project>` here first
+2> Projects: Board, Home
+[exit 1]
+$ ! ordo category add x
+2> Error: $WORK/home is not linked to a project, so nothing was written: pass -p <project>, or run `ordo project link <project>` here first
+2> Projects: Board, Home
+[exit 1]
+$ ! ordo task status "Buy milk" completed
+2> Error: $WORK/home is not linked to a project, so nothing was written: pass -p <project>, or run `ordo project link <project>` here first
+2> Projects: Board, Home
+[exit 1]
+$ ordo tasks -p Home
+No tasks found in project Home.

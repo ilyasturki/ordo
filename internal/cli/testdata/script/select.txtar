@@ -29,7 +29,21 @@ $ ! ordo task status "Fix login" completed -p Board
 [exit 1]
 $ ! ordo task status "fix LOGIN" completed -p Board -j
 2> {
-2>   "error": "2 rows match \"fix LOGIN\" in project Board; pass the ID of the one you mean:\n  3333dddd  v1.3.0  todo       Fix login\n  5555ffff  v1.2.0  cancelled  Fix login"
+2>   "error": "2 rows match \"fix LOGIN\" in project Board; pass the ID of the one you mean:\n  3333dddd  v1.3.0  todo       Fix login\n  5555ffff  v1.2.0  cancelled  Fix login",
+2>   "matches": [
+2>     {
+2>       "id": "3333dddd-0000-4000-8000-000000000004",
+2>       "title": "Fix login",
+2>       "status": "todo",
+2>       "category": "v1.3.0"
+2>     },
+2>     {
+2>       "id": "5555ffff-0000-4000-8000-000000000006",
+2>       "title": "Fix login",
+2>       "status": "cancelled",
+2>       "category": "v1.2.0"
+2>     }
+2>   ]
 2> }
 [exit 1]
 $ ! ordo task status 3333 completed -p Board

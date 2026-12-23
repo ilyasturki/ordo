@@ -47,7 +47,7 @@ func TestProjects_ListByGroupOnceOneIsSet(t *testing.T) {
 	dir := initDefault(t)
 	out, err := runCLI(t, dir, "projects")
 	require.NoError(t, err)
-	assert.Equal(t, "Default\n", out, "with no group the list stays one name per line")
+	assert.NotContains(t, out, "GROUP", "with no group the list has no group column")
 
 	for _, name := range []string{"Ferry", "Garden"} {
 		_, err = runCLI(t, dir, "project", "add", name)
@@ -62,8 +62,8 @@ func TestProjects_ListByGroupOnceOneIsSet(t *testing.T) {
 	require.NoError(t, err)
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	require.Len(t, lines, 4)
-	assert.Equal(t, []string{"NAME", "GROUP"}, strings.Fields(lines[0]))
-	assert.Equal(t, []string{"Ferry"}, strings.Fields(lines[3]), "the ungrouped come last")
+	assert.Equal(t, []string{"NAME", "GROUP", "OPEN"}, strings.Fields(lines[0]))
+	assert.Equal(t, []string{"Ferry", "0"}, strings.Fields(lines[3]), "the ungrouped come last")
 
 	out, err = runCLI(t, dir, "projects", "--json")
 	require.NoError(t, err)

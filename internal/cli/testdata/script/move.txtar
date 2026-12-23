@@ -16,13 +16,14 @@ ordo task move "Buy milk" v1.2.0 --top -p Board
 ! ordo task move "Encrypt secrets" --parent "Old keys" -p Board
 ! ordo task move "Buy milk" --before "Buy milk" -p Board
 ! ordo task move "Buy milk" --before nope --after nope -p Board
+! ordo task move "Buy milk" "Old keys" v1.2.0 -p Board
 ordo task move v1.3.0 v1.2.0 -p Board
 ordo tasks -p Board
 -- output --
 $ ordo task move "Buy milk" v1.3.0 -p Board
-Moved task: Buy milk (1111aaaa) to v1.3.0 in project Board
+Moved task: Buy milk (1111aaaa) to category v1.3.0 in project Board
 $ ordo task move "Buy milk" v1.3.0 -p Board
-Nothing to change: task: Buy milk (1111aaaa) is already in v1.3.0 in project Board
+Nothing to change: task: Buy milk (1111aaaa) is already in category v1.3.0 in project Board
 $ ordo task move "Buy milk" --parent "Encrypt secrets" -p Board
 Moved task: Buy milk (1111aaaa) under Encrypt secrets in project Board
 $ ordo task move "Buy milk" --top -p Board
@@ -41,9 +42,9 @@ $ ordo task move "Buy milk" --top -p Board -j
   }
 }
 $ ordo task move "Buy milk" --before "Old keys" -p Board
-Moved task: Buy milk (1111aaaa) above task "Old keys" in project Board
+Moved task: Buy milk (1111aaaa) above Old keys in project Board
 $ ordo task move "Buy milk" --after 3333dddd -p Board
-Moved task: Buy milk (1111aaaa) below task "Fix login" in project Board
+Moved task: Buy milk (1111aaaa) below Fix login in project Board
 $ ! ordo task move "Buy milk" -p Board
 2> Error: say where: a category, --parent <row>, --top, or --before/--after <row>
 [exit 1]
@@ -52,7 +53,7 @@ $ ! ordo task move "Buy milk" nope -p Board
 2> Categories: "v1.3.0", "v1.2.0"
 [exit 1]
 $ ordo task move "Buy milk" v1.2.0 --top -p Board
-Moved task: Buy milk (1111aaaa) at the top level of v1.2.0 in project Board
+Moved task: Buy milk (1111aaaa) at the top level of category v1.2.0 in project Board
 $ ! ordo task move "Buy milk" --parent nope -p Board
 2> Error: task "nope" not found in project Board
 2> Its rows:
@@ -74,8 +75,14 @@ $ ! ordo task move "Buy milk" --before "Buy milk" -p Board
 $ ! ordo task move "Buy milk" --before nope --after nope -p Board
 2> Error: pass one of --parent, --top, --before and --after
 [exit 1]
+$ ! ordo task move "Buy milk" "Old keys" v1.2.0 -p Board
+2> Error: `task move` takes one row and its category: run it once for each row, and quote a title holding spaces
+2>
+2> Usage:
+2>   ordo task move <task> [category] [flags]
+[exit 1]
 $ ordo task move v1.3.0 v1.2.0 -p Board
-Moved note: v1.3.0 (2222bbbb) and the 3 rows under it to v1.2.0 in project Board
+Moved category: v1.3.0 (2222bbbb) and the 3 rows under it to category v1.2.0 in project Board
 $ ordo tasks -p Board
 CATEGORY  STATUS       PRIORITY  TITLE
 v1.2.0    cancelled    medium    Fix login

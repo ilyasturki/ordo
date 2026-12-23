@@ -1,0 +1,65 @@
+A title past 100 characters is cut in a listing and in errors.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+ordo project link Board
+ordo task add "Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END" --top
+ordo tasks --search renew
+ordo tasks --search renew --full
+ordo tasks --search renew -j
+ordo task add "Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END" --top
+! ordo task show "Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END"
+! ordo task show "Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END again"
+! ordo category show "Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END again"
+! ordo task status "Buy milk" "Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END"
+-- output --
+$ ordo project link Board
+Linked directory to project: Board
+$ ordo task add "Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END" --top
+Created task: Renew a very long title that goes on a very long title that goes on a very long title that goes on … ({id:001}), last at the top level, in project Board
+$ ordo tasks --search renew
+CATEGORY     STATUS  PRIORITY  TITLE
+(top level)  todo    medium    Renew a very long title that goes on a very long title that goes on a very long title that goes on …
+$ ordo tasks --search renew --full
+CATEGORY     STATUS  PRIORITY  TITLE
+(top level)  todo    medium    Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END
+$ ordo tasks --search renew -j
+{
+  "tasks": [
+    {
+      "id": "{uuid:001}",
+      "title": "Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END",
+      "status": "todo",
+      "priority": "medium",
+      "category": ""
+    }
+  ]
+}
+$ ordo task add "Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END" --top
+Created task: Renew a very long title that goes on a very long title that goes on a very long title that goes on … ({id:002}), last at the top level, in project Board
+$ ! ordo task show "Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END"
+2> Error: 2 rows match "Renew a very long title that goes on a very long title that goes on a very long title that goes on …" in project Board; pass the ID of the one you mean:
+2>   {id:001}  (top level)  todo  Renew a very long title that goes on a very long title that goes on a very long title that goes on …
+2>   {id:002}  (top level)  todo  Renew a very long title that goes on a very long title that goes on a very long title that goes on …
+[exit 1]
+$ ! ordo task show "Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END again"
+2> Error: task "Renew a very long title that goes on a very long title that goes on a very long title that goes on …" not found in project Board
+2> Its rows:
+2>   1111aaaa  (top level)  todo         Buy milk
+2>   2222bbbb  (category)   note         v1.3.0
+2>   3333cccc  v1.3.0       in_progress  Encrypt secrets
+2>   4444eeee  v1.3.0       completed    Old keys
+2>   3333dddd  v1.3.0       todo         Fix login
+2>   6666aaaa  (category)   note         v1.2.0
+2>   5555ffff  v1.2.0       cancelled    Fix login
+2>   {id:001}  (top level)  todo         Renew a very long title that goes on a very long title that goes on a very long title that goes on …
+2>   {id:002}  (top level)  todo         Renew a very long title that goes on a very long title that goes on a very long title that goes on …
+2> Run `ordo tasks -p Board -l` to list every row and its ID.
+[exit 1]
+$ ! ordo category show "Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END again"
+2> Error: category "Renew a very long title that goes on a very long title that goes on a very long title that goes on …" not found in project Board
+2> Categories: "v1.3.0", "v1.2.0"
+[exit 1]
+$ ! ordo task status "Buy milk" "Renew a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on a very long title that goes on END"
+2> Error: invalid status "Renew a very long title that goes on a very long title that goes on a very long title that goes on …": use todo, in_progress, completed or cancelled (the status is the last argument)
+[exit 1]

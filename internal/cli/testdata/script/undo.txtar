@@ -54,7 +54,7 @@ ordo project delete -y
 ordo undo -p Board
 ordo tasks -p Board --search Mine
 ordo project add Fresh
-ordo undo
+ordo undo -p Fresh
 ! ordo tasks -p Fresh
 ! ordo undo -p Nowhere
 ! ordo undo extra
@@ -65,7 +65,7 @@ $ ! ordo undo -p Board
 $ ordo project link Board
 Linked directory to project: Board
 $ ordo task add "One" "Two" --top
-Created 2 tasks, top level, in project Board:
+Created 2 tasks, last at the top level, in project Board:
   {id:001}  One
   {id:002}  Two
 $ ordo task edit One -t "One renamed"
@@ -79,7 +79,7 @@ Updated 2 tasks to in_progress in project Board:
 $ ordo task priority Two low
 Updated task Two ({id:002}) priority to low (was medium) in project Board
 $ ordo task move Two v1.3.0
-Moved task: Two ({id:002}) to v1.3.0 in project Board
+Moved task: Two ({id:002}) to category v1.3.0 in project Board
 $ ordo task attach Two shot.gif
 Attached shot.gif to Two ({id:002}) in project Board: $WORK/data/projects/attachments/3cf815fc3053dafe38db36ef0977b9d0.gif
 $ ordo task delete Two -y
@@ -89,8 +89,8 @@ Created category: v1.4.0 ({id:003}), 1 of 3, above v1.3.0, in project Board
 $ ordo category edit v1.4.0 -n v1.1.0
 Renamed category to: v1.1.0 ({id:003}), was "v1.4.0", 3 of 3, below v1.2.0, in project Board
 $ ordo category move v1.1.0 --first
-Moved category v1.1.0 ({id:003}) to place 1 of 3 in project Board
-2> warning: v1.1.0 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back:
+Moved category v1.1.0 ({id:003}) to place 1 of 3, above v1.3.0, in project Board
+2> warning: v1.1.0 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back below v1.2.0:
 2>   ordo category move {id:003} --last -p Board
 $ ordo category delete v1.1.0 -y
 Deleted category: v1.1.0 ({id:003}), which was empty, in project Board
@@ -114,7 +114,7 @@ $ ordo undo
 Undid: Deleted category: v1.1.0 ({id:003}), which was empty, in project Board
 11 more to undo.
 $ ordo undo
-Undid: Moved category v1.1.0 ({id:003}) to place 1 of 3 in project Board
+Undid: Moved category v1.1.0 ({id:003}) to place 1 of 3, above v1.3.0, in project Board
 10 more to undo.
 $ ordo undo
 Undid: Renamed category to: v1.1.0 ({id:003}), was "v1.4.0", 3 of 3, below v1.2.0, in project Board
@@ -129,7 +129,7 @@ $ ordo undo
 Undid: Attached shot.gif to Two ({id:002}) in project Board: $WORK/data/projects/attachments/3cf815fc3053dafe38db36ef0977b9d0.gif
 6 more to undo.
 $ ordo undo
-Undid: Moved task: Two ({id:002}) to v1.3.0 in project Board
+Undid: Moved task: Two ({id:002}) to category v1.3.0 in project Board
 5 more to undo.
 $ ordo undo
 Undid: Updated task Two ({id:002}) priority to low (was medium) in project Board
@@ -146,7 +146,7 @@ $ ordo undo
 Undid: Updated task: One renamed ({id:001}), title was "One", in project Board
 1 more to undo.
 $ ordo undo
-Undid: Created 2 tasks, top level, in project Board:
+Undid: Created 2 tasks, last at the top level, in project Board:
   {id:001}  One
   {id:002}  Two
 Nothing more to undo.
@@ -161,33 +161,33 @@ ID        CATEGORY     STATUS       PRIORITY  TITLE
 3333dddd  v1.3.0       todo         medium    Fix login
 5555ffff  v1.2.0       cancelled    medium    Fix login
 $ ordo task add "Mine" --top
-Created task: Mine ({id:004}), top level, in project Board
+Created task: Mine ({id:004}), last at the top level, in project Board
 $ outside "Buy milk" "Buy bread"
 $ ! ordo undo
 2> Error: project Board was changed by something else after this command line change, so nothing was undone:
-2>   Created task: Mine ({id:004}), top level, in project Board
+2>   Created task: Mine ({id:004}), last at the top level, in project Board
 2> Undo would drop that newer change; put this one back by hand
 [exit 1]
 $ ! ordo undo -j
 2> {
-2>   "error": "project Board was changed by something else after this command line change, so nothing was undone:\n  Created task: Mine ({id:004}), top level, in project Board\nUndo would drop that newer change; put this one back by hand"
+2>   "error": "project Board was changed by something else after this command line change, so nothing was undone:\n  Created task: Mine ({id:004}), last at the top level, in project Board\nUndo would drop that newer change; put this one back by hand"
 2> }
 [exit 1]
 $ ordo tasks --search b
 CATEGORY     STATUS  PRIORITY  TITLE
 (top level)  todo    medium    Buy bread
 $ ordo task add "Mine too" --top
-Created task: Mine too ({id:005}), top level, in project Board
+Created task: Mine too ({id:005}), last at the top level, in project Board
 $ ordo undo
-Undid: Created task: Mine too ({id:005}), top level, in project Board
+Undid: Created task: Mine too ({id:005}), last at the top level, in project Board
 1 more to undo.
 $ ! ordo undo
 2> Error: project Board was changed by something else after this command line change, so nothing was undone:
-2>   Created task: Mine ({id:004}), top level, in project Board
+2>   Created task: Mine ({id:004}), last at the top level, in project Board
 2> Undo would drop that newer change; put this one back by hand
 [exit 1]
 $ ordo project delete -y
-Deleted project: Board and its 8 rows (6 tasks)
+Deleted project: Board and its 8 rows (6 tasks). `ordo undo -p Board` brings it back.
 $ ordo undo -p Board
 Undid: Deleted project: Board and its 8 rows (6 tasks)
 1 more to undo.
@@ -195,8 +195,8 @@ $ ordo tasks -p Board --search Mine
 CATEGORY     STATUS  PRIORITY  TITLE
 (top level)  todo    medium    Mine
 $ ordo project add Fresh
-Created project: Fresh ({uuid:006}), linked to this folder
-$ ordo undo
+Created project: Fresh ({uuid:006}); this folder stays linked to Board: `ordo project link Fresh` switches it
+$ ordo undo -p Fresh
 Undid: Created project: Fresh
 Project Fresh is gone again.
 $ ! ordo tasks -p Fresh

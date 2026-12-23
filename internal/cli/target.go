@@ -91,10 +91,7 @@ func projectNames() []string {
 	if err != nil {
 		return nil
 	}
-	projects, err := store.ListProjects()
-	if err != nil {
-		return nil
-	}
+	projects, _ := store.ReadableProjects()
 	names := make([]string, len(projects))
 	for i, p := range projects {
 		names[i] = quoteArg(p.Name)
@@ -110,6 +107,14 @@ func quoteArg(s string) string {
 		return s
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// operand is quoteArg for the last argument of a command, which "--" keeps from reading as a flag.
+func operand(s string) string {
+	if strings.HasPrefix(s, "-") {
+		return "-- " + quoteArg(s)
+	}
+	return quoteArg(s)
 }
 
 func inProject(p domain.Project) string { return " in project " + p.Name }
@@ -128,7 +133,34 @@ func projectNotFound(selector string, err error) error {
 	if mgr, e := stateManagerFromViper(); e == nil && mgr.GetProjectForDir() == selector {
 		return fmt.Errorf("%w: %s is linked to a project that is gone: pass -p <project>, or run `ordo project link <project>` here\nProjects: %s", err, here(), strings.Join(names, ", "))
 	}
-	return fmt.Errorf("%w: no project is named %q\nProjects: %s", err, selector, strings.Join(names, ", "))
+	return fmt.Errorf("%w: no project is named %q\nProjects: %s%s", err, selector, strings.Join(names, ", "), unreadableNote())
+}
+
+// unreadableNote names the project files left out of a list, one of which may be the one asked for.
+func unreadableNote() string {
+	store, err := storeFromViper()
+	if err != nil {
+		return ""
+	}
+	if _, err := store.ReadableProjects(); err != nil {
+		return "\nCan't read: " + strings.ReplaceAll(err.Error(), "\n", "\nCan't read: ")
+	}
+	return ""
+}
+
+// readableProjects is every project that reads, saying on stderr which files don't.
+func readableProjects(cmd *cobra.Command, store *data.Store) ([]domain.Project, error) {
+	projects, err := store.ReadableProjects()
+	// With nothing left to list, the files that don't read are the answer.
+	if len(projects) == 0 && err != nil {
+		return nil, err
+	}
+	if err != nil {
+		for _, line := range strings.Split(err.Error(), "\n") {
+			fmt.Fprintf(cmd.ErrOrStderr(), "ordo: left out %s\n", line)
+		}
+	}
+	return projects, nil
 }
 
 func loadStoreAndProject(selector string) (*data.Store, domain.Project, error) {
@@ -162,10 +194,18 @@ func viewProject(selector string, fn func(domain.Project) error) error {
 // errUnchanged keeps a command that changes nothing from writing the file.
 var errUnchanged = errors.New("nothing to change")
 
+// named keeps the store's next writes for `ordo undo` under what, and says when one can't be.
+func named(cmd *cobra.Command, store *data.Store, what string) {
+	store.Change, store.Command = what, cmd.CommandPath()
+	store.Unrecorded = func(err error) {
+		fmt.Fprintf(cmd.ErrOrStderr(), "ordo: the change is saved, but `ordo undo` can't take it back: %v\n", err)
+	}
+}
+
 // write runs fn on the project under its lock. The message fn returns is what `ordo undo` will name.
 // fn runs again when the file is swapped under it, so it sets what it captures afresh.
 func write(cmd *cobra.Command, store *data.Store, id string, fn func(*domain.Project) (string, error)) (after domain.Project, msg string, err error) {
-	store.Change = cmd.CommandPath()
+	named(cmd, store, cmd.CommandPath())
 	_, err = store.WithProjectLocked(id, func(p *domain.Project) error {
 		had := noteClashes(*p)
 		var err error

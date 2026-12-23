@@ -57,13 +57,13 @@ Created 2 tasks, category v1.3.0, in project Board:
   {id:005}  -v flag
   {id:006}  --top
 $ ordo task add "Renew the domain" "Call Sam" --top -p Board
-Created 2 tasks, top level, in project Board:
+Created 2 tasks, last at the top level, in project Board:
   {id:007}  Renew the domain
   {id:008}  Call Sam
 $ ordo task add "Before milk" --before "Buy milk" -p Board
 Created task: Before milk ({id:009}), top level, above Buy milk, in project Board
 $ ordo task add "After encrypt" --after "Encrypt secrets" -p Board
-Created task: After encrypt ({id:010}), category v1.3.0, below Encrypt secrets, in project Board
+Created task: After encrypt ({id:010}), category v1.3.0, between Encrypt secrets and Fix login, in project Board
 $ ordo task add "Under encrypt" --parent "Encrypt secrets" --priority critical -p Board
 Created task: Under encrypt ({id:011}), under Encrypt secrets, in project Board
 $ ordo task add "A note" --kind note -C v1.2.0 -p Board
@@ -71,7 +71,7 @@ Created note: A note ({id:012}), category v1.2.0, in project Board
 $ ordo task add --kind separator -C v1.2.0 -p Board
 Created separator ({id:013}), category v1.2.0, in project Board
 $ ordo task add "Later" --kind separator --top -p Board
-Created separator: Later ({id:014}), top level, in project Board
+Created separator: Later ({id:014}), last at the top level, in project Board
 $ ordo task add "Described" --description - -C v1.2.0 -p Board
 Created task: Described ({id:015}), category v1.2.0, in project Board
 $ ordo task show Described -p Board
@@ -156,9 +156,12 @@ $ ! ordo task add -p Board
 2>
 2> Usage:
 2>   ordo task add <title>... [flags]
+2>
+2> Example:
+2>   ordo task add "Fix login" -C "dispatch 6"
 [exit 1]
 $ ! ordo task add "Nowhere to go" -p Board
-2> Error: say where: --category <name>, --parent <row>, --top, or --before/--after <row>
+2> Error: say where: --category <name>, --parent <row>, --top, --first, or --before/--after <row>
 [exit 1]
 $ ! ordo task add "" -C v1.3.0 -p Board
 2> Error: title is required: one of them is empty
@@ -180,7 +183,7 @@ $ ! ordo task add x --top --parent "Buy milk" -p Board
 2> Error: --top is the top level of the project: leave out --category and --parent
 [exit 1]
 $ ! ordo task add x --before "Buy milk" --after "Buy milk" -p Board
-2> Error: if any flags in the group [before after] are set none of the others can be; [after before] were all set
+2> Error: if any flags in the group [before after first] are set none of the others can be; [after before] were all set
 [exit 1]
 $ ! ordo task add x --before "Buy milk" --parent "Buy milk" -p Board
 2> Error: task: Buy milk (1111aaaa) is not directly under task: Buy milk (1111aaaa): leave out --parent, --before and --after find it
@@ -208,13 +211,16 @@ $ ! ordo task add --kind note --top -p Board
 2>
 2> Usage:
 2>   ordo task add <title>... [flags]
+2>
+2> Example:
+2>   ordo task add "Fix login" -C "dispatch 6"
 [exit 1]
 $ ! ordo task add x --kind separator --description d --top -p Board
 2> Error: a separator has no description
 [exit 1]
 $ ! ordo task add x -p Board -j
 2> {
-2>   "error": "say where: --category \u003cname\u003e, --parent \u003crow\u003e, --top, or --before/--after \u003crow\u003e"
+2>   "error": "say where: --category \u003cname\u003e, --parent \u003crow\u003e, --top, --first, or --before/--after \u003crow\u003e"
 2> }
 [exit 1]
 $ ordo tasks -p Board --search x

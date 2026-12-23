@@ -51,12 +51,12 @@ func TestCategoryAddPlacesAndSaysWhere(t *testing.T) {
 		want string
 	}{
 		{[]string{"dispatch 1"}, "3 of 3, below Fix", "Feature | Fix | dispatch 1"},
-		{[]string{"dispatch 2"}, "3 of 4, above dispatch 1", "Feature | Fix | dispatch 2 | dispatch 1"},
-		{[]string{"ideas"}, "3 of 5, above dispatch 2", "Feature | Fix | ideas | dispatch 2 | dispatch 1"},
+		{[]string{"dispatch 2"}, "3 of 4, between Fix and dispatch 1", "Feature | Fix | dispatch 2 | dispatch 1"},
+		{[]string{"ideas"}, "3 of 5, between Fix and dispatch 2", "Feature | Fix | ideas | dispatch 2 | dispatch 1"},
 		{[]string{"top", "--first"}, "1 of 6, above Feature", "top | Feature | Fix | ideas | dispatch 2 | dispatch 1"},
 		{[]string{"end", "--last"}, "7 of 7, below dispatch 1", "top | Feature | Fix | ideas | dispatch 2 | dispatch 1 | end"},
-		{[]string{"a", "--before", "ideas"}, "4 of 8, above ideas", "top | Feature | Fix | a | ideas | dispatch 2 | dispatch 1 | end"},
-		{[]string{"b", "--after", "a"}, "5 of 9, above ideas", "top | Feature | Fix | a | b | ideas | dispatch 2 | dispatch 1 | end"},
+		{[]string{"a", "--before", "ideas"}, "4 of 8, between Fix and ideas", "top | Feature | Fix | a | ideas | dispatch 2 | dispatch 1 | end"},
+		{[]string{"b", "--after", "a"}, "5 of 9, between a and ideas", "top | Feature | Fix | a | b | ideas | dispatch 2 | dispatch 1 | end"},
 	} {
 		if out := add(step.args...); !strings.Contains(out, step.says) {
 			t.Fatalf("category add %v: want %q in\n%s", step.args, step.says, out)

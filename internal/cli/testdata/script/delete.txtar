@@ -66,6 +66,9 @@ $ ! ordo task delete -y -p Board
 2>
 2> Usage:
 2>   ordo task delete <task>... [flags]
+2>
+2> Example:
+2>   ordo task delete "Fix login"
 [exit 1]
 $ ordo tasks -p Board
 CATEGORY     STATUS       PRIORITY  TITLE
@@ -97,6 +100,9 @@ $ ! ordo category delete -p Board
 2>
 2> Usage:
 2>   ordo category delete <category> [flags]
+2>
+2> Example:
+2>   ordo category delete "dispatch 6"
 [exit 1]
 $ ordo category delete v1.2.0 --yes -p Board
 Deleted category: v1.2.0 (6666aaaa) and the 1 row in it, in project Board
@@ -107,7 +113,7 @@ $ ordo category delete v1.3.0 -p Board -j
 $ ordo tasks -p Board
 No tasks found in project Board.
 $ ordo task add x --top -p Board
-Created task: x ({id:001}), top level, in project Board
+Created task: x ({id:001}), last at the top level, in project Board
 $ ordo task delete x --force -p Board
 Deleted task: x ({id:001}), in project Board
 $ ordo category add c -p Board
@@ -115,7 +121,7 @@ Created category: c ({id:002}), 1 of 1, in project Board
 $ ordo category delete c -f -p Board
 Deleted category: c ({id:002}), which was empty, in project Board
 $ ordo task add "Parent" --top -p Board
-Created task: Parent ({id:003}), top level, in project Board
+Created task: Parent ({id:003}), last at the top level, in project Board
 $ ordo task add one two three four five six seven --parent Parent -p Board
 Created 7 tasks, under Parent, in project Board:
   {id:004}  one

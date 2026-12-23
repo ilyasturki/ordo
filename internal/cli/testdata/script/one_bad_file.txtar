@@ -1,0 +1,91 @@
+One file that cannot be read leaves the other projects usable.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+write data/projects/77777777-0000-4000-8000-000000000000.json "{broken"
+ordo tasks -p Board --search milk
+ordo task add "Still works" --top -p Board
+ordo project add Home
+ordo projects
+ordo projects -j
+! ordo tasks -p Nope
+! ordo tasks -p 77777777-0000-4000-8000-000000000000
+ordo __complete tasks -p ""
+has "Changelog" ordo changelog -j
+ordo attachments -j
+ordo project add -- -dash
+cd elsewhere
+! ordo project add -- -dash
+ordo project link -- -dash
+ordo category add -p -dash -- "-x"
+! ordo category add -p -dash -- "-x"
+ordo category show -p -dash -- -x
+-- output --
+$ write data/projects/{uuid:003}.json "{broken"
+$ ordo tasks -p Board --search milk
+CATEGORY     STATUS  PRIORITY  TITLE
+(top level)  todo    medium    Buy milk
+$ ordo task add "Still works" --top -p Board
+Created task: Still works ({id:001}), last at the top level, in project Board
+$ ordo project add Home
+Created project: Home ({uuid:002}), linked to this folder
+$ ordo projects
+NAME   OPEN
+Board  4
+Home   0
+2> ordo: left out {uuid:003}.json: invalid character 'b' looking for beginning of object key string
+$ ordo projects -j
+{
+  "projects": [
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000000",
+      "name": "Board",
+      "created_at": "{time}",
+      "open": 4
+    },
+    {
+      "id": "{uuid:002}",
+      "name": "Home",
+      "created_at": "{time}",
+      "open": 0
+    }
+  ]
+}
+2> ordo: left out {uuid:003}.json: invalid character 'b' looking for beginning of object key string
+$ ! ordo tasks -p Nope
+2> Error: project not found: no project is named "Nope"
+2> Projects: Board, Home
+2> Can't read: {uuid:003}.json: invalid character 'b' looking for beginning of object key string
+[exit 1]
+$ ! ordo tasks -p {uuid:003}
+2> Error: {uuid:003}.json: invalid character 'b' looking for beginning of object key string
+[exit 1]
+$ ordo __complete tasks -p ""
+:0
+2> Completion ended with directive: ShellCompDirectiveDefault
+$ has "Changelog" ordo changelog -j
+$ ordo attachments -j
+{
+  "path": "$WORK/data/projects/attachments"
+}
+$ ordo project add -- -dash
+Created project: -dash ({uuid:004}); this folder stays linked to Home: `ordo project link -- -dash` switches it
+$ cd elsewhere
+$ ! ordo project add -- -dash
+2> Error: project name already exists: "-dash": link this folder to it with `ordo project link -- -dash`
+[exit 1]
+$ ordo project link -- -dash
+Linked directory to project: -dash
+$ ordo category add -p -dash -- "-x"
+Created category: -x ({id:005}), 1 of 1, in project -dash
+$ ! ordo category add -p -dash -- "-x"
+2> Error: category "-x" already exists in project -dash: see it with `ordo category show -p -dash -- -x`
+[exit 1]
+$ ordo category show -p -dash -- -x
+Name:    -x
+ID:      {uuid:005}
+Project: -dash
+Tasks:   0
+Notes:   0
+Created: {time}
+Updated: {time}

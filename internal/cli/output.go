@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 
@@ -44,6 +45,7 @@ type ProjectListItem struct {
 	Group     string `json:"group,omitempty"`
 	Pinned    bool   `json:"pinned,omitempty"`
 	CreatedAt string `json:"created_at"`
+	Open      int    `json:"open"`
 }
 
 type ProjectsOutput struct {
@@ -62,6 +64,7 @@ func writeProjects(w io.Writer, projects []domain.Project) error {
 				Group:     p.Group,
 				Pinned:    p.Pinned,
 				CreatedAt: p.CreatedAt,
+				Open:      openCount(p.Tasks),
 			})
 		}
 		return writeJSON(w, output)
@@ -76,15 +79,13 @@ func writeProjects(w io.Writer, projects []domain.Project) error {
 
 	grouped := slices.ContainsFunc(projects, func(p domain.Project) bool { return p.Group != "" })
 	pins := slices.ContainsFunc(projects, func(p domain.Project) bool { return p.Pinned })
-	if !isLong() && !grouped && !pins {
-		for _, p := range projects {
-			fmt.Fprintln(w, p.Name)
-		}
-		return nil
-	}
-
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	head := "NAME\tGROUP"
+	groups := grouped || pins || isLong()
+	head := "NAME"
+	if groups {
+		head += "\tGROUP"
+	}
+	head += "\tOPEN"
 	if pins {
 		head = "PIN\t" + head
 	}
@@ -93,7 +94,11 @@ func writeProjects(w io.Writer, projects []domain.Project) error {
 	}
 	fmt.Fprintln(tw, head)
 	for _, p := range projects {
-		line := p.Name + "\t" + p.Group
+		line := p.Name
+		if groups {
+			line += "\t" + p.Group
+		}
+		line += "\t" + strconv.Itoa(openCount(p.Tasks))
 		if pins {
 			line = pinMark(p) + "\t" + line
 		}
@@ -165,6 +170,62 @@ func writeCategories(w io.Writer, project domain.Project) error {
 		} else {
 			fmt.Fprintf(tw, "%s\t%s\t%d\t%d\n", name, status, tasks, notes)
 		}
+	}
+	return tw.Flush()
+}
+
+// openCount is the tasks still to do, counted as the project picker does.
+func openCount(rows []domain.Task) int {
+	n := 0
+	for _, t := range rows {
+		if t.Kind == "" && t.Status != domain.StatusCompleted && t.Status != domain.StatusCancelled {
+			n++
+		}
+	}
+	return n
+}
+
+// TopRow is one top-level row of a project: a category, a task or a separator.
+type TopRow struct {
+	ID     string `json:"id"`
+	Kind   string `json:"kind"`
+	Title  string `json:"title"`
+	Status string `json:"status,omitempty"`
+	Pinned bool   `json:"pinned,omitempty"`
+	Open   *int   `json:"open,omitempty"`
+	Tasks  *int   `json:"tasks,omitempty"`
+}
+
+func writeTopRows(w io.Writer, project domain.Project) error {
+	rows := []TopRow{}
+	for _, c := range project.Categories() {
+		t := project.Tasks[c.Index]
+		row := TopRow{ID: t.ID, Kind: rowNoun(t), Title: t.Title, Status: t.Status, Pinned: t.Pinned}
+		if !c.Loose {
+			open, total := openCount(c.Tasks), c.TaskCount()
+			row.Status, row.Open, row.Tasks = c.AggregateStatus(), &open, &total
+		}
+		rows = append(rows, row)
+	}
+	if getOutputFormat() == FormatJSON {
+		return writeJSON(w, struct {
+			Rows []TopRow `json:"rows"`
+		}{rows})
+	}
+	if len(rows) == 0 {
+		if !isQuiet() {
+			fmt.Fprintln(w, "No rows found.")
+		}
+		return nil
+	}
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "ID\tKIND\tNAME\tSTATUS\tOPEN")
+	for _, r := range rows {
+		open := "-"
+		if r.Open != nil {
+			open = strconv.Itoa(*r.Open)
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", shortID(project, r.ID), r.Kind, clip(r.Title), formatAggregateStatus(r.Status), open)
 	}
 	return tw.Flush()
 }
@@ -241,7 +302,7 @@ type TasksOutput struct {
 	Tasks []TaskListItem `json:"tasks"`
 }
 
-func writeTaskList(w io.Writer, project domain.Project, tasks []TaskListItem) error {
+func writeTaskList(w io.Writer, project domain.Project, tasks []TaskListItem, full bool) error {
 	if getOutputFormat() == FormatJSON {
 		output := TasksOutput{Tasks: make([]TaskListItem, 0, len(tasks))}
 		for _, t := range tasks {
@@ -260,6 +321,12 @@ func writeTaskList(w io.Writer, project domain.Project, tasks []TaskListItem) er
 	}
 
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	if !full {
+		tasks = slices.Clone(tasks)
+		for i := range tasks {
+			tasks[i].Title, tasks[i].Category = clip(tasks[i].Title), clip(tasks[i].Category)
+		}
+	}
 	writeRows(tw, project, tasks, "")
 	return tw.Flush()
 }
@@ -450,6 +517,7 @@ type ProjectDetail struct {
 	UpdatedAt     string   `json:"updated_at"`
 	CategoryCount int      `json:"category_count"`
 	TaskCount     int      `json:"task_count"`
+	OpenCount     int      `json:"open_count"`
 	NoteCount     int      `json:"note_count"`
 	Categories    []string `json:"categories"`
 }
@@ -473,6 +541,7 @@ func writeProjectDetail(w io.Writer, project domain.Project) error {
 		UpdatedAt:     project.UpdatedAt,
 		CategoryCount: len(categories),
 		TaskCount:     taskCount(project.Tasks),
+		OpenCount:     openCount(project.Tasks),
 		NoteCount:     notes,
 		Categories:    categories,
 	}
@@ -490,7 +559,7 @@ func writeProjectDetail(w io.Writer, project domain.Project) error {
 		fmt.Fprintln(w, "Pinned:     yes")
 	}
 	fmt.Fprintf(w, "Categories: %d\n", detail.CategoryCount)
-	fmt.Fprintf(w, "Tasks:      %d\n", detail.TaskCount)
+	fmt.Fprintf(w, "Tasks:      %d, %d open\n", detail.TaskCount, detail.OpenCount)
 	fmt.Fprintf(w, "Notes:      %d\n", detail.NoteCount)
 	fmt.Fprintf(w, "Created:    %s\n", app.FormatDate(detail.CreatedAt))
 	fmt.Fprintf(w, "Updated:    %s\n", app.FormatDate(detail.UpdatedAt))

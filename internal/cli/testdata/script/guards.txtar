@@ -40,10 +40,10 @@ $ ! ordo task add WEB --kind note --top -p Board
 2> Error: a note at the top level is a category, and project Board already has one named "WEB": pick another name
 [exit 1]
 $ ! ordo task add Above --top --before Pinned -p Board
-2> Error: note: Pinned (n-pinned) is pinned and pinned rows stay first, so nothing unpinned goes above it
+2> Error: category: Pinned (n-pinned) is pinned and pinned rows stay first, so nothing unpinned goes above it
 [exit 1]
 $ ! ordo task move Loose --before Pinned -p Board
-2> Error: note: Pinned (n-pinned) is pinned and pinned rows stay first, so nothing unpinned goes above it
+2> Error: category: Pinned (n-pinned) is pinned and pinned rows stay first, so nothing unpinned goes above it
 [exit 1]
 $ ! ordo task add Empty -C n-web --before "" -p Board
 2> Error: --before is empty: give it a name or an ID, or leave it out
@@ -71,9 +71,9 @@ $ ! ordo export -p Board -f yaml -o keep.txt
 $ cat home/keep.txt
 kept
 $ ordo project delete aaaa0000-0000-4000-8000-000000000000 -y
-Deleted project: Home and its 1 row (1 task)
+Deleted project: Home and its 1 row (1 task). `ordo undo -p Home` brings it back.
 $ ordo project delete bbbb0000-0000-4000-8000-000000000000 -y
-Deleted project: Home and its 1 row (1 task)
+Deleted project: Home and its 1 row (1 task). `ordo undo -p Home` brings it back.
 $ ordo undo -p Home
 Undid: Deleted project: Home and its 1 row (1 task)
 Nothing more to undo.
@@ -81,9 +81,9 @@ $ ordo tasks -p Home
 CATEGORY     STATUS  PRIORITY  TITLE
 (top level)  todo    medium    Newer home
 $ ordo project delete -p Home -y
-Deleted project: Home and its 1 row (1 task)
+Deleted project: Home and its 1 row (1 task). `ordo undo -p Home` brings it back.
 $ ordo project delete -p Board -y
-Deleted project: Board and its 5 rows (2 tasks)
+Deleted project: Board and its 5 rows (2 tasks). `ordo undo -p Board` brings it back.
 $ ! ordo undo
 2> Error: there is no project: to bring back a deleted one, run `ordo undo -p <name>`
 [exit 1]

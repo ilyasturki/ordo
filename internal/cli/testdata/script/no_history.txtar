@@ -1,0 +1,38 @@
+A change lands even when its undo entry cannot.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+write data/undo "not a directory"
+ordo project link Board
+ordo task add "Kept" --top
+ordo task status "Kept" completed -j
+ordo tasks --search kept
+! ordo undo
+-- output --
+$ write data/undo "not a directory"
+$ ordo project link Board
+Linked directory to project: Board
+$ ordo task add "Kept" --top
+Created task: Kept ({id:001}), last at the top level, in project Board
+2> ordo: the change is saved, but `ordo undo` can't take it back: mkdir $WORK/data/undo: not a directory
+$ ordo task status "Kept" completed -j
+{
+  "task": {
+    "id": "{uuid:001}",
+    "title": "Kept",
+    "status": "completed",
+    "priority": "medium",
+    "category": "",
+    "created_at": "{time}",
+    "updated_at": "{time}",
+    "completion_date": "{time}",
+    "project": "Board"
+  }
+}
+2> ordo: the change is saved, but `ordo undo` can't take it back: mkdir $WORK/data/undo: not a directory
+$ ordo tasks --search kept
+CATEGORY     STATUS     PRIORITY  TITLE
+(top level)  completed  medium    Kept
+$ ! ordo undo
+2> Error: nothing to undo in project Board: undo only takes back changes made with ordo commands
+[exit 1]

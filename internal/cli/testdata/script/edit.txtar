@@ -92,13 +92,13 @@ $ ordo task edit "Buy oat milk" --description "" -p Board -j
   }
 }
 $ ordo task edit "Buy oat milk" --kind note -p Board
-Updated note: Buy oat milk (1111aaaa), now a note, in project Board
+Updated category: Buy oat milk (1111aaaa), now a category, in project Board
 $ ordo task edit "Buy oat milk" --kind task -p Board
 Updated task: Buy oat milk (1111aaaa), now a task, in project Board
 $ ordo task edit v1.2.0 -t v1.2.1 -p Board
-Updated note: v1.2.1 (6666aaaa), title was "v1.2.0", in project Board
+Updated category: v1.2.1 (6666aaaa), title was "v1.2.0", in project Board
 $ ordo task edit v1.2.1 --description "Shipped" -p Board
-Updated note: v1.2.1 (6666aaaa), description changed, in project Board
+Updated category: v1.2.1 (6666aaaa), description changed, in project Board
 $ ! ordo task edit "Buy oat milk" -p Board
 2> Error: nothing to edit: pass --title, --priority, --description or --kind
 [exit 1]
@@ -195,9 +195,12 @@ $ ! ordo task status completed -p Board
 2>
 2> Usage:
 2>   ordo task status <task>... <status> [flags]
+2>
+2> Example:
+2>   ordo task status "Fix login" completed
 [exit 1]
 $ ! ordo task status v1.2.1 completed -p Board
-2> Error: a note has no status: note: v1.2.1 (6666aaaa)
+2> Error: a category has no status: category: v1.2.1 (6666aaaa)
 [exit 1]
 $ ordo tasks -p Board
 CATEGORY     STATUS     PRIORITY  TITLE
@@ -227,13 +230,16 @@ $ ! ordo task priority "Buy oat milk" urgent -p Board
 2> Error: invalid priority "urgent": use critical, high, medium, low or trivial
 [exit 1]
 $ ! ordo task priority v1.2.1 high -p Board
-2> Error: a note has no priority: note: v1.2.1 (6666aaaa)
+2> Error: a category has no priority: category: v1.2.1 (6666aaaa)
 [exit 1]
 $ ! ordo task priority "Buy oat milk" -p Board
 2> Error: missing argument: <priority>
 2>
 2> Usage:
 2>   ordo task priority <task> <priority> [flags]
+2>
+2> Example:
+2>   ordo task priority "Fix login" high
 [exit 1]
 $ ordo task attach "Buy oat milk" shot.gif -p Board
 Attached shot.gif to Buy oat milk (1111aaaa) in project Board: $WORK/data/projects/attachments/3cf815fc3053dafe38db36ef0977b9d0.gif
@@ -256,6 +262,9 @@ $ ! ordo task attach "Buy oat milk" -p Board
 2>
 2> Usage:
 2>   ordo task attach <task> <file|-> [flags]
+2>
+2> Example:
+2>   ordo task attach "Fix login" shot.png
 [exit 1]
 $ ordo attachments path
 $WORK/data/projects/attachments

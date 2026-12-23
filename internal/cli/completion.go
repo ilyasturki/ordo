@@ -56,8 +56,8 @@ func completeProjects(cmd *cobra.Command, args []string, toComplete string) ([]s
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveError
 	}
-	projects, err := store.ListProjects()
-	if err != nil {
+	projects, err := store.ReadableProjects()
+	if projects == nil && err != nil {
 		return nil, cobra.ShellCompDirectiveError
 	}
 	var completions []string
@@ -78,8 +78,8 @@ func completeProjectThenGroup(cmd *cobra.Command, args []string, toComplete stri
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveError
 	}
-	projects, err := store.ListProjects()
-	if err != nil {
+	projects, err := store.ReadableProjects()
+	if projects == nil && err != nil {
 		return nil, cobra.ShellCompDirectiveError
 	}
 	return app.ProjectGroups(projects), cobra.ShellCompDirectiveNoFileComp

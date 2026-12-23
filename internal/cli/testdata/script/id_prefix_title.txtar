@@ -1,0 +1,31 @@
+A title that is also the start of another row's ID names both.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+ordo project link Board
+ordo task add "1111" --top
+! ordo task show 1111
+! ordo task delete 1111 -y
+ordo task show 1111aaaa
+-- output --
+$ ordo project link Board
+Linked directory to project: Board
+$ ordo task add "1111" --top
+Created task: 1111 ({id:001}), last at the top level, in project Board
+$ ! ordo task show 1111
+2> Error: 2 rows match "1111" in project Board; pass the ID of the one you mean:
+2>   1111aaaa  (top level)  todo  Buy milk
+2>   {id:001}  (top level)  todo  1111
+[exit 1]
+$ ! ordo task delete 1111 -y
+2> Error: 2 rows match "1111" in project Board; pass the ID of the one you mean:
+2>   1111aaaa  (top level)  todo  Buy milk
+2>   {id:001}  (top level)  todo  1111
+[exit 1]
+$ ordo task show 1111aaaa
+Title:    Buy milk
+ID:       1111aaaa-0000-4000-8000-000000000001
+Status:   todo
+Priority: medium
+Created:  {time}
+Updated:  {time}

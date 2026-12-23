@@ -1,0 +1,33 @@
+"-" with nothing piped refuses instead of clearing.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+ordo project link Board
+ordo task edit "Buy milk" --description "Two litres"
+! ordo task edit "Buy milk" --description -
+stdin "\n\n"
+! ordo task edit "Buy milk" --description -
+ordo task show "Buy milk"
+ordo task edit "Buy milk" --description ""
+-- output --
+$ ordo project link Board
+Linked directory to project: Board
+$ ordo task edit "Buy milk" --description "Two litres"
+Updated task: Buy milk (1111aaaa), description changed, in project Board
+$ ! ordo task edit "Buy milk" --description -
+2> Error: nothing was piped in for "-", so nothing was written: --description "" clears a description
+[exit 1]
+$ ! ordo task edit "Buy milk" --description -
+2> Error: nothing was piped in for "-", so nothing was written: --description "" clears a description
+[exit 1]
+$ ordo task show "Buy milk"
+Title:    Buy milk
+ID:       1111aaaa-0000-4000-8000-000000000001
+Status:   todo
+Priority: medium
+Created:  {time}
+Updated:  {time}
+
+Two litres
+$ ordo task edit "Buy milk" --description ""
+Updated task: Buy milk (1111aaaa), description cleared, in project Board

@@ -47,17 +47,17 @@ ordo projects -q
 }
 -- output --
 $ ordo projects
-PIN  NAME              GROUP
-     Bravo             Jobs
-*    Charlie
-     Delta "quoted" é
-     Alpha
+PIN  NAME              GROUP  OPEN
+     Bravo             Jobs   0
+*    Charlie                  0
+     Delta "quoted" é         0
+     Alpha                    0
 $ ordo projects -l
-PIN  NAME              GROUP  ID                                    CREATED
-     Bravo             Jobs   {uuid:001}  {date}
-*    Charlie                  {uuid:002}  {date}
-     Delta "quoted" é         {uuid:003}  {date}
-     Alpha                    {uuid:004}  {date}
+PIN  NAME              GROUP  OPEN  ID                                    CREATED
+     Bravo             Jobs   0     {uuid:001}  {date}
+*    Charlie                  0     {uuid:002}  {date}
+     Delta "quoted" é         0     {uuid:003}  {date}
+     Alpha                    0     {uuid:004}  {date}
 $ ordo project list -j
 {
   "projects": [
@@ -65,32 +65,36 @@ $ ordo project list -j
       "id": "{uuid:001}",
       "name": "Bravo",
       "group": "Jobs",
-      "created_at": "{time}"
+      "created_at": "{time}",
+      "open": 0
     },
     {
       "id": "{uuid:002}",
       "name": "Charlie",
       "pinned": true,
-      "created_at": "{time}"
+      "created_at": "{time}",
+      "open": 0
     },
     {
       "id": "{uuid:003}",
       "name": "Delta \"quoted\" é",
-      "created_at": "{time}"
+      "created_at": "{time}",
+      "open": 0
     },
     {
       "id": "{uuid:004}",
       "name": "Alpha",
-      "created_at": "{time}"
+      "created_at": "{time}",
+      "open": 0
     }
   ]
 }
 $ ordo projects -q
-PIN  NAME              GROUP
-     Bravo             Jobs
-*    Charlie
-     Delta "quoted" é
-     Alpha
+PIN  NAME              GROUP  OPEN
+     Bravo             Jobs   0
+*    Charlie                  0
+     Delta "quoted" é         0
+     Alpha                    0
 $ ! ordo projects extra
 2> Error: unexpected argument "extra": `ordo projects` takes none
 2> Run `ordo projects --help` for what it takes

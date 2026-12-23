@@ -87,6 +87,9 @@ $ ! ordo serve revoke
 2>
 2> Usage:
 2>   ordo serve revoke <device> [flags]
+2>
+2> Example:
+2>   ordo serve revoke "Ana's phone"
 [exit 1]
 $ ordo serve pair
 http://localhost:7319/pair/{token}

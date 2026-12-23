@@ -42,26 +42,26 @@ ordo tasks -p Dispatch
 
 -- output --
 $ ordo category move inbox --last -p Dispatch
-Moved category inbox (c0000000) to place 12 of 12 in project Dispatch
+Moved category inbox (c0000000) to place 12 of 12, below ideas, in project Dispatch
 $ ordo category move inbox --last -p Dispatch
 Nothing to change: category inbox (c0000000) is already there, at place 12 of 12 in project Dispatch
 $ ordo category move inbox --first -p Dispatch
-Moved category inbox (c0000000) to place 1 of 12 in project Dispatch
+Moved category inbox (c0000000) to place 1 of 12, above dispatch 10, in project Dispatch
 $ ordo category move ideas --before inbox -p Dispatch
-Moved category ideas (c0000011) to place 1 of 12 in project Dispatch
+Moved category ideas (c0000011) to place 1 of 12, above inbox, in project Dispatch
 $ ordo category move ideas --after "dispatch 1" -p Dispatch
-Moved category ideas (c0000011) to place 12 of 12 in project Dispatch
+Moved category ideas (c0000011) to place 12 of 12, below dispatch 1, in project Dispatch
 $ ordo category move inbox --down -p Dispatch
-Moved category inbox (c0000000) to place 2 of 12 in project Dispatch
+Moved category inbox (c0000000) to place 2 of 12, between dispatch 10 and dispatch 9, in project Dispatch
 $ ordo category move inbox --up=1 -p Dispatch
-Moved category inbox (c0000000) to place 1 of 12 in project Dispatch
+Moved category inbox (c0000000) to place 1 of 12, above dispatch 10, in project Dispatch
 $ ordo category move "dispatch 6" --after "dispatch 5" -p Dispatch
-Moved category dispatch 6 (c0000005) to place 7 of 12 in project Dispatch
-2> warning: dispatch 6 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back:
+Moved category dispatch 6 (c0000005) to place 7 of 12, between dispatch 5 and dispatch 4, in project Dispatch
+2> warning: dispatch 6 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back between dispatch 7 and dispatch 5:
 2>   ordo category move c0000005 --before c0000006 -p Dispatch
 $ ordo category move "dispatch 7" --after "dispatch 5" -p Dispatch
-Moved category dispatch 7 (c0000004) to place 6 of 12 in project Dispatch
-2> warning: dispatch 7 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back:
+Moved category dispatch 7 (c0000004) to place 6 of 12, between dispatch 5 and dispatch 6, in project Dispatch
+2> warning: dispatch 7 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back between dispatch 8 and dispatch 5:
 2>   ordo category move c0000004 --before c0000006 -p Dispatch
 $ ordo category move "dispatch 8" --after "dispatch 5" -p Dispatch -j
 {
@@ -77,16 +77,16 @@ $ ordo category move "dispatch 8" --after "dispatch 5" -p Dispatch -j
     "count": 12,
     "above": "dispatch 7",
     "below": "dispatch 5",
-    "warning": "dispatch 8 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back:\n  ordo category move c0000003 --before c0000006 -p Dispatch",
+    "warning": "dispatch 8 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back between dispatch 9 and dispatch 5:\n  ordo category move c0000003 --before c0000006 -p Dispatch",
     "project": "Dispatch"
   }
 }
 $ ordo category move "dispatch 9" --after "dispatch 5" -p Dispatch
-Moved category dispatch 9 (c0000002) to place 4 of 12 in project Dispatch
-2> warning: dispatch 9 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back:
+Moved category dispatch 9 (c0000002) to place 4 of 12, between dispatch 5 and dispatch 8, in project Dispatch
+2> warning: dispatch 9 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back between dispatch 10 and dispatch 5:
 2>   ordo category move c0000002 --before c0000006 -p Dispatch
 $ ordo category move "dispatch 10" --after "dispatch 5" -p Dispatch -q
-2> warning: dispatch 10 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back:
+2> warning: dispatch 10 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back between inbox and dispatch 5:
 2>   ordo category move c0000001 --before c0000006 -p Dispatch
 $ ordo categories -p Dispatch
 NAME         STATUS  TASKS  NOTES
@@ -103,11 +103,11 @@ dispatch 2   -       0      0
 dispatch 1   -       0      0
 ideas        -       0      0
 $ ordo category move "dispatch 1" --up 3 -p Dispatch
-Moved category dispatch 1 (c0000010) to place 8 of 12 in project Dispatch
-2> warning: dispatch 1 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back:
+Moved category dispatch 1 (c0000010) to place 8 of 12, between dispatch 6 and dispatch 4, in project Dispatch
+2> warning: dispatch 1 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back between dispatch 2 and ideas:
 2>   ordo category move c0000010 --before c0000011 -p Dispatch
 $ ordo category move "dispatch 1" --after "dispatch 2" -p Dispatch
-Moved category dispatch 1 (c0000010) to place 11 of 12 in project Dispatch
+Moved category dispatch 1 (c0000010) to place 11 of 12, between dispatch 2 and ideas, in project Dispatch
 $ ! ordo category move inbox -p Dispatch
 2> Error: pass one of --before, --after, --first, --last, --up and --down
 [exit 1]
@@ -141,6 +141,9 @@ $ ! ordo category move --first -p Dispatch
 2>
 2> Usage:
 2>   ordo category move <category> [flags]
+2>
+2> Example:
+2>   ordo category move "dispatch 6" --first
 [exit 1]
 $ ordo category move "dispatch 3" --down 2 -p Dispatch -j
 {
@@ -156,16 +159,16 @@ $ ordo category move "dispatch 3" --down 2 -p Dispatch -j
     "count": 12,
     "above": "ideas",
     "below": "dispatch 1",
-    "warning": "dispatch 3 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back:\n  ordo category move c0000008 --before c0000009 -p Dispatch",
+    "warning": "dispatch 3 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back between dispatch 4 and dispatch 2:\n  ordo category move c0000008 --before c0000009 -p Dispatch",
     "project": "Dispatch"
   }
 }
 $ ordo task add "Trailing" --top -p Dispatch
-Created task: Trailing ({id:001}), top level, in project Dispatch
+Created task: Trailing ({id:001}), last at the top level, in project Dispatch
 $ ordo category move inbox --first -p Dispatch
 Nothing to change: category inbox (c0000000) is already there, at place 1 of 12 in project Dispatch
 $ ordo category move inbox --last -p Dispatch
-Moved category inbox (c0000000) to place 12 of 12 in project Dispatch
+Moved category inbox (c0000000) to place 12 of 12, below ideas, in project Dispatch
 $ ! ordo category move inbox --down -p Dispatch
 2> Error: Already at the bottom
 [exit 1]
@@ -173,9 +176,9 @@ $ ordo tasks -p Dispatch
 CATEGORY     STATUS  PRIORITY  TITLE
 (top level)  todo    medium    Trailing
 $ ordo category move inbox --up -p Dispatch
-Moved category inbox (c0000000) to place 11 of 12 in project Dispatch
+Moved category inbox (c0000000) to place 11 of 12, between dispatch 3 and ideas, in project Dispatch
 $ ordo category move inbox --down -p Dispatch
-Moved category inbox (c0000000) to place 12 of 12 in project Dispatch
+Moved category inbox (c0000000) to place 12 of 12, below ideas, in project Dispatch
 $ ordo tasks -p Dispatch
 CATEGORY     STATUS  PRIORITY  TITLE
 (top level)  todo    medium    Trailing

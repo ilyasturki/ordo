@@ -73,7 +73,7 @@ $ ordo version -j
 $ ordo help task status
 Set tasks to todo, in_progress, completed or cancelled, the last argument: all are set or none is.
 
-The <task> argument takes a row's ID, its whole title, or the start of its ID (4+ characters), in that order. A note answers to its text and a separator to its label. When several rows answer, nothing is written and their IDs are listed.
+The <task> argument takes a row's whole ID, its whole title or the start of its ID (4+ characters). A note answers to its text and a separator to its label. When several rows answer, nothing is written and their IDs are listed.
 
 Usage:
   ordo task status <task>... <status> [flags]
@@ -95,7 +95,7 @@ Global Flags:
 $ ordo task status --help
 Set tasks to todo, in_progress, completed or cancelled, the last argument: all are set or none is.
 
-The <task> argument takes a row's ID, its whole title, or the start of its ID (4+ characters), in that order. A note answers to its text and a separator to its label. When several rows answer, nothing is written and their IDs are listed.
+The <task> argument takes a row's whole ID, its whole title or the start of its ID (4+ characters). A note answers to its text and a separator to its label. When several rows answer, nothing is written and their IDs are listed.
 
 Usage:
   ordo task status <task>... <status> [flags]
@@ -122,7 +122,7 @@ Manage the rows of a project: tasks, notes and separators.
 
 A task or a note that holds rows is what a sub-category was: "ordo task add --parent <id>" adds a row under it, "ordo task move <row> --parent <id>" moves one there, and "ordo task edit <id> --kind note" turns a task into a note heading.
 
-The <task> argument takes a row's ID, its whole title, or the start of its ID (4+ characters), in that order. A note answers to its text and a separator to its label. When several rows answer, nothing is written and their IDs are listed.
+The <task> argument takes a row's whole ID, its whole title or the start of its ID (4+ characters). A note answers to its text and a separator to its label. When several rows answer, nothing is written and their IDs are listed.
 
 Usage:
   ordo task [flags]
@@ -263,6 +263,9 @@ $ ! ordo config set status_display
 2>
 2> Usage:
 2>   ordo config set <key> <value> [flags]
+2>
+2> Example:
+2>   ordo config set status_display icons
 [exit 1]
 $ ! ordo config path extra
 2> Error: unexpected argument "extra": `ordo config path` takes none
@@ -273,7 +276,8 @@ $WORK/elsewhere/config.json
 $ ordo projects -d $WORK/other-data
 No projects found.
 $ ordo projects --data $WORK/data --config $WORK/config
-Home
+NAME  OPEN
+Home  0
 $ ! ordo --task "nope"
 2> Error: task "nope" not found in project "Home"
 [exit 1]
@@ -316,6 +320,7 @@ $ ordo init -j
     "updated_at": "{time}",
     "category_count": 0,
     "task_count": 0,
+    "open_count": 0,
     "note_count": 0,
     "categories": []
   }

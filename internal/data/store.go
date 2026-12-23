@@ -1,6 +1,7 @@
 package data
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,8 +44,12 @@ type ProjectRepository interface {
 // Store manages JSON persistence in a directory.
 type Store struct {
 	Dir string
-	// Change, when set, names this Store's next writes and keeps each one for Undo.
-	Change string
+	// Change, when set, names this Store's next writes and keeps each one for Undo, with the Command that made it.
+	Change, Command string
+	// Folder is where the command runs: the entry of a create or a delete keeps what it was linked to.
+	Folder string
+	// Unrecorded, when set, hears of a named write that landed without its Undo entry.
+	Unrecorded func(error)
 
 	mu     sync.Mutex
 	copies map[string]*lineage
@@ -63,6 +68,16 @@ func (s *Store) Ensure() error {
 }
 
 func (s *Store) ListProjects() ([]domain.Project, error) {
+	projects, err := s.ReadableProjects()
+	if err != nil {
+		return nil, err
+	}
+	return projects, nil
+}
+
+// ReadableProjects is ListProjects with the files that can't be read left out and named in the
+// error, beside the rest of the list, which is nil only when the directory itself can't be read.
+func (s *Store) ReadableProjects() ([]domain.Project, error) {
 	entries, err := os.ReadDir(s.Dir)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -71,6 +86,7 @@ func (s *Store) ListProjects() ([]domain.Project, error) {
 		return nil, err
 	}
 	projects := make([]domain.Project, 0)
+	var bad []error
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -83,7 +99,8 @@ func (s *Store) ListProjects() ([]domain.Project, error) {
 		// project's baseline.
 		project, _, _, err := s.loadProjectFile(s.projectPath(id))
 		if err != nil {
-			return nil, err
+			bad = append(bad, err)
+			continue
 		}
 		if project.ID != id {
 			continue
@@ -93,7 +110,7 @@ func (s *Store) ListProjects() ([]domain.Project, error) {
 	sort.Slice(projects, func(i, j int) bool {
 		return strings.ToLower(projects[i].Name) < strings.ToLower(projects[j].Name)
 	})
-	return projects, nil
+	return projects, errors.Join(bad...)
 }
 
 func (s *Store) LoadProjectByID(id string) (domain.Project, error) {
@@ -141,12 +158,9 @@ func (s *Store) LoadProject(selector string) (domain.Project, error) {
 			return domain.Project{}, err
 		}
 	}
-	projects, err := s.ListProjects()
-	if err != nil {
-		return domain.Project{}, err
-	}
+	projects, bad := s.ReadableProjects()
 	if len(projects) == 0 {
-		return domain.Project{}, ErrProjectNotFound
+		return domain.Project{}, cmp.Or(bad, ErrProjectNotFound)
 	}
 	if strings.TrimSpace(selector) == "" {
 		return s.LoadProjectByID(projects[0].ID)
@@ -405,8 +419,9 @@ func (s *Store) CheckProjectName(name, excludeID string) error {
 // existing project (other than excludeID) shares the normalized name.
 // Caller must hold the global lock.
 func (s *Store) checkProjectNameAvailableLocked(name, excludeID string) error {
-	projects, err := s.ListProjects()
-	if err != nil {
+	// A file that can't be read doesn't block the others: its name is checked once it reads again.
+	projects, err := s.ReadableProjects()
+	if projects == nil && err != nil {
 		return err
 	}
 	needle := domain.NormalizeName(name)
@@ -458,7 +473,7 @@ func (s *Store) loadProjectFile(path string) (domain.Project, os.FileInfo, []byt
 func decodeProject(data []byte, name string) (domain.Project, error) {
 	var project domain.Project
 	if err := json.Unmarshal(data, &project); err != nil {
-		return domain.Project{}, err
+		return domain.Project{}, fmt.Errorf("%s: %w", name, err)
 	}
 	// A file from a newer binary is refused, not repaired: in a fleet of
 	// machines sharing a data directory, a half-upgraded member must fail

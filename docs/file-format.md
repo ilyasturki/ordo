@@ -328,12 +328,12 @@ The CLI and `ordo serve` do each change as one read, change and write under the 
 `undo/<id>/<sequence>.json` holds one write the command line made to that project, the nine-digit sequence rising, at most 20:
 
 ```json
-{"what": "Deleted task: Ship it (1f0c2a9b) in project Home", "after": "<stamp>", "before": "<base64>"}
+{"what": "Deleted task: Ship it (1f0c2a9b) in project Home", "command": "ordo task delete", "after": "<stamp>", "before": "<base64>"}
 ```
 
-`before` is the whole project file as it was, absent when the write created the project. `after` is the stamp of the bytes the write left, absent when it deleted the project. The entry is written under `<id>.json.lock`, after the rename, and only by the `ordo` commands: the TUI, `ordo serve` and other apps add none.
+`before` is the whole project file as it was, absent when the write created the project. `after` is the stamp of the bytes the write left, absent when it deleted the project. The entry is written under `<id>.json.lock`, after the rename, and only by the `ordo` commands: the TUI, `ordo serve` and other apps add none. `command` is the command that wrote, so `category move` can tell the order a run of moves started from. An entry for a project created or deleted also holds `"folder": {"dir": "<path>", "project": "<id>"}`: the folder the command ran in and the project it was linked to then.
 
-`ordo undo` takes the newest entry, checks under the lock that the file is still what `after` names (gone, when there is no `after`), writes `before` back as [Writing a file](#writing-a-file) says, or removes the project when there is no `before`, then deletes the entry. Any other writer's change fails that check, so an undo never drops it. An entry lost to a crash leaves the check failing in the same way. Another client has no need to write here.
+`ordo undo` takes the newest entry, checks under the lock that the file is still what `after` names (gone, when there is no `after`), writes `before` back as [Writing a file](#writing-a-file) says, or removes the project when there is no `before`, then deletes the entry. With a `folder`, it also puts that folder's link back, when the create or delete it takes back had changed it. An entry it can't read is where the history ends; newer ones still undo. One it can't delete stays, and is passed over once the file already equals its `before`. Any other writer's change fails that check, so an undo never drops it. An entry lost to a crash leaves the check failing in the same way. Another client has no need to write here.
 
 ## Conflict copies
 

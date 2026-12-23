@@ -1,0 +1,73 @@
+--first, the last row of --top, and the neighbours a placement names.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+ordo project link Board
+ordo task add "Zero" --first
+ordo task add "Call" "Mail" --first
+ordo task add "Early" --first -C v1.3.0
+ordo task add "Sub early" --first --parent "Encrypt secrets"
+ordo task add "Tail" --top
+ordo task add "Head" --top --first
+ordo task add "Middle" --before 3333dddd -C v1.3.0
+! ordo task add x --first --before Tail
+ordo tasks
+# A row already in the category leaves the row it sits under; one directly in it stays.
+ordo task move "Old keys" v1.3.0
+ordo task move "Old keys" v1.3.0
+ordo task move "Old keys" --before "Sub early"
+ordo task move "Old keys" --after "Early"
+ordo task move "Old keys" --parent v1.2.0
+ordo category add "Pinned-free" --after v1.3.0
+ordo category move "Pinned-free" --first
+-- output --
+$ ordo project link Board
+Linked directory to project: Board
+$ ordo task add "Zero" --first
+Created task: Zero ({id:001}), first at the top level, in project Board
+$ ordo task add "Call" "Mail" --first
+Created 2 tasks, first at the top level, in project Board:
+  {id:002}  Call
+  {id:003}  Mail
+$ ordo task add "Early" --first -C v1.3.0
+Created task: Early ({id:004}), first in category v1.3.0, in project Board
+$ ordo task add "Sub early" --first --parent "Encrypt secrets"
+Created task: Sub early ({id:005}), first under Encrypt secrets, in project Board
+$ ordo task add "Tail" --top
+Created task: Tail ({id:006}), last at the top level, in project Board
+$ ordo task add "Head" --top --first
+Created task: Head ({id:007}), first at the top level, in project Board
+$ ordo task add "Middle" --before 3333dddd -C v1.3.0
+Created task: Middle ({id:008}), category v1.3.0, between Encrypt secrets and Fix login, in project Board
+$ ! ordo task add x --first --before Tail
+2> Error: if any flags in the group [before after first] are set none of the others can be; [before first] were all set
+[exit 1]
+$ ordo tasks
+CATEGORY     STATUS       PRIORITY  TITLE
+(top level)  todo         medium    Head
+(top level)  todo         medium    Call
+(top level)  todo         medium    Mail
+(top level)  todo         medium    Zero
+(top level)  todo         medium    Buy milk
+v1.3.0       todo         medium    Early
+v1.3.0       in_progress  high      Encrypt secrets
+v1.3.0       todo         medium    ↳ Sub early
+v1.3.0       completed    medium    ↳ Old keys
+v1.3.0       todo         medium    Middle
+v1.3.0       todo         medium    Fix login
+v1.2.0       cancelled    medium    Fix login
+(top level)  todo         medium    Tail
+$ ordo task move "Old keys" v1.3.0
+Moved task: Old keys (4444eeee) to category v1.3.0 in project Board
+$ ordo task move "Old keys" v1.3.0
+Nothing to change: task: Old keys (4444eeee) is already in category v1.3.0 in project Board
+$ ordo task move "Old keys" --before "Sub early"
+Moved task: Old keys (4444eeee) above Sub early in project Board
+$ ordo task move "Old keys" --after "Early"
+Moved task: Old keys (4444eeee) between Early and Encrypt secrets in project Board
+$ ordo task move "Old keys" --parent v1.2.0
+Moved task: Old keys (4444eeee) to category v1.2.0 in project Board
+$ ordo category add "Pinned-free" --after v1.3.0
+Created category: Pinned-free ({id:009}), 2 of 3, between v1.3.0 and v1.2.0, in project Board
+$ ordo category move "Pinned-free" --first
+Moved category Pinned-free ({id:009}) to place 1 of 3, above v1.3.0, in project Board

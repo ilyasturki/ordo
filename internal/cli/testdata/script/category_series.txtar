@@ -1,0 +1,144 @@
+A numbered series keeps its direction: moving out of it warns, moving back does not.
+
+-- script --
+ordo project add S
+ordo category add "s 5" -p S
+ordo category add "s 6" -p S
+ordo category add "s 7" -p S
+ordo category add "s 8" -p S
+ordo category add "s 9" -p S
+ordo category add "s 10" -p S
+
+# The series reversed one step at a time: every step says so.
+ordo category move "s 6" --after "s 5" -p S
+ordo category move "s 7" --after "s 6" -p S
+ordo category move "s 8" --after "s 7" -p S
+ordo category move "s 9" --after "s 8" -p S
+ordo category move "s 10" --after "s 9" -p S
+ordo categories --rows -p S
+
+# A move that puts a series back in order says nothing, however short.
+ordo project add Two
+ordo category add "d 1" -p Two
+ordo category add "d 2" --last -p Two
+ordo category move "d 1" --last -p Two
+ordo category move "d 1" --before "d 2" -p Two
+ordo project add Three
+ordo category add "d 1" -p Three
+ordo category add "d 2" --last -p Three
+ordo category add "d 3" --last -p Three
+ordo category move "d 1" --last -p Three
+ordo category move "d 1" --before "d 2" -p Three
+ordo project add Four
+ordo category add "d 1" -p Four
+ordo category add "d 2" --last -p Four
+ordo category add "d 3" --last -p Four
+ordo category add "d 4" --last -p Four
+ordo category move "d 1" --last -p Four
+ordo category move "d 1" --before "d 2" -p Four
+
+# One misplaced member does not turn the series around when another is renamed.
+ordo category move "d 1" --last -p Four
+ordo category edit "d 1" --name "d 5" -p Four
+ordo category add "d 6" -p Four
+ordo categories --rows -p Four
+-- output --
+$ ordo project add S
+Created project: S ({uuid:001}), linked to this folder
+$ ordo category add "s 5" -p S
+Created category: s 5 ({id:002}), 1 of 1, in project S
+$ ordo category add "s 6" -p S
+Created category: s 6 ({id:003}), 1 of 2, above s 5, in project S
+$ ordo category add "s 7" -p S
+Created category: s 7 ({id:004}), 1 of 3, above s 6, in project S
+$ ordo category add "s 8" -p S
+Created category: s 8 ({id:005}), 1 of 4, above s 7, in project S
+$ ordo category add "s 9" -p S
+Created category: s 9 ({id:006}), 1 of 5, above s 8, in project S
+$ ordo category add "s 10" -p S
+Created category: s 10 ({id:007}), 1 of 6, above s 9, in project S
+$ ordo category move "s 6" --after "s 5" -p S
+Moved category s 6 ({id:003}) to place 6 of 6, below s 5, in project S
+2> warning: s 6 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back between s 7 and s 5:
+2>   ordo category move {id:003} --before {id:002} -p S
+$ ordo category move "s 7" --after "s 6" -p S
+Moved category s 7 ({id:004}) to place 6 of 6, below s 6, in project S
+2> warning: s 7 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back between s 8 and s 5:
+2>   ordo category move {id:004} --before {id:002} -p S
+$ ordo category move "s 8" --after "s 7" -p S
+Moved category s 8 ({id:005}) to place 6 of 6, below s 7, in project S
+2> warning: s 8 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back between s 9 and s 5:
+2>   ordo category move {id:005} --before {id:002} -p S
+$ ordo category move "s 9" --after "s 8" -p S
+Moved category s 9 ({id:006}) to place 6 of 6, below s 8, in project S
+2> warning: s 9 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back between s 10 and s 5:
+2>   ordo category move {id:006} --before {id:002} -p S
+$ ordo category move "s 10" --after "s 9" -p S
+Moved category s 10 ({id:007}) to place 6 of 6, below s 9, in project S
+2> warning: s 10 is now out of order in its numbered series, which ran newest on top (highest number first). To put it back above s 5:
+2>   ordo category move {id:007} --before {id:002} -p S
+$ ordo categories --rows -p S
+ID        KIND      NAME  STATUS  OPEN
+{id:002}  category  s 5   -       0
+{id:003}  category  s 6   -       0
+{id:004}  category  s 7   -       0
+{id:005}  category  s 8   -       0
+{id:006}  category  s 9   -       0
+{id:007}  category  s 10  -       0
+$ ordo project add Two
+Created project: Two ({uuid:008}); this folder stays linked to S: `ordo project link Two` switches it
+$ ordo category add "d 1" -p Two
+Created category: d 1 ({id:009}), 1 of 1, in project Two
+$ ordo category add "d 2" --last -p Two
+Created category: d 2 ({id:010}), 2 of 2, below d 1, in project Two
+$ ordo category move "d 1" --last -p Two
+Moved category d 1 ({id:009}) to place 2 of 2, below d 2, in project Two
+2> warning: d 1 is now out of order in its numbered series, which ran oldest on top (lowest number first). To put it back above d 2:
+2>   ordo category move {id:009} --before {id:010} -p Two
+$ ordo category move "d 1" --before "d 2" -p Two
+Moved category d 1 ({id:009}) to place 1 of 2, above d 2, in project Two
+$ ordo project add Three
+Created project: Three ({uuid:011}); this folder stays linked to S: `ordo project link Three` switches it
+$ ordo category add "d 1" -p Three
+Created category: d 1 ({id:012}), 1 of 1, in project Three
+$ ordo category add "d 2" --last -p Three
+Created category: d 2 ({id:013}), 2 of 2, below d 1, in project Three
+$ ordo category add "d 3" --last -p Three
+Created category: d 3 ({id:014}), 3 of 3, below d 2, in project Three
+$ ordo category move "d 1" --last -p Three
+Moved category d 1 ({id:012}) to place 3 of 3, below d 3, in project Three
+2> warning: d 1 is now out of order in its numbered series, which ran oldest on top (lowest number first). To put it back above d 2:
+2>   ordo category move {id:012} --before {id:013} -p Three
+$ ordo category move "d 1" --before "d 2" -p Three
+Moved category d 1 ({id:012}) to place 1 of 3, above d 2, in project Three
+$ ordo project add Four
+Created project: Four ({uuid:015}); this folder stays linked to S: `ordo project link Four` switches it
+$ ordo category add "d 1" -p Four
+Created category: d 1 ({id:016}), 1 of 1, in project Four
+$ ordo category add "d 2" --last -p Four
+Created category: d 2 ({id:017}), 2 of 2, below d 1, in project Four
+$ ordo category add "d 3" --last -p Four
+Created category: d 3 ({id:018}), 3 of 3, below d 2, in project Four
+$ ordo category add "d 4" --last -p Four
+Created category: d 4 ({id:019}), 4 of 4, below d 3, in project Four
+$ ordo category move "d 1" --last -p Four
+Moved category d 1 ({id:016}) to place 4 of 4, below d 4, in project Four
+2> warning: d 1 is now out of order in its numbered series, which ran oldest on top (lowest number first). To put it back above d 2:
+2>   ordo category move {id:016} --before {id:017} -p Four
+$ ordo category move "d 1" --before "d 2" -p Four
+Moved category d 1 ({id:016}) to place 1 of 4, above d 2, in project Four
+$ ordo category move "d 1" --last -p Four
+Moved category d 1 ({id:016}) to place 4 of 4, below d 4, in project Four
+2> warning: d 1 is now out of order in its numbered series, which ran oldest on top (lowest number first). To put it back above d 2:
+2>   ordo category move {id:016} --before {id:017} -p Four
+$ ordo category edit "d 1" --name "d 5" -p Four
+Renamed category to: d 5 ({id:016}), was "d 1", 4 of 4, below d 4, in project Four
+$ ordo category add "d 6" -p Four
+Created category: d 6 ({id:020}), 5 of 5, below d 5, in project Four
+$ ordo categories --rows -p Four
+ID        KIND      NAME  STATUS  OPEN
+{id:017}  category  d 2   -       0
+{id:018}  category  d 3   -       0
+{id:019}  category  d 4   -       0
+{id:016}  category  d 5   -       0
+{id:020}  category  d 6   -       0

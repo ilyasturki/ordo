@@ -594,7 +594,7 @@ func (r *scriptRun) collectIDs(output string) {
 	}
 	// By position in the output, so the numbering doesn't depend on the random IDs.
 	var onDisk []string
-	projects, _ := r.store().ListProjects()
+	projects, _ := r.store().ReadableProjects()
 	for _, p := range projects {
 		onDisk = append(onDisk, p.ID)
 		for _, row := range p.Tasks {

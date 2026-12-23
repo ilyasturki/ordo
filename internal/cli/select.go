@@ -20,7 +20,7 @@ const (
 
 var ErrNotFound = errors.New("not found")
 
-// match returns the candidates selector names: by whole ID, else by whole name, else by ID prefix.
+// match returns the candidates selector names: by whole ID, else by whole name or ID prefix.
 func match(n int, id, name func(int) string, selector string) []int {
 	selector = strings.TrimSpace(selector)
 	if selector == "" {
@@ -29,9 +29,10 @@ func match(n int, id, name func(int) string, selector string) []int {
 	needle, lower := domain.NormalizeName(selector), strings.ToLower(selector)
 	for _, is := range []func(int) bool{
 		func(i int) bool { return strings.EqualFold(id(i), selector) },
-		func(i int) bool { return domain.NormalizeName(name(i)) == needle },
+		// A name that is also the start of another row's ID is ambiguous.
 		func(i int) bool {
-			return len(selector) >= minIDPrefix && strings.HasPrefix(strings.ToLower(id(i)), lower)
+			return domain.NormalizeName(name(i)) == needle ||
+				len(selector) >= minIDPrefix && strings.HasPrefix(strings.ToLower(id(i)), lower)
 		},
 	} {
 		var found []int
@@ -129,7 +130,7 @@ func rowTable(p domain.Project, rows []int) string {
 		if !t.IsTask() {
 			state = t.Kind
 		}
-		fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\n", shortID(p, t.ID), where(p, refAt(p, i)), state, t.Title)
+		fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\n", shortID(p, t.ID), clip(where(p, refAt(p, i))), state, clip(t.Title))
 	}
 	_ = tw.Flush()
 	return strings.TrimRight(b.String(), "\n")
@@ -143,7 +144,7 @@ func resolveTask(p domain.Project, selector string) (TaskRef, error) {
 	case 1:
 		return refAt(p, found[0]), nil
 	case 0:
-		msg := fmt.Sprintf("task %q %%w%s", selector, inProject(p))
+		msg := fmt.Sprintf("task %q %%w%s", clip(selector), inProject(p))
 		list := fmt.Sprintf("Run `ordo tasks -p %s -l` to list every row and its ID.", quoteArg(p.Name))
 		if near := closeNames(len(p.Tasks), title, selector); len(near) > 0 {
 			head := "Close ones:"
@@ -154,10 +155,34 @@ func resolveTask(p domain.Project, selector string) (TaskRef, error) {
 		}
 		return TaskRef{}, notFound(msg, list)
 	default:
-		return TaskRef{}, fmt.Errorf("%d rows match %q%s; pass the ID of the one you mean:\n%s",
-			len(found), selector, inProject(p), rowTable(p, found))
+		matches := make([]Match, len(found))
+		for j, i := range found {
+			t := p.Tasks[i]
+			matches[j] = Match{ID: t.ID, Title: t.Title, Kind: t.Kind, Status: t.Status}
+			if ref := refAt(p, i); !ref.Top() && !p.Categories()[ref.CategoryIndex].Loose {
+				matches[j].Category = ref.CategoryName
+			}
+		}
+		return TaskRef{}, &ambiguousError{fmt.Sprintf("%d rows match %q%s; pass the ID of the one you mean:\n%s",
+			len(found), clip(selector), inProject(p), rowTable(p, found)), matches}
 	}
 }
+
+// Match is one of the rows a selector named, as a JSON error lists them.
+type Match struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Kind     string `json:"kind,omitempty"`
+	Status   string `json:"status,omitempty"`
+	Category string `json:"category,omitempty"`
+}
+
+type ambiguousError struct {
+	text    string
+	matches []Match
+}
+
+func (e *ambiguousError) Error() string { return e.text }
 
 type notFoundError struct{ text string }
 
@@ -227,15 +252,17 @@ func resolveCategory(project domain.Project, selector string) (*domain.Category,
 	}
 	what := "categories"
 	lines := make([]string, len(found))
+	matches := make([]Match, len(found))
 	for j, i := range found {
 		c := cats[i]
 		if c.Loose {
 			what = "rows"
 		}
-		lines[j] = fmt.Sprintf("  %s  %s  (%d rows)", shortID(project, c.ID), c.Name, len(c.Tasks))
+		lines[j] = fmt.Sprintf("  %s  %s  (%d rows)", shortID(project, c.ID), clip(c.Name), len(c.Tasks))
+		matches[j] = Match{ID: c.ID, Title: c.Name, Kind: project.Tasks[c.Index].Kind}
 	}
-	return nil, -1, fmt.Errorf("%d %s match %s%s; pass an ID instead:\n%s",
-		len(found), what, asTyped(selector), inProject(project), strings.Join(lines, "\n"))
+	return nil, -1, &ambiguousError{fmt.Sprintf("%d %s match %s%s; pass an ID instead:\n%s",
+		len(found), what, asTyped(selector), inProject(project), strings.Join(lines, "\n")), matches}
 }
 
 // ownCategory is resolveCategory for a command that acts on the category itself: a top-level task
@@ -247,10 +274,10 @@ func ownCategory(project domain.Project, selector, instead string) (*domain.Cate
 	}
 	row := project.Tasks[cat.Index]
 	return nil, -1, fmt.Errorf("%s is a top-level %s, not a category: run `ordo task %s -p %s`",
-		asTyped(clip(rowTitle(row))), rowNoun(row), fmt.Sprintf(instead, shortID(project, row.ID)), quoteArg(project.Name))
+		asTyped(rowTitle(row)), rowNoun(row), fmt.Sprintf(instead, shortID(project, row.ID)), quoteArg(project.Name))
 }
 
 // asTyped quotes a category name without %q's escapes, which double the backslash of \/.
 func asTyped(name string) string {
-	return `"` + name + `"`
+	return `"` + clip(name) + `"`
 }

@@ -110,7 +110,7 @@ No tasks found in project Default.
 $ ordo project add Home
 Created project: Home ({uuid:002}), linked to this folder
 $ ordo task add "Water plants" --top
-Created task: Water plants ({id:003}), top level, in project Home
+Created task: Water plants ({id:003}), last at the top level, in project Home
 $ ordo project unlink
 Unlinked directory from project: Home
 $ ordo project link Home
@@ -129,6 +129,9 @@ $ ! ordo project link
 2>
 2> Usage:
 2>   ordo project link <project> [flags]
+2>
+2> Example:
+2>   ordo project link Home
 [exit 1]
 $ ! ordo project add home
 2> Error: project name already exists: "home": link this folder to it with `ordo project link home`
@@ -149,6 +152,9 @@ $ ! ordo project add
 2>
 2> Usage:
 2>   ordo project add <name> [flags]
+2>
+2> Example:
+2>   ordo project add Home
 [exit 1]
 $ ordo project add "Sam's \"list\" $1" -j
 {
@@ -159,6 +165,7 @@ $ ordo project add "Sam's \"list\" $1" -j
     "updated_at": "{time}",
     "category_count": 0,
     "task_count": 0,
+    "open_count": 0,
     "note_count": 0,
     "categories": []
   }
@@ -179,6 +186,7 @@ $ ordo project edit Job --name Office -j
     "updated_at": "{time}",
     "category_count": 0,
     "task_count": 0,
+    "open_count": 0,
     "note_count": 0,
     "categories": []
   }
@@ -214,6 +222,9 @@ $ ! ordo project group
 2>
 2> Usage:
 2>   ordo project group <project> [group] [flags]
+2>
+2> Example:
+2>   ordo project group Home Work
 [exit 1]
 $ ordo project pin Office
 Pinned “Office” in project Office
@@ -230,6 +241,9 @@ $ ! ordo project pin
 2>
 2> Usage:
 2>   ordo project pin <project> [flags]
+2>
+2> Example:
+2>   ordo project pin Home
 [exit 1]
 $ ! ordo project unpin Nowhere
 2> Error: project not found: no project is named "Nowhere"
@@ -238,7 +252,7 @@ $ ! ordo project unpin Nowhere
 $ ordo project show
 Name:       Office
 Categories: 0
-Tasks:      0
+Tasks:      0, 0 open
 Notes:      0
 Created:    {date}
 Updated:    {date}
@@ -254,14 +268,14 @@ $ ! ordo project delete Nowhere -y
 2> Projects: Default, Home, Office, 'Sam'\''s "list" $1'
 [exit 1]
 $ ordo project delete Office -y
-Deleted project: Office, which was empty
+Deleted project: Office, which was empty. `ordo undo -p Office` brings it back.
 $ ! ordo project show
 2> Error: project not found: $WORK/other is linked to a project that is gone: pass -p <project>, or run `ordo project link <project>` here
 2> Projects: Default, Home, 'Sam'\''s "list" $1'
 [exit 1]
 $ ordo project delete Home --yes -j
 {
-  "message": "Deleted project: Home and its 1 row (1 task)"
+  "message": "Deleted project: Home and its 1 row (1 task). `ordo undo -p Home` brings it back."
 }
 $ ordo project add Gone
 Created project: Gone ({uuid:006}), linked to this folder
@@ -285,4 +299,4 @@ $ ordo project pin Gone -j
 }
 $ has "link" ordo project
 $ ordo project delete Gone --force
-Deleted project: Gone, which was empty
+Deleted project: Gone, which was empty. `ordo undo -p Gone` brings it back.

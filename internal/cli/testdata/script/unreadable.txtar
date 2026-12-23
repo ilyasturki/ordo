@@ -31,10 +31,10 @@ $ cat data/projects/{uuid:001}.json
 {"schema":99,"id":"{uuid:001}","name":"Newer","tasks":[]}
 $ write data/projects/{uuid:001}.json "{broken"
 $ ! ordo tasks -p {uuid:001}
-2> Error: invalid character 'b' looking for beginning of object key string
+2> Error: {uuid:001}.json: invalid character 'b' looking for beginning of object key string
 [exit 1]
 $ ! ordo task add x --top -p {uuid:001}
-2> Error: invalid character 'b' looking for beginning of object key string
+2> Error: {uuid:001}.json: invalid character 'b' looking for beginning of object key string
 [exit 1]
 $ cat data/projects/{uuid:001}.json
 {broken

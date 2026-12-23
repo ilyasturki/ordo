@@ -39,6 +39,7 @@ attached image stays on disk, and a link or a config setting is not a change to 
 				return err
 			}
 
+			named(cmd, store, "")
 			undone, err := store.Undo(id)
 			name := undone.Project.Name
 			if name == "" {
@@ -51,6 +52,8 @@ attached image stays on disk, and a link or a config setting is not a change to 
 			switch {
 			case errors.Is(err, data.ErrNothingToUndo):
 				return fmt.Errorf("nothing to undo in project %s: undo only takes back changes made with ordo commands", name)
+			case errors.Is(err, data.ErrHistoryUnreadable):
+				return fmt.Errorf("nothing to undo in project %s: that change and the older ones stay, as %w", name, err)
 			case errors.Is(err, data.ErrChangedSince):
 				return fmt.Errorf("project %s was changed by something else after this command line change, so nothing was undone:\n  %s\nUndo would drop that newer change; put this one back by hand", name, undone.What)
 			case err != nil:
@@ -66,6 +69,12 @@ attached image stays on disk, and a link or a config setting is not a change to 
 			if undone.Removed {
 				msg += fmt.Sprintf("\nProject %s is gone again.", name)
 			}
+			if undone.Relinked != "" {
+				msg += "\n" + relinked(store, undone)
+			}
+			if undone.Stuck != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "ordo: the change is taken back, but its history entry can't be removed: %v\n", undone.Stuck)
+			}
 			switch {
 			case undone.Removed:
 			case undone.Left == 0:
@@ -77,6 +86,17 @@ attached image stays on disk, and a link or a config setting is not a change to 
 			return nil
 		},
 	}
+}
+
+func relinked(store *data.Store, undone data.Undone) string {
+	if undone.Linked == "" {
+		return undone.Relinked + " is linked to no project again."
+	}
+	p, err := store.LoadProject(undone.Linked)
+	if err != nil {
+		return undone.Relinked + " is linked as it was before."
+	}
+	return fmt.Sprintf("%s is linked to %s again.", undone.Relinked, p.Name)
 }
 
 // undoTarget is the ID of the project selector names, a deleted one included.

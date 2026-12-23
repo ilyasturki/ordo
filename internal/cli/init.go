@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -24,6 +25,7 @@ func newInitCmd() *cobra.Command {
 				return err
 			}
 			store := data.NewStore(dataDir)
+			store.Folder, _ = os.Getwd()
 
 			name := ""
 			if len(args) == 1 {
@@ -34,7 +36,7 @@ func newInitCmd() *cobra.Command {
 				project domain.Project
 				created bool
 			)
-			store.Change = "Created a project with `ordo init`"
+			named(cmd, store, "Created a project with `ordo init`")
 			if name == "" {
 				project, err = store.InitDefault()
 				if err != nil {
@@ -47,7 +49,7 @@ func newInitCmd() *cobra.Command {
 				if existing, lookupErr := store.LoadProject(name); lookupErr == nil {
 					project = existing
 				} else if errors.Is(lookupErr, data.ErrProjectNotFound) {
-					store.Change = "Created project: " + name
+					named(cmd, store, "Created project: "+name)
 					project, err = store.CreateProject(name)
 					if err != nil {
 						return err

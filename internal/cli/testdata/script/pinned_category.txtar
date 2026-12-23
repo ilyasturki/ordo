@@ -1,0 +1,107 @@
+A pinned category renamed stays among the pinned ones.
+
+-- seed.json --
+{
+ "schema": 6,
+ "id": "dddddddd-0000-4000-8000-000000000000",
+ "name": "Close",
+ "created_at": "2026-05-01T10:00:00Z",
+ "updated_at": "2026-05-01T10:00:00Z",
+ "tasks": [
+  {
+   "id": "aaaa0000-0000-4000-8000-000000000001",
+   "title": "s 9",
+   "kind": "note",
+   "status": "",
+   "created_at": "2026-05-01T10:00:00Z",
+   "updated_at": "2026-05-01T10:00:00Z",
+   "pinned": true
+  },
+  {
+   "id": "aaaa0000-0000-4000-8000-000000000002",
+   "title": "s 8",
+   "kind": "note",
+   "status": "",
+   "created_at": "2026-05-01T10:00:00Z",
+   "updated_at": "2026-05-01T10:00:00Z",
+   "pinned": true
+  },
+  {
+   "id": "bbbb0000-0000-4000-8000-000000000001",
+   "title": "s 2",
+   "kind": "note",
+   "status": "",
+   "created_at": "2026-05-01T10:00:00Z",
+   "updated_at": "2026-05-01T10:00:00Z"
+  },
+  {
+   "id": "bbbb0000-0000-4000-8000-000000000002",
+   "title": "s 1",
+   "kind": "note",
+   "status": "",
+   "created_at": "2026-05-01T10:00:00Z",
+   "updated_at": "2026-05-01T10:00:00Z"
+  },
+  {
+   "id": "eeee1111-2222-4000-8000-00000000000a",
+   "title": "Twin a",
+   "status": "todo",
+   "priority": "medium",
+   "created_at": "2026-05-01T10:00:00Z",
+   "updated_at": "2026-05-01T10:00:00Z",
+   "parent_id": "bbbb0000-0000-4000-8000-000000000002"
+  },
+  {
+   "id": "eeee1111-3333-4000-8000-00000000000b",
+   "title": "Twin b",
+   "status": "todo",
+   "priority": "medium",
+   "created_at": "2026-05-01T10:00:00Z",
+   "updated_at": "2026-05-01T10:00:00Z",
+   "parent_id": "bbbb0000-0000-4000-8000-000000000002"
+  }
+ ]
+}
+-- script --
+ordo project link Close
+ordo category edit "s 8" --name "s 10"
+ordo category edit "s 10" --name "s 3" -j
+ordo categories --rows
+ordo category edit "s 3" --name "plain"
+ordo categories --rows
+-- output --
+$ ordo project link Close
+Linked directory to project: Close
+$ ordo category edit "s 8" --name "s 10"
+Renamed category to: s 10 (aaaa0000-0000-4000-8000-000000000002), was "s 8", in project Close
+$ ordo category edit "s 10" --name "s 3" -j
+{
+  "category": {
+    "id": "aaaa0000-0000-4000-8000-000000000002",
+    "name": "s 3",
+    "path": "s 3",
+    "created_at": "{time}",
+    "updated_at": "{time}",
+    "task_count": 0,
+    "note_count": 0,
+    "position": 2,
+    "count": 4,
+    "above": "s 2",
+    "below": "s 9",
+    "project": "Close"
+  }
+}
+$ ordo categories --rows
+ID                                    KIND      NAME  STATUS  OPEN
+aaaa0000-0000-4000-8000-000000000001  category  s 9   -       0
+aaaa0000-0000-4000-8000-000000000002  category  s 3   -       0
+bbbb0000-0000-4000-8000-000000000001  category  s 2   -       0
+bbbb0000-0000-4000-8000-000000000002  category  s 1   todo    2
+$ ordo category edit "s 3" --name "plain"
+Renamed category to: plain (aaaa0000-0000-4000-8000-000000000002), was "s 3", in project Close
+$ ordo categories --rows
+ID                                    KIND      NAME   STATUS  OPEN
+aaaa0000-0000-4000-8000-000000000001  category  s 9    -       0
+aaaa0000-0000-4000-8000-000000000002  category  plain  -       0
+bbbb0000-0000-4000-8000-000000000001  category  s 2    -       0
+bbbb0000-0000-4000-8000-000000000002  category  s 1    todo    2

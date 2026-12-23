@@ -33,8 +33,6 @@ ordo import nameless.json -n Named
 $ ordo export -p Board
 # Board
 
-## Untitled
-
 - [ ] Buy milk
 
 ## v1.3.0
@@ -99,6 +97,9 @@ $ ! ordo import
 2>
 2> Usage:
 2>   ordo import <file> [flags]
+2>
+2> Example:
+2>   ordo import backup.md
 [exit 1]
 $ ordo tasks -p Copy
 CATEGORY     STATUS       PRIORITY  TITLE
@@ -108,12 +109,12 @@ v1.3.0       completed    medium    ↳ Old keys
 v1.3.0       todo         medium    Fix login
 v1.2.0       cancelled    medium    Fix login
 $ ordo tasks -p Md
-CATEGORY  STATUS       PRIORITY  TITLE
-Untitled  todo         medium    Buy milk
-v1.3.0    in_progress  high      Encrypt secrets
-v1.3.0    completed    medium    ↳ Old keys
-v1.3.0    todo         medium    Fix login
-v1.2.0    cancelled    medium    Fix login
+CATEGORY     STATUS       PRIORITY  TITLE
+(top level)  todo         medium    Buy milk
+v1.3.0       in_progress  high      Encrypt secrets
+v1.3.0       completed    medium    ↳ Old keys
+v1.3.0       todo         medium    Fix login
+v1.2.0       cancelled    medium    Fix login
 $ write home/nameless.json "{\"linked\":{}}"
 $ ! ordo import nameless.json
 2> Error: a project needs a name: pass --name <name>

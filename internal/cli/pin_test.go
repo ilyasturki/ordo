@@ -26,14 +26,14 @@ func TestProjectPin_PinsUnpinsAndMarksTheList(t *testing.T) {
 	require.NoError(t, err)
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	require.Len(t, lines, 3)
-	assert.Equal(t, []string{"PIN", "NAME", "GROUP"}, strings.Fields(lines[0]))
+	assert.Equal(t, []string{"PIN", "NAME", "GROUP", "OPEN"}, strings.Fields(lines[0]))
 	var marked []string
 	for _, l := range lines[1:] {
 		if strings.HasPrefix(l, "*") {
 			marked = strings.Fields(l)
 		}
 	}
-	assert.Equal(t, []string{"*", "Default"}, marked)
+	assert.Equal(t, []string{"*", "Default", "0"}, marked)
 
 	out, err = runCLI(t, dir, "projects", "--json")
 	require.NoError(t, err)

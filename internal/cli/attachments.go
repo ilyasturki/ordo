@@ -32,6 +32,19 @@ func newAttachmentsCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "attachments",
 		Short: "Manage the images tasks carry",
+		Args:  noArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if getOutputFormat() != FormatJSON {
+				return cmd.Help()
+			}
+			store, err := attachmentStore()
+			if err != nil {
+				return err
+			}
+			return writeJSON(cmd.OutOrStdout(), struct {
+				Path string `json:"path"`
+			}{store.Dir()})
+		},
 	}
 	cmd.AddCommand(newAttachmentsPruneCmd())
 	cmd.AddCommand(newAttachmentsPathCmd())

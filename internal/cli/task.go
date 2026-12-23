@@ -20,6 +20,7 @@ func newTasksCmd() *cobra.Command {
 		priority string
 		search   string
 		open     bool
+		full     bool
 	)
 
 	cmd := &cobra.Command{
@@ -30,7 +31,8 @@ func newTasksCmd() *cobra.Command {
 
 With --open, --status or --priority only the matching tasks list, and with --search the rows that hold
 every word in their title or description, case aside. The rows they sit under list too so the tree
-reads right; -j leaves those out. -l adds each row's ID, which every <task> argument takes.`,
+reads right; -j leaves those out. -l adds each row's ID, which every <task> argument takes.
+A title longer than 100 characters is cut; --full and -j print it whole.`,
 		Example: `  ordo tasks --open
   ordo tasks -s completed,cancelled -C "dispatch 6"
   ordo tasks --search "login form" -l`,
@@ -76,7 +78,12 @@ reads right; -j leaves those out. -l adds each row's ID, which every <task> argu
 					}
 					lo, hi = idx, idx+1
 				}
-				return writeTaskList(cmd.OutOrStdout(), project, listRows(project, lo, hi, keep))
+				rows := listRows(project, lo, hi, keep)
+				if category != "" && len(rows) == 0 && getOutputFormat() != FormatJSON && !isQuiet() {
+					_, err := fmt.Fprintf(cmd.OutOrStdout(), "No tasks found under %s%s.\n", asTyped(clip(project.Categories()[lo].Name)), inProject(project))
+					return err
+				}
+				return writeTaskList(cmd.OutOrStdout(), project, rows, full)
 			})
 		},
 	}
@@ -86,6 +93,7 @@ reads right; -j leaves those out. -l adds each row's ID, which every <task> argu
 	cmd.Flags().StringVarP(&category, "category", "C", "", "only this category: name or ID")
 	cmd.Flags().StringVar(&priority, "priority", "", "only tasks with this priority (critical, high, medium, low, trivial)")
 	cmd.Flags().StringVar(&search, "search", "", "only rows holding these words in their title or description")
+	cmd.Flags().BoolVar(&full, "full", false, "print long titles whole")
 
 	_ = cmd.RegisterFlagCompletionFunc("status", completeStatusList)
 	_ = cmd.RegisterFlagCompletionFunc("category", completeCategories)
@@ -139,12 +147,12 @@ func listRows(project domain.Project, lo, hi int, keep func(domain.Task) bool) [
 
 func checkStatus(status string) error {
 	if domain.ValidateStatus(status) != nil {
-		return fmt.Errorf("invalid status %q: use todo, in_progress, completed or cancelled", status)
+		return fmt.Errorf("invalid status %q: use todo, in_progress, completed or cancelled", clip(status))
 	}
 	return nil
 }
 
-const taskIdentifierHelp = "The <task> argument takes a row's ID, its whole title, or the start of its ID (4+ characters), in that order. " +
+const taskIdentifierHelp = "The <task> argument takes a row's whole ID, its whole title or the start of its ID (4+ characters). " +
 	"A note answers to its text and a separator to its label. When several rows answer, nothing is written and their IDs are listed."
 
 const subCategoryHelp = `A task or a note that holds rows is what a sub-category was: "ordo task add --parent <id>" adds a row under it, "ordo task move <row> --parent <id>" moves one there, and "ordo task edit <id> --kind note" turns a task into a note heading.`
@@ -198,17 +206,21 @@ func rowLabel(p domain.Project, row domain.Task) string {
 	if strings.TrimSpace(row.Title) == "" {
 		return fmt.Sprintf("%s (%s)", rowNoun(row), shortID(p, row.ID))
 	}
-	return fmt.Sprintf("%s: %s (%s)", rowNoun(row), row.Title, shortID(p, row.ID))
+	return fmt.Sprintf("%s: %s (%s)", rowNoun(row), clip(row.Title), shortID(p, row.ID))
 }
 
 type addFlags struct {
 	category, parent, before, after string
 	priority, description, kind     string
-	top                             bool
+	top, first                      bool
 }
 
 // addPlace is where new rows go: in cat ("" the top level) under parent, above the row before when set.
-type addPlace struct{ cat, parent, before, beside string }
+// rank says "first" or "last" in the answer, and beside has it name the rows either side.
+type addPlace struct {
+	cat, parent, before, rank string
+	beside                    bool
+}
 
 func newTaskAddCmd() *cobra.Command {
 	var f addFlags
@@ -224,6 +236,7 @@ Say where with one of:
   -C <category>        last in that category
   --parent <row>       last under that task or note
   --top                last at the top level of the project, outside every category
+  --first              first instead of last: in -C, under --parent, or at the top level below the pinned rows
   --before <row>       just above that row, at its level
   --after <row>        just below that row and the rows under it, at its level
 --kind note adds a note, and --kind separator a separator, whose label may be left out.
@@ -301,7 +314,7 @@ A title that starts with - goes after --, with every flag before it.
 					rows = append(rows, row)
 					created = append(created, row.ID)
 				}
-				return addedMessage(*project, rows, place.beside), nil
+				return addedMessage(*project, rows, place), nil
 			})
 			if err != nil {
 				return err
@@ -315,10 +328,11 @@ A title that starts with - goes after --, with every flag before it.
 	cmd.Flags().BoolVar(&f.top, "top", false, "add at the top level, outside every category")
 	cmd.Flags().StringVar(&f.before, "before", "", "add just above this row: title or ID")
 	cmd.Flags().StringVar(&f.after, "after", "", "add just below this row: title or ID")
+	cmd.Flags().BoolVar(&f.first, "first", false, "add first rather than last")
 	cmd.Flags().StringVar(&f.priority, "priority", "", "priority: critical|high|medium|low|trivial")
 	cmd.Flags().StringVar(&f.description, "description", "", "description, may span several lines; - reads it from stdin")
 	cmd.Flags().StringVar(&f.kind, "kind", "task", "task, note or separator")
-	cmd.MarkFlagsMutuallyExclusive("before", "after")
+	cmd.MarkFlagsMutuallyExclusive("before", "after", "first")
 
 	_ = cmd.RegisterFlagCompletionFunc("category", completeCategories)
 	_ = cmd.RegisterFlagCompletionFunc("parent", completeParents)
@@ -334,34 +348,41 @@ A title that starts with - goes after --, with every flag before it.
 func (f addFlags) place(project domain.Project, kind string) (addPlace, error) {
 	anchor := f.before + f.after
 	if anchor == "" {
-		if f.top {
-			return addPlace{}, nil
+		var place addPlace
+		switch {
+		case f.top || f.first && strings.TrimSpace(f.category+f.parent) == "":
+			place.rank = "last"
+		case strings.TrimSpace(f.category+f.parent) == "":
+			return place, errors.New("say where: --category <name>, --parent <row>, --top, --first, or --before/--after <row>")
+		default:
+			cat, parent, err := taskDestination(project, f.category, f.parent)
+			if err != nil {
+				return place, err
+			}
+			if parent == cat {
+				parent = ""
+			}
+			place.cat, place.parent = cat, parent
 		}
-		if strings.TrimSpace(f.category+f.parent) == "" {
-			return addPlace{}, errors.New("say where: --category <name>, --parent <row>, --top, or --before/--after <row>")
+		if f.first {
+			place.rank = "first"
+			holder := cmp.Or(place.parent, place.cat)
+			// Pinned rows stay first at the top level.
+			if at := slices.IndexFunc(project.Tasks, func(t domain.Task) bool { return t.ParentID == holder && !(holder == "" && t.Pinned) }); at >= 0 {
+				place.before = project.Tasks[at].ID
+			}
 		}
-		cat, parent, err := taskDestination(project, f.category, f.parent)
-		if parent == cat {
-			parent = ""
-		}
-		return addPlace{cat: cat, parent: parent}, err
+		return place, nil
 	}
 
 	ref, err := resolveTask(project, anchor)
 	if err != nil {
 		return addPlace{}, err
 	}
-	beside := ref.Task.Title
-	if strings.TrimSpace(beside) == "" {
-		beside = fmt.Sprintf("the %s (%s)", rowNoun(*ref.Task), shortID(project, ref.Task.ID))
-	}
 	if f.before != "" && ref.Top() && ref.Task.Pinned {
 		return addPlace{}, pinnedStaysFirst(project, *ref.Task)
 	}
-	place := addPlace{beside: ", above " + beside}
-	if f.after != "" {
-		place.beside = ", below " + beside
-	}
+	place := addPlace{beside: true}
 	cat := project.Categories()[ref.CategoryIndex]
 	if !ref.Top() {
 		if f.top {
@@ -407,7 +428,11 @@ func (f addFlags) place(project domain.Project, kind string) (addPlace, error) {
 	return place, nil
 }
 
-func addedMessage(p domain.Project, rows []domain.Task, beside string) string {
+func addedMessage(p domain.Project, rows []domain.Task, place addPlace) string {
+	rank := place.rank
+	if rank != "" {
+		rank += " "
+	}
 	at := func(row domain.Task) string {
 		i, err := operations.RowIndex(&p, row.ID)
 		if err != nil {
@@ -416,20 +441,64 @@ func addedMessage(p domain.Project, rows []domain.Task, beside string) string {
 		ref := refAt(p, i)
 		if i := domain.ParentIndex(p.Tasks, i); i >= 0 {
 			if ref.TaskIndex >= 0 && p.Tasks[i].ID == p.Categories()[ref.CategoryIndex].ID && p.Tasks[i].IsNote() {
-				return ", category " + p.Tasks[i].Title
+				if rank == "" {
+					return ", category " + clip(p.Tasks[i].Title)
+				}
+				return ", " + rank + "in category " + clip(p.Tasks[i].Title)
 			}
-			return ", under " + p.Tasks[i].Title
+			return ", " + rank + "under " + clip(rowTitle(p.Tasks[i]))
 		}
-		return ", top level"
+		if rank == "" {
+			return ", top level"
+		}
+		return ", " + rank + "at the top level"
+	}
+	// The rows are read back: the ones added before these may have moved what they hold.
+	if i, err := operations.RowIndex(&p, rows[0].ID); err == nil {
+		rows[0] = p.Tasks[i]
+	}
+	where := at(rows[0])
+	if place.beside {
+		where += ", " + besides(p, rows[0].ID, rows[len(rows)-1].ID)
 	}
 	if len(rows) == 1 {
-		return "Created " + rowLabel(p, rows[0]) + at(rows[0]) + beside + "," + inProject(p)
+		return "Created " + rowLabel(p, rows[0]) + where + "," + inProject(p)
 	}
-	lines := []string{fmt.Sprintf("Created %d %ss%s%s,%s:", len(rows), rowNoun(rows[0]), at(rows[0]), beside, inProject(p))}
+	lines := []string{fmt.Sprintf("Created %d %s%s,%s:", len(rows), plurals(rowNoun(rows[0])), where, inProject(p))}
 	for _, row := range rows {
-		lines = append(lines, fmt.Sprintf("  %s  %s", shortID(p, row.ID), row.Title))
+		lines = append(lines, fmt.Sprintf("  %s  %s", shortID(p, row.ID), clip(row.Title)))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// besides names the rows either side of the siblings from first to last: "between A and B".
+func besides(p domain.Project, first, last string) string {
+	i, err := operations.RowIndex(&p, first)
+	if err != nil {
+		return ""
+	}
+	j, err := operations.RowIndex(&p, last)
+	if err != nil {
+		return ""
+	}
+	name := func(t domain.Task) string {
+		if strings.TrimSpace(t.Title) == "" {
+			return "the " + rowNoun(t)
+		}
+		return t.Title
+	}
+	parent := p.Tasks[i].ParentID
+	var next, prev string
+	for k := i - 1; k >= 0 && p.Tasks[k].ID != parent; k-- {
+		if p.Tasks[k].ParentID == parent {
+			prev = name(p.Tasks[k])
+			break
+		}
+	}
+	if end := domain.BlockEnd(p.Tasks, j); end < len(p.Tasks) && p.Tasks[end].ParentID == parent {
+		next = name(p.Tasks[end])
+	}
+	return between(next, prev)
 }
 
 func taskDestination(project domain.Project, categoryName, parent string) (catID, parentID string, err error) {
@@ -449,7 +518,7 @@ func taskDestination(project domain.Project, categoryName, parent string) (catID
 		scoped := domain.Project{Name: project.Name, Tasks: domain.Rows([]domain.Category{*named})}
 		if ref, err = resolveTask(scoped, parent); err != nil {
 			if other, oerr := resolveTask(project, parent); oerr == nil {
-				return "", "", fmt.Errorf("task %q is in category %s, not %s", other.Task.Title, asTyped(other.CategoryName), asTyped(categoryName))
+				return "", "", fmt.Errorf("task %q is in category %s, not %s", clip(other.Task.Title), asTyped(other.CategoryName), asTyped(categoryName))
 			}
 			return "", "", err
 		}
@@ -789,7 +858,7 @@ func fieldMessage(p domain.Project, rows, changed []*domain.Task, was []string, 
 	if field != "" {
 		field += " "
 	}
-	label := func(t *domain.Task) string { return fmt.Sprintf("%s (%s)", t.Title, shortID(p, t.ID)) }
+	label := func(t *domain.Task) string { return fmt.Sprintf("%s (%s)", clip(t.Title), shortID(p, t.ID)) }
 	switch {
 	case len(changed) == 0 && len(rows) == 1:
 		return fmt.Sprintf("Nothing to change: task %s %salready %s%s", label(rows[0]), field, value, inProject(p)), errUnchanged
@@ -800,7 +869,7 @@ func fieldMessage(p domain.Project, rows, changed []*domain.Task, was []string, 
 	}
 	lines := []string{fmt.Sprintf("Updated %d task%s %sto %s%s:", len(changed), plural(len(changed), "", "s"), field, value, inProject(p))}
 	for i, t := range changed {
-		lines = append(lines, fmt.Sprintf("  %s  %s (was %s)", shortID(p, t.ID), t.Title, was[i]))
+		lines = append(lines, fmt.Sprintf("  %s  %s (was %s)", shortID(p, t.ID), clip(t.Title), was[i]))
 	}
 	if same := len(rows) - len(changed); same > 0 {
 		lines = append(lines, fmt.Sprintf("  %d already %s", same, value))
@@ -860,9 +929,18 @@ func parsePriority(name string) (string, error) {
 		return domain.PriorityMedium, nil
 	}
 	if err := domain.ValidatePriority(name); err != nil {
-		return "", fmt.Errorf("invalid priority %q: use critical, high, medium, low or trivial", name)
+		return "", fmt.Errorf("invalid priority %q: use critical, high, medium, low or trivial", clip(name))
 	}
 	return domain.CanonicalPriority(name), nil
+}
+
+func oneRowMoved(args cobra.PositionalArgs) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, given []string) error {
+		if len(given) > 2 {
+			return fmt.Errorf("`task move` takes one row and its category: run it once for each row, and quote a title holding spaces\n\nUsage:\n  %s", cmd.UseLine())
+		}
+		return args(cmd, given)
+	}
 }
 
 func newTaskMoveCmd() *cobra.Command {
@@ -885,7 +963,7 @@ func newTaskMoveCmd() *cobra.Command {
   ordo task move <task> --after <row>      just below that row and the rows under it, at its level
 
 ` + subCategoryHelp + "\n\n" + taskIdentifierHelp + "\n" + categoryIdentifierHelp,
-		Args: atLeast(cobra.RangeArgs(1, 2), "task"),
+		Args: oneRowMoved(atLeast(cobra.RangeArgs(1, 2), "task")),
 		ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 			if len(args) == 0 {
 				return completeTasks(cmd, args, toComplete)
@@ -935,14 +1013,22 @@ func newTaskMoveCmd() *cobra.Command {
 					if err != nil {
 						return "", err
 					}
-					name := dst.Name
+					name := "category " + clip(dst.Name)
+					if dst.Loose {
+						name = clip(rowTitle(project.Tasks[dst.Index]))
+					}
 					switch {
 					case ref.Top():
 						if err := moveTopInto(project, moved, idx); err != nil {
 							return "", err
 						}
-					case ref.CategoryIndex == idx:
+					case ref.CategoryIndex == idx && moved.ParentID == dst.ID:
 						return stayed("in " + name)
+					case ref.CategoryIndex == idx:
+						// Out of the row it sits under, to the end of its own category.
+						if _, err := operations.Apply(project, operations.Op{Action: "task.place", IDs: []string{id}, Cat: dst.ID}); err != nil {
+							return "", err
+						}
 					default:
 						if err := project.MoveTask(ref.CategoryIndex, ref.TaskIndex, idx); err != nil {
 							return "", err
@@ -956,10 +1042,11 @@ func newTaskMoveCmd() *cobra.Command {
 				}
 				switch _, err = operations.Apply(project, op); {
 				case errors.Is(err, operations.ErrNoChange):
-					return stayed(where)
+					return stayed(cmp.Or(where, besides(*project, id, id)))
 				case err != nil:
 					return "", err
 				}
+				where = cmp.Or(where, besides(*project, id, id))
 				return done(where)
 			})
 			if err != nil {
@@ -1039,7 +1126,10 @@ func placeOp(project domain.Project, ref TaskRef, parent string, top bool, befor
 			op.Cat = p.Task.ID
 		}
 		op.Parent = p.Task.ID
-		return op, "under " + p.Task.Title, nil
+		if p.Top() && p.Task.IsNote() {
+			return op, "to category " + clip(p.Task.Title), nil
+		}
+		return op, "under " + clip(rowTitle(*p.Task)), nil
 	case before != "":
 		b, err := anchor(before)
 		if err != nil {
@@ -1049,7 +1139,7 @@ func placeOp(project domain.Project, ref TaskRef, parent string, top bool, befor
 			return op, "", pinnedStaysFirst(project, *b.Task)
 		}
 		op.Before = b.Task.ID
-		return op, "above " + rowName(*b.Task), nil
+		return op, "", nil
 	case after != "":
 		a, err := anchor(after)
 		if err != nil {
@@ -1062,7 +1152,7 @@ func placeOp(project domain.Project, ref TaskRef, parent string, top bool, befor
 		if end := domain.BlockEnd(tasks, at); end < len(tasks) && tasks[end].ParentID == a.Task.ParentID {
 			op.Before = tasks[end].ID
 		}
-		return op, "below " + rowName(*a.Task), nil
+		return op, "", nil
 	}
 	if len(category) > 0 {
 		cat, _, err := resolveCategory(project, category[0])
@@ -1070,7 +1160,7 @@ func placeOp(project domain.Project, ref TaskRef, parent string, top bool, befor
 			return op, "", err
 		}
 		op.Cat = cat.ID
-		return op, "at the top level of " + cat.Name, nil
+		return op, "at the top level of category " + clip(cat.Name), nil
 	}
 	cat := project.Categories()[ref.CategoryIndex]
 	if ref.Top() {

@@ -44,6 +44,31 @@ func atLeast(valid cobra.PositionalArgs, names ...string) cobra.PositionalArgs {
 	}
 }
 
+// examples are the arguments a command shows when one is missing.
+var examples = map[string]string{
+	"ordo task show":       `"Fix login"`,
+	"ordo task add":        `"Fix login" -C "dispatch 6"`,
+	"ordo task edit":       `"Fix login" --title "Fix the login form"`,
+	"ordo task delete":     `"Fix login"`,
+	"ordo task status":     `"Fix login" completed`,
+	"ordo task priority":   `"Fix login" high`,
+	"ordo task move":       `"Fix login" "dispatch 6"`,
+	"ordo task attach":     `"Fix login" shot.png`,
+	"ordo category show":   `"dispatch 6"`,
+	"ordo category add":    `"dispatch 7"`,
+	"ordo category edit":   `"dispatch 6" --name "dispatch 7"`,
+	"ordo category delete": `"dispatch 6"`,
+	"ordo category move":   `"dispatch 6" --first`,
+	"ordo project add":     `Home`,
+	"ordo project group":   `Home Work`,
+	"ordo project pin":     `Home`,
+	"ordo project unpin":   `Home`,
+	"ordo project link":    `Home`,
+	"ordo import":          `backup.md`,
+	"ordo config set":      `status_display icons`,
+	"ordo serve revoke":    `"Ana's phone"`,
+}
+
 // exactArgs validates positional argument count and produces a clearer error
 // than cobra.ExactArgs when args are missing or extra. Each name describes the
 // expected positional in order, e.g. exactArgs("task", "status").
@@ -67,6 +92,9 @@ func exactArgs(names ...string) cobra.PositionalArgs {
 				msg += "\n\n" + strings.Join(hints, "\n")
 			}
 			msg += "\n\nUsage:\n  " + cmd.UseLine()
+			if example := examples[cmd.CommandPath()]; example != "" {
+				msg += "\n\nExample:\n  " + cmd.CommandPath() + " " + example
+			}
 			return errors.New(msg)
 		}
 		return fmt.Errorf("too many arguments: expected %d, got %d\n\nUsage:\n  %s", len(names), len(args), cmd.UseLine())
@@ -83,6 +111,9 @@ func rowParent(cat domain.Category, t domain.Task) string {
 
 func rowNoun(t domain.Task) string {
 	switch {
+	// A note at the top level is a category.
+	case t.IsNote() && t.ParentID == "":
+		return "category"
 	case t.IsNote():
 		return "note"
 	case t.IsSeparator():
@@ -95,7 +126,7 @@ func rowName(t domain.Task) string {
 	if strings.TrimSpace(t.Title) == "" {
 		return rowNoun(t)
 	}
-	return fmt.Sprintf("%s %q", rowNoun(t), t.Title)
+	return fmt.Sprintf("%s %q", rowNoun(t), clip(t.Title))
 }
 
 // rowTitle is what names a row in a message, its noun when it has no title.
@@ -113,6 +144,13 @@ func clip(title string) string {
 	return string([]rune(title)[:titleMax-1]) + "…"
 }
 
+func plurals(noun string) string {
+	if stem, ok := strings.CutSuffix(noun, "y"); ok {
+		return stem + "ies"
+	}
+	return noun + "s"
+}
+
 func parseKind(name string) (string, error) {
 	switch name {
 	case "", "task":
@@ -120,7 +158,7 @@ func parseKind(name string) (string, error) {
 	case domain.KindNote, domain.KindSeparator:
 		return name, nil
 	}
-	return "", fmt.Errorf("invalid kind %q: use task, note or separator", name)
+	return "", fmt.Errorf("invalid kind %q: use task, note or separator", clip(name))
 }
 
 // atLeastArgs is exactArgs for a command whose first name repeats.
@@ -172,9 +210,17 @@ func readText(cmd *cobra.Command, value string) (string, error) {
 	if value != "-" {
 		return value, nil
 	}
-	raw, err := io.ReadAll(cmd.InOrStdin())
-	if err != nil {
-		return "", err
+	var raw []byte
+	// A terminal pipes nothing: reading it would only wait.
+	if f, ok := cmd.InOrStdin().(*os.File); !ok || !term.IsTerminal(f.Fd()) {
+		var err error
+		if raw, err = io.ReadAll(cmd.InOrStdin()); err != nil {
+			return "", err
+		}
 	}
-	return strings.TrimRight(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n"), nil
+	text := strings.TrimRight(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
+	if strings.TrimSpace(text) == "" {
+		return "", errors.New(`nothing was piped in for "-", so nothing was written: --description "" clears a description`)
+	}
+	return text, nil
 }
