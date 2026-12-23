@@ -43,6 +43,8 @@ type ProjectRepository interface {
 // Store manages JSON persistence in a directory.
 type Store struct {
 	Dir string
+	// Change, when set, names this Store's next writes and keeps each one for Undo.
+	Change string
 
 	mu     sync.Mutex
 	copies map[string]*lineage
@@ -177,7 +179,10 @@ func (s *Store) writeProjectBytes(id string, data []byte, fresh func() error) (o
 	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
 		return nil, err
 	}
-	replaced, _ := os.ReadFile(s.projectPath(id))
+	replaced, rerr := os.ReadFile(s.projectPath(id))
+	if s.Change != "" && rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
+		return nil, rerr
+	}
 	if err := s.keepOldSchema(id, replaced); err != nil {
 		return nil, err
 	}
@@ -192,6 +197,7 @@ func (s *Store) writeProjectBytes(id string, data []byte, fresh func() error) (o
 		return nil, err
 	}
 	s.logWrite(id, replaced, data)
+	s.record(id, replaced, data)
 	return info, nil
 }
 
@@ -493,7 +499,20 @@ func (s *Store) DeleteProject(id string) error {
 		return err
 	}
 	defer f.Close()
-	err = os.Remove(s.projectPath(id))
+	return s.removeProject(id)
+}
+
+// removeProject runs under the project flock.
+func (s *Store) removeProject(id string) error {
+	var replaced []byte
+	if s.Change != "" {
+		raw, err := os.ReadFile(s.projectPath(id))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		replaced = raw
+	}
+	err := os.Remove(s.projectPath(id))
 	if errors.Is(err, fs.ErrNotExist) {
 		_ = os.Remove(s.viewPath(id))
 		return ErrProjectNotFound
@@ -501,6 +520,7 @@ func (s *Store) DeleteProject(id string) error {
 	if err != nil {
 		return err
 	}
+	s.record(id, replaced, nil)
 	_ = os.Remove(s.tmpPath(id))
 	_ = os.Remove(s.viewPath(id))
 	s.forget(id)
