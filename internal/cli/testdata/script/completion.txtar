@@ -1,0 +1,95 @@
+What shell completion offers for the arguments that take several rows and for the list's flags.
+
+-- script --
+ordo __complete tasks -p Board --status ""
+ordo __complete tasks -p Board --status todo,
+ordo __complete tasks -p Board --search ""
+ordo __complete task status -p Board ""
+ordo __complete task status -p Board "Buy milk" ""
+ordo __complete task delete -p Board "Buy milk" ""
+ordo __complete task add -p Board --before ""
+ordo __complete task add -p Board x ""
+ordo __complete task move -p Board "Buy milk" ""
+ordo __complete undo -p Board ""
+ordo __complete category show -p Board ""
+
+-- seed internal/cli/testdata/board.json --
+-- output --
+$ ordo __complete tasks -p Board --status ""
+todo
+in_progress
+completed
+cancelled
+:4
+2> Completion ended with directive: ShellCompDirectiveNoFileComp
+$ ordo __complete tasks -p Board --status todo,
+todo,in_progress
+todo,completed
+todo,cancelled
+:4
+2> Completion ended with directive: ShellCompDirectiveNoFileComp
+$ ordo __complete tasks -p Board --search ""
+:4
+2> Completion ended with directive: ShellCompDirectiveNoFileComp
+$ ordo __complete task status -p Board ""
+1111aaaa-0000-4000-8000-000000000001
+2222bbbb-0000-4000-8000-000000000002
+3333cccc-0000-4000-8000-000000000003
+4444eeee-0000-4000-8000-000000000005
+3333dddd-0000-4000-8000-000000000004
+6666aaaa-0000-4000-8000-000000000007
+5555ffff-0000-4000-8000-000000000006
+:4
+2> Completion ended with directive: ShellCompDirectiveNoFileComp
+$ ordo __complete task status -p Board "Buy milk" ""
+todo
+in_progress
+completed
+cancelled
+1111aaaa-0000-4000-8000-000000000001
+2222bbbb-0000-4000-8000-000000000002
+3333cccc-0000-4000-8000-000000000003
+4444eeee-0000-4000-8000-000000000005
+3333dddd-0000-4000-8000-000000000004
+6666aaaa-0000-4000-8000-000000000007
+5555ffff-0000-4000-8000-000000000006
+:4
+2> Completion ended with directive: ShellCompDirectiveNoFileComp
+$ ordo __complete task delete -p Board "Buy milk" ""
+1111aaaa-0000-4000-8000-000000000001
+2222bbbb-0000-4000-8000-000000000002
+3333cccc-0000-4000-8000-000000000003
+4444eeee-0000-4000-8000-000000000005
+3333dddd-0000-4000-8000-000000000004
+6666aaaa-0000-4000-8000-000000000007
+5555ffff-0000-4000-8000-000000000006
+:4
+2> Completion ended with directive: ShellCompDirectiveNoFileComp
+$ ordo __complete task add -p Board --before ""
+1111aaaa-0000-4000-8000-000000000001
+2222bbbb-0000-4000-8000-000000000002
+3333cccc-0000-4000-8000-000000000003
+4444eeee-0000-4000-8000-000000000005
+3333dddd-0000-4000-8000-000000000004
+6666aaaa-0000-4000-8000-000000000007
+5555ffff-0000-4000-8000-000000000006
+:4
+2> Completion ended with directive: ShellCompDirectiveNoFileComp
+$ ordo __complete task add -p Board x ""
+:4
+2> Completion ended with directive: ShellCompDirectiveNoFileComp
+$ ordo __complete task move -p Board "Buy milk" ""
+Buy milk
+v1.3.0
+v1.2.0
+:4
+2> Completion ended with directive: ShellCompDirectiveNoFileComp
+$ ordo __complete undo -p Board ""
+:4
+2> Completion ended with directive: ShellCompDirectiveNoFileComp
+$ ordo __complete category show -p Board ""
+Buy milk
+v1.3.0
+v1.2.0
+:4
+2> Completion ended with directive: ShellCompDirectiveNoFileComp

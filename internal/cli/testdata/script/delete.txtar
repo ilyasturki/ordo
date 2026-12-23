@@ -1,0 +1,111 @@
+Deletes say what goes with them, ask first, and leave categories to `category delete`.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+! ordo task delete "Encrypt secrets" -p Board
+! ordo task delete "Encrypt secrets" -p Board -j
+! ordo task delete "Buy milk" 4444eeee -p Board
+! ordo task delete v1.3.0 --yes -p Board
+! ordo task delete "Buy milk" v1.3.0 -y -p Board
+! ordo task delete "Buy milk" nope -y -p Board
+! ordo task delete -y -p Board
+ordo tasks -p Board
+ordo task delete "Encrypt secrets" 4444eeee -y -p Board
+ordo task delete "Buy milk" 3333dddd --yes -p Board -j
+ordo tasks -p Board
+! ordo category delete v1.2.0 -p Board
+! ordo category delete nope -y -p Board
+! ordo category delete -p Board
+ordo category delete v1.2.0 --yes -p Board
+ordo category delete v1.3.0 -p Board -j
+ordo tasks -p Board
+ordo task add x --top -p Board
+ordo task delete x --force -p Board
+ordo category add c -p Board
+ordo category delete c -f -p Board
+
+-- output --
+$ ! ordo task delete "Encrypt secrets" -p Board
+2> Error: nothing deleted. Delete task: Encrypt secrets (3333cccc) and the 1 row under it? stdin is not a terminal, so nothing can answer the prompt: pass --yes to delete without asking
+[exit 1]
+$ ! ordo task delete "Encrypt secrets" -p Board -j
+2> {
+2>   "error": "nothing deleted. Delete task: Encrypt secrets (3333cccc) and the 1 row under it? stdin is not a terminal, so nothing can answer the prompt: pass --yes to delete without asking"
+2> }
+[exit 1]
+$ ! ordo task delete "Buy milk" 4444eeee -p Board
+2> Error: nothing deleted. Delete 2 rows (task: Buy milk (1111aaaa); task: Old keys (4444eeee))? stdin is not a terminal, so nothing can answer the prompt: pass --yes to delete without asking
+[exit 1]
+$ ! ordo task delete v1.3.0 --yes -p Board
+2> Error: "v1.3.0" is a category with 3 rows, so `task delete` leaves it be: run `ordo category delete 2222bbbb -p Board`
+[exit 1]
+$ ! ordo task delete "Buy milk" v1.3.0 -y -p Board
+2> Error: "v1.3.0" is a category with 3 rows, so `task delete` leaves it be: run `ordo category delete 2222bbbb -p Board`
+[exit 1]
+$ ! ordo task delete "Buy milk" nope -y -p Board
+2> Error: task "nope" not found in project Board
+2> Its rows:
+2>   1111aaaa  (top level)  todo         Buy milk
+2>   2222bbbb  (category)   note         v1.3.0
+2>   3333cccc  v1.3.0       in_progress  Encrypt secrets
+2>   4444eeee  v1.3.0       completed    Old keys
+2>   3333dddd  v1.3.0       todo         Fix login
+2>   6666aaaa  (category)   note         v1.2.0
+2>   5555ffff  v1.2.0       cancelled    Fix login
+2> Run `ordo tasks -p Board -l` to list every row and its ID.
+[exit 1]
+$ ! ordo task delete -y -p Board
+2> Error: missing argument: <task>
+2>
+2>   <task>: task title or ID (full or 4+ char prefix)
+2>
+2> Usage:
+2>   ordo task delete <task>... [flags]
+[exit 1]
+$ ordo tasks -p Board
+CATEGORY     STATUS       PRIORITY  TITLE
+(top level)  todo         medium    Buy milk
+v1.3.0       in_progress  high      Encrypt secrets
+v1.3.0       completed    medium    ↳ Old keys
+v1.3.0       todo         medium    Fix login
+v1.2.0       cancelled    medium    Fix login
+$ ordo task delete "Encrypt secrets" 4444eeee -y -p Board
+Deleted task: Encrypt secrets (3333cccc) and the 1 row under it, in project Board
+$ ordo task delete "Buy milk" 3333dddd --yes -p Board -j
+{
+  "message": "Deleted 2 rows (task: Buy milk (1111aaaa); task: Fix login (3333dddd)), in project Board"
+}
+$ ordo tasks -p Board
+CATEGORY  STATUS     PRIORITY  TITLE
+v1.2.0    cancelled  medium    Fix login
+$ ! ordo category delete v1.2.0 -p Board
+2> Error: nothing deleted. Category "v1.2.0" has 1 task. Delete anyway? stdin is not a terminal, so nothing can answer the prompt: pass --yes to delete without asking
+[exit 1]
+$ ! ordo category delete nope -y -p Board
+2> Error: category "nope" not found in project Board
+2> Categories: "v1.3.0", "v1.2.0"
+[exit 1]
+$ ! ordo category delete -p Board
+2> Error: missing argument: <category>
+2>
+2>   <category>: category name or ID (full or 4+ char prefix)
+2>
+2> Usage:
+2>   ordo category delete <category> [flags]
+[exit 1]
+$ ordo category delete v1.2.0 --yes -p Board
+Deleted category: v1.2.0 (6666aaaa) and the 1 row in it, in project Board
+$ ordo category delete v1.3.0 -p Board -j
+{
+  "message": "Deleted category: v1.3.0 (2222bbbb), which was empty, in project Board"
+}
+$ ordo tasks -p Board
+No tasks found in project Board.
+$ ordo task add x --top -p Board
+Created task: x ({id:001}), top level, in project Board
+$ ordo task delete x --force -p Board
+Deleted task: x ({id:001}), in project Board
+$ ordo category add c -p Board
+Created category: c ({id:002}), 1 of 1, in project Board
+$ ordo category delete c -f -p Board
+Deleted category: c ({id:002}), which was empty, in project Board

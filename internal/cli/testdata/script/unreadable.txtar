@@ -1,0 +1,40 @@
+A file from a newer ordo, and a broken one, are refused and left as they are.
+
+-- file data/projects/66666666-0000-4000-8000-000000000000.json --
+{"schema":99,"id":"66666666-0000-4000-8000-000000000000","name":"Newer","tasks":[]}
+-- script --
+! ordo tasks -p 66666666-0000-4000-8000-000000000000
+! ordo tasks -p Newer -j
+! ordo task add x --top -p 66666666-0000-4000-8000-000000000000
+! ordo projects
+cat data/projects/66666666-0000-4000-8000-000000000000.json
+write data/projects/66666666-0000-4000-8000-000000000000.json "{broken"
+! ordo tasks -p 66666666-0000-4000-8000-000000000000
+! ordo task add x --top -p 66666666-0000-4000-8000-000000000000
+cat data/projects/66666666-0000-4000-8000-000000000000.json
+-- output --
+$ ! ordo tasks -p {uuid:001}
+2> Error: {uuid:001}.json: schema version 99, this build reads up to 6: written by a newer ordo; upgrade ordo to open it
+[exit 1]
+$ ! ordo tasks -p Newer -j
+2> {
+2>   "error": "{uuid:001}.json: schema version 99, this build reads up to 6: written by a newer ordo; upgrade ordo to open it"
+2> }
+[exit 1]
+$ ! ordo task add x --top -p {uuid:001}
+2> Error: {uuid:001}.json: schema version 99, this build reads up to 6: written by a newer ordo; upgrade ordo to open it
+[exit 1]
+$ ! ordo projects
+2> Error: {uuid:001}.json: schema version 99, this build reads up to 6: written by a newer ordo; upgrade ordo to open it
+[exit 1]
+$ cat data/projects/{uuid:001}.json
+{"schema":99,"id":"{uuid:001}","name":"Newer","tasks":[]}
+$ write data/projects/{uuid:001}.json "{broken"
+$ ! ordo tasks -p {uuid:001}
+2> Error: invalid character 'b' looking for beginning of object key string
+[exit 1]
+$ ! ordo task add x --top -p {uuid:001}
+2> Error: invalid character 'b' looking for beginning of object key string
+[exit 1]
+$ cat data/projects/{uuid:001}.json
+{broken

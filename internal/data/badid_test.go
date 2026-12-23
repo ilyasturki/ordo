@@ -50,6 +50,8 @@ var badIDProbes = map[string]func(s *Store, id string) error{
 		}
 		return nil
 	},
+	"HasUndo":     func(s *Store, id string) error { return truth(s.HasUndo(id)) },
+	"Undo":        func(s *Store, id string) error { return took(s.Undo(id)) },
 	"LoadOutside": func(s *Store, id string) error { return took(s.LoadOutside(id)) },
 	"WriteRecovery": func(s *Store, id string) error {
 		_, err := s.WriteRecovery(decoy(id), "mine")

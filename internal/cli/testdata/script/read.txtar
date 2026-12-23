@@ -1,0 +1,361 @@
+Every command that only reads, in words and in JSON.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+ordo tasks -p Board
+ordo tasks -p Board -l
+ordo tasks -p Board -s todo,completed
+ordo tasks -p Board --status in_progress --status cancelled
+ordo tasks -p Board --open -C v1.3.0
+ordo tasks -p Board --priority high
+ordo tasks -p Board --search "key file"
+ordo tasks -p Board --search LOGIN -s cancelled
+ordo tasks -p Board --search nothing-like-it
+ordo tasks -p Board --open -j
+ordo categories -p Board
+ordo categories -p Board --long
+ordo categories -p Board --json
+ordo category show v1.3.0 -p Board
+ordo category show v1.3.0 -p Board -l
+ordo category show 2222bbbb -p Board -j
+ordo category -p Board
+ordo task show "Encrypt secrets" -p Board
+ordo task show "Encrypt secrets" -p Board -j
+ordo task show 1111 -p Board -l
+ordo projects
+ordo projects -l
+ordo projects -j
+ordo project list
+ordo project show Board
+ordo project show -p Board -j
+ordo project show Board -q
+
+# In a folder linked to no project, a read says which project it reads.
+ordo categories
+ordo categories -j
+! ordo tasks -s done -p Board
+! ordo tasks --open -s todo -p Board
+! ordo tasks --priority urgent -p Board
+! ordo tasks login -p Board
+! ordo tasks -C v9 -p Board
+! ordo tasks -p Nowhere -j
+-- output --
+$ ordo tasks -p Board
+CATEGORY     STATUS       PRIORITY  TITLE
+(top level)  todo         medium    Buy milk
+v1.3.0       in_progress  high      Encrypt secrets
+v1.3.0       completed    medium    ↳ Old keys
+v1.3.0       todo         medium    Fix login
+v1.2.0       cancelled    medium    Fix login
+$ ordo tasks -p Board -l
+ID        CATEGORY     STATUS       PRIORITY  TITLE
+1111aaaa  (top level)  todo         medium    Buy milk
+3333cccc  v1.3.0       in_progress  high      Encrypt secrets
+4444eeee  v1.3.0       completed    medium    ↳ Old keys
+3333dddd  v1.3.0       todo         medium    Fix login
+5555ffff  v1.2.0       cancelled    medium    Fix login
+$ ordo tasks -p Board -s todo,completed
+CATEGORY     STATUS       PRIORITY  TITLE
+(top level)  todo         medium    Buy milk
+v1.3.0       in_progress  high      Encrypt secrets
+v1.3.0       completed    medium    ↳ Old keys
+v1.3.0       todo         medium    Fix login
+$ ordo tasks -p Board --status in_progress --status cancelled
+CATEGORY  STATUS       PRIORITY  TITLE
+v1.3.0    in_progress  high      Encrypt secrets
+v1.2.0    cancelled    medium    Fix login
+$ ordo tasks -p Board --open -C v1.3.0
+CATEGORY  STATUS       PRIORITY  TITLE
+v1.3.0    in_progress  high      Encrypt secrets
+v1.3.0    todo         medium    Fix login
+$ ordo tasks -p Board --priority high
+CATEGORY  STATUS       PRIORITY  TITLE
+v1.3.0    in_progress  high      Encrypt secrets
+$ ordo tasks -p Board --search "key file"
+CATEGORY  STATUS       PRIORITY  TITLE
+v1.3.0    in_progress  high      Encrypt secrets
+$ ordo tasks -p Board --search LOGIN -s cancelled
+CATEGORY  STATUS     PRIORITY  TITLE
+v1.2.0    cancelled  medium    Fix login
+$ ordo tasks -p Board --search nothing-like-it
+No tasks found in project Board.
+$ ordo tasks -p Board --open -j
+{
+  "tasks": [
+    {
+      "id": "1111aaaa-0000-4000-8000-000000000001",
+      "title": "Buy milk",
+      "status": "todo",
+      "priority": "medium",
+      "category": ""
+    },
+    {
+      "id": "3333cccc-0000-4000-8000-000000000003",
+      "title": "Encrypt secrets",
+      "status": "in_progress",
+      "priority": "high",
+      "category": "v1.3.0"
+    },
+    {
+      "id": "3333dddd-0000-4000-8000-000000000004",
+      "title": "Fix login",
+      "status": "todo",
+      "priority": "medium",
+      "category": "v1.3.0"
+    }
+  ]
+}
+$ ordo categories -p Board
+NAME    STATUS       TASKS  NOTES
+v1.3.0  in_progress  3      0
+v1.2.0  completed    1      0
+$ ordo categories -p Board --long
+NAME    ID        STATUS       TASKS  NOTES
+v1.3.0  2222bbbb  in_progress  3      0
+v1.2.0  6666aaaa  completed    1      0
+$ ordo categories -p Board --json
+{
+  "categories": [
+    {
+      "id": "2222bbbb-0000-4000-8000-000000000002",
+      "name": "v1.3.0",
+      "path": "v1.3.0",
+      "task_count": 3,
+      "note_count": 0
+    },
+    {
+      "id": "6666aaaa-0000-4000-8000-000000000007",
+      "name": "v1.2.0",
+      "path": "v1.2.0",
+      "task_count": 1,
+      "note_count": 0
+    }
+  ]
+}
+$ ordo category show v1.3.0 -p Board
+Name:    v1.3.0
+ID:      2222bbbb-0000-4000-8000-000000000002
+Project: Board
+Tasks:   3
+Notes:   0
+Created: {time}
+Updated: {time}
+
+Rows:
+  CATEGORY  STATUS       PRIORITY  TITLE
+  v1.3.0    in_progress  high      Encrypt secrets
+  v1.3.0    completed    medium    ↳ Old keys
+  v1.3.0    todo         medium    Fix login
+$ ordo category show v1.3.0 -p Board -l
+Name:    v1.3.0
+ID:      2222bbbb-0000-4000-8000-000000000002
+Project: Board
+Tasks:   3
+Notes:   0
+Created: {time}
+Updated: {time}
+
+Rows:
+  ID        CATEGORY  STATUS       PRIORITY  TITLE
+  3333cccc  v1.3.0    in_progress  high      Encrypt secrets
+  4444eeee  v1.3.0    completed    medium    ↳ Old keys
+  3333dddd  v1.3.0    todo         medium    Fix login
+$ ordo category show 2222bbbb -p Board -j
+{
+  "category": {
+    "id": "2222bbbb-0000-4000-8000-000000000002",
+    "name": "v1.3.0",
+    "path": "v1.3.0",
+    "created_at": "{time}",
+    "updated_at": "{time}",
+    "task_count": 3,
+    "note_count": 0,
+    "position": 1,
+    "count": 2,
+    "above": "v1.2.0",
+    "rows": [
+      {
+        "id": "3333cccc-0000-4000-8000-000000000003",
+        "title": "Encrypt secrets",
+        "status": "in_progress",
+        "priority": "high",
+        "category": "v1.3.0"
+      },
+      {
+        "id": "4444eeee-0000-4000-8000-000000000005",
+        "parent_id": "3333cccc-0000-4000-8000-000000000003",
+        "title": "Old keys",
+        "status": "completed",
+        "priority": "medium",
+        "category": "v1.3.0"
+      },
+      {
+        "id": "3333dddd-0000-4000-8000-000000000004",
+        "title": "Fix login",
+        "status": "todo",
+        "priority": "medium",
+        "category": "v1.3.0"
+      }
+    ],
+    "project": "Board"
+  }
+}
+$ ordo category -p Board
+Manage categories within a project.
+
+The <category> argument and -C accept a category name or an ID (full or 4+ char prefix). A name is taken whole, "/" included; \/ reads as "/" too, as in the markdown export. Quote a name holding a space or a backslash: -C 'CI\/CD'.
+
+Usage:
+  ordo category [flags]
+  ordo category [command]
+
+Available Commands:
+  add         Add a category
+  delete      Delete a category
+  edit        Edit category (rename)
+  move        Reorder a category
+  show        Show a category and its rows
+
+Flags:
+  -h, --help[=true|false]   help for category
+
+Global Flags:
+  -c, --config string        override config directory path
+  -d, --data string          override data directory path
+  -j, --json[=true|false]    output in JSON format
+  -l, --long[=true|false]    show additional details (IDs, timestamps) in list output
+  -p, --project string       target project for commands
+  -q, --quiet[=true|false]   suppress non-essential output
+
+Use "ordo category [command] --help" for more information about a command.
+$ ordo task show "Encrypt secrets" -p Board
+Title:    Encrypt secrets
+ID:       3333cccc-0000-4000-8000-000000000003
+Category: v1.3.0
+Subtasks: 1 of 1 done
+Status:   in_progress
+Priority: high
+Created:  {time}
+Updated:  {time}
+
+Use age.
+See the key file.
+$ ordo task show "Encrypt secrets" -p Board -j
+{
+  "task": {
+    "id": "3333cccc-0000-4000-8000-000000000003",
+    "title": "Encrypt secrets",
+    "status": "in_progress",
+    "priority": "high",
+    "category": "v1.3.0",
+    "created_at": "{time}",
+    "updated_at": "{time}",
+    "description": "Use age.\nSee the key file.",
+    "project": "Board"
+  }
+}
+$ ordo task show 1111 -p Board -l
+Title:    Buy milk
+ID:       1111aaaa-0000-4000-8000-000000000001
+Status:   todo
+Priority: medium
+Created:  {time}
+Updated:  {time}
+$ ordo projects
+Board
+$ ordo projects -l
+NAME   GROUP  ID                                    CREATED
+Board         aaaaaaaa-0000-4000-8000-000000000000  {date}
+$ ordo projects -j
+{
+  "projects": [
+    {
+      "id": "aaaaaaaa-0000-4000-8000-000000000000",
+      "name": "Board",
+      "created_at": "{time}"
+    }
+  ]
+}
+$ ordo project list
+Board
+$ ordo project show Board
+Name:       Board
+Categories: 2
+Tasks:      5
+Notes:      0
+Created:    {date}
+Updated:    {date}
+
+Categories: v1.3.0, v1.2.0
+$ ordo project show -p Board -j
+{
+  "project": {
+    "id": "aaaaaaaa-0000-4000-8000-000000000000",
+    "name": "Board",
+    "created_at": "{time}",
+    "updated_at": "{time}",
+    "category_count": 2,
+    "task_count": 5,
+    "note_count": 0,
+    "categories": [
+      "v1.3.0",
+      "v1.2.0"
+    ]
+  }
+}
+$ ordo project show Board -q
+Name:       Board
+Categories: 2
+Tasks:      5
+Notes:      0
+Created:    {date}
+Updated:    {date}
+
+Categories: v1.3.0, v1.2.0
+$ ordo categories
+NAME    STATUS       TASKS  NOTES
+v1.3.0  in_progress  3      0
+v1.2.0  completed    1      0
+2> ordo: $WORK/home is not linked to a project, so this reads "Board": pass -p <project>, or run `ordo project link <project>` here
+$ ordo categories -j
+{
+  "categories": [
+    {
+      "id": "2222bbbb-0000-4000-8000-000000000002",
+      "name": "v1.3.0",
+      "path": "v1.3.0",
+      "task_count": 3,
+      "note_count": 0
+    },
+    {
+      "id": "6666aaaa-0000-4000-8000-000000000007",
+      "name": "v1.2.0",
+      "path": "v1.2.0",
+      "task_count": 1,
+      "note_count": 0
+    }
+  ]
+}
+2> ordo: $WORK/home is not linked to a project, so this reads "Board": pass -p <project>, or run `ordo project link <project>` here
+$ ! ordo tasks -s done -p Board
+2> Error: invalid status "done": use todo, in_progress, completed or cancelled
+[exit 1]
+$ ! ordo tasks --open -s todo -p Board
+2> Error: pass --open or --status, not both
+[exit 1]
+$ ! ordo tasks --priority urgent -p Board
+2> Error: invalid priority "urgent": use critical, high, medium, low or trivial
+[exit 1]
+$ ! ordo tasks login -p Board
+2> Error: unexpected argument "login": `ordo tasks` takes none
+2> Run `ordo tasks --help` for what it takes
+[exit 1]
+$ ! ordo tasks -C v9 -p Board
+2> Error: category "v9" not found in project Board
+2> Categories: "v1.3.0", "v1.2.0"
+[exit 1]
+$ ! ordo tasks -p Nowhere -j
+2> {
+2>   "error": "project not found: no project is named \"Nowhere\"\nProjects: Board"
+2> }
+[exit 1]

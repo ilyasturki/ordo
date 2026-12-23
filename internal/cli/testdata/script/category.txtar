@@ -1,0 +1,153 @@
+`category add` and `edit` place a numbered name in its series.
+
+-- seed internal/cli/testdata/series.json --
+-- script --
+ordo category add "dispatch 11" -p Dispatch
+ordo category add "someday" -p Dispatch
+ordo category add "dispatch 7.5" -p Dispatch -j
+ordo category add 'CI\/CD' --first -p Dispatch
+ordo category add "last one" --last -p Dispatch
+ordo category add "mid" --before "dispatch 2" -p Dispatch
+ordo category add "mid 2" --after mid -p Dispatch
+! ordo category add "Dispatch 11" -p Dispatch
+! ordo category add -p Dispatch
+! ordo category add a b -p Dispatch
+! ordo category add "" -p Dispatch
+! ordo category add x --first --last -p Dispatch
+! ordo category add x --before nope -p Dispatch
+! ordo category add x --parent ideas -p Dispatch
+! ordo category add x -p Dispatch -j --after
+
+# A rename to a new number moves to its place; any other stays.
+ordo category edit someday --name "dispatch 12" -p Dispatch
+ordo category edit ideas -n "old ideas" -p Dispatch
+ordo category edit "old ideas" -n "old ideas" -p Dispatch
+ordo category edit "dispatch 12" -n "Dispatch 12" -p Dispatch -j
+ordo category edit inbox -n "backlog 3" -p Dispatch
+! ordo category edit mid -n "dispatch 2" -p Dispatch
+! ordo category edit mid -p Dispatch
+! ordo category edit nope -n x -p Dispatch
+! ordo category edit mid -n "" -p Dispatch
+ordo categories -p Dispatch
+-- output --
+$ ordo category add "dispatch 11" -p Dispatch
+Created category: dispatch 11 ({id:001}), 2 of 13, above dispatch 10, in project Dispatch
+$ ordo category add "someday" -p Dispatch
+Created category: someday ({id:002}), 2 of 14, above dispatch 11, in project Dispatch
+$ ordo category add "dispatch 7.5" -p Dispatch -j
+{
+  "category": {
+    "id": "{uuid:003}",
+    "name": "dispatch 7.5",
+    "path": "dispatch 7.5",
+    "created_at": "{time}",
+    "updated_at": "{time}",
+    "task_count": 0,
+    "note_count": 0,
+    "position": 7,
+    "count": 15,
+    "above": "dispatch 7",
+    "below": "dispatch 8",
+    "project": "Dispatch"
+  }
+}
+$ ordo category add 'CI\/CD' --first -p Dispatch
+Created category: CI\/CD ({id:004}), 1 of 16, above inbox, in project Dispatch
+$ ordo category add "last one" --last -p Dispatch
+Created category: last one ({id:005}), 17 of 17, below ideas, in project Dispatch
+$ ordo category add "mid" --before "dispatch 2" -p Dispatch
+Created category: mid ({id:006}), 14 of 18, above dispatch 2, in project Dispatch
+$ ordo category add "mid 2" --after mid -p Dispatch
+Created category: mid 2 ({id:007}), 15 of 19, above dispatch 2, in project Dispatch
+$ ! ordo category add "Dispatch 11" -p Dispatch
+2> Error: category "Dispatch 11" already exists in project Dispatch: see it with `ordo category show 'Dispatch 11' -p Dispatch`
+[exit 1]
+$ ! ordo category add -p Dispatch
+2> Error: missing argument: <name>
+2>
+2> Usage:
+2>   ordo category add <name> [flags]
+[exit 1]
+$ ! ordo category add a b -p Dispatch
+2> Error: too many arguments: expected 1, got 2
+2>
+2> Usage:
+2>   ordo category add <name> [flags]
+[exit 1]
+$ ! ordo category add "" -p Dispatch
+2> Error: name is required
+[exit 1]
+$ ! ordo category add x --first --last -p Dispatch
+2> Error: if any flags in the group [before after first last] are set none of the others can be; [first last] were all set
+[exit 1]
+$ ! ordo category add x --before nope -p Dispatch
+2> Error: category "nope" not found in project Dispatch
+2> Run `ordo categories -p Dispatch` to list them.
+[exit 1]
+$ ! ordo category add x --parent ideas -p Dispatch
+2> Error: Sub-categories are gone: nest rows under a note instead
+[exit 1]
+$ ! ordo category add x -p Dispatch -j --after
+2> {
+2>   "error": "flag needs an argument: --after\nRun `ordo category add --help` for the flags; a title or value that starts with - goes after --, with every flag before it"
+2> }
+[exit 1]
+$ ordo category edit someday --name "dispatch 12" -p Dispatch
+Renamed category to: dispatch 12 ({id:002}), was "someday", 3 of 19, above dispatch 11, in project Dispatch
+$ ordo category edit ideas -n "old ideas" -p Dispatch
+Renamed category to: old ideas (c0000011), was "ideas", in project Dispatch
+$ ordo category edit "old ideas" -n "old ideas" -p Dispatch
+Nothing to change: category old ideas (c0000011) already has that name in project Dispatch
+$ ordo category edit "dispatch 12" -n "Dispatch 12" -p Dispatch -j
+{
+  "category": {
+    "id": "{uuid:002}",
+    "name": "Dispatch 12",
+    "path": "Dispatch 12",
+    "created_at": "{time}",
+    "updated_at": "{time}",
+    "task_count": 0,
+    "note_count": 0,
+    "position": 3,
+    "count": 19,
+    "above": "dispatch 11",
+    "below": "inbox",
+    "project": "Dispatch"
+  }
+}
+$ ordo category edit inbox -n "backlog 3" -p Dispatch
+Renamed category to: backlog 3 (c0000000), was "inbox", in project Dispatch
+$ ! ordo category edit mid -n "dispatch 2" -p Dispatch
+2> Error: category "dispatch 2" already exists in project Dispatch: see it with `ordo category show 'dispatch 2' -p Dispatch`
+[exit 1]
+$ ! ordo category edit mid -p Dispatch
+2> Error: nothing to edit: pass --name <new name>
+[exit 1]
+$ ! ordo category edit nope -n x -p Dispatch
+2> Error: category "nope" not found in project Dispatch
+2> Run `ordo categories -p Dispatch` to list them.
+[exit 1]
+$ ! ordo category edit mid -n "" -p Dispatch
+2> Error: name is required
+[exit 1]
+$ ordo categories -p Dispatch
+NAME          STATUS  TASKS  NOTES
+CI\/CD        -       0      0
+backlog 3     -       0      0
+Dispatch 12   -       0      0
+dispatch 11   -       0      0
+dispatch 10   -       0      0
+dispatch 9    -       0      0
+dispatch 8    -       0      0
+dispatch 7.5  -       0      0
+dispatch 7    -       0      0
+dispatch 6    -       0      0
+dispatch 5    -       0      0
+dispatch 4    -       0      0
+dispatch 3    -       0      0
+mid           -       0      0
+mid 2         -       0      0
+dispatch 2    -       0      0
+dispatch 1    -       0      0
+old ideas     -       0      0
+last one      -       0      0

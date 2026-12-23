@@ -1,0 +1,112 @@
+`export` and `import`.
+
+-- seed internal/cli/testdata/board.json --
+-- file home/bad.json --
+{"name": 3}
+-- file home/notes.txt --
+hello
+-- script --
+ordo export -p Board
+ordo export -p Board -f json -o out.json
+ordo export -p Board --format md --output out.md -j
+! ordo export -p Board -f yaml
+! ordo export -p Board -o nowhere/out.md
+! ordo export -p Nowhere
+! ordo export extra -p Board
+ordo export -f markdown -p Board -q -o quiet.md
+! ordo import out.json
+ordo import out.json -n Copy
+ordo import out.md --name Md --format markdown -j
+ordo import out.json -f json -n Third
+! ordo import out.json -f yaml -n X
+! ordo import notes.txt
+! ordo import bad.json
+! ordo import missing.json
+! ordo import
+ordo tasks -p Copy
+ordo tasks -p Md
+-- output --
+$ ordo export -p Board
+# Board
+
+## Untitled
+
+- [ ] Buy milk
+
+## v1.3.0
+
+- [~] Encrypt secrets (high)
+    Use age.
+    See the key file.
+  - [x] Old keys
+- [ ] Fix login
+
+## v1.2.0
+
+- [-] Fix login
+$ ordo export -p Board -f json -o out.json
+Exported project Board to out.json
+$ ordo export -p Board --format md --output out.md -j
+{
+  "message": "Exported project Board to out.md"
+}
+$ ! ordo export -p Board -f yaml
+2> Error: unsupported format: yaml (use json or markdown)
+[exit 1]
+$ ! ordo export -p Board -o nowhere/out.md
+2> Error: failed to create output file: open nowhere/out.md: no such file or directory
+[exit 1]
+$ ! ordo export -p Nowhere
+2> Error: project not found: no project is named "Nowhere"
+2> Projects: Board
+[exit 1]
+$ ! ordo export extra -p Board
+2> Error: unexpected argument "extra": `ordo export` takes none
+2> Run `ordo export --help` for what it takes
+[exit 1]
+$ ordo export -f markdown -p Board -q -o quiet.md
+$ ! ordo import out.json
+2> Error: project name already exists: "Board": pass --name <another name>
+[exit 1]
+$ ordo import out.json -n Copy
+Imported project: Copy ({uuid:001})
+$ ordo import out.md --name Md --format markdown -j
+{
+  "message": "Imported project: Md ({uuid:002})"
+}
+$ ordo import out.json -f json -n Third
+Imported project: Third ({uuid:003})
+$ ! ordo import out.json -f yaml -n X
+2> Error: unsupported format: yaml (use json or markdown)
+[exit 1]
+$ ! ordo import notes.txt
+2> Error: cannot determine format from extension ".txt", use --format
+[exit 1]
+$ ! ordo import bad.json
+2> Error: invalid JSON: json: cannot unmarshal number into Go struct field Project.name of type string
+[exit 1]
+$ ! ordo import missing.json
+2> Error: failed to open input file: open missing.json: no such file or directory
+[exit 1]
+$ ! ordo import
+2> Error: missing argument: <input>
+2>
+2>   <input>: a markdown or JSON file written by `ordo export`
+2>
+2> Usage:
+2>   ordo import <file> [flags]
+[exit 1]
+$ ordo tasks -p Copy
+CATEGORY     STATUS       PRIORITY  TITLE
+(top level)  todo         medium    Buy milk
+v1.3.0       in_progress  high      Encrypt secrets
+v1.3.0       completed    medium    ↳ Old keys
+v1.3.0       todo         medium    Fix login
+v1.2.0       cancelled    medium    Fix login
+$ ordo tasks -p Md
+CATEGORY  STATUS       PRIORITY  TITLE
+Untitled  todo         medium    Buy milk
+v1.3.0    in_progress  high      Encrypt secrets
+v1.3.0    completed    medium    ↳ Old keys
+v1.3.0    todo         medium    Fix login
+v1.2.0    cancelled    medium    Fix login

@@ -1,0 +1,105 @@
+{
+  "schema": 6,
+  "id": "bbbbbbbb-0000-4000-8000-000000000000",
+  "name": "Dispatch",
+  "created_at": "2026-05-01T10:00:00Z",
+  "updated_at": "2026-05-01T10:00:00Z",
+  "tasks": [
+    {
+      "id": "c0000000-0000-4000-8000-000000000000",
+      "title": "inbox",
+      "kind": "note",
+      "status": "",
+      "created_at": "2026-05-01T10:00:00Z",
+      "updated_at": "2026-05-01T10:00:00Z"
+    },
+    {
+      "id": "c0000001-0000-4000-8000-000000000001",
+      "title": "dispatch 10",
+      "kind": "note",
+      "status": "",
+      "created_at": "2026-05-01T10:00:00Z",
+      "updated_at": "2026-05-01T10:00:00Z"
+    },
+    {
+      "id": "c0000002-0000-4000-8000-000000000002",
+      "title": "dispatch 9",
+      "kind": "note",
+      "status": "",
+      "created_at": "2026-05-01T10:00:00Z",
+      "updated_at": "2026-05-01T10:00:00Z"
+    },
+    {
+      "id": "c0000003-0000-4000-8000-000000000003",
+      "title": "dispatch 8",
+      "kind": "note",
+      "status": "",
+      "created_at": "2026-05-01T10:00:00Z",
+      "updated_at": "2026-05-01T10:00:00Z"
+    },
+    {
+      "id": "c0000004-0000-4000-8000-000000000004",
+      "title": "dispatch 7",
+      "kind": "note",
+      "status": "",
+      "created_at": "2026-05-01T10:00:00Z",
+      "updated_at": "2026-05-01T10:00:00Z"
+    },
+    {
+      "id": "c0000005-0000-4000-8000-000000000005",
+      "title": "dispatch 6",
+      "kind": "note",
+      "status": "",
+      "created_at": "2026-05-01T10:00:00Z",
+      "updated_at": "2026-05-01T10:00:00Z"
+    },
+    {
+      "id": "c0000006-0000-4000-8000-000000000006",
+      "title": "dispatch 5",
+      "kind": "note",
+      "status": "",
+      "created_at": "2026-05-01T10:00:00Z",
+      "updated_at": "2026-05-01T10:00:00Z"
+    },
+    {
+      "id": "c0000007-0000-4000-8000-000000000007",
+      "title": "dispatch 4",
+      "kind": "note",
+      "status": "",
+      "created_at": "2026-05-01T10:00:00Z",
+      "updated_at": "2026-05-01T10:00:00Z"
+    },
+    {
+      "id": "c0000008-0000-4000-8000-000000000008",
+      "title": "dispatch 3",
+      "kind": "note",
+      "status": "",
+      "created_at": "2026-05-01T10:00:00Z",
+      "updated_at": "2026-05-01T10:00:00Z"
+    },
+    {
+      "id": "c0000009-0000-4000-8000-000000000009",
+      "title": "dispatch 2",
+      "kind": "note",
+      "status": "",
+      "created_at": "2026-05-01T10:00:00Z",
+      "updated_at": "2026-05-01T10:00:00Z"
+    },
+    {
+      "id": "c0000010-0000-4000-8000-000000000010",
+      "title": "dispatch 1",
+      "kind": "note",
+      "status": "",
+      "created_at": "2026-05-01T10:00:00Z",
+      "updated_at": "2026-05-01T10:00:00Z"
+    },
+    {
+      "id": "c0000011-0000-4000-8000-000000000011",
+      "title": "ideas",
+      "kind": "note",
+      "status": "",
+      "created_at": "2026-05-01T10:00:00Z",
+      "updated_at": "2026-05-01T10:00:00Z"
+    }
+  ]
+}

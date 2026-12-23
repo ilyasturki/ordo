@@ -1,0 +1,131 @@
+`serve` and the commands that manage its devices.
+
+-- script --
+ordo serve devices
+ordo serve devices -j
+! ordo serve revoke nope
+! ordo serve revoke
+ordo serve pair
+! ordo serve pair extra
+ordo serve pair --base-url https://other.example.com/ -j
+stdin "short\n"
+! ordo serve passphrase
+stdin "a long enough passphrase\n"
+ordo serve passphrase
+! ordo serve extra
+! ordo serve --listen nonsense
+start ordo serve --listen unix:$WORK/s --base-url https://ordo.example.com
+stop
+stdin "another long passphrase\n"
+ordo serve passphrase -j
+ordo serve revoke dev-1
+ordo serve revoke dev-3 -j
+ordo serve devices
+
+-- file data/web.json --
+{
+  "devices": [
+    {
+      "id": "dev-1",
+      "name": "Pixel",
+      "token_hash": "x",
+      "created_at": "2026-05-01T10:00:00Z",
+      "last_seen": "2026-05-02T10:00:00Z"
+    },
+    {
+      "id": "dev-2",
+      "name": "Tablet",
+      "token_hash": "x",
+      "created_at": "2026-05-01T10:00:00Z",
+      "last_seen": "2026-05-02T10:00:00Z",
+      "paired_by": "dev-1"
+    },
+    {
+      "id": "dev-3",
+      "name": "Laptop",
+      "token_hash": "x",
+      "created_at": "2026-05-01T10:00:00Z",
+      "last_seen": "2026-05-02T10:00:00Z"
+    }
+  ]
+}
+-- output --
+$ ordo serve devices
+ID     NAME    PAIRED      LAST USED   PAIRED FROM
+dev-1  Pixel   {time}  {time}
+dev-2  Tablet  {time}  {time}  Pixel
+dev-3  Laptop  {time}  {time}
+$ ordo serve devices -j
+{
+  "devices": [
+    {
+      "id": "dev-1",
+      "name": "Pixel",
+      "paired_at": "{time}",
+      "last_used_at": "{time}"
+    },
+    {
+      "id": "dev-2",
+      "name": "Tablet",
+      "paired_at": "{time}",
+      "last_used_at": "{time}",
+      "paired_by": "dev-1"
+    },
+    {
+      "id": "dev-3",
+      "name": "Laptop",
+      "paired_at": "{time}",
+      "last_used_at": "{time}"
+    }
+  ]
+}
+$ ! ordo serve revoke nope
+2> Error: no device "nope": see `ordo serve devices`
+[exit 1]
+$ ! ordo serve revoke
+2> Error: missing argument: <device>
+2>
+2> Usage:
+2>   ordo serve revoke <device> [flags]
+[exit 1]
+$ ordo serve pair
+http://localhost:7319/pair/{token}
+
+Scan the code or paste the link in the Ordo app within 10 minutes; it works once.
+2> No address remembered, so this link names localhost, which a phone can't reach. Pass --base-url with the address it opens.
+$ ! ordo serve pair extra
+2> Error: unexpected argument "extra": `ordo serve pair` takes none
+2> Run `ordo serve pair --help` for what it takes
+[exit 1]
+$ ordo serve pair --base-url https://other.example.com/ -j
+{
+  "link": "https://other.example.com/pair/{token}",
+  "minutes": 10
+}
+$ ! ordo serve passphrase
+2> Error: use at least 12 characters: the app may face the internet
+[exit 1]
+$ ordo serve passphrase
+Passphrase set.
+$ ! ordo serve extra
+2> Error: unknown command "extra" for "ordo serve": use one of devices, pair, passphrase, revoke
+[exit 1]
+$ ! ordo serve --listen nonsense
+2> Error: listen tcp: address nonsense: missing port in address
+[exit 1]
+$ start ordo serve --listen unix:$WORK/s --base-url https://ordo.example.com
+$ stop
+2> Serving $WORK/data/projects on $WORK/s
+$ ordo serve passphrase -j
+{
+  "message": "Passphrase set."
+}
+$ ordo serve revoke dev-1
+Revoked Pixel.
+Also revoked Tablet (dev-2), which it paired.
+$ ordo serve revoke dev-3 -j
+{
+  "message": "Revoked Laptop."
+}
+$ ordo serve devices
+No paired devices. Pair one with `ordo serve pair`.

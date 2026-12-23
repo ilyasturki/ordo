@@ -1,0 +1,219 @@
+`task add`, with what a shell and a title can hold.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+ordo task add "Ship it" -C v1.3.0 -p Board
+ordo task add "Say \"hi\" to $HOME" 'run `make` and $(date)' "Café ☕ 🚀" -C v1.3.0 -p Board
+ordo task add -C v1.3.0 -p Board -- "-v flag" "--top"
+ordo task add "Renew the domain" "Call Sam" --top -p Board
+ordo task add "Before milk" --before "Buy milk" -p Board
+ordo task add "After encrypt" --after "Encrypt secrets" -p Board
+ordo task add "Under encrypt" --parent "Encrypt secrets" --priority critical -p Board
+ordo task add "A note" --kind note -C v1.2.0 -p Board
+ordo task add --kind separator -C v1.2.0 -p Board
+ordo task add "Later" --kind separator --top -p Board
+stdin "Two lines.\r\nWith $PATH and `ticks`.\n\n"
+ordo task add "Described" --description - -C v1.2.0 -p Board
+ordo task show Described -p Board
+ordo task add "Inline" --description "one\ttab" -C v1.2.0 -p Board -j
+ordo task add "In two" "Calls" --top -p Board -j
+ordo task add "Quiet" --top -p Board -q
+ordo tasks -p Board
+
+! ordo task add -p Board
+! ordo task add "Nowhere to go" -p Board
+! ordo task add "" -C v1.3.0 -p Board
+! ordo task add "two\nlines" -C v1.3.0 -p Board
+! ordo task add "fine" "two\nlines" --top -p Board
+! ordo task add -v -C v1.3.0 -p Board
+! ordo task add x --top -C v1.3.0 -p Board
+! ordo task add x --top --parent "Buy milk" -p Board
+! ordo task add x --before "Buy milk" --after "Buy milk" -p Board
+! ordo task add x --before "Buy milk" --parent "Buy milk" -p Board
+! ordo task add x --before "Buy milk" -C v1.3.0 -p Board
+! ordo task add x --parent "Old keys" -C v1.2.0 -p Board
+! ordo task add x --kind idea --top -p Board
+! ordo task add x --priority urgent --top -p Board
+! ordo task add x --kind note --priority high --top -p Board
+! ordo task add v1.3.0 --kind note --top -p Board
+! ordo task add --kind note --top -p Board
+! ordo task add x --kind separator --description d --top -p Board
+! ordo task add x -p Board -j
+ordo tasks -p Board --search x
+-- output --
+$ ordo task add "Ship it" -C v1.3.0 -p Board
+Created task: Ship it ({id:001}), category v1.3.0, in project Board
+$ ordo task add "Say \"hi\" to $HOME" 'run `make` and $(date)' "Café ☕ 🚀" -C v1.3.0 -p Board
+Created 3 tasks, category v1.3.0, in project Board:
+  {id:002}  Say "hi" to $HOME
+  {id:003}  run `make` and $(date)
+  {id:004}  Café ☕ 🚀
+$ ordo task add -C v1.3.0 -p Board -- "-v flag" "--top"
+Created 2 tasks, category v1.3.0, in project Board:
+  {id:005}  -v flag
+  {id:006}  --top
+$ ordo task add "Renew the domain" "Call Sam" --top -p Board
+Created 2 tasks, top level, in project Board:
+  {id:007}  Renew the domain
+  {id:008}  Call Sam
+$ ordo task add "Before milk" --before "Buy milk" -p Board
+Created task: Before milk ({id:009}), top level, in project Board
+$ ordo task add "After encrypt" --after "Encrypt secrets" -p Board
+Created task: After encrypt ({id:010}), category v1.3.0, in project Board
+$ ordo task add "Under encrypt" --parent "Encrypt secrets" --priority critical -p Board
+Created task: Under encrypt ({id:011}), under Encrypt secrets, in project Board
+$ ordo task add "A note" --kind note -C v1.2.0 -p Board
+Created note: A note ({id:012}), category v1.2.0, in project Board
+$ ordo task add --kind separator -C v1.2.0 -p Board
+Created separator ({id:013}), category v1.2.0, in project Board
+$ ordo task add "Later" --kind separator --top -p Board
+Created separator: Later ({id:014}), top level, in project Board
+$ ordo task add "Described" --description - -C v1.2.0 -p Board
+Created task: Described ({id:015}), category v1.2.0, in project Board
+$ ordo task show Described -p Board
+Title:    Described
+ID:       {uuid:015}
+Category: v1.2.0
+Status:   todo
+Priority: medium
+Created:  {time}
+Updated:  {time}
+
+Two lines.
+With $PATH and `ticks`.
+$ ordo task add "Inline" --description "one\ttab" -C v1.2.0 -p Board -j
+{
+  "task": {
+    "id": "{uuid:016}",
+    "title": "Inline",
+    "status": "todo",
+    "priority": "medium",
+    "category": "v1.2.0",
+    "created_at": "{time}",
+    "updated_at": "{time}",
+    "description": "one\ttab",
+    "project": "Board"
+  }
+}
+$ ordo task add "In two" "Calls" --top -p Board -j
+{
+  "tasks": [
+    {
+      "id": "{uuid:017}",
+      "title": "In two",
+      "status": "todo",
+      "priority": "medium",
+      "category": "",
+      "created_at": "{time}",
+      "updated_at": "{time}",
+      "project": "Board"
+    },
+    {
+      "id": "{uuid:018}",
+      "title": "Calls",
+      "status": "todo",
+      "priority": "medium",
+      "category": "",
+      "created_at": "{time}",
+      "updated_at": "{time}",
+      "project": "Board"
+    }
+  ]
+}
+$ ordo task add "Quiet" --top -p Board -q
+$ ordo tasks -p Board
+CATEGORY     STATUS       PRIORITY  TITLE
+(top level)  todo         medium    Before milk
+(top level)  todo         medium    Buy milk
+v1.3.0       in_progress  high      Encrypt secrets
+v1.3.0       completed    medium    ↳ Old keys
+v1.3.0       todo         critical  ↳ Under encrypt
+v1.3.0       todo         medium    After encrypt
+v1.3.0       todo         medium    Fix login
+v1.3.0       todo         medium    Ship it
+v1.3.0       todo         medium    Say "hi" to $HOME
+v1.3.0       todo         medium    run `make` and $(date)
+v1.3.0       todo         medium    Café ☕ 🚀
+v1.3.0       todo         medium    -v flag
+v1.3.0       todo         medium    --top
+v1.2.0       cancelled    medium    Fix login
+v1.2.0       note                   A note
+v1.2.0       separator              ──
+v1.2.0       todo         medium    Described
+v1.2.0       todo         medium    Inline
+(top level)  todo         medium    Renew the domain
+(top level)  todo         medium    Call Sam
+(top level)  separator              ── Later
+(top level)  todo         medium    In two
+(top level)  todo         medium    Calls
+(top level)  todo         medium    Quiet
+$ ! ordo task add -p Board
+2> Error: missing argument: <title>
+2>
+2> Usage:
+2>   ordo task add <title>... [flags]
+[exit 1]
+$ ! ordo task add "Nowhere to go" -p Board
+2> Error: say where: --category <name>, --parent <row>, --top, or --before/--after <row>
+[exit 1]
+$ ! ordo task add "" -C v1.3.0 -p Board
+2> Error: title is required: one of them is empty
+[exit 1]
+$ ! ordo task add "two\nlines" -C v1.3.0 -p Board
+2> Error: text must not contain control characters
+[exit 1]
+$ ! ordo task add "fine" "two\nlines" --top -p Board
+2> Error: text must not contain control characters
+[exit 1]
+$ ! ordo task add -v -C v1.3.0 -p Board
+2> Error: unknown shorthand flag: 'v' in -v
+2> Run `ordo task add --help` for the flags; a title or value that starts with - goes after --, with every flag before it
+[exit 1]
+$ ! ordo task add x --top -C v1.3.0 -p Board
+2> Error: --top is the top level of the project: leave out --category and --parent
+[exit 1]
+$ ! ordo task add x --top --parent "Buy milk" -p Board
+2> Error: --top is the top level of the project: leave out --category and --parent
+[exit 1]
+$ ! ordo task add x --before "Buy milk" --after "Buy milk" -p Board
+2> Error: if any flags in the group [before after] are set none of the others can be; [after before] were all set
+[exit 1]
+$ ! ordo task add x --before "Buy milk" --parent "Buy milk" -p Board
+2> Error: task: Buy milk (1111aaaa) is not directly under task: Buy milk (1111aaaa): leave out --parent, --before and --after find it
+[exit 1]
+$ ! ordo task add x --before "Buy milk" -C v1.3.0 -p Board
+2> Error: task: Buy milk (1111aaaa) is not in category "v1.3.0": leave out --category, --before and --after find it
+[exit 1]
+$ ! ordo task add x --parent "Old keys" -C v1.2.0 -p Board
+2> Error: task "Old keys" is in category "v1.3.0", not "v1.2.0"
+[exit 1]
+$ ! ordo task add x --kind idea --top -p Board
+2> Error: invalid kind "idea": use task, note or separator
+[exit 1]
+$ ! ordo task add x --priority urgent --top -p Board
+2> Error: invalid priority "urgent": use critical, high, medium, low or trivial
+[exit 1]
+$ ! ordo task add x --kind note --priority high --top -p Board
+2> Error: a note has no priority
+[exit 1]
+$ ! ordo task add v1.3.0 --kind note --top -p Board
+2> Error: a note at the top level is a category, and project Board already has one named "v1.3.0": pick another name
+[exit 1]
+$ ! ordo task add --kind note --top -p Board
+2> Error: missing argument: <title>
+2>
+2> Usage:
+2>   ordo task add <title>... [flags]
+[exit 1]
+$ ! ordo task add x --kind separator --description d --top -p Board
+2> Error: a separator has no description
+[exit 1]
+$ ! ordo task add x -p Board -j
+2> {
+2>   "error": "say where: --category \u003cname\u003e, --parent \u003crow\u003e, --top, or --before/--after \u003crow\u003e"
+2> }
+[exit 1]
+$ ordo tasks -p Board --search x
+CATEGORY  STATUS     PRIORITY  TITLE
+v1.3.0    todo       medium    Fix login
+v1.2.0    cancelled  medium    Fix login

@@ -1,0 +1,86 @@
+`task move`: to a category, under a row, to the top level, above and below.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+ordo task move "Buy milk" v1.3.0 -p Board
+ordo task move "Buy milk" v1.3.0 -p Board
+ordo task move "Buy milk" --parent "Encrypt secrets" -p Board
+ordo task move "Buy milk" --top -p Board
+ordo task move "Buy milk" --top -p Board -j
+ordo task move "Buy milk" --before "Old keys" -p Board
+ordo task move "Buy milk" --after 3333dddd -p Board
+! ordo task move "Buy milk" -p Board
+! ordo task move "Buy milk" nope -p Board
+ordo task move "Buy milk" v1.2.0 --top -p Board
+! ordo task move "Buy milk" --parent nope -p Board
+! ordo task move "Encrypt secrets" --parent "Old keys" -p Board
+! ordo task move "Buy milk" --before "Buy milk" -p Board
+! ordo task move "Buy milk" --before nope --after nope -p Board
+ordo task move v1.3.0 v1.2.0 -p Board
+ordo tasks -p Board
+-- output --
+$ ordo task move "Buy milk" v1.3.0 -p Board
+Moved task: Buy milk (1111aaaa) to v1.3.0 in project Board
+$ ordo task move "Buy milk" v1.3.0 -p Board
+Nothing to change: task: Buy milk (1111aaaa) is already in v1.3.0 in project Board
+$ ordo task move "Buy milk" --parent "Encrypt secrets" -p Board
+Moved task: Buy milk (1111aaaa) under Encrypt secrets in project Board
+$ ordo task move "Buy milk" --top -p Board
+Moved task: Buy milk (1111aaaa) at the top level, below task "Encrypt secrets" in project Board
+$ ordo task move "Buy milk" --top -p Board -j
+{
+  "task": {
+    "id": "1111aaaa-0000-4000-8000-000000000001",
+    "title": "Buy milk",
+    "status": "todo",
+    "priority": "medium",
+    "category": "",
+    "created_at": "{time}",
+    "updated_at": "{time}",
+    "project": "Board"
+  }
+}
+$ ordo task move "Buy milk" --before "Old keys" -p Board
+Moved task: Buy milk (1111aaaa) above task "Old keys" in project Board
+$ ordo task move "Buy milk" --after 3333dddd -p Board
+Moved task: Buy milk (1111aaaa) below task "Fix login" in project Board
+$ ! ordo task move "Buy milk" -p Board
+2> Error: say where: a category, --parent <row>, --top, or --before/--after <row>
+[exit 1]
+$ ! ordo task move "Buy milk" nope -p Board
+2> Error: category "nope" not found in project Board
+2> Categories: "v1.3.0", "v1.2.0"
+[exit 1]
+$ ordo task move "Buy milk" v1.2.0 --top -p Board
+Moved task: Buy milk (1111aaaa) at the top level of v1.2.0 in project Board
+$ ! ordo task move "Buy milk" --parent nope -p Board
+2> Error: task "nope" not found in project Board
+2> Its rows:
+2>   2222bbbb  (category)  note         v1.3.0
+2>   3333cccc  v1.3.0      in_progress  Encrypt secrets
+2>   4444eeee  v1.3.0      completed    Old keys
+2>   3333dddd  v1.3.0      todo         Fix login
+2>   6666aaaa  (category)  note         v1.2.0
+2>   5555ffff  v1.2.0      cancelled    Fix login
+2>   1111aaaa  v1.2.0      todo         Buy milk
+2> Run `ordo tasks -p Board -l` to list every row and its ID.
+[exit 1]
+$ ! ordo task move "Encrypt secrets" --parent "Old keys" -p Board
+2> Error: Can't nest a row under itself
+[exit 1]
+$ ! ordo task move "Buy milk" --before "Buy milk" -p Board
+2> Error: a row can't move relative to itself
+[exit 1]
+$ ! ordo task move "Buy milk" --before nope --after nope -p Board
+2> Error: pass one of --parent, --top, --before and --after
+[exit 1]
+$ ordo task move v1.3.0 v1.2.0 -p Board
+Moved note: v1.3.0 (2222bbbb) and the 3 rows under it to v1.2.0 in project Board
+$ ordo tasks -p Board
+CATEGORY  STATUS       PRIORITY  TITLE
+v1.2.0    cancelled    medium    Fix login
+v1.2.0    todo         medium    Buy milk
+v1.2.0    note                   v1.3.0
+v1.2.0    in_progress  high      ↳ Encrypt secrets
+v1.2.0    completed    medium      ↳ Old keys
+v1.2.0    todo         medium    ↳ Fix login

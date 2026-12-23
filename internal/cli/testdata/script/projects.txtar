@@ -1,0 +1,97 @@
+The project lists: pinned first, then the last change, by group.
+
+-- script --
+ordo projects
+ordo projects -l
+ordo project list -j
+ordo projects -q
+! ordo projects extra
+
+-- file data/projects/aaaaaaaa-0000-4000-8000-000000000000.json --
+{
+  "schema": 6,
+  "id": "aaaaaaaa-0000-4000-8000-000000000000",
+  "name": "Alpha",
+  "created_at": "2026-05-01T10:00:00Z",
+  "updated_at": "2026-05-01T10:00:00Z",
+  "tasks": []
+}
+-- file data/projects/bbbbbbbb-0000-4000-8000-000000000000.json --
+{
+  "schema": 6,
+  "id": "bbbbbbbb-0000-4000-8000-000000000000",
+  "name": "Bravo",
+  "created_at": "2026-05-03T10:00:00Z",
+  "updated_at": "2026-05-03T10:00:00Z",
+  "group": "Jobs",
+  "tasks": []
+}
+-- file data/projects/cccccccc-0000-4000-8000-000000000000.json --
+{
+  "schema": 6,
+  "id": "cccccccc-0000-4000-8000-000000000000",
+  "name": "Charlie",
+  "created_at": "2026-05-02T10:00:00Z",
+  "updated_at": "2026-05-02T10:00:00Z",
+  "pinned": true,
+  "tasks": []
+}
+-- file data/projects/dddddddd-0000-4000-8000-000000000000.json --
+{
+  "schema": 6,
+  "id": "dddddddd-0000-4000-8000-000000000000",
+  "name": "Delta \"quoted\" \u00e9",
+  "created_at": "2026-05-04T10:00:00Z",
+  "updated_at": "2026-05-04T10:00:00Z",
+  "tasks": []
+}
+-- output --
+$ ordo projects
+PIN  NAME              GROUP
+     Bravo             Jobs
+*    Charlie
+     Delta "quoted" é
+     Alpha
+$ ordo projects -l
+PIN  NAME              GROUP  ID                                    CREATED
+     Bravo             Jobs   {uuid:001}  {date}
+*    Charlie                  {uuid:002}  {date}
+     Delta "quoted" é         {uuid:003}  {date}
+     Alpha                    {uuid:004}  {date}
+$ ordo project list -j
+{
+  "projects": [
+    {
+      "id": "{uuid:001}",
+      "name": "Bravo",
+      "group": "Jobs",
+      "created_at": "{time}"
+    },
+    {
+      "id": "{uuid:002}",
+      "name": "Charlie",
+      "pinned": true,
+      "created_at": "{time}"
+    },
+    {
+      "id": "{uuid:003}",
+      "name": "Delta \"quoted\" é",
+      "created_at": "{time}"
+    },
+    {
+      "id": "{uuid:004}",
+      "name": "Alpha",
+      "created_at": "{time}"
+    }
+  ]
+}
+$ ordo projects -q
+PIN  NAME              GROUP
+     Bravo             Jobs
+*    Charlie
+     Delta "quoted" é
+     Alpha
+$ ! ordo projects extra
+2> Error: unexpected argument "extra": `ordo projects` takes none
+2> Run `ordo projects --help` for what it takes
+[exit 1]

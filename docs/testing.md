@@ -5,6 +5,7 @@ A new behaviour gets its test in the layer that runs it the way it is used.
 | Behaviour | Test | Run |
 |---|---|---|
 | A key, mode, dialog or frame of the TUI | a script in `internal/app/testdata/script/` | `go test ./internal/app -run TestScript` |
+| A command line command, flag or error | a script in `internal/cli/testdata/script/` | `go test ./internal/cli -run TestScript` |
 | An edit (`internal/operations`) | its own test, and a generator in `property_test.go` for a new App action | `go test ./internal/operations` |
 | Reading or writing the data dir (`internal/data`) | a test in its package; a `Store` method taking a project id joins `badIDProbes` | `go test ./internal/data` |
 | The web app | a spec in `web/e2e` | `just web-e2e <spec>` |
@@ -27,6 +28,18 @@ A script is a txtar file: a comment saying what it checks, then sections. It run
   - `saved <label>` compares an outline of the file on disk, each description after a `¶`, with `-- saved <label> --`; `saved-other <label>` does the same for the second project.
 
 `go test ./internal/app -run TestScript -update` rewrites the `frame` and `saved` sections from what the model does; read the diff before committing it. Prefer `saved` and `status`, which survive a restyle: keep `frame` for what only the screen shows, at most one or two per script.
+
+## Command line scripts
+
+Same txtar shape, but each `ordo` line runs the real `main` in a process of its own, on a temp data dir, home and config, with no terminal. `-- seed <path> --` and `-- seed.json --` import a project, `-- file <path> --` writes a file under the work dir, and `-- output --` holds the transcript of the whole session, stderr lines behind `2>` and a failing exit code as `[exit 1]`. In `-- script --`:
+
+- `ordo ...` must succeed, `! ordo ...` must fail. `'single'` quotes keep their bytes, `"double"` quotes take Go's escapes; `$` means nothing but in `$WORK`, `{id:Title}`, `{short:Title}` and `{project:Name}`.
+- `has "text" ordo ...` runs a command whose output is too long to keep and looks for the text.
+- `stdin "text"` feeds the next command, `cd dir` moves, `write path "content"` and `cat path` touch files.
+- `outside "Old" "New"` retitles a row as another writer would.
+- `start ordo serve ... unix:$WORK/s` and `stop` run the daemon.
+
+`-update` rewrites the `output` sections from what the binary printed; read the diff. Random IDs and times are numbered or blanked, seeded IDs stay. `TestEveryCommandAndFlagHasAScript` goes red until a new command or flag runs in a script, with `--json` too.
 
 ## Edits
 

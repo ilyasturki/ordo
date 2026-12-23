@@ -1,0 +1,301 @@
+`task edit`, `status`, `priority` and `attach`.
+
+-- seed internal/cli/testdata/board.json --
+-- file home/shot.gif --
+GIF89a
+-- script --
+ordo task edit "Buy milk" --title "Buy oat milk" -p Board
+ordo task edit "Buy oat milk" -t "Buy oat milk" -p Board
+ordo task edit "Buy oat milk" --priority high -p Board
+ordo task edit "Buy oat milk" --description "Two litres" -p Board
+stdin "From stdin\n"
+ordo task edit "Buy oat milk" --description - -p Board
+ordo task show "Buy oat milk" -p Board
+ordo task edit "Buy oat milk" --description "" -p Board -j
+ordo task edit "Buy oat milk" --kind note -p Board
+ordo task edit "Buy oat milk" --kind task -p Board
+ordo task edit v1.2.0 -t v1.2.1 -p Board
+ordo task edit v1.2.1 --description "Shipped" -p Board
+! ordo task edit "Buy oat milk" -p Board
+! ordo task edit "Buy oat milk" -p Board -j
+! ordo task edit "Buy oat milk" --estimate 2 -p Board
+! ordo task edit v1.2.1 --priority high -p Board
+! ordo task edit v1.2.1 -t v1.3.0 -p Board
+! ordo task edit "Buy oat milk" -t "" -p Board
+! ordo task edit "Buy oat milk" --kind separator -p Board
+! ordo task edit "Buy oat milk" extra -t x -p Board
+
+ordo task status "Buy oat milk" "Old keys" "Encrypt secrets" completed -p Board
+ordo task status "Buy oat milk" "Old keys" completed -p Board
+ordo task status 1111aaaa todo -p Board -j
+ordo task status 1111aaaa 4444eeee cancelled -p Board -j
+! ordo task status "Buy oat milk" nope completed -p Board
+! ordo task status "Buy oat milk" done -p Board
+! ordo task status completed -p Board
+! ordo task status v1.2.1 completed -p Board
+ordo tasks -p Board
+
+ordo task priority "Buy oat milk" trivial -p Board
+ordo task priority "Buy oat milk" trivial -p Board
+ordo task priority "Buy oat milk" medium -p Board -j
+! ordo task priority "Buy oat milk" urgent -p Board
+! ordo task priority v1.2.1 high -p Board
+! ordo task priority "Buy oat milk" -p Board
+
+ordo task attach "Buy oat milk" shot.gif -p Board
+stdin "GIF89a from stdin"
+ordo task attach "Buy oat milk" - --name "the shop.gif" -p Board
+stdin "GIF89a from stdin"
+ordo task attach 1111aaaa - -p Board -j
+! ordo task attach "Buy oat milk" missing.png -p Board
+! ordo task attach "Buy oat milk" - -p Board
+! ordo task attach "Buy oat milk" -p Board
+ordo attachments path
+ordo attachments path -j
+ordo attachments prune
+ordo task edit "Buy oat milk" --description "" -p Board
+ordo attachments prune
+ordo attachments prune -j
+ordo attachments prune --yes
+ordo attachments -p Board
+-- output --
+$ ordo task edit "Buy milk" --title "Buy oat milk" -p Board
+Updated task: Buy oat milk (1111aaaa), title was "Buy milk", in project Board
+$ ordo task edit "Buy oat milk" -t "Buy oat milk" -p Board
+Nothing to change: task: Buy oat milk (1111aaaa) in project Board already reads that way
+$ ordo task edit "Buy oat milk" --priority high -p Board
+Updated task: Buy oat milk (1111aaaa), priority high (was medium), in project Board
+$ ordo task edit "Buy oat milk" --description "Two litres" -p Board
+Updated task: Buy oat milk (1111aaaa), description changed, in project Board
+$ ordo task edit "Buy oat milk" --description - -p Board
+Updated task: Buy oat milk (1111aaaa), description changed, in project Board
+$ ordo task show "Buy oat milk" -p Board
+Title:    Buy oat milk
+ID:       1111aaaa-0000-4000-8000-000000000001
+Status:   todo
+Priority: high
+Created:  {time}
+Updated:  {time}
+
+From stdin
+$ ordo task edit "Buy oat milk" --description "" -p Board -j
+{
+  "task": {
+    "id": "1111aaaa-0000-4000-8000-000000000001",
+    "title": "Buy oat milk",
+    "status": "todo",
+    "priority": "high",
+    "category": "",
+    "created_at": "{time}",
+    "updated_at": "{time}",
+    "project": "Board"
+  }
+}
+$ ordo task edit "Buy oat milk" --kind note -p Board
+Updated note: Buy oat milk (1111aaaa), now a note, in project Board
+$ ordo task edit "Buy oat milk" --kind task -p Board
+Updated task: Buy oat milk (1111aaaa), now a task, in project Board
+$ ordo task edit v1.2.0 -t v1.2.1 -p Board
+Updated note: v1.2.1 (6666aaaa), title was "v1.2.0", in project Board
+$ ordo task edit v1.2.1 --description "Shipped" -p Board
+Updated note: v1.2.1 (6666aaaa), description changed, in project Board
+$ ! ordo task edit "Buy oat milk" -p Board
+2> Error: nothing to edit: pass --title, --priority, --description or --kind
+[exit 1]
+$ ! ordo task edit "Buy oat milk" -p Board -j
+2> {
+2>   "error": "nothing to edit: pass --title, --priority, --description or --kind"
+2> }
+[exit 1]
+$ ! ordo task edit "Buy oat milk" --estimate 2 -p Board
+2> Error: unknown flag: --estimate
+2> Run `ordo task edit --help` for the flags; a title or value that starts with - goes after --, with every flag before it
+[exit 1]
+$ ! ordo task edit v1.2.1 --priority high -p Board
+2> Error: a note has no priority
+[exit 1]
+$ ! ordo task edit v1.2.1 -t v1.3.0 -p Board
+2> Error: a note at the top level is a category, and project Board already has one named "v1.3.0": pick another name
+[exit 1]
+$ ! ordo task edit "Buy oat milk" -t "" -p Board
+2> Error: title is required
+[exit 1]
+$ ! ordo task edit "Buy oat milk" --kind separator -p Board
+2> Error: a task and a note turn into each other, but a separator stays a separator
+[exit 1]
+$ ! ordo task edit "Buy oat milk" extra -t x -p Board
+2> Error: too many arguments: expected 1, got 2
+2>
+2> Usage:
+2>   ordo task edit <task> [flags]
+[exit 1]
+$ ordo task status "Buy oat milk" "Old keys" "Encrypt secrets" completed -p Board
+Updated 2 tasks to completed in project Board:
+  1111aaaa  Buy oat milk (was todo)
+  3333cccc  Encrypt secrets (was in_progress)
+  1 already completed
+$ ordo task status "Buy oat milk" "Old keys" completed -p Board
+Nothing to change: the 2 tasks are already completed in project Board
+$ ordo task status 1111aaaa todo -p Board -j
+{
+  "task": {
+    "id": "1111aaaa-0000-4000-8000-000000000001",
+    "title": "Buy oat milk",
+    "status": "todo",
+    "priority": "medium",
+    "category": "",
+    "created_at": "{time}",
+    "updated_at": "{time}",
+    "project": "Board"
+  }
+}
+$ ordo task status 1111aaaa 4444eeee cancelled -p Board -j
+{
+  "tasks": [
+    {
+      "id": "1111aaaa-0000-4000-8000-000000000001",
+      "title": "Buy oat milk",
+      "status": "cancelled",
+      "priority": "medium",
+      "category": "",
+      "created_at": "{time}",
+      "updated_at": "{time}",
+      "project": "Board"
+    },
+    {
+      "id": "4444eeee-0000-4000-8000-000000000005",
+      "parent_id": "3333cccc-0000-4000-8000-000000000003",
+      "title": "Old keys",
+      "status": "cancelled",
+      "priority": "medium",
+      "category": "v1.3.0",
+      "created_at": "{time}",
+      "updated_at": "{time}",
+      "project": "Board"
+    }
+  ]
+}
+$ ! ordo task status "Buy oat milk" nope completed -p Board
+2> Error: task "nope" not found in project Board
+2> Its rows:
+2>   1111aaaa  (top level)  cancelled  Buy oat milk
+2>   2222bbbb  (category)   note       v1.3.0
+2>   3333cccc  v1.3.0       completed  Encrypt secrets
+2>   4444eeee  v1.3.0       cancelled  Old keys
+2>   3333dddd  v1.3.0       todo       Fix login
+2>   6666aaaa  (category)   note       v1.2.1
+2>   5555ffff  v1.2.1       cancelled  Fix login
+2> Run `ordo tasks -p Board -l` to list every row and its ID.
+[exit 1]
+$ ! ordo task status "Buy oat milk" done -p Board
+2> Error: invalid status "done": use todo, in_progress, completed or cancelled (the status is the last argument)
+[exit 1]
+$ ! ordo task status completed -p Board
+2> Error: missing argument: <status>
+2>
+2> Usage:
+2>   ordo task status <task>... <status> [flags]
+[exit 1]
+$ ! ordo task status v1.2.1 completed -p Board
+2> Error: a note has no status: note: v1.2.1 (6666aaaa)
+[exit 1]
+$ ordo tasks -p Board
+CATEGORY     STATUS     PRIORITY  TITLE
+(top level)  cancelled  medium    Buy oat milk
+v1.3.0       completed  high      Encrypt secrets
+v1.3.0       cancelled  medium    ↳ Old keys
+v1.3.0       todo       medium    Fix login
+v1.2.1       cancelled  medium    Fix login
+$ ordo task priority "Buy oat milk" trivial -p Board
+Updated task Buy oat milk (1111aaaa) priority to trivial (was medium) in project Board
+$ ordo task priority "Buy oat milk" trivial -p Board
+Nothing to change: task Buy oat milk (1111aaaa) priority already trivial in project Board
+$ ordo task priority "Buy oat milk" medium -p Board -j
+{
+  "task": {
+    "id": "1111aaaa-0000-4000-8000-000000000001",
+    "title": "Buy oat milk",
+    "status": "cancelled",
+    "priority": "medium",
+    "category": "",
+    "created_at": "{time}",
+    "updated_at": "{time}",
+    "project": "Board"
+  }
+}
+$ ! ordo task priority "Buy oat milk" urgent -p Board
+2> Error: invalid priority "urgent": use critical, high, medium, low or trivial
+[exit 1]
+$ ! ordo task priority v1.2.1 high -p Board
+2> Error: a note has no priority: note: v1.2.1 (6666aaaa)
+[exit 1]
+$ ! ordo task priority "Buy oat milk" -p Board
+2> Error: missing argument: <priority>
+2>
+2> Usage:
+2>   ordo task priority <task> <priority> [flags]
+[exit 1]
+$ ordo task attach "Buy oat milk" shot.gif -p Board
+Attached shot.gif to Buy oat milk (1111aaaa) in project Board: $WORK/data/projects/attachments/3cf815fc3053dafe38db36ef0977b9d0.gif
+$ ordo task attach "Buy oat milk" - --name "the shop.gif" -p Board
+Attached the shop.gif to Buy oat milk (1111aaaa) in project Board: $WORK/data/projects/attachments/6620881feb0bc1f23d9b348bd2aeeb82.gif
+$ ordo task attach 1111aaaa - -p Board -j
+{
+  "message": "Attached Screenshot {time} to Buy oat milk (1111aaaa) in project Board: $WORK/data/projects/attachments/6620881feb0bc1f23d9b348bd2aeeb82.gif"
+}
+$ ! ordo task attach "Buy oat milk" missing.png -p Board
+2> Error: stat missing.png: no such file or directory
+[exit 1]
+$ ! ordo task attach "Buy oat milk" - -p Board
+2> Error: only png, jpeg, gif and webp images can be attached
+[exit 1]
+$ ! ordo task attach "Buy oat milk" -p Board
+2> Error: missing argument: <file>
+2>
+2>   <file>: png, jpeg, gif or webp image, or - to read it from stdin
+2>
+2> Usage:
+2>   ordo task attach <task> <file|-> [flags]
+[exit 1]
+$ ordo attachments path
+$WORK/data/projects/attachments
+$ ordo attachments path -j
+{
+  "path": "$WORK/data/projects/attachments"
+}
+$ ordo attachments prune
+No unreferenced image older than 30 days
+$ ordo task edit "Buy oat milk" --description "" -p Board
+Updated task: Buy oat milk (1111aaaa), description cleared, in project Board
+$ ordo attachments prune
+No unreferenced image older than 30 days
+$ ordo attachments prune -j
+{
+  "removed": false,
+  "files": []
+}
+$ ordo attachments prune --yes
+No unreferenced image older than 30 days
+$ ordo attachments -p Board
+Manage the images tasks carry
+
+Usage:
+  ordo attachments [flags]
+  ordo attachments [command]
+
+Available Commands:
+  path        Print the directory the images are stored in
+  prune       Remove images no project references any more
+
+Flags:
+  -h, --help[=true|false]   help for attachments
+
+Global Flags:
+  -c, --config string        override config directory path
+  -d, --data string          override data directory path
+  -j, --json[=true|false]    output in JSON format
+  -l, --long[=true|false]    show additional details (IDs, timestamps) in list output
+  -p, --project string       target project for commands
+  -q, --quiet[=true|false]   suppress non-essential output
+
+Use "ordo attachments [command] --help" for more information about a command.

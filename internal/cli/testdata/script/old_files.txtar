@@ -1,0 +1,85 @@
+Files from schema 1 and 5, an empty project, and files the command line can't read.
+
+-- file data/projects/11111111-0000-4000-8000-000000000000.json --
+{"id":"11111111-0000-4000-8000-000000000000","name":"One","created_at":"2026-05-01T10:00:00Z","updated_at":"2026-05-01T10:00:00Z","categories":[{"id":"c-feat","name":"Feature","created_at":"2026-05-01T10:00:00Z","tasks":[{"id":"t-old-1","title":"Schema one task","status":"todo","created_at":"2026-05-01T10:00:00Z","updated_at":"2026-05-01T10:00:00Z"}]}]}
+-- file data/projects/55555555-0000-4000-8000-000000000000.json --
+{"schema":5,"id":"55555555-0000-4000-8000-000000000000","name":"Five","created_at":"2026-05-01T10:00:00Z","updated_at":"2026-05-01T10:00:00Z","categories":[{"id":"c-ui","name":"ui","created_at":"2026-05-01T10:00:00Z","tasks":[{"id":"t-note","kind":"note","title":"Group","status":""},{"id":"t-deep","parent_id":"t-note","title":"Deep task","status":"todo"}]}]}
+-- file data/projects/00000000-0000-4000-8000-000000000000.json --
+{"schema":6,"id":"00000000-0000-4000-8000-000000000000","name":"Empty","created_at":"2026-05-01T10:00:00Z","updated_at":"2026-05-01T10:00:00Z","tasks":[]}
+-- script --
+ordo tasks -p Empty
+ordo tasks -p Empty -j
+ordo categories -p Empty
+! ordo task show x -p Empty
+! ordo category show x -p Empty
+! ordo task status x completed -p Empty
+ordo task add "First" --top -p Empty
+ordo undo -p Empty
+
+ordo tasks -p One -l
+ordo task status "Schema one task" completed -p One
+ordo tasks -p One
+ordo undo -p One
+ordo tasks -p Five
+ordo task add "New" --parent Group -p Five
+ordo tasks -p Five
+ordo undo -p Five
+cat data/projects/55555555-0000-4000-8000-000000000000.json
+ordo projects
+-- output --
+$ ordo tasks -p Empty
+No tasks found in project Empty.
+$ ordo tasks -p Empty -j
+{
+  "tasks": []
+}
+$ ordo categories -p Empty
+No categories found.
+$ ! ordo task show x -p Empty
+2> Error: task "x" not found in project Empty
+2> Run `ordo tasks -p Empty -l` to list every row and its ID.
+[exit 1]
+$ ! ordo category show x -p Empty
+2> Error: category "x" not found in project Empty
+2> Run `ordo categories -p Empty` to list them.
+[exit 1]
+$ ! ordo task status x completed -p Empty
+2> Error: task "x" not found in project Empty
+2> Run `ordo tasks -p Empty -l` to list every row and its ID.
+[exit 1]
+$ ordo task add "First" --top -p Empty
+Created task: First ({id:001}), top level, in project Empty
+$ ordo undo -p Empty
+Undid: Created task: First ({id:001}), top level, in project Empty
+Nothing more to undo.
+$ ordo tasks -p One -l
+ID       CATEGORY  STATUS  PRIORITY  TITLE
+t-old-1  Feature   todo    medium    Schema one task
+$ ordo task status "Schema one task" completed -p One
+Updated task Schema one task (t-old-1) to completed (was todo) in project One
+$ ordo tasks -p One
+CATEGORY  STATUS     PRIORITY  TITLE
+Feature   completed  medium    Schema one task
+$ ordo undo -p One
+Undid: Updated task Schema one task (t-old-1) to completed (was todo) in project One
+Nothing more to undo.
+$ ordo tasks -p Five
+CATEGORY  STATUS  PRIORITY  TITLE
+ui        note              Group
+ui        todo    medium    ↳ Deep task
+$ ordo task add "New" --parent Group -p Five
+Created task: New ({id:002}), under Group, in project Five
+$ ordo tasks -p Five
+CATEGORY  STATUS  PRIORITY  TITLE
+ui        note              Group
+ui        todo    medium    ↳ Deep task
+ui        todo    medium    ↳ New
+$ ordo undo -p Five
+Undid: Created task: New ({id:002}), under Group, in project Five
+Nothing more to undo.
+$ cat data/projects/55555555-0000-4000-8000-000000000000.json
+{"schema":5,"id":"55555555-0000-4000-8000-000000000000","name":"Five","created_at":"{time}","updated_at":"{time}","categories":[{"id":"c-ui","name":"ui","created_at":"{time}","tasks":[{"id":"t-note","kind":"note","title":"Group","status":""},{"id":"t-deep","parent_id":"t-note","title":"Deep task","status":"todo"}]}]}
+$ ordo projects
+Empty
+Five
+One

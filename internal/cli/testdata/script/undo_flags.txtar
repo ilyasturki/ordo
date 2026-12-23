@@ -1,0 +1,178 @@
+What `undo` says after an import and an init, and that it keeps 20.
+
+-- file home/in.md --
+# Imported
+
+## One
+- [ ] a task
+-- script --
+ordo init Seeded
+ordo undo
+ordo import in.md
+ordo undo -p Imported
+ordo project add Many
+ordo task add 1 --top
+ordo task add 2 --top
+ordo task add 3 --top
+ordo task add 4 --top
+ordo task add 5 --top
+ordo task add 6 --top
+ordo task add 7 --top
+ordo task add 8 --top
+ordo task add 9 --top
+ordo task add 10 --top
+ordo task add 11 --top
+ordo task add 12 --top
+ordo task add 13 --top
+ordo task add 14 --top
+ordo task add 15 --top
+ordo task add 16 --top
+ordo task add 17 --top
+ordo task add 18 --top
+ordo task add 19 --top
+ordo task add 20 --top
+ordo task add 21 --top
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+ordo undo
+! ordo undo
+ordo tasks
+-- output --
+$ ordo init Seeded
+Initialized data directory: $WORK/data/projects
+Created project: Seeded ({uuid:001})
+$ ordo undo
+Undid: Created project: Seeded
+Project Seeded is gone again.
+$ ordo import in.md
+Imported project: Imported ({uuid:002})
+$ ordo undo -p Imported
+Undid: Imported project: Imported
+Project Imported is gone again.
+$ ordo project add Many
+Created project: Many ({uuid:003}), linked to this folder
+$ ordo task add 1 --top
+Created task: 1 ({id:004}), top level, in project Many
+$ ordo task add 2 --top
+Created task: 2 ({id:005}), top level, in project Many
+$ ordo task add 3 --top
+Created task: 3 ({id:006}), top level, in project Many
+$ ordo task add 4 --top
+Created task: 4 ({id:007}), top level, in project Many
+$ ordo task add 5 --top
+Created task: 5 ({id:008}), top level, in project Many
+$ ordo task add 6 --top
+Created task: 6 ({id:009}), top level, in project Many
+$ ordo task add 7 --top
+Created task: 7 ({id:010}), top level, in project Many
+$ ordo task add 8 --top
+Created task: 8 ({id:011}), top level, in project Many
+$ ordo task add 9 --top
+Created task: 9 ({id:012}), top level, in project Many
+$ ordo task add 10 --top
+Created task: 10 ({id:013}), top level, in project Many
+$ ordo task add 11 --top
+Created task: 11 ({id:014}), top level, in project Many
+$ ordo task add 12 --top
+Created task: 12 ({id:015}), top level, in project Many
+$ ordo task add 13 --top
+Created task: 13 ({id:016}), top level, in project Many
+$ ordo task add 14 --top
+Created task: 14 ({id:017}), top level, in project Many
+$ ordo task add 15 --top
+Created task: 15 ({id:018}), top level, in project Many
+$ ordo task add 16 --top
+Created task: 16 ({id:019}), top level, in project Many
+$ ordo task add 17 --top
+Created task: 17 ({id:020}), top level, in project Many
+$ ordo task add 18 --top
+Created task: 18 ({id:021}), top level, in project Many
+$ ordo task add 19 --top
+Created task: 19 ({id:022}), top level, in project Many
+$ ordo task add 20 --top
+Created task: 20 ({id:023}), top level, in project Many
+$ ordo task add 21 --top
+Created task: 21 ({id:024}), top level, in project Many
+$ ordo undo
+Undid: Created task: 21 ({id:024}), top level, in project Many
+19 more to undo.
+$ ordo undo
+Undid: Created task: 20 ({id:023}), top level, in project Many
+18 more to undo.
+$ ordo undo
+Undid: Created task: 19 ({id:022}), top level, in project Many
+17 more to undo.
+$ ordo undo
+Undid: Created task: 18 ({id:021}), top level, in project Many
+16 more to undo.
+$ ordo undo
+Undid: Created task: 17 ({id:020}), top level, in project Many
+15 more to undo.
+$ ordo undo
+Undid: Created task: 16 ({id:019}), top level, in project Many
+14 more to undo.
+$ ordo undo
+Undid: Created task: 15 ({id:018}), top level, in project Many
+13 more to undo.
+$ ordo undo
+Undid: Created task: 14 ({id:017}), top level, in project Many
+12 more to undo.
+$ ordo undo
+Undid: Created task: 13 ({id:016}), top level, in project Many
+11 more to undo.
+$ ordo undo
+Undid: Created task: 12 ({id:015}), top level, in project Many
+10 more to undo.
+$ ordo undo
+Undid: Created task: 11 ({id:014}), top level, in project Many
+9 more to undo.
+$ ordo undo
+Undid: Created task: 10 ({id:013}), top level, in project Many
+8 more to undo.
+$ ordo undo
+Undid: Created task: 9 ({id:012}), top level, in project Many
+7 more to undo.
+$ ordo undo
+Undid: Created task: 8 ({id:011}), top level, in project Many
+6 more to undo.
+$ ordo undo
+Undid: Created task: 7 ({id:010}), top level, in project Many
+5 more to undo.
+$ ordo undo
+Undid: Created task: 6 ({id:009}), top level, in project Many
+4 more to undo.
+$ ordo undo
+Undid: Created task: 5 ({id:008}), top level, in project Many
+3 more to undo.
+$ ordo undo
+Undid: Created task: 4 ({id:007}), top level, in project Many
+2 more to undo.
+$ ordo undo
+Undid: Created task: 3 ({id:006}), top level, in project Many
+1 more to undo.
+$ ordo undo
+Undid: Created task: 2 ({id:005}), top level, in project Many
+Nothing more to undo.
+$ ! ordo undo
+2> Error: nothing to undo in project Many: undo only takes back changes made with ordo commands
+[exit 1]
+$ ordo tasks
+CATEGORY     STATUS  PRIORITY  TITLE
+(top level)  todo    medium    1

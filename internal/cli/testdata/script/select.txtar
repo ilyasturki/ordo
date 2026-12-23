@@ -1,0 +1,131 @@
+A row is named by its ID, then its exact title, then the start of its ID, and several matches write nothing.
+
+-- seed internal/cli/testdata/board.json --
+-- script --
+! ordo task status "Fix login" completed -p Board
+! ordo task status "fix LOGIN" completed -p Board -j
+! ordo task status 3333 completed -p Board
+! ordo task status 333 completed -p Board
+! ordo task status "Fix" completed -p Board
+! ordo task status "Deploy" completed -p Board
+! ordo task show "" -p Board
+! ordo task delete "Fix login" -y -p Board
+! ordo task edit "Fix login" -t "Fix logout" -p Board
+ordo task status 3333dddd completed -p Board
+ordo task status 3333DDDD-0000-4000-8000-000000000004 todo -p Board
+ordo task priority "buy MILK" low -p Board
+
+# A category is named the same way.
+! ordo category show v1 -p Board
+! ordo category show nope -p Board
+! ordo task add x -C nope -p Board -j
+ordo category show 6666 -p Board
+ordo tasks -C V1.2.0 -p Board
+-- output --
+$ ! ordo task status "Fix login" completed -p Board
+2> Error: 2 rows match "Fix login" in project Board; pass the ID of the one you mean:
+2>   3333dddd  v1.3.0  todo       Fix login
+2>   5555ffff  v1.2.0  cancelled  Fix login
+[exit 1]
+$ ! ordo task status "fix LOGIN" completed -p Board -j
+2> {
+2>   "error": "2 rows match \"fix LOGIN\" in project Board; pass the ID of the one you mean:\n  3333dddd  v1.3.0  todo       Fix login\n  5555ffff  v1.2.0  cancelled  Fix login"
+2> }
+[exit 1]
+$ ! ordo task status 3333 completed -p Board
+2> Error: 2 rows match "3333" in project Board; pass the ID of the one you mean:
+2>   3333cccc  v1.3.0  in_progress  Encrypt secrets
+2>   3333dddd  v1.3.0  todo         Fix login
+[exit 1]
+$ ! ordo task status 333 completed -p Board
+2> Error: task "333" not found in project Board
+2> Its rows:
+2>   1111aaaa  (top level)  todo         Buy milk
+2>   2222bbbb  (category)   note         v1.3.0
+2>   3333cccc  v1.3.0       in_progress  Encrypt secrets
+2>   4444eeee  v1.3.0       completed    Old keys
+2>   3333dddd  v1.3.0       todo         Fix login
+2>   6666aaaa  (category)   note         v1.2.0
+2>   5555ffff  v1.2.0       cancelled    Fix login
+2> Run `ordo tasks -p Board -l` to list every row and its ID.
+[exit 1]
+$ ! ordo task status "Fix" completed -p Board
+2> Error: task "Fix" not found in project Board
+2> Its rows:
+2>   1111aaaa  (top level)  todo         Buy milk
+2>   2222bbbb  (category)   note         v1.3.0
+2>   3333cccc  v1.3.0       in_progress  Encrypt secrets
+2>   4444eeee  v1.3.0       completed    Old keys
+2>   3333dddd  v1.3.0       todo         Fix login
+2>   6666aaaa  (category)   note         v1.2.0
+2>   5555ffff  v1.2.0       cancelled    Fix login
+2> Run `ordo tasks -p Board -l` to list every row and its ID.
+[exit 1]
+$ ! ordo task status "Deploy" completed -p Board
+2> Error: task "Deploy" not found in project Board
+2> Its rows:
+2>   1111aaaa  (top level)  todo         Buy milk
+2>   2222bbbb  (category)   note         v1.3.0
+2>   3333cccc  v1.3.0       in_progress  Encrypt secrets
+2>   4444eeee  v1.3.0       completed    Old keys
+2>   3333dddd  v1.3.0       todo         Fix login
+2>   6666aaaa  (category)   note         v1.2.0
+2>   5555ffff  v1.2.0       cancelled    Fix login
+2> Run `ordo tasks -p Board -l` to list every row and its ID.
+[exit 1]
+$ ! ordo task show "" -p Board
+2> Error: task "" not found in project Board
+2> Its rows:
+2>   1111aaaa  (top level)  todo         Buy milk
+2>   2222bbbb  (category)   note         v1.3.0
+2>   3333cccc  v1.3.0       in_progress  Encrypt secrets
+2>   4444eeee  v1.3.0       completed    Old keys
+2>   3333dddd  v1.3.0       todo         Fix login
+2>   6666aaaa  (category)   note         v1.2.0
+2>   5555ffff  v1.2.0       cancelled    Fix login
+2> Run `ordo tasks -p Board -l` to list every row and its ID.
+[exit 1]
+$ ! ordo task delete "Fix login" -y -p Board
+2> Error: 2 rows match "Fix login" in project Board; pass the ID of the one you mean:
+2>   3333dddd  v1.3.0  todo       Fix login
+2>   5555ffff  v1.2.0  cancelled  Fix login
+[exit 1]
+$ ! ordo task edit "Fix login" -t "Fix logout" -p Board
+2> Error: 2 rows match "Fix login" in project Board; pass the ID of the one you mean:
+2>   3333dddd  v1.3.0  todo       Fix login
+2>   5555ffff  v1.2.0  cancelled  Fix login
+[exit 1]
+$ ordo task status 3333dddd completed -p Board
+Updated task Fix login (3333dddd) to completed (was todo) in project Board
+$ ordo task status 3333DDDD-0000-4000-8000-000000000004 todo -p Board
+Updated task Fix login (3333dddd) to todo (was completed) in project Board
+$ ordo task priority "buy MILK" low -p Board
+Updated task Buy milk (1111aaaa) priority to low (was medium) in project Board
+$ ! ordo category show v1 -p Board
+2> Error: category "v1" not found in project Board
+2> Categories: "v1.3.0", "v1.2.0"
+[exit 1]
+$ ! ordo category show nope -p Board
+2> Error: category "nope" not found in project Board
+2> Categories: "v1.3.0", "v1.2.0"
+[exit 1]
+$ ! ordo task add x -C nope -p Board -j
+2> {
+2>   "error": "category \"nope\" not found in project Board\nCategories: \"v1.3.0\", \"v1.2.0\""
+2> }
+[exit 1]
+$ ordo category show 6666 -p Board
+Name:    v1.2.0
+ID:      6666aaaa-0000-4000-8000-000000000007
+Project: Board
+Tasks:   1
+Notes:   0
+Created: {time}
+Updated: {time}
+
+Rows:
+  CATEGORY  STATUS     PRIORITY  TITLE
+  v1.2.0    cancelled  medium    Fix login
+$ ordo tasks -C V1.2.0 -p Board
+CATEGORY  STATUS     PRIORITY  TITLE
+v1.2.0    cancelled  medium    Fix login

@@ -8,6 +8,12 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if os.Getenv(envRunMain) == "1" {
+		if Execute() != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	dir, err := os.MkdirTemp("", "ordo-cli-test-")
 	if err != nil {
 		panic(err)
