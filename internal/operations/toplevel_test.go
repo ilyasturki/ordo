@@ -89,3 +89,11 @@ func TestReverseKeepsThePinnedRunFirst(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"n2", "t2", "t1", "n1"}, topLevel(p))
 }
+
+func TestMoveToTheTopLevelNamesIt(t *testing.T) {
+	p := flatBoard()
+	out, err := operations.Apply(p, operations.Op{Action: "task.move", IDs: []string{"a"}})
+	require.NoError(t, err)
+	assert.Equal(t, "Moved to the top level", out.Msg)
+	assert.Equal(t, []string{"n1", "n2", "t1", "t2", "a"}, topLevel(p))
+}

@@ -593,7 +593,11 @@ func moveRows(p *domain.Project, op Op) (Outcome, error) {
 	if len(rows) > 1 {
 		what = fmt.Sprintf("Moved %d rows", len(rows))
 	}
-	return Outcome{Msg: what + " to " + rowName(p, scope), Row: rows[0].ID}, nil
+	to := rowName(p, scope)
+	if scope == "" {
+		to = "the top level"
+	}
+	return Outcome{Msg: what + " to " + to, Row: rows[0].ID}, nil
 }
 
 func rowName(p *domain.Project, id string) string {
