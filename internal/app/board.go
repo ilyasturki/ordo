@@ -415,7 +415,7 @@ func (m model) boardTitle(g boardGrid, focusCol int) string {
 		name := m.columnName(g.cols[focusCol])
 		line += ui.MutedStyle.Render(fmt.Sprintf(" · %s · column %d/%d", name, focusCol+1, len(g.cols)))
 	}
-	if m.ui.Filter.HasActiveFilter() {
+	if m.ui.Filter.HasProjectFilter() {
 		line += " " + ui.FilterTagStyle.Render("[filtered]")
 	}
 	return withStatus(withUnsavedMark(line, m.ui.Save.mark()), m.statusText(), m.ui.Screen.Width)

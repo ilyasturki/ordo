@@ -1,11 +1,14 @@
 gf sets a filter for the cursor's category alone: Inbox keeps only its todo
-tasks and its header reads [filtered], while Later and Done stay whole.
+tasks and its header reads [filtered], while Later and Done stay whole. The
+project line and the board's title say nothing: only a project filter marks them.
 -- seed internal/app/testdata/script/board.json --
 -- script --
 keys j j g f enter space esc esc esc
 frame inbox alone
+keys B
+frame board
 -- frame inbox alone --
-■   Board [filtered]
+■   Board
 
 ▼━━ Inbox [/] [filtered] ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [ ] Alpha
@@ -29,3 +32,28 @@ frame inbox alone
 
 
 ? help  a add  A top note  m move  f filtered  F off  / search  gj jump
+-- frame board --
+  ■ Board   board · Inbox · column 1/3       Narrow terminal: 2 columns per band
+
+  ▼   Inbox [/] [filtered]               ▼   Later [/]
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  ─────────────────────────────────────
+  [ ] Alpha                              [ ] Echo
+  ┄┄┄>2 hidden ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  [x] Foxtrot
+   -  A note
+  [ ] Delta  ▾ 1/1
+      (3 hidden by the filter)
+
+
+
+
+
+
+
+
+
+
+
+
+
+  band 1 of 2   ▼ Done                                                2 per band
+? help  B list  ←/→ column  H/L carry  a add  A top note  m move  f filtered

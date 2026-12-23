@@ -343,12 +343,17 @@ func (f *FilterState) HasOwn(categoryID string) bool {
 	return !f.off && f.own[categoryID].count() > 0
 }
 
-func (f *FilterState) HasValues() bool {
+func (f *FilterState) HasValues() bool { return f.hasProjectValues() || len(f.own) > 0 }
+
+func (f *FilterState) hasProjectValues() bool {
 	return len(f.statuses) > 0 || len(f.priorities) > 0 || len(f.categories) > 0 || len(f.tags) > 0 ||
-		len(f.sections) > 0 || len(f.own) > 0
+		len(f.sections) > 0
 }
 
 func (f *FilterState) HasActiveFilter() bool { return f.HasValues() && !f.off }
+
+// HasProjectFilter is true while the whole project's filter narrows it, a top-level note's own aside.
+func (f *FilterState) HasProjectFilter() bool { return f.hasProjectValues() && !f.off }
 
 func (f *FilterState) IsOff() bool { return f.off }
 

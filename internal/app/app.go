@@ -994,7 +994,7 @@ func (m model) drawLayoutItem(item LayoutItem) string {
 		if m.editorOpen() && isCursor {
 			return m.renderEditProjectLine()
 		}
-		return renderProjectLine(m.project.Name, isSelected, focused, m.ui.Filter.HasActiveFilter(), visualMode, m.ui.Save.mark(), m.statusText(), m.ui.Screen.Width)
+		return renderProjectLine(m.project.Name, isSelected, focused, m.ui.Filter.HasProjectFilter(), visualMode, m.ui.Save.mark(), m.statusText(), m.ui.Screen.Width)
 
 	case LayoutCategory:
 		if m.editorOpen() && isCursor {

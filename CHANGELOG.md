@@ -4,6 +4,10 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- In the terminal, a filter on one top-level note marks that note `[filtered]`, no longer the project line and the board's title
+
 ## [0.19.0] - 2026-12-22
 
 ### Added
