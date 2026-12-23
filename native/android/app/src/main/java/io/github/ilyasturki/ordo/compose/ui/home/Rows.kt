@@ -59,17 +59,21 @@ import io.github.ilyasturki.ordo.compose.ui.rememberDescribed
 
 // The chevron is a target of its own: a tap or a long press anywhere else on the header is the header's, and a drag never starts from either.
 @Composable
-fun CategoryHeader(header: Header, titled: Boolean, onLongClick: () -> Unit, onFold: (() -> Unit)?, onClick: () -> Unit) {
+fun CategoryHeader(header: Header, titled: Boolean, first: Boolean, afterRun: Boolean, onLongClick: () -> Unit, onFold: (() -> Unit)?, onClick: () -> Unit) {
     if (header.category.loose && !titled) {
-        Spacer(Modifier.fillMaxWidth().height(16.dp))
+        // Wide after a note, or the run would read as that note's own rows.
+        Spacer(Modifier.fillMaxWidth().height(if (first) 16.dp else 40.dp))
         return
     }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    // Outside the click target: a tap in the gap under a run is not a tap on this note.
+    val gap = if (afterRun && !titled) 40.dp else 0.dp
     Row(
         Modifier
             .fillMaxWidth()
+            .padding(top = gap)
             .then(if (header.category.loose) Modifier else Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick))
-            .padding(start = 20.dp, end = 4.dp, top = 4.dp)
+            .padding(start = 20.dp, end = 4.dp, top = if (gap == 0.dp) 4.dp else 0.dp)
             .defaultMinSize(minHeight = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

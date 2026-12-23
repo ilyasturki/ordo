@@ -164,6 +164,8 @@ fun HomeScreen(open: (NavKey) -> Unit) {
     // The row a sheet just added, brought into sight once the list has it.
     val added = remember { mutableStateMapOf<String, String>() }
     var lastLine by rememberSaveable { mutableStateOf("") }
+    // The first note each overview has on screen.
+    val sighted = remember { mutableMapOf<String, String>() }
     val scrolled = remember { mutableStateMapOf<String, Boolean>() }
 
     val pager = rememberPagerState(initialPage = projects.indexOfFirst { it.id == state.prefs.current }.coerceAtLeast(0)) { projects.size }
@@ -192,7 +194,14 @@ fun HomeScreen(open: (NavKey) -> Unit) {
     }
 
     // A new top-level note lands above the one in sight, or above the run of top-level rows in sight.
-    fun newNote(e: Entry) = HomeSheet.OfCategory(e.id, CategorySheet.New(targetOf(e)?.let { if (it.loose) it.tasks.first().id else it.id }.orEmpty()))
+    fun newNote(e: Entry): HomeSheet {
+        val before = if (e.id in state.prefs.overview && !searching) {
+            sighted[e.id]
+        } else {
+            targetOf(e)?.let { if (it.loose) it.tasks.first().id else it.id }
+        }
+        return HomeSheet.OfCategory(e.id, CategorySheet.New(before.orEmpty()))
+    }
 
     // Each kind in the focused category, a note refused as the header's sheet refuses one the filter would hide.
     fun sheetFor(e: Entry, kind: AddKind): HomeSheet? {
@@ -388,6 +397,7 @@ fun HomeScreen(open: (NavKey) -> Unit) {
                                 scope.launch { engine.setOverview(entry.id, false) }
                                 jumps.value = Jump(entry.id, cat)
                             },
+                            onSight = { sighted[entry.id] = it },
                         )
                         return@HorizontalPager
                     }

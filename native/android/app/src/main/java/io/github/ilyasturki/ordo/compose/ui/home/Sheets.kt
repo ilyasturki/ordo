@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import io.github.ilyasturki.ordo.compose.model.Answer
 import io.github.ilyasturki.ordo.compose.model.Category
 import io.github.ilyasturki.ordo.compose.model.Clash
 import io.github.ilyasturki.ordo.compose.model.Filter
@@ -110,6 +111,7 @@ fun NameSheet(
     onDismiss: () -> Unit,
     onDone: suspend (name: String, quiet: Boolean) -> Boolean,
     blankAllowed: Boolean = false,
+    heading: String = "",
     extra: @Composable ColumnScope.(leave: (then: () -> Unit) -> Unit) -> Unit = {},
 ) {
     val appScope = LocalAppScope.current
@@ -124,6 +126,7 @@ fun NameSheet(
     KeyboardSheet(onLeave = ::saveOnLeave, onGone = onDismiss) { finish ->
         val done = { finish { (blankAllowed || text.text.isNotBlank()) && onDone(text.text.trim(), true) } }
         Column(Modifier.padding(top = 12.dp, bottom = 8.dp)) {
+            if (heading != "") Text(heading, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(horizontal = 16.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 TextField(
                     text,
@@ -260,6 +263,8 @@ fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> 
             !filter.sectionVisible(it.tasks.lastOrNull { t -> t.separator }?.id.orEmpty())
     } == true
     var left by rememberSaveable { mutableStateOf(false) }
+    // The last task saved at the top level behind the open sheet, where no snackbar shows: told as the sheet goes.
+    var untold by remember { mutableStateOf<Pair<Answer, String>?>(null) }
     // A sheet recreated after its leaving save landed opens empty.
     LaunchedEffect(Unit) {
         if (left) {
@@ -285,7 +290,8 @@ fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> 
         if (leaving) left = true else title = ""
         val shown = if (text.length > 40) text.take(39) + "…" else text
         val op = if (cat == "") Ops.add("", text) else Ops.insert(cat, after, text)
-        val a = engine.edit(pid, op, quiet = !leaving, said = "Added “$shown”")
+        val said = if (cat == "") "Added “$shown” at the top level" else "Added “$shown”"
+        val a = engine.edit(pid, op, quiet = !leaving, said = said)
         if (!a.applied) {
             left = false
             title = text
@@ -295,6 +301,7 @@ fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> 
         feedback.commit()
         val row = a.row
         after = row
+        untold = if (cat == "" && !leaving) a to said else null
         details?.takeIf(String::isNotBlank)?.let { engine.edit(pid, Ops.description(row, it.trim(), ""), quiet = true) }
         if (priority != "") engine.edit(pid, Ops.priority(row, priority), quiet = true)
         if (tag != "") engine.edit(pid, Ops.tag(row, tag), quiet = true)
@@ -304,7 +311,15 @@ fun AddSheet(entry: Entry, filter: Filter, initialCat: String, onDismiss: () -> 
     }
     val save: () -> Unit = { appScope.launch(Dispatchers.Main) { commit(leaving = false) } }
 
-    KeyboardSheet(onLeave = { commit(leaving = true) }, onGone = onDismiss) {
+    val gone = {
+        untold?.let { (a, said) ->
+            engine.offer(pid, said, a.undo)
+            onAdded("", a.row)
+        }
+        onDismiss()
+    }
+
+    KeyboardSheet(onLeave = { commit(leaving = true) }, onGone = gone) {
         Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
             TextField(
                 title,

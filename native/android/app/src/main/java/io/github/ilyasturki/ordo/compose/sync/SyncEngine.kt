@@ -565,6 +565,8 @@ class SyncEngine(
     // A page's own word, in line with the engine's snacks so the two never overlap.
     fun say(message: String) = snack(message)
 
+    fun offer(pid: String, said: String, undo: List<JsonObject>) = snack(said, "Undo") { replay(pid, undo) }
+
     // The app came to the front or left it: the front polls and keeps the live stream open.
     suspend fun foreground(on: Boolean) {
         wanted = on

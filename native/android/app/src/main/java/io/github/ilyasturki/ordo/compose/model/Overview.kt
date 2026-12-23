@@ -38,6 +38,13 @@ object Overview {
         fun columnAt(px: Float, py: Float) = columns.firstOrNull { it.contains(px, py) }
     }
 
+    // The first note with a part inside the viewport, given in canvas units; the first one when none is.
+    fun firstNote(layout: Layout, left: Float, top: Float, width: Float, height: Float): String {
+        val notes = layout.columns.filter { !it.cat.loose }
+        val seen = notes.firstOrNull { it.x < left + width && it.x + COLUMN > left && it.y < top + height && it.y + it.height > top }
+        return (seen ?: notes.firstOrNull())?.cat?.id.orEmpty()
+    }
+
     fun layout(project: Project, filter: Filter): Layout {
         val shown = project.categories.mapNotNull { cat ->
             if (!filter.categoryVisible(cat)) return@mapNotNull null

@@ -9,7 +9,7 @@ The Android app's settled look decisions, one line each. Later work starts from 
 - **Dragging**: a top-level row never drops into a note: once it moves up or down, each note shows its title alone until the release.
 - **Separators**: 3dp terminal-style bars in `onSurface`, with the label in bold; at the top level, a clear space above (24dp) and below (16dp).
 - **Drawer**: as wide as the longest project row of any workspace, between 240 and 300dp and 56dp short of the screen at most; it never changes while shown.
-- **Top level**: rows with no note above them take no title in the list; where a name is needed (add sheet, task page, move, overview, filter) it is "Top level".
+- **Top level**: rows with no note above them take no title in the list; where a name is needed (add sheet, task page, move, overview, filter) it is "Top level". A run of them after a note stands 40dp from it and from what follows.
 - **Text edge**: 16dp for every screen's text and chips; a row with a status or leading icon puts its text at 52dp, in the list and on the task page alike.
 - **Top bar**: the focused category's name as Home's title, the project tabs on their own line; no divider, the bar takes `surfaceContainer` once the page in sight scrolls under it.
 - **Hidden gestures**: each has a visible way too; the project's actions sit behind Home's ⋮ (with Settings), and a tap on the open tab or a long press stays a shortcut. A held `+` opens the kinds it adds (task, note, separator, top-level note, project), the user's pick knowing it is hidden: New top-level note stays in ⋮ and New project on the tab row.

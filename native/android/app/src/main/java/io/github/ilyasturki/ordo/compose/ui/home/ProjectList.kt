@@ -268,7 +268,8 @@ fun ProjectList(
         if (at != null) {
             val info = listState.layoutInfo
             val item = info.visibleItemsInfo.firstOrNull { it.index == at }
-            if (item == null || item.offset < info.viewportStartOffset || item.offset + item.size > info.viewportEndOffset) {
+            // Clear of the padding the snackbar and the + lie over.
+            if (item == null || item.offset < info.viewportStartOffset || item.offset + item.size > info.viewportEndOffset - info.afterContentPadding) {
                 listState.animateScrollToItem(at)
             }
         }
@@ -299,6 +300,8 @@ fun ProjectList(
                     is Header -> CategoryHeader(
                         line,
                         titled = searching,
+                        first = i == 0,
+                        afterRun = shown.getOrNull(i - 1)?.cat?.startsWith(Category.LOOSE) == true,
                         onLongClick = onCategories,
                         onFold = if (searching || line.category.loose) null else ({ fold(line.category.id, line.folded) }),
                     ) { onHeader(line.category) }
@@ -315,10 +318,18 @@ fun ProjectList(
                             onDragStopped = { dropped(line) },
                             dragGestureDetector = pull,
                         )
-                        // A separator at the top level stands apart; the header of its run already gives 16 of the 24 above.
+                        // A separator at the top level stands apart, unless the gap around its run already does.
                         val aired = line.top && line.row.task.separator && line.row.depth == 0
                         Surface(
-                            modifier = if (aired) Modifier.padding(top = if (shown.getOrNull(i - 1) is Header) 8.dp else 24.dp, bottom = 16.dp) else Modifier,
+                            modifier = if (aired) {
+                                val top = when {
+                                    shown.getOrNull(i - 1) !is Header -> 24.dp
+                                    i == 1 -> 8.dp
+                                    else -> 0.dp
+                                }
+                                val next = shown.getOrNull(i + 1) as? Header
+                                Modifier.padding(top = top, bottom = if (next?.category?.loose == false) 0.dp else 16.dp)
+                            } else Modifier,
                             tonalElevation = elevation,
                             shadowElevation = elevation,
                             color = if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,

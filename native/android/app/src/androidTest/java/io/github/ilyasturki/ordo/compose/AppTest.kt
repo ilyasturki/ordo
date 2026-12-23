@@ -161,7 +161,7 @@ class AppTest : AppFixture() {
     fun aSeparatorLandsFirstInItsCategoryWithNoLabelNeeded() {
         scrollTo("Research")
         header("Research").performClick()
-        compose.onNodeWithText("Add a separator").performClick()
+        compose.onNodeWithText("Add separator inside").performClick()
         compose.onNodeWithText("Add").performClick()
         compose.waitUntil(20_000) { engine.state.value.project(PID)!!.project.categories.first { it.name == "Research" }.tasks.first().separator }
         assertEquals("", engine.state.value.project(PID)!!.project.categories.first { it.name == "Research" }.tasks.first().title)
@@ -171,7 +171,7 @@ class AppTest : AppFixture() {
     fun anUnlabelledSeparatorOpensLikeALabelledOne() {
         scrollTo("Research")
         header("Research").performClick()
-        compose.onNodeWithText("Add a separator").performClick()
+        compose.onNodeWithText("Add separator inside").performClick()
         compose.onNodeWithText("Add").performClick()
         compose.waitUntilAtLeastOneExists(hasContentDescription("Separator"), 20_000)
         waitSheetGone()
@@ -324,7 +324,7 @@ class AppTest : AppFixture() {
         runBlocking { engine.setFilter(PID, Filter(statuses = setOf("completed"))) }
         scrollTo("Research")
         header("Research").performClick()
-        compose.onNodeWithText("Add a separator").performClick()
+        compose.onNodeWithText("Add separator inside").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("TEST Later")
         compose.onNodeWithText("Add").performClick()
         compose.waitUntil(20_000) { task("TEST Later")?.separator == true }
@@ -337,8 +337,8 @@ class AppTest : AppFixture() {
         scrollTo("Research")
         for (label in listOf("TEST One", "TEST Two")) {
             header("Research").performClick()
-            compose.waitUntilAtLeastOneExists(hasText("Add a separator"), 5_000)
-            compose.onNodeWithText("Add a separator").performClick()
+            compose.waitUntilAtLeastOneExists(hasText("Add separator inside"), 5_000)
+            compose.onNodeWithText("Add separator inside").performClick()
             compose.onNode(hasSetTextAction()).performTextInput(label)
             compose.onNodeWithText("Add").performClick()
             compose.waitUntil(20_000) { task(label) != null }

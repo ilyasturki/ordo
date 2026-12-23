@@ -1,5 +1,6 @@
 package io.github.ilyasturki.ordo.compose
 
+import android.view.KeyEvent
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -18,9 +19,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ilyasturki.ordo.compose.model.Category
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -109,6 +113,60 @@ class TopLevelTest : AppFixture(seed = "toplevel.json") {
         menuItem(Category.LOOSE_NAME).performClick()
         typeAndAdd("TEST last", button = "Save")
         awaitTops(start + "TEST last")
+
+        back()
+        val said = "Added “TEST last” at the top level"
+        compose.waitUntilAtLeastOneExists(hasText(said), 20_000)
+        shows("TEST last")
+        compose.waitForIdle()
+        assertTrue("clear of the snackbar", bounds("TEST last").bottom <= compose.onNodeWithTag("snackbar").fetchSemanticsNode().boundsInRoot.top)
+        compose.onNodeWithText("Undo").performClick()
+        awaitTops(start)
+    }
+
+    private fun back() = InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+
+    private fun bounds(text: String) = compose.onNode(hasText(text) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+
+    @Test
+    fun aRunOfTopLevelRowsStandsClearOfTheNotesAroundIt() {
+        ready()
+        compose.waitForIdle()
+        val wide = with(compose.density) { 40.dp.toPx() } - 1
+        fun gap(above: String, below: String) = bounds(below).top - bounds(above).bottom
+        compose.onNodeWithTag("list").performScrollToNode(hasText("Write the release post"))
+        assertTrue("above the run: ${gap("Export keeps separators", "Write the release post")}", gap("Export keeps separators", "Write the release post") >= wide)
+        compose.onNodeWithTag("list").performScrollToNode(hasText("Ideas"))
+        assertTrue("below the run: ${gap("Buy a second charger", "Ideas")}", gap("Buy a second charger", "Ideas") >= wide)
+    }
+
+    @Test
+    fun aPinnedNoteOffersNoSeparatorAboveIt() {
+        ready()
+        compose.onNodeWithTag("list").performScrollToNode(hasText("Ideas"))
+        header("Ideas").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Add separator above"), 20_000)
+        fun y(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInWindow.top
+        assertTrue(y("Add separator above") < y("Add separator inside"))
+        compose.onNodeWithText("Pin").performClick()
+        compose.waitUntil(20_000) { project.categories.any { it.name == "Ideas" && it.pinned } }
+        compose.onNodeWithTag("list").performScrollToNode(hasText("Ideas", substring = true))
+        compose.onNode(hasText("Ideas", substring = true) and hasClickAction()).performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Add separator inside"), 20_000)
+        compose.onNodeWithText("Add separator above").assertDoesNotExist()
+    }
+
+    @Test
+    fun aNewNoteFromTheOverviewLandsAboveTheFirstNoteOnScreen() {
+        ready()
+        compose.onNodeWithContentDescription("More options").performClick()
+        menuItem("Overview").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("overview"), 20_000)
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("More options").performClick()
+        menuItem("New top-level note").performClick()
+        typeAndAdd("TEST seen")
+        awaitTops(with(2 to "TEST seen"))
     }
 
     @Test
@@ -132,6 +190,9 @@ class TopLevelTest : AppFixture(seed = "toplevel.json") {
         hold("Separator")
         compose.onNodeWithText("Add").performClick()
         awaitTops(with(2 to "—"))
+        compose.waitUntilAtLeastOneExists(hasText("Added at the top level"), 20_000)
+        compose.onNodeWithText("Undo").performClick()
+        awaitTops(start)
     }
 
     @Test
@@ -169,6 +230,7 @@ class TopLevelTest : AppFixture(seed = "toplevel.json") {
         compose.onNodeWithContentDescription("Separator").assertIsDisplayed()
         compose.onNodeWithContentDescription("Edit separator").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Delete separator"), 20_000)
+        compose.onNodeWithText("Separator").assertIsDisplayed()
         compose.onNodeWithText("Delete separator").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Delete separator?"), 20_000)
         compose.onNodeWithText("Delete").performClick()

@@ -139,9 +139,13 @@ fun CategorySheets(
         }
     }
     suspend fun addLine(cat: String, quiet: Boolean, op: (after: String) -> JsonObject): Boolean {
-        val after = entry.project.category(cat)?.let { Board.lineAfter(it, lastLine) }.orEmpty()
-        val a = engine.edit(pid, op(after), quiet = quiet)
+        val category = entry.project.category(cat)
+        val after = category?.let { Board.lineAfter(it, lastLine) }.orEmpty()
+        // A row at the top level has no note to say where it went.
+        val loose = category?.loose == true
+        val a = engine.edit(pid, op(after), quiet = quiet || loose)
         if (a.applied) {
+            if (loose) engine.offer(pid, "Added at the top level", a.undo)
             onAdded(a.row)
             scope.launch { engine.setFolded(pid, cat, false) }
         }
@@ -164,7 +168,6 @@ fun CategorySheets(
                         }
                     }
                 }
-                SheetAction(Icons.Separator, "Add a separator") { leave { onSheet(CategorySheet.NewSeparator(cat.id)) } }
                 // A separator is never pinned: above a pinned note it would settle below the pinned rows.
                 if (!cat.pinned) {
                     SheetAction(Icons.Separator, "Add separator above") {
@@ -181,6 +184,7 @@ fun CategorySheets(
                         }
                     }
                 }
+                SheetAction(Icons.Separator, "Add separator inside") { leave { onSheet(CategorySheet.NewSeparator(cat.id)) } }
                 SheetAction(Icons.Note, "Add a note") {
                     leave {
                         if (!Board.noteShows(cat, filter, Board.lineAfter(cat, lastLine))) {
@@ -246,7 +250,8 @@ private fun TopTaskSheet(entry: Entry, id: String, dismiss: () -> Unit, onSheet:
     val scope = LocalAppScope.current
     val feedback = rememberFeedback()
     val task = entry.project.tops.firstOrNull { it.id == id } ?: return
-    NameSheet(task.title, if (task.separator) "Separator label" else "Task title", "Rename", blankAllowed = task.separator, onDismiss = dismiss, onDone = { name, quiet ->
+    val heading = if (task.separator && task.title == "") "Separator" else ""
+    NameSheet(task.title, if (task.separator) "Separator label" else "Task title", "Rename", blankAllowed = task.separator, heading = heading, onDismiss = dismiss, onDone = { name, quiet ->
         name == task.title || engine.edit(entry.id, Ops.title(id, name, task.title), quiet = quiet).applied
     }) { leave ->
         SheetAction(Icons.Pin, if (task.pinned) "Unpin" else "Pin") {

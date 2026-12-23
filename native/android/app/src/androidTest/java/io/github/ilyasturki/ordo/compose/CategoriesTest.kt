@@ -200,7 +200,7 @@ class CategoriesTest : AppFixture() {
         compose.onNodeWithContentDescription("Edit Research").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Rename"), 20_000)
         compose.onNodeWithText("New sub-category").assertDoesNotExist()
-        compose.onNodeWithText("Add a separator").assertIsDisplayed()
+        compose.onNodeWithText("Add separator inside").assertIsDisplayed()
         compose.onNodeWithText("Add a note").assertIsDisplayed()
         compose.onNodeWithText("Delete top-level note").performClick()
         compose.waitUntilAtLeastOneExists(hasText("Delete top-level note “Research”?"), 20_000)

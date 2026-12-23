@@ -81,11 +81,14 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - `--description -` with nothing piped is refused instead of clearing the description
 - A project file that can't be read, or comes from a newer ordo, no longer breaks commands on other projects
 - On the phone, "Add separator above" in a top-level note's menu puts a separator between two notes, with space around it
+- On the phone, "Add separator above" in a top-level note's menu puts a separator between two notes, with space around it; "Add a separator" there is now "Add separator inside"
 
 ### Changed
 
 - On the phone, a task needs no top-level note: the add sheet and Move offer "Top level", in an empty project too, and nothing reads "Untitled" any more
 - On the phone, a new top-level note lands above the one in sight instead of always last
+- On the phone, a row added at the top level is brought into sight, with a message saying where it went and an Undo
+- On the phone, top-level rows stand further from the notes around them
 - On the phone, the drawer is as wide as its longest project name asks, instead of covering most of the screen
 - On the phone, a dragged top-level task or separator stays at the top level: notes close to their titles while it moves, and it lands between them, never inside one
 
