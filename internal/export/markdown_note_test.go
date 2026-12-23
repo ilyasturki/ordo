@@ -3,6 +3,7 @@ package export
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -126,8 +127,23 @@ func TestRoundTripKeepsTopLevelRows(t *testing.T) {
 }
 
 func TestImportSkipsFrontMatter(t *testing.T) {
-	back, err := ImportMarkdown(strings.NewReader("---\ntags: [x]\n---\n# N\n\n- [ ] Only\n"), "")
-	require.NoError(t, err)
-	require.Len(t, back.Tasks, 1)
-	assert.Equal(t, "Only", back.Tasks[0].Title)
+	for _, header := range []string{"tags: [x]", "title: N\n# comment\n\naliases:\n  - a\n- b"} {
+		back, err := ImportMarkdown(strings.NewReader("---\n"+header+"\n---\n# N\n\n- [ ] Only\n"), "")
+		require.NoError(t, err)
+		require.Len(t, back.Tasks, 1, header)
+		assert.Equal(t, "Only", back.Tasks[0].Title)
+	}
+}
+
+func TestImportKeepsRowsBetweenTwoRules(t *testing.T) {
+	for _, between := range []string{"- [ ] Kept", "## Kept", "### Kept", "- [ ] Kept: now", "note: x\n- [ ] Kept"} {
+		back, err := ImportMarkdown(strings.NewReader("---\n"+between+"\n---\n- [ ] After\n"), "N")
+		require.NoError(t, err)
+		var titles []string
+		for _, row := range back.Tasks {
+			titles = append(titles, row.Title)
+		}
+		assert.Subset(t, titles, []string{"After"}, between)
+		assert.True(t, slices.ContainsFunc(titles, func(s string) bool { return strings.HasPrefix(s, "Kept") }), "%q: %q", between, titles)
+	}
 }

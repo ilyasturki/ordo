@@ -24,7 +24,8 @@ var (
 	separatorLabelRe = regexp.MustCompile(`^###\s+(.+)$`)
 	separatorBreakRe = regexp.MustCompile(`^-{3,}\s*$`)
 	// A note is a blockquote at a row's indent, so a description's quote stays in the description.
-	noteLineRe = regexp.MustCompile(`^( *)>\s?(.*)$`)
+	noteLineRe  = regexp.MustCompile(`^( *)>\s?(.*)$`)
+	headerKeyRe = regexp.MustCompile(`^[\p{L}\p{N}_][^:]*:(\s|$)`)
 	// A rule that is no separator ends a category: the rows under it sit at the top level.
 	topLevelRe = regexp.MustCompile(`^\*{3,}\s*$`)
 )
@@ -404,15 +405,31 @@ func ImportMarkdown(r io.Reader, projectName string) (domain.Project, error) {
 	return project, nil
 }
 
-// skipFrontMatter drops a leading "---" block; one never closed is a separator and the rows after it.
+// skipFrontMatter drops a leading "---" block of metadata; any other "---" is a separator, its rows kept.
 func skipFrontMatter(lines []string) []string {
 	rule := func(line string) bool { return strings.TrimRight(line, " ") == "---" }
 	if len(lines) > 0 && rule(lines[0]) {
-		if end := slices.IndexFunc(lines[1:], rule); end >= 0 {
+		if end := slices.IndexFunc(lines[1:], rule); end >= 0 && isMetadata(lines[1:end+1]) {
 			return lines[end+2:]
 		}
 	}
 	return lines
+}
+
+func isMetadata(block []string) bool {
+	keyed := false
+	for _, line := range block {
+		switch {
+		case headerKeyRe.MatchString(line):
+			keyed = true
+		case strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") && !strings.HasPrefix(line, "##"):
+		// A list or a wrapped value under a key; "- [ ]" is a task.
+		case keyed && !taskLineRe.MatchString(line) && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "- ")):
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // rows builds the section's rows, each under the row one level up.

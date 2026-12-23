@@ -1,0 +1,36 @@
+Only a block of metadata between two `---` at the top of a markdown file is skipped.
+
+-- file home/rules.md --
+---
+- [ ] First
+---
+- [ ] Second
+-- file home/header.md --
+---
+tags: [x]
+aliases:
+  - y
+---
+- [ ] Only
+-- script --
+ordo import rules.md -n Rules
+ordo tasks -p Rules
+ordo import header.md -n Header
+ordo tasks -p Header
+ordo undo -p Header
+-- output --
+$ ordo import rules.md -n Rules
+Imported project: Rules ({uuid:001})
+$ ordo tasks -p Rules
+CATEGORY     STATUS     PRIORITY  TITLE
+(top level)  separator            ──
+(top level)  todo       medium    First
+(top level)  separator            ──
+(top level)  todo       medium    Second
+$ ordo import header.md -n Header
+Imported project: Header ({uuid:002})
+$ ordo tasks -p Header
+CATEGORY     STATUS  PRIORITY  TITLE
+(top level)  todo    medium    Only
+$ ordo undo -p Header
+Project Header is gone again, undoing: Imported project: Header.

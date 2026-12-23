@@ -74,6 +74,7 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 - A markdown file starting with `---` and no closing `---` imports its rows again, instead of an empty project
 - On the phone and the web, undoing a deleted top-level note brings back its details and tag, and naming a bare top-level separator can be undone
 - A new note or a title edit sent by the phone or the web can't give two top-level notes the same name
+- A markdown import no longer drops the rows between two `---`: only a block of `key: value` metadata at the top is skipped
 
 ### Changed
 
