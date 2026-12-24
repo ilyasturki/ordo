@@ -255,6 +255,12 @@ class RowsDragTest : FingerTest("rows.json") {
     private fun lastWhole(): Pair<String, Int> = (start - PINNED).filter { onScreen(it) }
         .map { it to topOf(text(it)) }.last { (_, top) -> top + pitch() <= navTop() }
 
+    // Two looks alike: the list has stopped.
+    private fun awaitStill(title: String) {
+        var last: Int? = null
+        waitFor("the list stands still") { text(title).top.let { now -> (now == last).also { last = now } } }
+    }
+
     // The finger then sends nothing: the list has to go on by itself.
     @Test
     fun aStillFingerAtTheTopOfTheLastWholeRowScrollsDownToTheLastPlace() {
@@ -262,7 +268,7 @@ class RowsDragTest : FingerTest("rows.json") {
         val y = lastWhole().second + 4f
         val x = hold(errand(2), y, steps = 10)
         waitFor("the list reaches its end") { onScreen("Archive") }
-        Thread.sleep(1_000)
+        awaitStill("Archive")
         release(x, y)
         awaitTops(movedTo(errand(2), start.lastIndex))
     }
@@ -277,7 +283,7 @@ class RowsDragTest : FingerTest("rows.json") {
         val y = first + height - 4f
         val x = hold(errand(24), y, steps = 10)
         waitFor("the list reaches its start") { onScreen(errand(1)) }
-        Thread.sleep(1_000)
+        awaitStill(errand(1))
         release(x, y)
         awaitTops(movedTo(errand(24), 1))
     }
