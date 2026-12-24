@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -32,6 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ReorderableLazyListState
@@ -161,6 +163,61 @@ internal fun LazyItemScope.KeptItem(
     }
 }
 
+// Scrolls the list while the finger is on the last whole row at either end, or past it, and takes the held
+// row under the finger along, frame by frame, until cancelled. The rows are those shown at the lift.
+internal suspend fun LazyListState.autoscroll(
+    key: Any,
+    aim: Aim,
+    finger: () -> Float,
+    navBar: Int,
+    row: Float,
+    pace: Float,
+    past: (LazyListItemInfo, LazyListItemInfo) -> Boolean,
+) {
+    val end = layoutInfo.viewportEndOffset - navBar
+    val shown = layoutInfo.visibleItemsInfo
+    val top = max(row, shown.firstOrNull { it.offset >= 0 }?.let { (it.offset + it.size).toFloat() } ?: 0f)
+    val bottom = min(end - row, shown.lastOrNull { it.offset + it.size <= end }?.offset?.toFloat() ?: end.toFloat())
+    fun way() = when {
+        finger() >= bottom && aim.canScrollForward -> 1
+        finger() <= top && aim.canScrollBackward -> -1
+        else -> 0
+    }
+    while (true) {
+        // No frame is asked for while there is nowhere to go, so the page still counts as idle.
+        snapshotFlow { way() }.first { it != 0 }
+        var then = withFrameNanos { it }
+        while (way() != 0) {
+            val now = withFrameNanos { it }
+            val step = pace * (now - then) / 1e9f
+            then = now
+            val way = way()
+            val from = layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: continue
+            // Its slot out of the viewport would be disposed, and the drag with it.
+            val room = if (way > 0) from.offset + from.size - 1 else end - from.offset - 1
+            dispatchRawDelta(way * min(step, max(room, 0).toFloat()))
+            val items = layoutInfo.visibleItemsInfo
+            val held = items.firstOrNull { it.key == key } ?: continue
+            val y = finger().coerceIn(0f, end - 1f)
+            val over = items.firstOrNull { y < it.offset + it.size } ?: items.last()
+            val reach = if (way > 0) {
+                items.asReversed().filter { it.index in held.index + 1..over.index }
+            } else {
+                items.filter { it.index in over.index..<held.index }
+            }
+            trade(held, reach, past)
+        }
+    }
+}
+
+// Swaps the held row with the first of `to` that takes it, the list staying where it is.
+private fun LazyListState.trade(from: LazyListItemInfo, to: List<LazyListItemInfo>, past: (LazyListItemInfo, LazyListItemInfo) -> Boolean) {
+    val first = firstVisibleItemIndex
+    val offset = firstVisibleItemScrollOffset
+    val taken = to.firstOrNull { past(from, it) } ?: return
+    if (from.index == first || taken.index == first) requestScrollToItem(first, offset)
+}
+
 // A release mid-scroll can leave the slot past an edge, where the row would settle out of sight.
 internal suspend fun LazyListState.reveal(key: Any, index: Int, navBar: Int) {
     withFrameNanos {}
@@ -190,13 +247,5 @@ private fun LazyListState.takePast(key: Any, row: LayoutCoordinates?, area: Layo
         !canScrollForward -> items.asReversed().filter { it.index > from.index && beyond(it) > 0 }
         else -> emptyList()
     }
-    if (ends.isEmpty()) return
-    val first = firstVisibleItemIndex
-    val offset = firstVisibleItemScrollOffset
-    for (to in ends) {
-        if (past(from, to)) {
-            if (from.index == first || to.index == first) requestScrollToItem(first, offset)
-            return
-        }
-    }
+    trade(from, ends, past)
 }

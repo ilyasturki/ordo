@@ -4,6 +4,10 @@ All notable changes to ordo are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- On the phone, a row held near the bottom of the "Top-level rows" page scrolls the list to its end without the finger moving again, and both ends scroll at the same steady pace
+
 ## [0.20.0] - 2026-12-24
 
 ### Added

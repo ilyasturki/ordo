@@ -251,6 +251,50 @@ class RowsDragTest : FingerTest("rows.json") {
         release(x, at + height)
     }
 
+    // The top of the lowest row that shows whole above the system bar.
+    private fun lastWhole(): Pair<String, Int> = (start - PINNED).filter { onScreen(it) }
+        .map { it to topOf(text(it)) }.last { (_, top) -> top + pitch() <= navTop() }
+
+    // The finger then sends nothing: the list has to go on by itself.
+    @Test
+    fun aStillFingerAtTheTopOfTheLastWholeRowScrollsDownToTheLastPlace() {
+        openPage()
+        val y = lastWhole().second + 4f
+        val x = hold(errand(2), y, steps = 10)
+        waitFor("the list reaches its end") { onScreen("Archive") }
+        Thread.sleep(1_000)
+        release(x, y)
+        awaitTops(movedTo(errand(2), start.lastIndex))
+    }
+
+    @Test
+    fun aStillFingerAtTheBottomOfTheFirstWholeRowScrollsUpToTheFirstPlace() {
+        openPage()
+        val height = pitch()
+        val bar = handle(PINNED).centerY() - height / 2
+        toEnd()
+        val first = (start - PINNED).filter { onScreen(it) }.map { text(it).centerY() - height / 2 }.first { it >= bar - 1 }
+        val y = first + height - 4f
+        val x = hold(errand(24), y, steps = 10)
+        waitFor("the list reaches its start") { onScreen(errand(1)) }
+        Thread.sleep(1_000)
+        release(x, y)
+        awaitTops(movedTo(errand(24), 1))
+    }
+
+    @Test
+    fun aRowLiftedInTheLastWholeRowAndNotMovedLeavesTheListWhereItIs() {
+        openPage()
+        val last = lastWhole().first
+        val still = text(errand(1)).top
+        val at = handle(last).exactCenterY()
+        val x = hold(last, at, steps = 1)
+        Thread.sleep(1_500)
+        assertEquals(still, text(errand(1)).top)
+        release(x, at)
+        assertEquals(start, tops())
+    }
+
     @Test
     fun aRowLetGoWhileTheListScrollsStaysInSight() {
         openPage()

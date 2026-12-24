@@ -33,6 +33,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,7 +82,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import sh.calvin.reorderable.rememberScroller
 
 @Serializable
 sealed interface CategorySheet {
@@ -414,15 +414,17 @@ private fun CategoryList(
     val area = remember { Placed() }
     val aim = remember(listState) { Aim(listState) }
     aim.slop = LocalViewConfiguration.current.touchSlop
-    val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val reorder = rememberReorderableLazyListState(
-        listState,
-        scrollThresholdPadding = remember(navBar) { PaddingValues(bottom = navBar) },
-        // A finger resting anywhere in the last row scrolls.
-        scrollThreshold = 56.dp,
-        // The library's own pace: a twentieth of the list each tenth of a second.
-        scroller = rememberScroller(aim, { listState.layoutInfo.viewportSize.height * 0.05f }),
-    ) { from, to -> trade(from, to) }
+    // The library's autoscroll stops at a swap until the finger moves again: it is off, the page scrolls itself.
+    val reorder = rememberReorderableLazyListState(listState, scrollThreshold = 0.dp) { from, to -> trade(from, to) }
+    val finger = remember { mutableFloatStateOf(0f) }
+    val navPx = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+    val row = with(LocalDensity.current) { 56.dp.toPx() }
+    val pace = with(LocalDensity.current) { 400.dp.toPx() }
+    val swap by rememberUpdatedState(trade)
+    LaunchedEffect(carried?.id) {
+        val id = carried?.id ?: return@LaunchedEffect
+        listState.autoscroll(id, aim, { finger.floatValue }, navPx, row, pace) { from, to -> swap(from, to) }
+    }
     val at = tops.indexOfFirst { it.id == added }
     LaunchedEffect(at >= 0) {
         if (at < 0) return@LaunchedEffect
@@ -434,11 +436,10 @@ private fun CategoryList(
         onShown()
     }
 
-    val bottom = navBar + 96.dp
-    val navPx = WindowInsets.navigationBars.getBottom(LocalDensity.current)
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
     LazyColumn(
         state = listState,
-        // Under the bar, not behind it: the autoscroll measures its top zone from the list's own edge.
+        // Under the bar, not behind it: the autoscroll's top zone starts at the list's own edge.
         modifier = Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())
             .onPlaced { area.at = it }
             .pointerInput(aim) {
@@ -447,7 +448,10 @@ private fun CategoryList(
                     aim.lift()
                     do {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        event.changes.firstOrNull()?.let { aim.move(it.positionChangeIgnoreConsumed().y) }
+                        event.changes.firstOrNull()?.let {
+                            aim.move(it.positionChangeIgnoreConsumed().y)
+                            finger.floatValue = it.position.y
+                        }
                     } while (event.changes.any { it.pressed })
                 }
             }
