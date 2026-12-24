@@ -55,7 +55,10 @@ class EarlyBackTest : AppFixture(composing = false) {
     private fun backWhileTheKeyboardStarts(open: () -> Unit, text: String, wait: Long, saved: () -> Boolean) {
         open()
         waitFor("the sheet opens") { described("Close sheet") != null }
-        find { it.isEditable }!!.performAction(
+        // The field can come a frame after the scrim.
+        var field: AccessibilityNodeInfo? = null
+        waitFor("its field shows") { find { it.isEditable }.also { field = it } != null }
+        field!!.performAction(
             AccessibilityNodeInfo.ACTION_SET_TEXT,
             Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) },
         )
