@@ -83,6 +83,14 @@ func TestWrapClamped(t *testing.T) {
 	})
 }
 
+func TestFocusLineAfterDroppedLeadingSpaces(t *testing.T) {
+	window := "  aaaa bbbb"
+	lines := strings.Split(ansi.Wrap(window, 4, ""), "\n")
+	require.Equal(t, []string{"aaaa", "bbbb"}, lines)
+	assert.Equal(t, 0, focusLine(window, lines, strings.LastIndex(window, "a")))
+	assert.Equal(t, 1, focusLine(window, lines, strings.Index(window, "b")))
+}
+
 func TestFirstMatchIndex(t *testing.T) {
 	t.Run("returns a byte offset, so it can slice the text directly", func(t *testing.T) {
 		assert.Equal(t, 6, FirstMatchIndex("ééét", "t"))

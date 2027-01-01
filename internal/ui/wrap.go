@@ -75,7 +75,7 @@ func WrapClamped(text string, width, maxRows, focus int) []string {
 // It walks the wrap the way ansi.Wrap produced it — a line's bytes, then the
 // spaces the break swallowed — so the answer is exact rather than estimated.
 func focusLine(window string, lines []string, rel int) int {
-	pos := 0
+	pos := leadingDropped(window, lines)
 	for i, line := range lines {
 		pos += len(line)
 		if rel < pos {
@@ -143,7 +143,10 @@ func WrapSpans(text string, width int) []LineSpan {
 	width = max(width, 1)
 	lines := strings.Split(ansi.Wrap(text, width, ""), "\n")
 	spans := make([]LineSpan, 0, len(lines))
-	pos := 0
+	pos := leadingDropped(text, lines)
+	if pos > 0 {
+		spans = appendSplit(spans, LineSpan{Text: text[:pos]}, width)
+	}
 	for _, line := range lines {
 		spans = appendSplit(spans, LineSpan{Text: line, Start: pos}, width)
 		pos += len(line)
@@ -152,6 +155,12 @@ func WrapSpans(text string, width int) []LineSpan {
 		}
 	}
 	return spans
+}
+
+// leadingDropped is the byte length of the leading spaces ansi.Wrap leaves out of
+// lines when the first word does not fit after them.
+func leadingDropped(text string, lines []string) int {
+	return max(strings.Index(text, lines[0]), 0)
 }
 
 // appendSplit adds span, cut into rows that fit width: ansi.Wrap can leave an
