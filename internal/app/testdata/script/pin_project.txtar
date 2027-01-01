@@ -28,8 +28,8 @@ status "Undid change: back in Harbor"
   │                                                                          │
   │    + New Project                                                         │
   │                                                                          │
-  │  > Board (current, linked)                             4 open  1 ▸  6mo  │
-  │    Harbor                                              0 open       6mo  │
+  │  > Board (current, linked)                             4 open  1 ▸  now  │
+  │    Harbor                                              0 open       now  │
   │                                                                          │
   │  / search  ·  l unlink  ·  m group  ·  p pin  ·  d delete  ·  esc back   │
   │                                                                          │
@@ -47,8 +47,8 @@ status "Undid change: back in Harbor"
   │                                                                          │
   │    + New Project                                                         │
   │                                                                          │
-  │  > Harbor (pinned)                                     0 open       6mo  │
-  │    Board (current, linked)                             4 open  1 ▸  6mo  │
+  │  > Harbor (pinned)                                     0 open       now  │
+  │    Board (current, linked)                             4 open  1 ▸  now  │
   │                                                                          │
   │  / search  ·  l link  ·  m group  ·  p pin  ·  d delete  ·  esc back     │
   │                                                                          │

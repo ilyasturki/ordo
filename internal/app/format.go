@@ -123,7 +123,7 @@ func FormatRelativeShort(timestamp string) string {
 	if err != nil {
 		return ""
 	}
-	diff := time.Since(t)
+	diff := clockNow().Sub(t)
 	switch {
 	case diff < time.Minute:
 		return "now"
