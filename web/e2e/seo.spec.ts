@@ -9,7 +9,7 @@ test('the site build serves a robots.txt that keeps the app out and names the si
 	expect(robots).toMatch(/^User-agent: \*$/m);
 	expect(robots).toMatch(/^Disallow: \/app$/m);
 	expect(robots).not.toMatch(/^Disallow:\s*\/\s*$/m);
-	expect(robots).toMatch(/^Sitemap: https:\/\/ordo\.ilyasturki\.com\/sitemap\.xml$/m);
+	expect(robots).toMatch(/^Sitemap: https:\/\/ordo\.t2d\.studio\/sitemap\.xml$/m);
 });
 
 test('the site build serves a sitemap.xml listing the landing', async ({ request, build }) => {
@@ -20,7 +20,7 @@ test('the site build serves a sitemap.xml listing the landing', async ({ request
 	const xml = await res.text();
 	expect(xml).toMatch(/<urlset[\s>]/);
 	const locs = [...xml.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g)].map((m) => m[1]);
-	expect(locs).toEqual(['https://ordo.ilyasturki.com/']);
+	expect(locs).toEqual(['https://ordo.t2d.studio/']);
 });
 
 for (const file of ['robots.txt', 'sitemap.xml']) {

@@ -62,10 +62,10 @@ test('the landing carries its title, description, canonical and Open Graph card'
 	await expect(page).toHaveTitle('Ordo: plan your projects one version at a time');
 	const meta = (selector: string) => page.locator(selector).getAttribute('content');
 	expect(await meta('meta[name="description"]')).toContain('keyboard-driven project planner');
-	expect(await page.locator('link[rel="canonical"]').getAttribute('href')).toBe('https://ordo.ilyasturki.com/');
-	expect(await meta('meta[property="og:url"]')).toBe('https://ordo.ilyasturki.com/');
+	expect(await page.locator('link[rel="canonical"]').getAttribute('href')).toBe('https://ordo.t2d.studio/');
+	expect(await meta('meta[property="og:url"]')).toBe('https://ordo.t2d.studio/');
 	const image = await meta('meta[property="og:image"]');
-	expect(image).toBe('https://ordo.ilyasturki.com/landing/social-preview.png');
+	expect(image).toBe('https://ordo.t2d.studio/landing/social-preview.png');
 
 	const card = await request.get(new URL(image!).pathname);
 	expect(card.status()).toBe(200);

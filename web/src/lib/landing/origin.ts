@@ -1,1 +1,1 @@
-export const origin = 'https://ordo.ilyasturki.com/';
+export const origin = 'https://ordo.t2d.studio/';

@@ -10,6 +10,6 @@ export function loadAnalytics(): void {
   script.src = "https://analytics.ilyasturki.com/script.js";
   script.defer = true;
   script.dataset.websiteId = WEBSITE_ID;
-  script.dataset.domains = "ordo.ilyasturki.com";
+  script.dataset.domains = "ordo.t2d.studio";
   document.head.append(script);
 }
