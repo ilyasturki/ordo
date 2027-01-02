@@ -2,7 +2,7 @@
 # Write the landing's files in static/: the phone's list panel cut from the README's
 # assets/phone-light.png and phone-dark.png, the Open Graph card, and Fira Code for the terminal
 # mocks (weights 400 to 700, ASCII, Latin-1, arrows and geometric shapes, no ligatures).
-# Run it again after a reshoot.
+# Run it again after a reshoot: those two are emulator shots of the `phone` build on assets/demo/ferry.json.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

@@ -11,6 +11,8 @@ A new behaviour gets its test in the layer that runs it the way it is used.
 | The web app | a spec in `web/e2e` | `just web-e2e <spec>` |
 | The phone app | a Compose test in `native/android/app/src/androidTest`, a JVM one in `src/test` | `just native-ui <serial>`, `just native-test` |
 
+A new mode, modal or non-trivial key of the TUI also gets a tape in `testdata/vhs`: `./testdata/vhs/run.sh <tape>` writes its PNGs to look at.
+
 ## TUI scripts
 
 A script is a txtar file: a comment saying what it checks, then sections. It runs the model `ordo` itself builds (`newSession`) on a temp data dir, at 80x24, with the clock fixed at 2026-06-01 12:00 UTC. Each command's `tea.Cmd` runs to completion and each save lands before the next line.
